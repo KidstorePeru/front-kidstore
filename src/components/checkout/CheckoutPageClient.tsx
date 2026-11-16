@@ -99,21 +99,6 @@ const PAYMENT_INFO = {
     fee: "binance" as const,
     instructions: "Escanea el QR o usa el Pay ID para enviar el pago por Binance Pay.",
   },
-  bizum: {
-    id: "bizum",
-    label: "Bizum",
-    icon: "💙",
-    logo: "/pagos/bizum.png",
-    color: "#0066FF",
-    colorLight: "#4D99FF",
-    bgColor: "rgba(0,102,255,0.10)",
-    borderColor: "rgba(0,102,255,0.35)",
-    qr: "/pagos/bizum-qr.png",
-    phone: "641653591",
-    name: "Angel Rodriguez",
-    fee: "bizum" as const,
-    instructions: "Envía el pago por Bizum y adjunta el comprobante.",
-  },
 } as const;
 
 type PaymentId = keyof typeof PAYMENT_INFO;
@@ -129,7 +114,6 @@ interface PriceBreakdown {
 
 function calcBreakdown(penPrice: number, method: PaymentId, rates: Record<string, number>): PriceBreakdown {
   const usdRate = rates["USD"] ?? 0.269;
-  const eurRate = rates["EUR"] ?? 0.247;
 
   if (method === "paypal") {
     const baseUSD    = penPrice * usdRate;
@@ -146,11 +130,6 @@ function calcBreakdown(penPrice: number, method: PaymentId, rates: Record<string
     const feeAmt  = baseUSD * 0.03;
     return { subtotal: baseUSD, feePercent: feeAmt, feeFixed: 0, fee: feeAmt, total: baseUSD + feeAmt };
   }
-  if (method === "bizum") {
-    const baseEUR = penPrice * eurRate;
-    const feeAmt  = baseEUR * 0.04;
-    return { subtotal: baseEUR, feePercent: feeAmt, feeFixed: 0, fee: feeAmt, total: baseEUR + feeAmt };
-  }
   return { subtotal: penPrice, feePercent: 0, feeFixed: 0, fee: 0, total: penPrice };
 }
 
@@ -158,10 +137,9 @@ function calcFinalPrice(penPrice: number, method: PaymentId, rates: Record<strin
   return calcBreakdown(penPrice, method, rates).total;
 }
 
-function feeLabel(method: PaymentId, t?: { checkout: { feePaypal: string; feeBinance: string; feeBizum: string } }): string | null {
+function feeLabel(method: PaymentId, t?: { checkout: { feePaypal: string; feeBinance: string } }): string | null {
   if (method === "paypal")  return t?.checkout.feePaypal  ?? "Comisión PayPal (5.4%)";
   if (method === "binance") return t?.checkout.feeBinance ?? "Comisión Binance Pay (3%)";
-  if (method === "bizum")   return t?.checkout.feeBizum   ?? "Comisión Bizum (4%)";
   return null;
 }
 
@@ -237,7 +215,7 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
             style={{ background:"var(--surface)", border:"1px solid var(--border)" }}>
             <span className="text-xs font-semibold" style={{ color:"var(--text-muted)" }}>{t.checkout.amountToPay}</span>
             <span className="text-base font-black" style={{ color: info.colorLight }}>
-              {paymentId === "bizum" ? `€ ${total.toFixed(2)}` : (paymentId === "paypal" || paymentId === "binance") ? `$ ${total.toFixed(2)}` : `S/ ${total.toFixed(2)}`}
+              {(paymentId === "paypal" || paymentId === "binance") ? `$ ${total.toFixed(2)}` : `S/ ${total.toFixed(2)}`}
             </span>
           </div>
 
@@ -342,28 +320,6 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
                   </>
                 );
               })()}
-              {paymentId === "bizum" && (() => {
-                const bz = PAYMENT_INFO.bizum;
-                return (
-                  <>
-                    {[{ label:t.checkout.bizumNumber, value: bz.phone }, { label:t.checkout.holder, value: bz.name }].map(row => (
-                      <div key={row.label} className="flex items-center justify-between px-4 py-3 rounded-xl"
-                        style={{ background:"var(--surface)", border:"1px solid var(--border)" }}>
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wider mb-0.5" style={{ color:"var(--text-subtle)" }}>{row.label}</p>
-                          <p className="text-sm font-bold" style={{ color:"var(--text)" }}>{row.value}</p>
-                        </div>
-                        <CopyBtn text={row.value}/>
-                      </div>
-                    ))}
-                    <div className="rounded-xl px-3 py-2 flex gap-2"
-                      style={{ background:"rgba(0,102,255,0.07)", border:"1px solid rgba(0,102,255,0.25)" }}>
-                      <AlertCircle size={12} className="flex-shrink-0 mt-0.5" style={{ color:"#4D99FF" }}/>
-                      <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>{t.checkout.attachReceipt}</p>
-                    </div>
-                  </>
-                );
-              })()}
             </div>
           )}
 
@@ -372,8 +328,7 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
             : paymentId === "plin" ? t.checkout.instrPlin
             : paymentId === "transferencia" ? t.checkout.instrTransfer
             : paymentId === "paypal" ? t.checkout.instrPaypal
-            : paymentId === "binance" ? t.checkout.instrBinance
-            : t.checkout.instrBizum}
+            : t.checkout.instrBinance}
           </p>
         </div>
 
@@ -425,7 +380,7 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
   const pm = PAYMENT_INFO[paymentMethod];
 
   // Format total with the correct currency symbol (no double-conversion)
-  const sym = currencyUsed === "USD" ? "$" : currencyUsed === "EUR" ? "€" : "S/";
+  const sym = currencyUsed === "USD" ? "$" : "S/";
   const displayTotal = `${sym} ${total.toFixed(2)}`;
 
   const now = new Date();
@@ -655,9 +610,9 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
             </>
           ) : (
             <div className="flex justify-between text-xs"
-              style={{ color: selectedMethod === "binance" ? "#F3D55B" : "#4D99FF" }}>
+              style={{ color: "#F3D55B" }}>
               <span>{feeLabel(selectedMethod, t)}</span>
-              <span>+ {breakdown.feePercent.toFixed(2)} {selectedMethod === "bizum" ? "€" : "$"}</span>
+              <span>+ $ {breakdown.feePercent.toFixed(2)}</span>
             </div>
           )
         )}
@@ -665,7 +620,7 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
           style={{ borderTop:"1px solid var(--border)", paddingTop:"10px", color:"var(--text)" }}>
           <span>{t.checkout.total}</span>
           <span style={{ color:"var(--primary)" }}>
-            {hasFee ? `${selectedMethod === "bizum" ? "€" : "$"} ${breakdown.total.toFixed(2)}` : `S/ ${breakdown.total.toFixed(2)}`}
+            {hasFee ? `$ ${breakdown.total.toFixed(2)}` : `S/ ${breakdown.total.toFixed(2)}`}
           </span>
         </div>
       </div>
@@ -720,13 +675,10 @@ function CheckoutForm({ onOpenModal, onMethodChange }: {
     { id:"transferencia", icon:"🏦", label:lang==="EN"?"Bank Transfer":"Transferencia Bancaria", desc:t.checkout.descTransfer },
     { id:"paypal",        icon:"🅿️", label:"PayPal",               desc:t.checkout.descPaypal           },
     { id:"binance",       icon:"🟡", label:"Binance Pay",           desc:t.checkout.descBinance          },
-    { id:"bizum",         icon:"💙", label:"Bizum",                 desc:t.checkout.descBizum            },
   ];
 
   const METHODS = ALL_METHODS.filter(m =>
-    currency === "PEN" ? ["yape","plin","transferencia"].includes(m.id) :
-    currency === "USD" ? ["paypal","binance"].includes(m.id) :
-    currency === "EUR" ? ["bizum"].includes(m.id) : true
+    currency === "USD" ? ["paypal","binance"].includes(m.id) : ["yape","plin","transferencia"].includes(m.id)
   );
 
   const validIds     = METHODS.map(m => m.id);
@@ -897,7 +849,7 @@ export default function CheckoutPageClient() {
 
     // Directo al backend (CORS permite la web): así su límite por IP cuenta la IP del cliente
     // y no la del servidor de Next, que sumaría los pedidos de todos los clientes.
-    const txCurrency = ["paypal","binance"].includes(method) ? "USD" : method === "bizum" ? "EUR" : "PEN";
+    const txCurrency = ["paypal","binance"].includes(method) ? "USD" : "PEN";
 
     const orderPayload = {
       email: contact.email,
@@ -954,7 +906,7 @@ export default function CheckoutPageClient() {
     confirmingRef.current = true;
     setConfirming(true);
     const finalTotal  = calcFinalPrice(totalPrice, paidWith, rates);
-    const txCurrency  = ["paypal","binance"].includes(paidWith) ? "USD" : paidWith === "bizum" ? "EUR" : "PEN";
+    const txCurrency  = ["paypal","binance"].includes(paidWith) ? "USD" : "PEN";
     // Snapshot BEFORE clearing cart
     setSnapItems([...items]);
     setSnapTotal(finalTotal);

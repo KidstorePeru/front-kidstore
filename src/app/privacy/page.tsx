@@ -86,8 +86,8 @@ export default function PrivacyPage() {
             <Section icon={<CreditCard size={18}/>} title={isEN ? "Payment data" : "Datos de pago"}>
               <P>
                 {isEN
-                  ? <>All payments (<strong>Yape, Plin, BCP, Interbank, BBVA, PayPal, Binance Pay, Bizum</strong>) are verified manually by our team. We only record the <strong>payment reference and amount</strong>. KidStore <strong>never stores</strong> sensitive bank data, card numbers or wallet addresses.</>
-                  : <>Todos los pagos (<strong>Yape, Plin, BCP, Interbank, BBVA, PayPal, Binance Pay, Bizum</strong>) son verificados manualmente por nuestro equipo. Solo registramos la <strong>referencia y monto del pago</strong>. KidStore <strong>nunca almacena</strong> datos bancarios sensibles, n&uacute;meros de tarjeta ni direcciones de billetera.</>}
+                  ? <>All payments (<strong>Yape, Plin, BCP, Interbank, BBVA, PayPal, Binance Pay</strong>) are verified manually by our team. We only record the <strong>payment reference and amount</strong>. KidStore <strong>never stores</strong> sensitive bank data, card numbers or wallet addresses.</>
+                  : <>Todos los pagos (<strong>Yape, Plin, BCP, Interbank, BBVA, PayPal, Binance Pay</strong>) son verificados manualmente por nuestro equipo. Solo registramos la <strong>referencia y monto del pago</strong>. KidStore <strong>nunca almacena</strong> datos bancarios sensibles, n&uacute;meros de tarjeta ni direcciones de billetera.</>}
               </P>
               <div className="mt-3 rounded-xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
                 <p className="text-xs leading-relaxed" style={{ color: "var(--text-subtle)" }}>

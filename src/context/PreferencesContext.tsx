@@ -6,20 +6,18 @@ import {
 } from "react";
 
 export type Lang     = "ES" | "EN";
-export type Currency = "PEN" | "USD" | "EUR";
+export type Currency = "PEN" | "USD";
 export type Theme    = "dark" | "light";
 
 const SYMBOLS: Record<Currency, string> = {
   PEN: "S/",
   USD: "$",
-  EUR: "€",
 };
 
 // Fallback si la API falla (1 PEN en otras monedas)
 const FALLBACK: Record<Currency, number> = {
   PEN: 1,
   USD: 0.269,
-  EUR: 0.247,
 };
 
 interface Preferences {
@@ -33,10 +31,10 @@ interface Preferences {
    * formatPrice(penPrice)
    * Recibe un precio en PEN (S/) y lo convierte a la moneda seleccionada.
    * Usa el tipo de cambio diario de open.er-api.com
-   * Ejemplo: formatPrice(14.99) → "S/ 14.99" | "$4.03" | "€3.70"
+   * Ejemplo: formatPrice(14.99) → "S/ 14.99" | "$4.03"
    */
   formatPrice: (penPrice: number) => string;
-  /** Símbolo de la moneda activa: "S/" | "$" | "€" */
+  /** Símbolo de la moneda activa: "S/" | "$" */
   currencySymbol: string;
   ratesReady:  boolean;
   /** Tipos de cambio actuales base PEN */
@@ -53,7 +51,7 @@ const PreferencesContext = createContext<Preferences>({
   formatPrice:    (p) => `S/ ${p.toFixed(2)}`,
   currencySymbol: "S/",
   ratesReady:     false,
-  rates:          { PEN: 1, USD: 0.269, EUR: 0.247 },
+  rates:          { PEN: 1, USD: 0.269 },
 });
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
@@ -71,7 +69,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     const savedCurrency = localStorage.getItem("kidstore_currency") as Currency | null;
     const savedTheme    = localStorage.getItem("kidstore_theme")    as Theme    | null;
     if (savedLang     && ["ES","EN"].includes(savedLang))               setLangRaw(savedLang);
-    if (savedCurrency && ["PEN","USD","EUR"].includes(savedCurrency))   setCurrencyRaw(savedCurrency);
+    if (savedCurrency && ["PEN","USD"].includes(savedCurrency))         setCurrencyRaw(savedCurrency);
     if (savedTheme    && ["light","dark"].includes(savedTheme))         setThemeRaw(savedTheme);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -97,7 +95,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       .then(r => r.json())
       .then(d => {
         if (d?.rates) {
-          setRates({ PEN: 1, USD: d.rates.USD ?? FALLBACK.USD, EUR: d.rates.EUR ?? FALLBACK.EUR });
+          setRates({ PEN: 1, USD: d.rates.USD ?? FALLBACK.USD });
         }
         setRatesReady(true);
       })

@@ -148,8 +148,8 @@ export default function FaqPage() {
         ? "What payment methods do you accept?"
         : "\u00bfQu\u00e9 m\u00e9todos de pago aceptan?",
       a: isEN
-        ? "We accept the following payment methods:\n\n\u2022 Peru: Yape, Plin\n\u2022 Bank transfer: BCP, Interbank, BBVA\n\u2022 International: PayPal, Binance Pay\n\u2022 Spain: Bizum\n\nAll payments are verified manually by our team. Once approved, we process your order immediately."
-        : "Aceptamos los siguientes m\u00e9todos de pago:\n\n\u2022 Per\u00fa: Yape, Plin\n\u2022 Transferencia bancaria: BCP, Interbank, BBVA\n\u2022 Internacional: PayPal, Binance Pay\n\u2022 Espa\u00f1a: Bizum\n\nTodos los pagos son verificados manualmente por nuestro equipo. Una vez aprobados, procesamos tu pedido de inmediato.",
+        ? "We accept the following payment methods:\n\n\u2022 Peru: Yape, Plin\n\u2022 Bank transfer: BCP, Interbank, BBVA\n\u2022 International: PayPal, Binance Pay\n\nAll payments are verified manually by our team. Once approved, we process your order immediately."
+        : "Aceptamos los siguientes m\u00e9todos de pago:\n\n\u2022 Per\u00fa: Yape, Plin\n\u2022 Transferencia bancaria: BCP, Interbank, BBVA\n\u2022 Internacional: PayPal, Binance Pay\n\nTodos los pagos son verificados manualmente por nuestro equipo. Una vez aprobados, procesamos tu pedido de inmediato.",
     },
     {
       icon: <ShoppingCart size={17}/>,
@@ -188,8 +188,8 @@ export default function FaqPage() {
         ? "Are the prices in Peruvian Soles (PEN)?"
         : "\u00bfLos precios est\u00e1n en Soles peruanos (PEN)?",
       a: isEN
-        ? "Yes, all base prices are in Peruvian Soles (S/). However, you can switch the display currency to USD or EUR using the currency selector in the navbar. The conversion is done automatically using the daily exchange rate.\n\nPayPal and Binance payments are calculated in USD/EUR with a small service fee."
-        : "S\u00ed, todos los precios base est\u00e1n en Soles peruanos (S/). Sin embargo, puedes cambiar la moneda de visualizaci\u00f3n a USD o EUR usando el selector de moneda en la barra de navegaci\u00f3n. La conversi\u00f3n se realiza autom\u00e1ticamente usando el tipo de cambio diario.\n\nLos pagos por PayPal y Binance se calculan en USD/EUR con una peque\u00f1a comisi\u00f3n de servicio.",
+        ? "Yes, all base prices are in Peruvian Soles (S/). However, you can switch the display currency to USD using the currency selector in the navbar. The conversion is done automatically using the daily exchange rate.\n\nPayPal and Binance payments are calculated in USD/EUR with a small service fee."
+        : "S\u00ed, todos los precios base est\u00e1n en Soles peruanos (S/). Sin embargo, puedes cambiar la moneda de visualizaci\u00f3n a USD usando el selector de moneda en la barra de navegaci\u00f3n. La conversi\u00f3n se realiza autom\u00e1ticamente usando el tipo de cambio diario.\n\nLos pagos por PayPal y Binance se calculan en USD/EUR con una peque\u00f1a comisi\u00f3n de servicio.",
     },
     {
       icon: <Headphones size={17}/>,

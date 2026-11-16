@@ -90,11 +90,11 @@ export default function RefundsPage() {
             <Section icon={<CreditCard size={18}/>} title={isEN ? "3. Other payment methods" : "3. Otros m\u00e9todos de pago"}>
               <P>
                 {isEN
-                  ? <>Payments via <strong>Yape, Plin, BCP, Interbank, BBVA</strong> and <strong>Bizum</strong> are <strong>non-refundable</strong> once the product has been delivered. If the payment has not yet been approved by our team, you can request cancellation.</>
-                  : <>Los pagos por <strong>Yape, Plin, BCP, Interbank, BBVA</strong> y <strong>Bizum</strong> <strong>no son reembolsables</strong> una vez que el producto ha sido entregado. Si el pago a&uacute;n no ha sido aprobado por nuestro equipo, puedes solicitar la cancelaci&oacute;n.</>}
+                  ? <>Payments via <strong>Yape, Plin, BCP, Interbank</strong> and <strong>BBVA</strong> are <strong>non-refundable</strong> once the product has been delivered. If the payment has not yet been approved by our team, you can request cancellation.</>
+                  : <>Los pagos por <strong>Yape, Plin, BCP, Interbank</strong> y <strong>BBVA</strong> <strong>no son reembolsables</strong> una vez que el producto ha sido entregado. Si el pago a&uacute;n no ha sido aprobado por nuestro equipo, puedes solicitar la cancelaci&oacute;n.</>}
               </P>
               <div className="flex gap-2 mt-4 flex-wrap">
-                {["Yape", "Plin", "BCP", "Interbank", "BBVA", "Bizum"].map(m => (
+                {["Yape", "Plin", "BCP", "Interbank", "BBVA"].map(m => (
                   <span key={m} className="px-3 py-1.5 rounded-lg text-[11px] font-semibold"
                     style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text-muted)" }}>
                     {m}

@@ -196,9 +196,8 @@ export default function Navbar() {
               options={[
                 { value: "PEN", label: "PEN (S/)" },
                 { value: "USD", label: "USD ($)"  },
-                { value: "EUR", label: "EUR (€)"  },
               ]}
-              onSelect={(v) => setCurrency(v as "PEN" | "USD" | "EUR")}
+              onSelect={(v) => setCurrency(v as "PEN" | "USD")}
             />
 
             <button
@@ -517,9 +516,8 @@ export default function Navbar() {
                 options={[
                   { value: "PEN", label: "PEN (S/)" },
                   { value: "USD", label: "USD ($)"  },
-                  { value: "EUR", label: "EUR (€)"  },
                 ]}
-                onSelect={(v) => setCurrency(v as "PEN" | "USD" | "EUR")}
+                onSelect={(v) => setCurrency(v as "PEN" | "USD")}
               />
               <button
                 onClick={() => setTheme(isDark ? "light" : "dark")}

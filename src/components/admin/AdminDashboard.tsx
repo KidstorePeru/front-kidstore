@@ -82,7 +82,7 @@ function relativeTime(iso: string): string {
   return formatDate(iso).split(",")[0];
 }
 
-/** Dinero agrupado por moneda: los pedidos vienen en PEN, USD y EUR y no se
+/** Dinero agrupado por moneda: los pedidos vienen en PEN y USD (EUR solo en pedidos antiguos) y no se
  *  pueden sumar entre sí. */
 type Money = Record<string, number>;
 function sumMoney(orders: Order[]): Money {
@@ -149,7 +149,7 @@ const PAYMENT: Record<string, { label: string; color: string; bg: string }> = {
   transferencia: { label: "Transferencia", color: "#60A5FA", bg: "rgba(96,165,250,0.12)" },
   paypal:        { label: "PayPal",        color: "#3B82F6", bg: "rgba(59,130,246,0.14)" },
   binance:       { label: "Binance",       color: "#F0B90B", bg: "rgba(240,185,11,0.12)" },
-  bizum:         { label: "Bizum",         color: "#22D3EE", bg: "rgba(34,211,238,0.12)" },
+  bizum:         { label: "Bizum",         color: "#22D3EE", bg: "rgba(34,211,238,0.12)" }, // ya no se ofrece: solo pedidos antiguos
 };
 function paymentInfo(m: string) { return PAYMENT[m] ?? { label: m || "—", color: "#AA91FF", bg: "rgba(170,145,255,0.12)" }; }
 

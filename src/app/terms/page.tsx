@@ -100,7 +100,6 @@ export default function TermsPage() {
                   { label: isEN ? "Peru" : "Per\u00fa", methods: "Yape, Plin" },
                   { label: isEN ? "Bank transfer" : "Transferencia", methods: "BCP, Interbank, BBVA" },
                   { label: isEN ? "International" : "Internacional", methods: "PayPal, Binance Pay" },
-                  { label: isEN ? "Spain" : "Espa\u00f1a", methods: "Bizum" },
                 ].map(g => (
                   <div key={g.label} className="rounded-xl p-4"
                     style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>

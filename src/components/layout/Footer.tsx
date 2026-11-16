@@ -20,7 +20,6 @@ const PAYMENTS = [
   { name: "BBVA",      img: "/bbva.png"      },
   { name: "PayPal",    img: "/paypal.png"     },
   { name: "Binance",   img: "/binance.png"    },
-  { name: "Bizum",     img: "/bizum.png"      },
   { name: "Plin",      img: "/plin.webp"      },
 ];
 

@@ -24,7 +24,6 @@ export function useFortniteExchangeRate() {
   /** Símbolo de la moneda activa */
   function currencySymbol(): string {
     if (currency === "USD") return "$";
-    if (currency === "EUR") return "€";
     return "S/";
   }
 

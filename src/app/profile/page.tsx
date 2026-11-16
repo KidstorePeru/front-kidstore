@@ -754,6 +754,7 @@ const ORDER_STATUS: Record<string, { es: string; en: string; color: string; bg: 
   delivered:  { es: "Entregado",  en: "Delivered",  color: "#22C55E", bg: "rgba(34,197,94,0.1)"  },
   cancelled:  { es: "Cancelado",  en: "Cancelled",  color: "#EF4444", bg: "rgba(239,68,68,0.1)"  },
 };
+// Bizum y EUR ya no se ofrecen (nov 2026); se mantienen para mostrar pedidos antiguos.
 const PAYMENT_LABEL: Record<string, string> = {
   yape: "Yape", plin: "Plin", transferencia: "Transferencia", paypal: "PayPal", binance: "Binance Pay", bizum: "Bizum",
 };
