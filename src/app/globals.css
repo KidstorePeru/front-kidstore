@@ -52,6 +52,15 @@
    reserva para detalles puntuales; éxito, aviso y error conservan sus colores propios. */
 
 /* Tema claro — DEFAULT */
+/* Color propio de Wild Rift (igual en tema claro y oscuro). Las ofertas por fechas pueden
+   cambiarlo solo en sus páginas (public/promos/*.css). */
+:root {
+  --wr-accent: #38BDF8;
+  --wr-strong: #0EA5E9;
+  --wr-deep:   #0369A1;
+  --wr-rgb:    14,165,233;
+}
+
 :root,
 [data-theme="light"] {
   --brand:           #7C68D6;

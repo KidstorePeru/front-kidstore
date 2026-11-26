@@ -17,6 +17,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { applyPromo } from "@/data/promos";
 import { usePromo } from "@/hooks/usePromo";
+import PromoHeroTag from "@/components/game/PromoHeroTag";
 import { useT, useBadge } from "@/i18n";
 import { SeasonSky } from "@/seasons/decor";
 
@@ -487,6 +488,7 @@ function FortnitePageInner({ TABS, pavos, paquetes, club, battlePasses }: {
           {/* Hero text */}
           <div className="absolute inset-0 z-10 flex items-end">
             <div className="max-w-[1400px] mx-auto px-6 lg:px-8 pb-20 w-full">
+              <PromoHeroTag game="fortnite" products={[...pavos, ...paquetes]} />
               <div className="flex items-center gap-2 mb-3">
                 <span className="badge-popular px-3 py-1 rounded-full text-xs font-bold">Battle Royale</span>
                 <span className="badge-nuevo px-3 py-1 rounded-full text-xs font-bold">Free to Play</span>

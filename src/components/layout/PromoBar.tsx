@@ -1,32 +1,17 @@
 "use client";
 // Franja superior mientras hay una oferta por fechas (Black Friday…), con cuenta regresiva.
 // Aparece y desaparece sola según src/data/promos.ts; nunca en el panel de administración.
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { usePromo } from "@/hooks/usePromo";
+import { useNow, usePromo } from "@/hooks/usePromo";
 import { usePreferences } from "@/context/PreferencesContext";
-
-function remaining(ms: number) {
-  const m = Math.max(0, Math.floor(ms / 60_000));
-  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), min = m % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return d > 0 ? `${d}d ${pad(h)}h ${pad(min)}m` : `${pad(h)}h ${pad(min)}m`;
-}
+import { formatRemaining } from "@/data/promos";
 
 export default function PromoBar() {
   const promo = usePromo();
   const { lang } = usePreferences();
   const pathname = usePathname();
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!promo) return;
-    const tick = () => setNow(Date.now());
-    const first = setTimeout(tick, 0); // la oferta pudo empezar con la página ya abierta
-    const timer = setInterval(tick, 20_000);
-    return () => { clearTimeout(first); clearInterval(timer); };
-  }, [promo]);
+  const now = useNow(!!promo);
 
   if (!promo || pathname?.startsWith("/admin")) return null;
   const games = Object.keys(promo.prices) as (keyof typeof promo.prices)[];
@@ -46,7 +31,7 @@ export default function PromoBar() {
       ))}
       <span className="mx-2 opacity-50">·</span>
       <span className="whitespace-nowrap">
-        {lang === "EN" ? "Ends in" : "Termina en"} <span suppressHydrationWarning className="tabular-nums">{remaining(promo.end - now)}</span>
+        {lang === "EN" ? "Ends in" : "Termina en"} <span suppressHydrationWarning className="tabular-nums">{formatRemaining(promo.end - now)}</span>
       </span>
     </div>
   );

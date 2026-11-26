@@ -8,6 +8,8 @@ export type PromoGame = "fortnite" | "wild-rift";
 export interface Promo {
   id:     string;
   badge:  string;                 // etiqueta que reemplaza a la del producto
+  /** Diseño especial (public/promos/<theme>.css), solo en las páginas de los juegos con oferta. */
+  theme?: string;
   title:  { ES: string; EN: string };
   start:  number;                 // ms, inclusive
   end:    number;                 // ms, exclusivo
@@ -22,6 +24,7 @@ export const PROMOS: Promo[] = [
   {
     id: "black-friday-2026",
     badge: "Black Friday",
+    theme: "black-friday",
     title: { ES: "Black Friday", EN: "Black Friday" },
     start: lima(2026, 11, 27),        // viernes 27 de noviembre, 00:00
     end:   lima(2026, 12, 1),         // hasta el lunes 30 a las 23:59
@@ -50,6 +53,24 @@ export function activePromo(now: number): Promo | null {
 export function nextPromoChange(now: number): number | null {
   const times = PROMOS.flatMap((p) => [p.start, p.end]).filter((t) => t > now);
   return times.length ? Math.min(...times) : null;
+}
+
+/** Juegos con precios en la oferta. */
+export function promoGames(promo: Promo): PromoGame[] {
+  return Object.keys(promo.prices) as PromoGame[];
+}
+
+/** ¿Esta página (/games/<juego> o una de sus fichas) es de un juego en oferta? */
+export function promoAppliesTo(promo: Promo, pathname: string): boolean {
+  return promoGames(promo).some((g) => pathname === `/games/${g}` || pathname.startsWith(`/games/${g}/`));
+}
+
+/** Tiempo restante para la cuenta regresiva: "3d 04h 12m" o "04h 12m". */
+export function formatRemaining(ms: number): string {
+  const m = Math.max(0, Math.floor(ms / 60_000));
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), min = m % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return d > 0 ? `${d}d ${pad(h)}h ${pad(min)}m` : `${pad(h)}h ${pad(min)}m`;
 }
 
 interface Priced { slug: string; price: number; priceOld: number; badge: string }

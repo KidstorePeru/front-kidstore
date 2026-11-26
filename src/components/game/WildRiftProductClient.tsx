@@ -205,11 +205,11 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
                 {TABS.filter(tab => vis.tabVisible(tab.id)).map(tab => (
                   <Link key={tab.id} href={`/games/wild-rift?tab=${tab.id}`}
                     className="flex-shrink-0 px-6 py-4 text-sm font-semibold transition-all relative whitespace-nowrap"
-                    style={{ color: p.tab === tab.id ? "#38BDF8" : "var(--text-muted)" }}>
+                    style={{ color: p.tab === tab.id ? "var(--wr-accent)" : "var(--text-muted)" }}>
                     {tab.label}
                     {p.tab === tab.id && (
                       <div className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full"
-                        style={{ background:"linear-gradient(90deg,#0EA5E9,#38BDF8)" }}/>
+                        style={{ background:"linear-gradient(90deg,var(--wr-strong),var(--wr-accent))" }}/>
                     )}
                   </Link>
                 ))}
@@ -238,7 +238,7 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
             {/* LEFT */}
             <div className="space-y-6">
               <div className="relative w-full rounded-2xl overflow-hidden season-product"
-                style={{ aspectRatio:"4/3", background:"linear-gradient(135deg,rgba(14,165,233,0.18),rgba(5,10,40,0.8))", border:"1px solid var(--border)" }}>
+                style={{ aspectRatio:"4/3", background:"linear-gradient(135deg,rgba(var(--wr-rgb),0.18),rgba(5,10,40,0.8))", border:"1px solid var(--border)" }}>
                 <Image src={p.img} alt={lang==="EN" ? p.nameEN || p.name : p.name} fill sizes="(max-width: 1024px) 90vw, 520px" className="object-contain p-8" priority/>
               </div>
               <div className="rounded-2xl p-6" style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
@@ -267,13 +267,13 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
                     <Heart size={18} style={{ color: wished ? "#EF4444" : "var(--text-muted)" }} fill={wished ? "#EF4444" : "none"}/>
                   </button>
                 </div>
-                {p.amount && <p className="text-sm mt-1 font-semibold" style={{ color:"#38BDF8" }}>{lang==="EN" ? p.amountEN || p.amount : p.amount}</p>}
+                {p.amount && <p className="text-sm mt-1 font-semibold" style={{ color:"var(--wr-accent)" }}>{lang==="EN" ? p.amountEN || p.amount : p.amount}</p>}
                 <p className="text-xs mt-1" style={{ color:"var(--text-subtle)" }}>{p.subtitle ?? p.region}</p>
               </div>
 
               {/* Price */}
               <div className="flex items-end gap-3">
-                <p className="text-3xl font-bold" style={{ color:"#38BDF8" }}>{fmt(p.price)}</p>
+                <p className="text-3xl font-bold" style={{ color:"var(--wr-accent)" }}>{fmt(p.price)}</p>
                 {discountPct > 0 && <>
                 <p className="text-base line-through mb-0.5" style={{ color:"var(--text-subtle)" }}>{fmt(p.priceOld)}</p>
                 <span className="mb-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
@@ -306,10 +306,10 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
 
               {/* Region notice */}
               <div className="rounded-xl p-4 flex gap-3"
-                style={{ background:"rgba(14,165,233,0.07)", border:"1.5px solid rgba(14,165,233,0.25)" }}>
-                <Info size={15} className="flex-shrink-0 mt-0.5" style={{ color:"#38BDF8" }}/>
+                style={{ background:"rgba(var(--wr-rgb),0.07)", border:"1.5px solid rgba(var(--wr-rgb),0.25)" }}>
+                <Info size={15} className="flex-shrink-0 mt-0.5" style={{ color:"var(--wr-accent)" }}/>
                 <div className="text-xs">
-                  <p className="font-bold mb-0.5" style={{ color:"#38BDF8" }}>🌎 {t.wildrift.lanLasOnly}</p>
+                  <p className="font-bold mb-0.5" style={{ color:"var(--wr-accent)" }}>🌎 {t.wildrift.lanLasOnly}</p>
                   <p style={{ color:"var(--text-muted)" }}>{t.wildrift.lanLasProductDesc}</p>
                 </div>
               </div>
@@ -322,7 +322,7 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
                   style={{ background: whatsapp ? "rgba(37,211,102,0.15)" : "var(--surface)" }}>💬</div>
                 <div className="flex-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider mb-0.5"
-                    style={{ color: whatsapp ? "#4ADE80" : "#38BDF8" }}>{t.roblox.recommended}</p>
+                    style={{ color: whatsapp ? "#4ADE80" : "var(--wr-accent)" }}>{t.roblox.recommended}</p>
                   <p className="text-xs font-semibold" style={{ color:"var(--text)" }}>
                     {t.roblox.preferWhatsapp}
                   </p>
@@ -348,7 +348,7 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
                       value={fieldUser} onChange={e => { setFieldUser(e.target.value); setErrors(p => ({ ...p, user:false })); }}
                       className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all"
                       style={inputStyle(errors.user)}
-                      onFocus={e => (e.currentTarget.style.borderColor = errors.user ? "#EF4444" : "#0EA5E9")}
+                      onFocus={e => (e.currentTarget.style.borderColor = errors.user ? "#EF4444" : "var(--wr-strong)")}
                       onBlur={e  => (e.currentTarget.style.borderColor = errors.user ? "#EF4444" : "var(--border)")}/>
                   </div>
                   {/* Seguridad: nunca se pide la contraseña en la web */}
@@ -365,7 +365,7 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
                       value={fieldGame} onChange={e => { setFieldGame(e.target.value); setErrors(p => ({ ...p, gameName:false })); }}
                       className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all"
                       style={inputStyle(errors.gameName)}
-                      onFocus={e => (e.currentTarget.style.borderColor = errors.gameName ? "#EF4444" : "#0EA5E9")}
+                      onFocus={e => (e.currentTarget.style.borderColor = errors.gameName ? "#EF4444" : "var(--wr-strong)")}
                       onBlur={e  => (e.currentTarget.style.borderColor = errors.gameName ? "#EF4444" : "var(--border)")}/>
                   </div>
                   {/* Platform */}
@@ -418,16 +418,16 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
                 <button onClick={handleAddToCart}
                   className="flex items-center justify-center gap-2 py-4 rounded-xl text-sm font-bold transition-all hover:scale-[1.02]"
                   style={{
-                    background: alreadyInCart ? "rgba(14,165,233,0.12)" : "var(--card)",
-                    border:`1.5px solid ${alreadyInCart || addedCart ? "#0EA5E9" : "var(--border)"}`,
-                    color:"#38BDF8",
+                    background: alreadyInCart ? "rgba(var(--wr-rgb),0.12)" : "var(--card)",
+                    border:`1.5px solid ${alreadyInCart || addedCart ? "var(--wr-strong)" : "var(--border)"}`,
+                    color:"var(--wr-accent)",
                   }}>
                   {addedCart ? <Check size={16}/> : <ShoppingCart size={16}/>}
                   {addedCart ? t.product.added : alreadyInCart ? t.product.inCart : t.product.addToCart}
                 </button>
                 <button onClick={handleBuyNow}
                   className="flex items-center justify-center gap-2 py-4 rounded-xl text-sm font-bold text-white transition-all hover:scale-[1.02]"
-                  style={{ background:"linear-gradient(135deg,#0EA5E9,#0369A1)", boxShadow:"0 4px 20px rgba(14,165,233,0.4)" }}>
+                  style={{ background:"linear-gradient(135deg,var(--wr-strong),var(--wr-deep))", boxShadow:"0 4px 20px rgba(var(--wr-rgb),0.4)" }}>
                   <Zap size={16}/> {t.product.buyNow}
                 </button>
               </div>

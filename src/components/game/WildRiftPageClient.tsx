@@ -11,6 +11,7 @@ import { WILD_CORES, BUNDLES, WildRiftProduct } from "@/data/wildrift";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { applyPromo } from "@/data/promos";
 import { usePromo } from "@/hooks/usePromo";
+import PromoHeroTag from "@/components/game/PromoHeroTag";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useT, useBadge } from "@/i18n";
 import { SeasonSky } from "@/seasons/decor";
@@ -47,7 +48,7 @@ function ProductCard({ p }: { p: WildRiftProduct }) {
     >
       <div
         className="relative w-full overflow-hidden"
-        style={{ aspectRatio:"4/3", background:"linear-gradient(135deg,rgba(14,165,233,0.15),rgba(5,10,40,0.7))" }}
+        style={{ aspectRatio:"4/3", background:"linear-gradient(135deg,rgba(var(--wr-rgb),0.15),rgba(5,10,40,0.7))" }}
       >
         <Image
           src={p.img} alt={lang==="EN" ? p.nameEN || p.name : p.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
@@ -71,7 +72,7 @@ function ProductCard({ p }: { p: WildRiftProduct }) {
       <div className="p-4 flex flex-col flex-1">
         <p className="text-sm font-bold leading-tight mb-0.5" style={{ color:"var(--text)" }}>{lang==="EN" ? p.nameEN || p.name : p.name}</p>
         {p.amount && (
-          <p className="text-xs font-semibold mb-1" style={{ color:"#38BDF8" }}>{lang==="EN" ? p.amountEN || p.amount : p.amount}</p>
+          <p className="text-xs font-semibold mb-1" style={{ color:"var(--wr-accent)" }}>{lang==="EN" ? p.amountEN || p.amount : p.amount}</p>
         )}
         <p className="text-xs leading-relaxed mb-3 flex-1" style={{ color:"var(--text-muted)" }}>
           {lang==="EN" ? p.descriptionEN || p.description : p.description}
@@ -83,14 +84,14 @@ function ProductCard({ p }: { p: WildRiftProduct }) {
                 {fmt(p.priceOld)}
               </p>
             )}
-            <p className="text-xl font-bold whitespace-nowrap" style={{ color:"#38BDF8" }}>
+            <p className="text-xl font-bold whitespace-nowrap" style={{ color:"var(--wr-accent)" }}>
               {fmt(p.price)}
             </p>
           </div>
           <Link
             href={`/games/wild-rift/${p.slug}`}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white transition-all hover:scale-105 whitespace-nowrap"
-            style={{ background:"linear-gradient(135deg,#0EA5E9,#0369A1)", boxShadow:"0 2px 12px rgba(14,165,233,0.35)" }}
+            style={{ background:"linear-gradient(135deg,var(--wr-strong),var(--wr-deep))", boxShadow:"0 2px 12px rgba(var(--wr-rgb),0.35)" }}
           >
             <ShoppingCart size={13}/> {t.product.buy}
           </Link>
@@ -108,11 +109,11 @@ function InfoCores() {
     <div className="rounded-2xl overflow-hidden mt-10" style={{ border:"1px solid var(--border)" }}>
       <div
         className="px-6 py-4 flex items-center gap-3"
-        style={{ background:"linear-gradient(135deg,rgba(14,165,233,0.12),rgba(3,105,161,0.08))", borderBottom:"1px solid var(--border)" }}
+        style={{ background:"linear-gradient(135deg,rgba(var(--wr-rgb),0.12),rgba(3,105,161,0.08))", borderBottom:"1px solid var(--border)" }}
       >
         <div
           className="w-9 h-9 rounded-xl flex items-center justify-center"
-          style={{ background:"rgba(14,165,233,0.15)", border:"1px solid rgba(14,165,233,0.3)" }}
+          style={{ background:"rgba(var(--wr-rgb),0.15)", border:"1px solid rgba(var(--wr-rgb),0.3)" }}
         >
           <span className="text-lg">💎</span>
         </div>
@@ -149,7 +150,7 @@ function InfoCores() {
               <div className="flex items-center gap-2">
                 <div
                   className="w-8 h-8 rounded-xl flex items-center justify-center text-base"
-                  style={{ background:"rgba(14,165,233,0.12)" }}
+                  style={{ background:"rgba(var(--wr-rgb),0.12)" }}
                 >
                   {card.icon}
                 </div>
@@ -159,7 +160,7 @@ function InfoCores() {
               <ul className="space-y-1.5">
                 {card.items.map(item => (
                   <li key={item} className="flex items-center gap-2 text-xs" style={{ color:"var(--text-muted)" }}>
-                    <Check size={11} className="flex-shrink-0" style={{ color:"#38BDF8" }}/> {item}
+                    <Check size={11} className="flex-shrink-0" style={{ color:"var(--wr-accent)" }}/> {item}
                   </li>
                 ))}
               </ul>
@@ -179,11 +180,11 @@ function InfoBundles() {
     <div className="rounded-2xl overflow-hidden mt-10" style={{ border:"1px solid var(--border)" }}>
       <div
         className="px-6 py-4 flex items-center gap-3"
-        style={{ background:"linear-gradient(135deg,rgba(14,165,233,0.12),rgba(3,105,161,0.08))", borderBottom:"1px solid var(--border)" }}
+        style={{ background:"linear-gradient(135deg,rgba(var(--wr-rgb),0.12),rgba(3,105,161,0.08))", borderBottom:"1px solid var(--border)" }}
       >
         <div
           className="w-9 h-9 rounded-xl flex items-center justify-center"
-          style={{ background:"rgba(14,165,233,0.15)", border:"1px solid rgba(14,165,233,0.3)" }}
+          style={{ background:"rgba(var(--wr-rgb),0.15)", border:"1px solid rgba(var(--wr-rgb),0.3)" }}
         >
           <span className="text-lg">📦</span>
         </div>
@@ -208,7 +209,7 @@ function InfoBundles() {
               <div className="flex items-center gap-2 mb-1">
                 <div
                   className="w-8 h-8 rounded-xl flex items-center justify-center text-base"
-                  style={{ background:"rgba(14,165,233,0.12)" }}
+                  style={{ background:"rgba(var(--wr-rgb),0.12)" }}
                 >
                   {card.icon}
                 </div>
@@ -281,13 +282,14 @@ function WildRiftPageInner({ tabs, cores, bundles }: {
           <div className="absolute inset-0 z-10 flex items-end">
             <div className="max-w-[1400px] mx-auto px-6 lg:px-8 pb-14 w-full">
               <div className="max-w-xl">
+                <PromoHeroTag game="wild-rift" products={[...cores, ...bundles]} />
                 <div className="flex items-center gap-2 mb-3 flex-wrap">
                   <span className="px-3 py-1 rounded-full text-xs font-semibold badge-popular">
                     {t.wildrift.mobileMoba}
                   </span>
                   <span
                     className="px-3 py-1 rounded-full text-xs font-semibold"
-                    style={{ background:"rgba(14,165,233,0.2)", border:"1px solid rgba(14,165,233,0.4)", color:"#38BDF8" }}
+                    style={{ background:"rgba(var(--wr-rgb),0.2)", border:"1px solid rgba(var(--wr-rgb),0.4)", color:"var(--wr-accent)" }}
                   >
                     LAN · LAS
                   </span>
@@ -332,13 +334,13 @@ function WildRiftPageInner({ tabs, cores, bundles }: {
                     key={tab.id}
                     onClick={() => handleTab(tab.id)}
                     className="flex-shrink-0 px-6 py-4 text-sm font-semibold transition-all relative whitespace-nowrap"
-                    style={{ color: shownTab === tab.id ? "#38BDF8" : "var(--text-muted)" }}
+                    style={{ color: shownTab === tab.id ? "var(--wr-accent)" : "var(--text-muted)" }}
                   >
                     {tab.label}
                     {shownTab === tab.id && (
                       <div
                         className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full"
-                        style={{ background:"linear-gradient(90deg,#0EA5E9,#38BDF8)" }}
+                        style={{ background:"linear-gradient(90deg,var(--wr-strong),var(--wr-accent))" }}
                       />
                     )}
                   </button>
@@ -355,11 +357,11 @@ function WildRiftPageInner({ tabs, cores, bundles }: {
           {/* Region notice */}
           <div
             className="flex items-center gap-3 px-4 py-3 rounded-xl mb-8"
-            style={{ background:"rgba(14,165,233,0.07)", border:"1px solid rgba(14,165,233,0.25)" }}
+            style={{ background:"rgba(var(--wr-rgb),0.07)", border:"1px solid rgba(var(--wr-rgb),0.25)" }}
           >
             <span className="text-base flex-shrink-0">🌎</span>
             <p className="text-xs" style={{ color:"var(--text-muted)" }}>
-              <strong style={{ color:"#38BDF8" }}>{t.wildrift.lanLasOnly}.</strong>{" "}
+              <strong style={{ color:"var(--wr-accent)" }}>{t.wildrift.lanLasOnly}.</strong>{" "}
               {t.wildrift.lanLasDesc}
             </p>
           </div>
