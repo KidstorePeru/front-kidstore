@@ -12,6 +12,7 @@ import { CartProvider } from "@/context/CartContext";
 import { AuthModalProvider } from "@/components/auth/AuthModal";
 import { SeasonProvider } from "@/seasons/SeasonContext";
 import { seasonBootScript } from "@/seasons/bootScript";
+import PromoBar from "@/components/layout/PromoBar";
 
 // Versión de las hojas de temporada (public/seasons/*.css) según su contenido, para que el
 // navegador no use una copia vieja tras publicar cambios.
@@ -78,7 +79,7 @@ export default function RootLayout({
             <AuthProvider>
               <WishlistProvider>
                 <CartProvider>
-                  <AuthModalProvider>{children}</AuthModalProvider>
+                  <AuthModalProvider><PromoBar />{children}</AuthModalProvider>
                 </CartProvider>
               </WishlistProvider>
             </AuthProvider>

@@ -15,6 +15,8 @@ import { PAVOS, PAQUETES, CLUB, BATTLE_PASSES, FortniteProduct } from "@/data/fo
 import FortniteShop from "@/components/game/fortnite-shop/FortniteShop";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
+import { applyPromo } from "@/data/promos";
+import { usePromo } from "@/hooks/usePromo";
 import { useT, useBadge } from "@/i18n";
 import { SeasonSky } from "@/seasons/decor";
 
@@ -33,7 +35,7 @@ const BOT_GRADIENTS = [
 ];
 
 const badgeStyle: Record<string, string> = {
-  "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo",
+  "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo", "Black Friday":"badge-bf",
 };
 
 // ─── TABS — sin duplicado ──────────────────────────────────
@@ -76,7 +78,7 @@ function ProductCard({ name, subtitle, amount, description, price, priceOld, bad
         <p className="text-xs leading-relaxed mb-4 flex-1" style={{ color:"var(--text-muted)" }}>{description}</p>
         <div className="flex items-end justify-between gap-3 mt-auto">
           <div>
-            {!fromPrice && <p className="text-[11px] line-through" style={{ color:"var(--text-subtle)" }}>{fmt(priceOld)}</p>}
+            {!fromPrice && priceOld > price && <p className="text-[11px] line-through" style={{ color:"var(--text-subtle)" }}>{fmt(priceOld)}</p>}
             <p className="text-xl font-bold" style={{ color:"var(--primary)" }}>
               {fromPrice ? (lang === "EN" ? "From " : "Desde ") : ""}{fmt(price)}
             </p>
@@ -551,12 +553,13 @@ export default function FortnitePageClient() {
   const { lang } = usePreferences();
   const vis  = useGameVisibility(SLUG);
   const TABS = getTabs(lang, vis.tabVisible);
+  const promo = usePromo();
   return (
     <Suspense fallback={null}>
       <FortnitePageInner
         TABS={TABS}
-        pavos={vis.filterProducts(PAVOS)}
-        paquetes={vis.filterProducts(PAQUETES)}
+        pavos={vis.filterProducts(PAVOS).map((p) => applyPromo("fortnite", p, promo))}
+        paquetes={vis.filterProducts(PAQUETES).map((p) => applyPromo("fortnite", p, promo))}
         club={vis.filterProducts(CLUB)}
         battlePasses={vis.filterProducts(BATTLE_PASSES)}
       />

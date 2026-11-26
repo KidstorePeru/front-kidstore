@@ -9,6 +9,8 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { WILD_CORES, BUNDLES, WildRiftProduct } from "@/data/wildrift";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
+import { applyPromo } from "@/data/promos";
+import { usePromo } from "@/hooks/usePromo";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useT, useBadge } from "@/i18n";
 import { SeasonSky } from "@/seasons/decor";
@@ -27,6 +29,8 @@ const badgeStyle: Record<string, string> = {
   "Best value":  "badge-valor",
   "Oferta":      "badge-oferta",
   "Mejor valor": "badge-valor",
+  "Nuevo":       "badge-nuevo",
+  "Black Friday":"badge-bf",
 };
 
 // ── ProductCard ───────────────────────────────────────────────
@@ -74,10 +78,12 @@ function ProductCard({ p }: { p: WildRiftProduct }) {
         </p>
         <div className="flex items-end justify-between gap-2 mt-auto">
           <div>
-            <p className="text-[11px] line-through" style={{ color:"var(--text-subtle)" }}>
-              {fmt(p.priceOld)}
-            </p>
-            <p className="text-xl font-bold" style={{ color:"#38BDF8" }}>
+            {disc > 0 && (
+              <p className="text-[11px] line-through" style={{ color:"var(--text-subtle)" }}>
+                {fmt(p.priceOld)}
+              </p>
+            )}
+            <p className="text-xl font-bold whitespace-nowrap" style={{ color:"#38BDF8" }}>
               {fmt(p.price)}
             </p>
           </div>
@@ -223,6 +229,8 @@ function WildRiftPageInner({ tabs, cores, bundles }: {
 }) {
   const t = useT();
   const { formatPrice } = usePreferences();
+  // "Desde": el precio más bajo de lo que se vende (con la oferta del momento, si hay).
+  const fromPrice = Math.min(...[...cores, ...bundles].map(p => p.price));
   const searchParams = useSearchParams();
   const router       = useRouter();
   const tabParam     = searchParams.get("tab");
@@ -299,10 +307,12 @@ function WildRiftPageInner({ tabs, cores, bundles }: {
                     <span className="text-xs">💬 {t.product.support}</span>
                   </div>
                 </div>
-                <p className="mt-4 text-base" style={{ color:"rgba(255,255,255,0.7)" }}>
-                  {t.product.from}{" "}
-                  <span className="text-2xl font-bold text-white">{formatPrice(14.9)}</span>
-                </p>
+                {Number.isFinite(fromPrice) && (
+                  <p className="mt-4 text-base" style={{ color:"rgba(255,255,255,0.7)" }}>
+                    {t.product.from}{" "}
+                    <span className="text-2xl font-bold text-white">{formatPrice(fromPrice)}</span>
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -371,11 +381,12 @@ function WildRiftPageInner({ tabs, cores, bundles }: {
 export default function WildRiftPageClient() {
   const vis  = useGameVisibility(SLUG);
   const tabs = vis.filterTabs(TABS);
+  const promo = usePromo();
   return (
     <Suspense fallback={null}>
       <WildRiftPageInner
         tabs={tabs}
-        cores={vis.filterProducts(WILD_CORES)}
+        cores={vis.filterProducts(WILD_CORES).map((p) => applyPromo("wild-rift", p, promo))}
         bundles={vis.filterProducts(BUNDLES)}
       />
     </Suspense>

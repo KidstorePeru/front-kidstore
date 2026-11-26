@@ -16,6 +16,8 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
+import { applyPromo } from "@/data/promos";
+import { usePromo } from "@/hooks/usePromo";
 import { useT, useBadge } from "@/i18n";
 
 const SLUG = "fortnite";
@@ -33,7 +35,7 @@ function getTabs(lang: string, tabVisible: (id: string) => boolean) {
 
 // ── Badge classes ────────────────────────────────────────────────
 const badgeClass: Record<string, string> = {
-  "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor",
+  "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo", "Black Friday":"badge-bf",
 };
 
 // ── Platform SVG icons ───────────────────────────────────────────
@@ -419,10 +421,11 @@ function MonthSelector({
 // MAIN COMPONENT
 // ═══════════════════════════════════════════════════════════════════
 export default function FortniteProductClient({ slug }: { slug: string }) {
+  const promo   = usePromo();
   const product = ALL_FORTNITE_PRODUCTS.find(p => p.slug === slug);
   if (!product) notFound();
 
-  const p           = product;
+  const p           = applyPromo("fortnite", product, promo);
   const type        = p.productType;
 
   const { addItem, isInCart } = useCart();
@@ -499,6 +502,7 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
       region:    p.region,
       format:    p.format,
       tabLabel:  p.tabLabel,
+      promoEnd:  type === "club-xbox" ? undefined : p.promoEnd,
       orderData: buildOrderData(),
     });
   }
@@ -659,11 +663,13 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
               {/* Precio */}
               <div className="flex items-end gap-3">
                 <p className="text-3xl font-bold" style={{ color:"var(--primary)" }}>{formatPrice(activePrice)}</p>
+                {discountPct > 0 && <>
                 <p className="text-base line-through mb-0.5" style={{ color:"var(--text-subtle)" }}>{formatPrice(activePriceOld)}</p>
                 <span className="mb-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
                   style={{ background:"rgba(16,185,129,0.15)", border:"1px solid rgba(16,185,129,0.3)", color:"#4ADE80" }}>
                   -{discountPct}%
                 </span>
+                </>}
               </div>
 
               {/* Formato + Región */}

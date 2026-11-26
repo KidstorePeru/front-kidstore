@@ -14,6 +14,8 @@ import Footer from "@/components/layout/Footer";
 import { ALL_WILDRIFT_PRODUCTS } from "@/data/wildrift";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
+import { applyPromo } from "@/data/promos";
+import { usePromo } from "@/hooks/usePromo";
 import { useT, useBadge } from "@/i18n";
 
 const SLUG = "wild-rift";
@@ -108,10 +110,11 @@ function WRDescription({ productType }: { productType: string }) {
 
 // ── MAIN ──────────────────────────────────────────────────────
 export default function WildRiftProductClient({ slug }: { slug: string }) {
+  const promo   = usePromo();
   const product = ALL_WILDRIFT_PRODUCTS.find(p => p.slug === slug);
   if (!product) notFound();
 
-  const p           = product;
+  const p           = applyPromo("wild-rift", product, promo);
   const { formatPrice: fmt, lang } = usePreferences();
   const router      = useRouter();
   const discountPct = Math.round((1 - p.price / p.priceOld) * 100);
@@ -148,7 +151,7 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
     if (!validate()) return;
     addItem({
       slug: p.slug, name: p.name, img: p.img,
-      price: p.price, priceOld: p.priceOld,
+      price: p.price, priceOld: p.priceOld, promoEnd: p.promoEnd,
       region: p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: {
         user: fieldUser || undefined,
@@ -163,7 +166,7 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
     if (!validate()) return;
     addItem({
       slug: p.slug, name: p.name, img: p.img,
-      price: p.price, priceOld: p.priceOld,
+      price: p.price, priceOld: p.priceOld, promoEnd: p.promoEnd,
       region: p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: {
         user: fieldUser || undefined,
@@ -249,7 +252,8 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
               {/* Badge */}
               {p.badge && (
                 <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
-                  p.badge === "Popular" ? "badge-popular" : p.badge === "Oferta" ? "badge-oferta" : "badge-valor"
+                  p.badge === "Popular" ? "badge-popular" : p.badge === "Oferta" ? "badge-oferta"
+                  : p.badge === "Nuevo" ? "badge-nuevo" : p.badge === "Black Friday" ? "badge-bf" : "badge-valor"
                 }`}>{badge(p.badge)}</span>
               )}
 
@@ -270,11 +274,13 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
               {/* Price */}
               <div className="flex items-end gap-3">
                 <p className="text-3xl font-bold" style={{ color:"#38BDF8" }}>{fmt(p.price)}</p>
+                {discountPct > 0 && <>
                 <p className="text-base line-through mb-0.5" style={{ color:"var(--text-subtle)" }}>{fmt(p.priceOld)}</p>
                 <span className="mb-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
                   style={{ background:"rgba(16,185,129,0.15)", border:"1px solid rgba(16,185,129,0.3)", color:"#4ADE80" }}>
                   -{discountPct}%
                 </span>
+                </>}
               </div>
 
               {/* Format + Region */}
