@@ -191,7 +191,7 @@ function PlatformGrid({
   );
 }
 
-// ── Descripción: Pavos / Paquetes / Club Turquía (con credenciales) ─
+// ── Descripción: Pavos / Paquetes / Club (región global, con credenciales) ─
 function DescCredenciales({ type }: { type: "club-turquia" | "pavos" | "paquete" }) {
   const { lang } = usePreferences();
   const isClub = type === "club-turquia";
@@ -206,8 +206,8 @@ function DescCredenciales({ type }: { type: "club-turquia" | "pavos" | "paquete"
         <p className="text-xs font-bold mb-1" style={{ color:"var(--text)" }}>❓ {lang === "EN" ? "What do we need?" : "¿Qué necesitamos?"}</p>
         {(isClub
           ? (lang === "EN"
-            ? ["Your account data (Epic Games / Xbox / PlayStation)","Our team will change the region or use the Xbox method."]
-            : ["Los datos de tu cuenta (Epic Games / Xbox / PlayStation)","Nuestro equipo cambiará la región o usará el método de Xbox."])
+            ? ["Your account data (Epic Games / Xbox / PlayStation)","Our team activates the Crew directly on your account."]
+            : ["Los datos de tu cuenta (Epic Games / Xbox / PlayStation)","Nuestro equipo activa el Club directamente en tu cuenta."])
           : (lang === "EN"
             ? ["Your Epic Games account data / linked platform."]
             : ["Los datos de tu cuenta Epic Games / plataforma vinculada."])
