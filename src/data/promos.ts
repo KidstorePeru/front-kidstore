@@ -36,6 +36,7 @@ export const PROMOS: Promo[] = [
         "pack-dorado-tactico": 35.90, "pack-leyendas-glaciales": 35.90,
         "pack-misiones-conejita-momia": 18.90, "mainframe-break-pack": 18.90,
         "operation-brite-starter-pack": 10.90,
+        "club-turquia": 19.90,
       },
       "wild-rift": {
         "wild-cores-425": 11.99, "wild-cores-1000": 23.99, "wild-cores-1850": 42.99,
