@@ -21,7 +21,11 @@ const nextConfig: NextConfig = {
       ["pack-dia-del-juicio", "pack-leyendas-de-anime", "operation-brite-starter-pack"].map((slug) => ({
         source: `/games/fortnite/${slug}`, destination: "/games/fortnite?tab=paquetes", permanent: true,
       })),
-    );
+    ).concat([
+      // La pestaña de pavos ahora es una página propia (dic 2026).
+      { source: "/games/fortnite", destination: "/games/fortnite/pavos", permanent: false,
+        has: [{ type: "query", key: "tab", value: "pavos" }] } as { source: string; destination: string; permanent: boolean },
+    ]);
   },
   images: {
     remotePatterns: [

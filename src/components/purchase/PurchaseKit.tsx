@@ -1,7 +1,8 @@
 "use client";
 // Piezas de la página de compra (plantilla para todos los productos):
 //   Step         → recuadro numerado ("1. Elige la cantidad", "2. Tus datos").
-//   OptionGrid   → opciones a elegir (filas en el celular, tarjetas en pantallas grandes).
+//   OptionGrid   → opciones a elegir (con imagen: filas en el celular y tarjetas en pantallas
+//                  grandes; sin imagen: tarjetas compactas de 2 en 2 / 4 en 4).
 //   TextField    → campo con etiqueta, ayuda y error claros.
 //   ChoiceChips  → elegir una opción entre varias (p. ej. con qué inicias sesión).
 //   OrderSummary → resumen con total y botones (fijo al bajar en computadora).
@@ -40,38 +41,42 @@ export const Step = forwardRef<HTMLElement, { n: number; title: string; hint?: s
 
 // ── Opciones ─────────────────────────────────────────────────────────────────
 export interface PurchaseOption {
-  id: string; title: string; img: string; price: number; priceOld: number; badge?: string; badgeLabel?: string;
+  id: string; title: string; img?: string; price: number; priceOld: number; badge?: string; badgeLabel?: string;
 }
 
 export function OptionGrid({ options, selected, onSelect, label }: {
-  options: PurchaseOption[]; selected: string; onSelect: (id: string) => void; label: string;
+  options: PurchaseOption[]; selected: string | null; onSelect: (id: string) => void; label: string;
 }) {
   const { formatPrice } = usePreferences();
+  const withImages = options.some((o) => o.img);
   return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3">
+    <div role="radiogroup" aria-label={label}
+      className={`grid gap-2.5 sm:gap-3 ${withImages ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" : "grid-cols-2 sm:grid-cols-4"}`}>
       {options.map((o) => {
         const active = o.id === selected;
         const pct = discount(o.price, o.priceOld);
         return (
           <button key={o.id} type="button" role="radio" aria-checked={active} onClick={() => onSelect(o.id)}
-            className="group relative rounded-xl overflow-hidden flex xl:flex-col items-stretch text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+            className={`group relative rounded-xl overflow-hidden flex items-stretch text-left transition-all duration-150 hover:border-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${withImages ? "xl:flex-col" : "flex-col"}`}
             style={{
               background: active ? "color-mix(in srgb, var(--primary) 7%, var(--card))" : "var(--card)",
               border: `2px solid ${active ? "var(--primary)" : "var(--border)"}`,
             }}>
-            <div className="relative w-[72px] xl:w-full flex-shrink-0 overflow-hidden" style={{ aspectRatio:"3/4" }}>
-              <Image src={o.img} alt="" fill sizes="(max-width: 1280px) 72px, 200px" className="object-cover" />
-            </div>
-            <div className="flex-1 min-w-0 p-3 flex flex-col justify-center gap-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-bold" style={{ color:"var(--text)" }}>{o.title}</span>
+            {o.img && (
+              <div className="relative w-[72px] xl:w-full flex-shrink-0 overflow-hidden" style={{ aspectRatio:"3/4" }}>
+                <Image src={o.img} alt="" fill sizes="(max-width: 1280px) 72px, 200px" className="object-cover" />
+              </div>
+            )}
+            <div className={`flex-1 min-w-0 flex flex-col gap-1 ${o.img ? "p-3 justify-center" : "p-3 sm:p-4 justify-start"}`}>
+              <div className={`flex items-center gap-x-2 gap-y-1.5 flex-wrap ${o.img ? "" : "pr-7"}`}>
+                <span className="text-sm font-bold whitespace-nowrap" style={{ color:"var(--text)" }}>{o.title}</span>
                 {o.badge && (
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASS[o.badge] ?? "badge-popular"}`}>
                     {o.badgeLabel ?? o.badge}
                   </span>
                 )}
               </div>
-              <span className="text-lg font-extrabold leading-none" style={{ color:"var(--text)" }}>{formatPrice(o.price)}</span>
+              <span className={`text-lg font-extrabold leading-none ${o.img ? "" : "mt-auto pt-1"}`} style={{ color:"var(--text)" }}>{formatPrice(o.price)}</span>
               {pct > 0 && (
                 <span className="text-xs flex items-center gap-1.5">
                   <span className="line-through" style={{ color:"var(--text-subtle)" }}>{formatPrice(o.priceOld)}</span>
@@ -147,30 +152,33 @@ export function ChoiceChips({ label, options, value, onChange, error }: {
 }
 
 // ── Resumen y botones ────────────────────────────────────────────────────────
+// Sin nada elegido (price = null): muestra "Elige…" y los botones llevan a elegir.
 export function OrderSummary({ img, title, rows, price, priceOld, inCart, added, wished, onBuy, onAdd, onWish, notice }: {
-  img: string; title: string; rows: { label: string; value: string }[];
-  price: number; priceOld: number; inCart: boolean; added: boolean; wished: boolean;
+  img?: string; title: string; rows: { label: string; value: string }[];
+  price: number | null; priceOld: number | null; inCart: boolean; added: boolean; wished: boolean;
   onBuy: () => void; onAdd: () => void; onWish: () => void; notice?: string | null;
 }) {
   const { formatPrice, lang } = usePreferences();
   const EN = lang === "EN";
-  const saving = priceOld > price ? priceOld - price : 0;
+  const saving = price != null && priceOld != null && priceOld > price ? priceOld - price : 0;
   return (
     <aside className="rounded-2xl overflow-hidden" style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
       <div className="p-5 flex items-center gap-4" style={{ borderBottom:"1px solid var(--border)" }}>
-        <div className="relative w-14 flex-shrink-0 rounded-lg overflow-hidden" style={{ aspectRatio:"3/4" }}>
-          <Image src={img} alt="" fill sizes="56px" className="object-cover" />
-        </div>
+        {img && (
+          <div className="relative w-14 flex-shrink-0 rounded-lg overflow-hidden" style={{ aspectRatio:"3/4" }}>
+            <Image src={img} alt="" fill sizes="56px" className="object-cover" />
+          </div>
+        )}
         <div className="flex-1 min-w-0">
           <p className="text-xs" style={{ color:"var(--text-subtle)" }}>{EN ? "Your order" : "Tu pedido"}</p>
-          <p className="text-base font-bold leading-tight" style={{ color:"var(--text)" }}>{title}</p>
+          <p className="text-base font-bold leading-tight" style={{ color: price == null ? "var(--text-muted)" : "var(--text)" }}>{title}</p>
         </div>
-        <button type="button" onClick={onWish} aria-pressed={wished}
+        {price != null && <button type="button" onClick={onWish} aria-pressed={wished}
           aria-label={wished ? (EN ? "Remove from wishlist" : "Quitar de favoritos") : (EN ? "Add to wishlist" : "Guardar en favoritos")}
           className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors"
           style={{ border:"1px solid var(--border)", background: wished ? "rgba(239,68,68,0.08)" : "transparent" }}>
           <Heart size={18} style={{ color: wished ? "#EF4444" : "var(--text-muted)" }} fill={wished ? "#EF4444" : "none"} />
-        </button>
+        </button>}
       </div>
 
       <dl className="px-5 py-4 space-y-2.5 text-sm" style={{ borderBottom:"1px solid var(--border)" }}>
@@ -192,8 +200,8 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
         <div className="flex items-end justify-between gap-3">
           <span className="text-sm font-semibold" style={{ color:"var(--text)" }}>Total</span>
           <span className="text-right">
-            {saving > 0 && <span className="block text-xs line-through" style={{ color:"var(--text-subtle)" }}>{formatPrice(priceOld)}</span>}
-            <span className="text-3xl font-extrabold leading-none" style={{ color:"var(--text)" }}>{formatPrice(price)}</span>
+            {saving > 0 && priceOld != null && <span className="block text-xs line-through" style={{ color:"var(--text-subtle)" }}>{formatPrice(priceOld)}</span>}
+            <span className="text-3xl font-extrabold leading-none" style={{ color: price == null ? "var(--text-subtle)" : "var(--text)" }}>{price == null ? "—" : formatPrice(price)}</span>
           </span>
         </div>
 
@@ -225,7 +233,7 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
 }
 
 // ── Barra inferior en el celular ─────────────────────────────────────────────
-export function MobileBuyBar({ title, price, onBuy }: { title: string; price: number; onBuy: () => void }) {
+export function MobileBuyBar({ title, price, onBuy }: { title: string; price: number | null; onBuy: () => void }) {
   const { formatPrice, lang } = usePreferences();
   return (
     <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-3 flex items-center gap-3"
@@ -233,7 +241,7 @@ export function MobileBuyBar({ title, price, onBuy }: { title: string; price: nu
         paddingBottom:"max(12px, env(safe-area-inset-bottom))" }}>
       <div className="flex-1 min-w-0">
         <p className="text-xs truncate" style={{ color:"var(--text-subtle)" }}>{title}</p>
-        <p className="text-xl font-extrabold leading-tight" style={{ color:"var(--text)" }}>{formatPrice(price)}</p>
+        <p className="text-xl font-extrabold leading-tight" style={{ color:"var(--text)" }}>{price == null ? "—" : formatPrice(price)}</p>
       </div>
       <button type="button" onClick={onBuy}
         className="px-6 py-3.5 rounded-xl text-base font-bold flex items-center gap-2"
@@ -253,7 +261,7 @@ export function HowItWorks({ steps, faqs }: { steps: { title: string; text: stri
       <h2 className="text-base font-bold mb-4" style={{ color:"var(--text)" }}>{lang === "EN" ? "How it works" : "¿Cómo funciona?"}</h2>
       <ol className="grid sm:grid-cols-3 gap-3 mb-5">
         {steps.map((s, i) => (
-          <li key={s.title} className="rounded-xl p-4" style={{ background:"var(--surface)" }}>
+          <li key={s.title} className="rounded-xl p-4" style={{ background:"var(--bg)", border:"1px solid var(--border)" }}>
             <span className="text-xs font-bold" style={{ color:"var(--primary)" }}>{lang === "EN" ? "Step" : "Paso"} {i + 1}</span>
             <p className="text-sm font-bold mt-1" style={{ color:"var(--text)" }}>{s.title}</p>
             <p className="text-xs mt-1 leading-relaxed" style={{ color:"var(--text-muted)" }}>{s.text}</p>

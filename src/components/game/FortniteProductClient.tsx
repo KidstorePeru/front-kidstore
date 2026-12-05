@@ -23,6 +23,11 @@ import { useT, useBadge } from "@/i18n";
 const SLUG = "fortnite";
 
 // ── Tabs ────────────────────────────────────────────────────────
+/** Enlace de cada pestaña. Pavos tiene su propia página (todas las cantidades en una). */
+export function fortniteTabHref(id: string): string {
+  return id === "pavos" ? "/games/fortnite/pavos" : `/games/fortnite?tab=${id}`;
+}
+
 export function getTabs(lang: string, tabVisible: (id: string) => boolean) {
   return [
     { id:"tienda",   label: lang === "EN" ? "🛒 Shop"           : "🛒 Tienda"          },
@@ -562,7 +567,7 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
             <div className="flex justify-center overflow-x-auto" style={{ scrollbarWidth:"none" }}>
               <div className="flex">
                 {TABS.map(tab => (
-                  <Link key={tab.id} href={`/games/fortnite?tab=${tab.id}`}
+                  <Link key={tab.id} href={fortniteTabHref(tab.id)}
                     className="flex-shrink-0 px-5 py-4 text-sm font-semibold transition-all relative whitespace-nowrap"
                     style={{ color: p.tab === tab.id ? "var(--primary)" : "var(--text-muted)" }}>
                     {tab.label}
