@@ -299,7 +299,7 @@ function AuthModal({
 
   const leftCopy = {
     login: {
-      badge:    <><span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background:"var(--accent)" }}/> {isEN ? "Instant delivery" : "Entrega instantánea"}</>,
+      badge:    <><span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background:"var(--accent)" }}/> {isEN ? "Fast delivery" : "Entrega rápida"}</>,
       badgeCls: "rgba(206,116,58,0.1)", badgeBdr: "rgba(206,116,58,0.2)", badgeColor: "var(--accent)",
       title:    isEN
         ? <>Recharge your<br/>games<br/><span style={gradStyle(gradOrange)}>at the best price</span></>

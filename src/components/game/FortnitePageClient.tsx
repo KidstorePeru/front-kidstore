@@ -468,8 +468,9 @@ function FortnitePageInner({ TABS, pavos, paquetes, club, battlePasses }: {
       <main style={{ background:"var(--bg)", minHeight:"100vh" }}>
 
         {/* HERO */}
-        <section className="relative overflow-hidden season-game-hero" style={{ height:"65vh", minHeight:"460px" }}>
-          <Image src="/games/fortnite.jpg" alt="Fortnite" fill sizes="100vw" className="object-cover object-center" priority/>
+        {/* Cabecera compacta: los productos se ven sin bajar */}
+        <section className="relative overflow-hidden season-game-hero h-[230px] md:h-[280px]">
+          <Image src="/games/fortnite.jpg" alt="Fortnite" fill sizes="100vw" className="object-cover object-[center_30%]" priority/>
           <SeasonSky variant="game" />
           <div className="absolute inset-0"
             style={{ background:"linear-gradient(to right,rgba(0,0,0,0.88) 0%,rgba(0,0,0,0.45) 55%,rgba(0,0,0,0.1) 100%)" }}/>
@@ -477,9 +478,9 @@ function FortnitePageInner({ TABS, pavos, paquetes, club, battlePasses }: {
             style={{ background:"linear-gradient(to top,rgba(0,0,0,0.9) 0%,transparent 60%)" }}/>
 
           {/* Breadcrumb */}
-          <div className="absolute top-6 left-0 right-0 z-10">
+          <div className="absolute top-4 md:top-5 left-0 right-0 z-10">
             <div className="max-w-[1400px] mx-auto px-6 lg:px-8">
-              <nav className="flex items-center gap-2 text-xs" style={{ color:"rgba(255,255,255,0.45)" }}>
+              <nav className="flex items-center gap-2 text-xs" style={{ color:"rgba(255,255,255,0.6)" }}>
                 <Link href="/" className="hover:text-white transition-colors">{t.checkout.home}</Link>
                 <ChevronRight size={11}/>
                 <Link href="/games" className="hover:text-white transition-colors">{t.gamePage.games}</Link>
@@ -491,12 +492,12 @@ function FortnitePageInner({ TABS, pavos, paquetes, club, battlePasses }: {
 
           {/* Hero text */}
           <div className="absolute inset-0 z-10 flex items-end">
-            <div className="max-w-[1400px] mx-auto px-6 lg:px-8 pb-20 w-full">
-              <div className="flex items-center gap-2 mb-3">
+            <div className="max-w-[1400px] mx-auto px-6 lg:px-8 pb-6 md:pb-8 w-full">
+              <div className="flex items-center gap-2 mb-2">
                 <span className="badge-popular px-3 py-1 rounded-full text-xs font-bold">Battle Royale</span>
                 <span className="badge-nuevo px-3 py-1 rounded-full text-xs font-bold">Free to Play</span>
               </div>
-              <h1 className="text-6xl md:text-8xl font-bold text-white leading-none tracking-tight mb-4">Fortnite</h1>
+              <h1 className="text-5xl md:text-6xl font-bold text-white leading-none tracking-tight mb-3">Fortnite</h1>
               <div className="flex items-center gap-5 flex-wrap">
                 <div className="flex items-center gap-1.5">
                   {[1,2,3,4,5].map(i=><Star key={i} size={14} fill="currentColor" className="text-yellow-400"/>)}

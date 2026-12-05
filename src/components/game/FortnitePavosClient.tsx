@@ -167,7 +167,7 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
                     selected={p?.slug ?? null}
                     onSelect={choose}
                     options={options.map((o) => ({
-                      id: o.slug, price: o.price, priceOld: o.priceOld,
+                      id: o.slug, img: o.img, price: o.price, priceOld: o.priceOld,
                       title: (EN ? o.amountEN || o.amount : o.amount) ?? "",
                       badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
                     }))}

@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   title: "KidStore — Recarga tus juegos favoritos al mejor precio",
   description:
     "Recarga V-Bucks, Robux, Cristales Génesis, Wild Cores y más al mejor precio de Perú. " +
-    "Entrega instantánea y pago 100% seguro con Yape, Plin, BCP, PayPal y Binance.",
+    "Entrega rápida y pago 100% seguro con Yape, Plin, BCP, PayPal y Binance.",
   keywords: [
     "recarga juegos", "V-Bucks", "Robux", "Cristales Génesis", "Wild Rift",
     "Fortnite Perú", "recargas gaming", "KidStore", "gift cards Perú",
@@ -40,14 +40,14 @@ export const metadata: Metadata = {
     siteName: "KidStore",
     title: "KidStore — Recarga tus juegos favoritos al mejor precio",
     description:
-      "Recargas de juegos con entrega instantánea y pago seguro. V-Bucks, Robux, Cristales Génesis y más.",
+      "Recargas de juegos con entrega rápida y pago seguro. V-Bucks, Robux, Cristales Génesis y más.",
     url: "https://www.kidstoreperu.com",
   },
   twitter: {
     card: "summary_large_image",
     title: "KidStore — Recarga tus juegos favoritos",
     description:
-      "Recargas de juegos con entrega instantánea y pago seguro en Perú.",
+      "Recargas de juegos con entrega rápida y pago seguro en Perú.",
   },
   robots: { index: true, follow: true },
 };

@@ -512,7 +512,7 @@ function RocketLeaguePageInner({ TABS, creditos, bulkVisible }: {
                 </div>
                 <div className="flex items-center gap-1.5" style={{ color:"rgba(255,255,255,0.45)" }}>
                   <Zap size={13} className="text-yellow-400"/>
-                  <span className="text-xs">{lang === "EN" ? "Instant delivery" : "Entrega instant\u00e1nea"}</span>
+                  <span className="text-xs">{lang === "EN" ? "Fast delivery" : "Entrega rápida"}</span>
                 </div>
                 <div className="flex items-center gap-1.5" style={{ color:"rgba(255,255,255,0.45)" }}>
                   <Shield size={13} className="text-green-400"/>
