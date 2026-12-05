@@ -16,7 +16,7 @@ export interface CartItem {
   format:      string;
   quantity:    number;
   tabLabel:    string;
-  /** Fin de la oferta (Black Friday…) con la que se añadió; después vuelve al precio normal (priceOld). */
+  /** Solo en carritos guardados durante el Black Friday 2026: fin de esa oferta. */
   promoEnd?:   number;
   // Datos del formulario del cliente (guardados al añadir al carrito)
   orderData?:  OrderData;
@@ -51,7 +51,8 @@ export function maxQuantity(item: Pick<CartItem, "tabLabel">): number {
   return item.tabLabel === "Tienda" ? 1 : Infinity;
 }
 
-// Precio de oferta vencido: vuelve al precio normal, que durante la oferta es el tachado.
+// Carritos guardados durante el Black Friday 2026 (en el navegador del cliente): al abrirlos,
+// el precio de oferta vencido vuelve al normal, que durante la oferta era el tachado.
 function expirePromos(items: CartItem[], now = Date.now()): CartItem[] {
   const expired = (i: CartItem) => i.promoEnd != null && now >= i.promoEnd;
   if (!items.some(expired)) return items;
@@ -96,16 +97,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (hydrated) saveCart(items);
   }, [items, hydrated]);
 
-  // Si una oferta termina con la página abierta, el carrito pasa solo al precio normal.
-  useEffect(() => {
-    const ends = items.map(i => i.promoEnd).filter((t): t is number => t != null);
-    if (!ends.length) return;
-    const check = () => setItems(prev => expirePromos(prev));
-    const timer = setTimeout(check, Math.max(0, Math.min(...ends) - Date.now()) + 500);
-    document.addEventListener("visibilitychange", check);
-    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", check); };
-  }, [items]);
-
   const addItem = useCallback((newItem: Omit<CartItem, "quantity">) => {
     setItems(prev => {
       const existing = prev.find(i => i.slug === newItem.slug);
@@ -114,8 +105,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return prev.map(i =>
           i.slug === newItem.slug
             ? { ...i, quantity: i.quantity + 1, orderData: newItem.orderData ?? i.orderData,
-                // Precio vigente al volver a añadirlo (p. ej. si empezó o terminó una oferta).
-                price: newItem.price, priceOld: newItem.priceOld, promoEnd: newItem.promoEnd }
+                // Precio vigente al volver a añadirlo.
+                price: newItem.price, priceOld: newItem.priceOld, promoEnd: undefined }
             : i
         );
       }

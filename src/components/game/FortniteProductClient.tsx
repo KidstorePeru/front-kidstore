@@ -17,8 +17,6 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
-import { applyPromo } from "@/data/promos";
-import { usePromo } from "@/hooks/usePromo";
 import { useT, useBadge } from "@/i18n";
 
 const SLUG = "fortnite";
@@ -36,7 +34,7 @@ function getTabs(lang: string, tabVisible: (id: string) => boolean) {
 
 // ── Badge classes ────────────────────────────────────────────────
 const badgeClass: Record<string, string> = {
-  "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo", "Black Friday":"badge-bf",
+  "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo",
 };
 
 // ── Platform SVG icons ───────────────────────────────────────────
@@ -422,12 +420,11 @@ function MonthSelector({
 // MAIN COMPONENT
 // ═══════════════════════════════════════════════════════════════════
 export default function FortniteProductClient({ slug }: { slug: string }) {
-  const promo   = usePromo();
   const clock   = useFortniteClock();
   const product = ALL_FORTNITE_PRODUCTS.find(p => p.slug === slug);
   if (!product) notFound();
 
-  const p           = applyPromo("fortnite", product, promo);
+  const p           = product;
   const type        = p.productType;
 
   const { addItem, isInCart } = useCart();
@@ -507,7 +504,6 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
       region:    p.region,
       format:    p.format,
       tabLabel:  p.tabLabel,
-      promoEnd:  type === "club-xbox" ? undefined : p.promoEnd,
       orderData: buildOrderData(),
     });
   }

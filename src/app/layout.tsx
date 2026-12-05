@@ -12,10 +12,6 @@ import { CartProvider } from "@/context/CartContext";
 import { AuthModalProvider } from "@/components/auth/AuthModal";
 import { SeasonProvider } from "@/seasons/SeasonContext";
 import { seasonBootScript } from "@/seasons/bootScript";
-import PromoBar from "@/components/layout/PromoBar";
-import PromoTheme from "@/components/layout/PromoTheme";
-import { PROMOS } from "@/data/promos";
-import { promoBootScript } from "@/data/promoBoot";
 
 // Versión de las hojas de temporada (public/seasons/*.css) según su contenido, para que el
 // navegador no use una copia vieja tras publicar cambios.
@@ -26,17 +22,6 @@ const SEASON_CSS_VERSION = (() => {
     return "1";
   }
 })();
-
-// Versión de cada diseño de oferta (public/promos/<theme>.css), también según su contenido.
-const PROMO_CSS_VERSIONS: Record<string, string> = Object.fromEntries(
-  [...new Set(PROMOS.map((p) => p.theme).filter((t): t is string => !!t))].map((theme) => {
-    try {
-      return [theme, createHash("sha1").update(readFileSync(join(process.cwd(), "public", "promos", `${theme}.css`))).digest("hex").slice(0, 10)];
-    } catch {
-      return [theme, "1"];
-    }
-  }),
-);
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.kidstoreperu.com"),
@@ -85,8 +70,6 @@ export default function RootLayout({
       <head>
         {/* Temporada (Halloween…) decidida antes de pintar; ver src/seasons/bootScript.ts */}
         <script dangerouslySetInnerHTML={{ __html: seasonBootScript(SEASON_CSS_VERSION) }} />
-        {/* Diseño de oferta (Black Friday…) solo en las páginas de esos juegos; ver src/data/promoBoot.ts */}
-        <script dangerouslySetInnerHTML={{ __html: promoBootScript(PROMO_CSS_VERSIONS) }} />
       </head>
       <body>
         <SeasonProvider cssVersion={SEASON_CSS_VERSION}>
@@ -95,7 +78,7 @@ export default function RootLayout({
             <AuthProvider>
               <WishlistProvider>
                 <CartProvider>
-                  <AuthModalProvider><PromoBar /><PromoTheme versions={PROMO_CSS_VERSIONS} />{children}</AuthModalProvider>
+                  <AuthModalProvider>{children}</AuthModalProvider>
                 </CartProvider>
               </WishlistProvider>
             </AuthProvider>

@@ -16,9 +16,6 @@ import { useFortniteClock } from "@/hooks/useFortniteClock";
 import FortniteShop from "@/components/game/fortnite-shop/FortniteShop";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
-import { applyPromo } from "@/data/promos";
-import { usePromo } from "@/hooks/usePromo";
-import PromoHeroTag from "@/components/game/PromoHeroTag";
 import { useT, useBadge } from "@/i18n";
 import { SeasonSky } from "@/seasons/decor";
 
@@ -37,7 +34,7 @@ const BOT_GRADIENTS = [
 ];
 
 const badgeStyle: Record<string, string> = {
-  "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo", "Black Friday":"badge-bf",
+  "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo",
 };
 
 // ─── TABS — sin duplicado ──────────────────────────────────
@@ -491,7 +488,6 @@ function FortnitePageInner({ TABS, pavos, paquetes, club, battlePasses }: {
           {/* Hero text */}
           <div className="absolute inset-0 z-10 flex items-end">
             <div className="max-w-[1400px] mx-auto px-6 lg:px-8 pb-20 w-full">
-              <PromoHeroTag game="fortnite" products={[...pavos, ...paquetes, ...club]} />
               <div className="flex items-center gap-2 mb-3">
                 <span className="badge-popular px-3 py-1 rounded-full text-xs font-bold">Battle Royale</span>
                 <span className="badge-nuevo px-3 py-1 rounded-full text-xs font-bold">Free to Play</span>
@@ -558,15 +554,14 @@ export default function FortnitePageClient() {
   const { lang } = usePreferences();
   const vis  = useGameVisibility(SLUG);
   const TABS = getTabs(lang, vis.tabVisible);
-  const promo = usePromo();
   const clock = useFortniteClock();
   return (
     <Suspense fallback={null}>
       <FortnitePageInner
         TABS={TABS}
-        pavos={vis.filterProducts(PAVOS).map((p) => applyPromo("fortnite", p, promo))}
-        paquetes={vis.filterProducts(PAQUETES).filter((p) => isOnSale(p, clock)).map((p) => applyPromo("fortnite", p, promo))}
-        club={vis.filterProducts(CLUB).map((p) => applyPromo("fortnite", p, promo))}
+        pavos={vis.filterProducts(PAVOS)}
+        paquetes={vis.filterProducts(PAQUETES).filter((p) => isOnSale(p, clock))}
+        club={vis.filterProducts(CLUB)}
         battlePasses={vis.filterProducts(BATTLE_PASSES)}
       />
     </Suspense>

@@ -9,9 +9,6 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { WILD_CORES, BUNDLES, WildRiftProduct } from "@/data/wildrift";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
-import { applyPromo } from "@/data/promos";
-import { usePromo } from "@/hooks/usePromo";
-import PromoHeroTag from "@/components/game/PromoHeroTag";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useT, useBadge } from "@/i18n";
 import { SeasonSky } from "@/seasons/decor";
@@ -31,7 +28,6 @@ const badgeStyle: Record<string, string> = {
   "Oferta":      "badge-oferta",
   "Mejor valor": "badge-valor",
   "Nuevo":       "badge-nuevo",
-  "Black Friday":"badge-bf",
 };
 
 // ── ProductCard ───────────────────────────────────────────────
@@ -282,7 +278,6 @@ function WildRiftPageInner({ tabs, cores, bundles }: {
           <div className="absolute inset-0 z-10 flex items-end">
             <div className="max-w-[1400px] mx-auto px-6 lg:px-8 pb-14 w-full">
               <div className="max-w-xl">
-                <PromoHeroTag game="wild-rift" products={[...cores, ...bundles]} />
                 <div className="flex items-center gap-2 mb-3 flex-wrap">
                   <span className="px-3 py-1 rounded-full text-xs font-semibold badge-popular">
                     {t.wildrift.mobileMoba}
@@ -383,12 +378,11 @@ function WildRiftPageInner({ tabs, cores, bundles }: {
 export default function WildRiftPageClient() {
   const vis  = useGameVisibility(SLUG);
   const tabs = vis.filterTabs(TABS);
-  const promo = usePromo();
   return (
     <Suspense fallback={null}>
       <WildRiftPageInner
         tabs={tabs}
-        cores={vis.filterProducts(WILD_CORES).map((p) => applyPromo("wild-rift", p, promo))}
+        cores={vis.filterProducts(WILD_CORES)}
         bundles={vis.filterProducts(BUNDLES)}
       />
     </Suspense>

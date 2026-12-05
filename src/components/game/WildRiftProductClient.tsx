@@ -14,8 +14,6 @@ import Footer from "@/components/layout/Footer";
 import { ALL_WILDRIFT_PRODUCTS } from "@/data/wildrift";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
-import { applyPromo } from "@/data/promos";
-import { usePromo } from "@/hooks/usePromo";
 import { useT, useBadge } from "@/i18n";
 
 const SLUG = "wild-rift";
@@ -110,11 +108,10 @@ function WRDescription({ productType }: { productType: string }) {
 
 // ── MAIN ──────────────────────────────────────────────────────
 export default function WildRiftProductClient({ slug }: { slug: string }) {
-  const promo   = usePromo();
   const product = ALL_WILDRIFT_PRODUCTS.find(p => p.slug === slug);
   if (!product) notFound();
 
-  const p           = applyPromo("wild-rift", product, promo);
+  const p           = product;
   const { formatPrice: fmt, lang } = usePreferences();
   const router      = useRouter();
   const discountPct = Math.round((1 - p.price / p.priceOld) * 100);
@@ -151,7 +148,7 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
     if (!validate()) return;
     addItem({
       slug: p.slug, name: p.name, img: p.img,
-      price: p.price, priceOld: p.priceOld, promoEnd: p.promoEnd,
+      price: p.price, priceOld: p.priceOld,
       region: p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: {
         user: fieldUser || undefined,
@@ -166,7 +163,7 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
     if (!validate()) return;
     addItem({
       slug: p.slug, name: p.name, img: p.img,
-      price: p.price, priceOld: p.priceOld, promoEnd: p.promoEnd,
+      price: p.price, priceOld: p.priceOld,
       region: p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: {
         user: fieldUser || undefined,
@@ -253,7 +250,7 @@ export default function WildRiftProductClient({ slug }: { slug: string }) {
               {p.badge && (
                 <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
                   p.badge === "Popular" ? "badge-popular" : p.badge === "Oferta" ? "badge-oferta"
-                  : p.badge === "Nuevo" ? "badge-nuevo" : p.badge === "Black Friday" ? "badge-bf" : "badge-valor"
+                  : p.badge === "Nuevo" ? "badge-nuevo" : "badge-valor"
                 }`}>{badge(p.badge)}</span>
               )}
 
