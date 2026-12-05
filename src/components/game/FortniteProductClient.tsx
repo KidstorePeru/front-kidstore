@@ -13,6 +13,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { ALL_FORTNITE_PRODUCTS, ClubXboxOption, isOnSale } from "@/data/fortnite";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
+import NetPromo from "@/components/purchase/NetPromo";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -22,7 +23,7 @@ import { useT, useBadge } from "@/i18n";
 const SLUG = "fortnite";
 
 // ── Tabs ────────────────────────────────────────────────────────
-function getTabs(lang: string, tabVisible: (id: string) => boolean) {
+export function getTabs(lang: string, tabVisible: (id: string) => boolean) {
   return [
     { id:"tienda",   label: lang === "EN" ? "🛒 Shop"           : "🛒 Tienda"          },
     { id:"bots",     label: lang === "EN" ? "🤖 Add Bots"       : "🤖 Agregar Bots"    },
@@ -38,7 +39,7 @@ const badgeClass: Record<string, string> = {
 };
 
 // ── Platform SVG icons ───────────────────────────────────────────
-function PlatformIcon({ id, size = 22 }: { id: string; size?: number }) {
+export function PlatformIcon({ id, size = 22 }: { id: string; size?: number }) {
   if (id === "epic") return (
     <svg viewBox="0 0 24 24" fill="currentColor" width={size} height={size}>
       <path d="M3 2h18v2H3zm0 18h18v2H3zM3 2v20h2V2zm16 0v20h2V2zM8 7h8v2H8zm0 4h8v2H8zm0 4h5v2H8z"/>
@@ -87,7 +88,7 @@ const PCOL: Record<string, string> = {
   apple:"#555555", lego:"#C8A000",
 };
 
-const ALL_PLATFORMS = [
+export const ALL_PLATFORMS = [
   { id:"epic", label:"Epic Games" }, { id:"xbox", label:"Xbox" },
   { id:"facebook", label:"Facebook" }, { id:"google", label:"Google" },
   { id:"playstation", label:"PlayStation" }, { id:"steam", label:"Steam" },
@@ -812,6 +813,9 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
                   <Zap size={16}/> {t.product.buyNow}
                 </button>
               </div>
+
+              {/* Packs: también en la web automática (.net), 24/7 y sin contraseña */}
+              {type === "paquete" && <NetPromo variant="card" campaign="fortnite-paquete-ficha" />}
 
               {/* Trust strip */}
               <div className="flex items-center justify-center gap-6 pt-1">

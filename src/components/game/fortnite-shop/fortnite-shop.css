@@ -2278,3 +2278,22 @@
   display: inline-block;
   transform: skewX(var(--slant));
 }
+
+/* Enlace a la web automática (kidstoreperu.net) bajo los botones de compra */
+.fns-buy__net {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(247, 255, 25, 0.08);
+  border: 1px solid rgba(247, 255, 25, 0.35);
+  color: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.fns-buy__net:hover { background: rgba(247, 255, 25, 0.14); }
+.fns-buy__net svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 1px; color: #f7ff19; }
+.fns-buy__net strong { font-weight: 700; }

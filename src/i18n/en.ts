@@ -22,7 +22,7 @@ export const en: Translations = {
 
   // ── TrustBar ──────────────────────────────────────────
   trust: {
-    instantDelivery:  "Instant delivery",
+    instantDelivery:  "Fast delivery",
     securePayment:    "Secure payment",
     support:          "24/7 Support",
     gamesAvailable:   (n: number) => `${n} games available`,

@@ -100,7 +100,7 @@ export default function Footer({ showExtras = false }: { showExtras?: boolean })
 
         <div className="max-w-[1400px] mx-auto px-4 lg:px-6 py-5 relative z-10 flex items-center justify-center gap-6 md:gap-14 flex-wrap">
           {[
-            { icon: <Zap size={14}/>,    label: lang === "ES" ? "Entrega instantánea" : "Instant delivery" },
+            { icon: <Zap size={14}/>,    label: lang === "ES" ? "Entrega rápida" : "Fast delivery" },
             { icon: <Shield size={14}/>, label: lang === "ES" ? "Pago 100% seguro"    : "100% secure payment" },
             { icon: <Clock size={14}/>,  label: lang === "ES" ? "Soporte 24/7"        : "24/7 Support" },
             { icon: <Gamepad2 size={14}/>, label: lang === "ES" ? `${games.length} juegos` : `${games.length} games` },

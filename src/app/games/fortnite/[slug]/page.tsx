@@ -1,4 +1,5 @@
 import FortniteProductClient from "@/components/game/FortniteProductClient";
+import FortnitePavosClient from "@/components/game/FortnitePavosClient";
 import { ALL_FORTNITE_PRODUCTS } from "@/data/fortnite";
 
 interface Props {
@@ -21,5 +22,8 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function FortniteProductPage({ params }: Props) {
   const { slug } = await params;
+  // Pavos: una sola página con todas las cantidades (la del enlace llega ya elegida).
+  const product = ALL_FORTNITE_PRODUCTS.find((p) => p.slug === slug);
+  if (product?.productType === "pavos") return <FortnitePavosClient slug={slug} />;
   return <FortniteProductClient slug={slug} />;
 }

@@ -13,6 +13,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { PAVOS, PAQUETES, CLUB, BATTLE_PASSES, FortniteProduct, isOnSale } from "@/data/fortnite";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
+import NetPromo from "@/components/purchase/NetPromo";
 import FortniteShop from "@/components/game/fortnite-shop/FortniteShop";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
@@ -499,7 +500,7 @@ function FortnitePageInner({ TABS, pavos, paquetes, club, battlePasses }: {
                   <span className="text-white text-sm font-semibold ml-1">4.9</span>
                 </div>
                 <div className="flex items-center gap-1.5" style={{ color:"rgba(255,255,255,0.45)" }}>
-                  <Zap size={13} className="text-yellow-400"/><span className="text-xs">{lang === "EN" ? "Instant delivery" : "Entrega instantánea"}</span>
+                  <Zap size={13} className="text-yellow-400"/><span className="text-xs">{lang === "EN" ? "Fast delivery" : "Entrega rápida"}</span>
                 </div>
                 <div className="flex items-center gap-1.5" style={{ color:"rgba(255,255,255,0.45)" }}>
                   <Shield size={13} className="text-green-400"/><span className="text-xs">{lang === "EN" ? "Secure payment" : "Pago seguro"}</span>
@@ -535,9 +536,18 @@ function FortnitePageInner({ TABS, pavos, paquetes, club, battlePasses }: {
 
         {/* CONTENT — la tienda ocupa todo el ancho con su propio fondo, como la oficial */}
         {shownTab === "tienda" ? (
-          <FortniteShop />
+          <>
+            {/* La web automática (.net) entrega los regalos de la tienda sola, 24/7 */}
+            <div className="max-w-[1400px] mx-auto px-4 lg:px-8 pt-6 pb-2">
+              <NetPromo path="/store" campaign="fortnite-tienda" />
+            </div>
+            <FortniteShop />
+          </>
         ) : (
           <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-8">
+            {(shownTab === "pavos" || shownTab === "paquetes") && (
+              <div className="mb-6"><NetPromo campaign={`fortnite-${shownTab}`} /></div>
+            )}
             {shownTab === "bots"     && <TabBots />}
             {shownTab === "pavos"    && <TabPavos products={pavos} />}
             {shownTab === "paquetes" && <TabPaquetes products={paquetes} />}

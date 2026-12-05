@@ -64,6 +64,8 @@ export const SHOP_LANGS = {
     backToRender: "Volver a la imagen principal",
     buyNow: "Comprar ahora",
     whatsapp: "WhatsApp",
+    netTitle: "¿Lo quieres al instante?",
+    netText: "Cómpralo en KidStorePeru.net: entrega automática 24/7 y sin contraseña.",
     waMsg: (name: string, type: string, vb: string, price: string) =>
       `Hola! Quiero comprar:\n🎮 *${name}*\n${type ? `📦 ${type}\n` : ""}🪙 ${vb} V-Bucks\n💰 ${price}\n\n¿Puedes ayudarme?`,
     types: {
@@ -141,6 +143,8 @@ export const SHOP_LANGS = {
     backToRender: "Back to the main image",
     buyNow: "Buy now",
     whatsapp: "WhatsApp",
+    netTitle: "Want it instantly?",
+    netText: "Buy it on KidStorePeru.net: automatic delivery 24/7, no password.",
     waMsg: (name: string, type: string, vb: string, price: string) =>
       `Hi! I want to buy:\n🎮 *${name}*\n${type ? `📦 ${type}\n` : ""}🪙 ${vb} V-Bucks\n💰 ${price}\n\nCan you help me?`,
     types: {

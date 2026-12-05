@@ -20,7 +20,7 @@ export const es = {
 
   // ── TrustBar ──────────────────────────────────────────
   trust: {
-    instantDelivery:  "Entrega instantánea",
+    instantDelivery:  "Entrega rápida",
     securePayment:    "Pago seguro",
     support:          "Soporte 24/7",
     gamesAvailable:   (n: number) => `${n} juegos disponibles`,

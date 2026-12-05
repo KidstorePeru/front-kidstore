@@ -11,6 +11,7 @@ import { formatCountdown, useNow } from "./hooks";
 import type { Offer } from "./model";
 import type { ShopText } from "./i18n";
 import { whatsappLink } from "@/config/site";
+import { netUrl } from "@/components/purchase/NetPromo";
 
 // Detalle de la oferta (imágenes, tipo, rareza, precio, tiempo restante, objetos incluidos,
 // estilos) + el flujo de compra de KidStore: usuario de Epic → carrito / comprar ahora / WhatsApp.
@@ -324,6 +325,11 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
                   {t.whatsapp}
                 </a>
               </div>
+              {/* La web automática entrega este regalo sola, 24/7 y sin contraseña */}
+              <a className="fns-buy__net" href={netUrl("/store", "fortnite-tienda-objeto")} target="_blank" rel="noopener">
+                <BoltIcon />
+                <span><strong>{t.netTitle}</strong> {t.netText}</span>
+              </a>
             </div>
           </div>
         </div>
