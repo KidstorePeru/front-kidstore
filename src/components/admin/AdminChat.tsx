@@ -521,7 +521,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendImage(f); }} />
             <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }}
-              placeholder="Escribe al cliente… (Enter envía, Shift+Enter salto de línea)"
+              placeholder={chat.closed && status === "entregado" ? "Chat cerrado: el cliente lo lee, pero no puede responder (reábrelo si necesitas respuesta)" : "Escribe al cliente… (Enter envía, Shift+Enter salto de línea)"}
               className="flex-1 min-w-0 resize-none rounded-xl px-3 py-2.5 text-[13px] outline-none text-white placeholder:text-white/25 max-h-32"
               style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", fieldSizing: "content" } as React.CSSProperties} />
             <button onClick={sendText} disabled={!text.trim() || sending} title="Enviar"

@@ -210,12 +210,13 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
           <span className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-black"
             style={{ background:"var(--primary)", color:"var(--on-primary)" }}>KS</span>
           <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full"
-            style={{ background: offline ? "#9CA3AF" : open ? "#22C55E" : "#F59E0B", border:"2px solid var(--card)" }} />
+            style={{ background: offline || chat.closed ? "#9CA3AF" : open ? "#22C55E" : "#F59E0B", border:"2px solid var(--card)" }} />
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-bold leading-tight" style={{ color:"var(--text)" }}>{EN ? "KidStore support" : "Soporte KidStore"}</h2>
           <p className="text-[11px] leading-snug" style={{ color:"var(--text-subtle)" }}>
             {offline ? (EN ? "Reconnecting…" : "Reconectando…")
+              : chat.closed ? (EN ? "Chat closed · you can still read it" : "Chat cerrado · puedes seguir leyéndolo")
               : open ? (EN ? "Online · we usually reply in a few minutes" : "En línea · solemos responder en minutos")
               : (EN ? "Closed now · open 9:00 AM – 12:00 AM (Peru)" : "Fuera de horario · atendemos de 9:00 a. m. a 12:00 a. m.")}
           </p>
