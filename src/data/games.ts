@@ -1,6 +1,6 @@
 import { Game, Product } from "@/types";
 
-import { ALL_FORTNITE_PRODUCTS }      from "./fortnite";
+import { ALL_FORTNITE_PRODUCTS, isOnSale } from "./fortnite";
 import { ALL_WILDRIFT_PRODUCTS }      from "./wildrift";
 import { ALL_MARVEL_RIVALS_PRODUCTS } from "./marvelrivals";
 import { ALL_POKEMON_GO_PRODUCTS }    from "./pokemongo";
@@ -73,7 +73,7 @@ export const games: Game[] = [
     image: "/games/fortnite.jpg", banner: "/games/fortnite.jpg",
     category: "battle-royale", tags: ["Battle Royale", "Popular"],
     popular: true, featured: true,
-    products: summarize(ALL_FORTNITE_PRODUCTS),
+    products: summarize(ALL_FORTNITE_PRODUCTS.filter((p) => isOnSale(p, Date.now()))),
   },
   {
     id: "2", name: "Wild Rift", slug: "wild-rift",

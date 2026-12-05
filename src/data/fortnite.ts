@@ -34,6 +34,8 @@ export interface FortniteProduct {
   tabLabelEN:     string;
   productType:    ProductType;
   monthOptions?:  ClubXboxOption[];
+  /** Se deja de vender solo a partir de este instante (ms). Sin fecha: siempre a la venta. */
+  availableUntil?: number;
 }
 
 export const PAVOS: FortniteProduct[] = [
@@ -43,11 +45,14 @@ export const PAVOS: FortniteProduct[] = [
   { id:"vt4", amount:"12.500 V-Bucks", amountEN:"12,500 V-Bucks", priceOld:263.92,price:179.90,badge:"Mejor valor", img:"/fortnite/pavos-12500-v2.webp",  description:"El mejor precio por V-Buck. Para coleccionistas y jugadores frecuentes.", descriptionEN:"Best price per V-Buck. For collectors and frequent players.",         slug:"pavos-12500", format:"Digital", region:"Global", needsTurkey:false, tab:"pavos", tabLabel:"Recarga de Pavos", tabLabelEN:"V-Bucks Recharge", productType:"pavos" },
 ];
 
+// Sale de la tienda de Epic el sábado 5 de diciembre a las 7:00 pm de Lima (00:00 UTC).
+const RETIRE_MOMIA = Date.UTC(2026, 11, 6, 0);
+
 export const PAQUETES: FortniteProduct[] = [
   { id:"pk15", name:"Pack de inicio de Cuervo tormentoso",  nameEN:"Storm Wild Raven Starter Pack",  amount:"Traje LEGO® + Lote de decoración (7 objetos)", amountEN:"LEGO® Outfit + Decor Bundle (7 items)", priceOld:14.99, price:11.90, badge:"Nuevo", img:"/fortnite/paquete-cuervo-tormentoso.webp", description:"Traje Cuervo tormentoso (estilo LEGO®) y 7 objetos de decoración para LEGO® Fortnite.", descriptionEN:"Storm Wild Raven Outfit (LEGO® Style) and 7 decor items for LEGO® Fortnite.", slug:"pack-inicio-cuervo-tormentoso",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
   { id:"pk14", name:"Pack de Dorado táctico",  nameEN:"Tactical Gold Pack",  amount:"3 trajes LEGO® + 3 mochilas + 3 picos", amountEN:"3 LEGO® Outfits + 3 Back Blings + 3 Pickaxes", priceOld:56.68, price:37.90, badge:"Nuevo", img:"/fortnite/paquete-dorado-tactico-v2.webp", description:"Aura atesorada, Límite lujoso y Foco dorada (con estilo LEGO®), cada uno con su mochila y su pico.", descriptionEN:"Three golden Outfits (with LEGO® Style), each with its own Back Bling and Pickaxe.", slug:"pack-dorado-tactico",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
   { id:"pk13", name:"Pack de Leyendas glaciales",  nameEN:"Frozen Legends Pack",  amount:"3 trajes LEGO® + 3 mochilas", amountEN:"3 LEGO® Outfits + 3 Back Blings", priceOld:56.68, price:37.90, badge:"Nuevo", img:"/fortnite/paquete-leyendas-glaciales-v2.webp", description:"Cuervo, Dama roja y Montaraz amoroso en versión glacial (con estilo LEGO®), cada uno con su mochila.", descriptionEN:"Frozen Raven, Red Knight and Love Ranger (with LEGO® Style), each with its Back Bling.", slug:"pack-leyendas-glaciales",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
-  { id:"pk12", name:"Pack de Misiones de Conejita Momia",  nameEN:"Bunny Mummy Quest Pack",  amount:"Traje LEGO® + Mochila + Pico + Envoltorio + hasta 800 paVos", amountEN:"LEGO® Outfit + Back Bling + Pickaxe + Wrap + up to 800 V-Bucks", priceOld:26.32, price:20.90, badge:"Nuevo", img:"/fortnite/paquete-conejita-momia.webp", description:"Traje Conejita embalsamada (con estilo LEGO®) con mochila, pico y envoltorio. Gana hasta 800 paVos con misiones.", descriptionEN:"Bunnybone Outfit (with LEGO® Style) with Back Bling, Pickaxe and Wrap. Earn up to 800 V-Bucks with quests.", slug:"pack-misiones-conejita-momia",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
+  { id:"pk12", name:"Pack de Misiones de Conejita Momia",  nameEN:"Bunny Mummy Quest Pack",  amount:"Traje LEGO® + Mochila + Pico + Envoltorio + hasta 800 paVos", amountEN:"LEGO® Outfit + Back Bling + Pickaxe + Wrap + up to 800 V-Bucks", priceOld:26.32, price:20.90, badge:"Nuevo", img:"/fortnite/paquete-conejita-momia-v2.webp", description:"Traje Conejita embalsamada (con estilo LEGO®) con mochila, pico y envoltorio. Gana hasta 800 paVos con misiones.", descriptionEN:"Bunnybone Outfit (with LEGO® Style) with Back Bling, Pickaxe and Wrap. Earn up to 800 V-Bucks with quests.", slug:"pack-misiones-conejita-momia", availableUntil: RETIRE_MOMIA,  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
   { id:"pk9", name:"Paquete Ruptura de la computadora central",  nameEN:"Mainframe Break Pack",  amount:"Atuendo LEGO® + Mochila + Pico + Papel + 800 paVos", amountEN:"LEGO® Outfit + Back Bling + Pickaxe + Wrap + 800 V-Bucks", priceOld:26.32, price:20.90, badge:"",                   img:"/fortnite/paquete-ruptura-central-v2.webp",   description:"Traje Zoe Clash (con estilo LEGO®) con mochila, pico y envoltorio, más 800 paVos.",                                                                     descriptionEN:"Zoe Clash Outfit (with LEGO® Style) with Back Bling, Pickaxe and Wrap, plus 800 V-Bucks.",                                                                          slug:"mainframe-break-pack",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
 ];
 
@@ -70,3 +75,12 @@ export const BATTLE_PASSES: FortniteProduct[] = [
 ];
 
 export const ALL_FORTNITE_PRODUCTS: FortniteProduct[] = [...PAVOS, ...PAQUETES, ...CLUB, ...BATTLE_PASSES];
+
+/** ¿Se vende en este instante? Los productos con fecha de retiro desaparecen solos. */
+export function isOnSale(p: { availableUntil?: number }, now: number): boolean {
+  return p.availableUntil == null || now < p.availableUntil;
+}
+
+/** Instantes en que algún producto se retira (para actualizar la página abierta). */
+export const FORTNITE_RETIREMENTS: number[] = ALL_FORTNITE_PRODUCTS
+  .flatMap((p) => (p.availableUntil ? [p.availableUntil] : []));

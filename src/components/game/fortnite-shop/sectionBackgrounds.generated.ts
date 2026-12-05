@@ -187,31 +187,32 @@ import bg183 from "@/assets/secciones/Scooby-Doo.png";
 import bg184 from "@/assets/secciones/Scott Pilgrim.webp";
 import bg185 from "@/assets/secciones/Scream.webp";
 import bg186 from "@/assets/secciones/Shohei Ohtani.webp";
-import bg187 from "@/assets/secciones/Solo Leveling ARISE.webp";
-import bg188 from "@/assets/secciones/Sonic the Hedgehog.webp";
-import bg189 from "@/assets/secciones/Star Wars.webp";
-import bg190 from "@/assets/secciones/Stranger Things.jpg";
-import bg191 from "@/assets/secciones/Street Fighter en accion real.webp";
-import bg192 from "@/assets/secciones/Takumi Rx-T.jpg";
-import bg193 from "@/assets/secciones/Takumi.webp";
-import bg194 from "@/assets/secciones/Temporada de cosecha.webp";
-import bg195 from "@/assets/secciones/The Binding of Isaac.jpg";
-import bg196 from "@/assets/secciones/The Mandalorian.webp";
-import bg197 from "@/assets/secciones/The Slender Man.webp";
-import bg198 from "@/assets/secciones/The Walking Dead.jpg";
-import bg199 from "@/assets/secciones/Tiempo de entusiasmo 2.webp";
-import bg200 from "@/assets/secciones/Tiempo de entusiasmo.webp";
-import bg201 from "@/assets/secciones/TrailSmasher Ford Bronco.webp";
-import bg202 from "@/assets/secciones/Twinzer.webp";
-import bg203 from "@/assets/secciones/Vacio ardiente.webp";
-import bg204 from "@/assets/secciones/Verano en Gotham City.webp";
-import bg205 from "@/assets/secciones/Vibras maximas 2.jpg";
-import bg206 from "@/assets/secciones/Vibras maximas.webp";
-import bg207 from "@/assets/secciones/Viernes 13.webp";
-import bg208 from "@/assets/secciones/Volkswagen Golf GTI.webp";
-import bg209 from "@/assets/secciones/Vulcano.webp";
-import bg210 from "@/assets/secciones/WWE.webp";
-import bg211 from "@/assets/secciones/Yeat.jpg";
+import bg187 from "@/assets/secciones/Sin limite.webp";
+import bg188 from "@/assets/secciones/Solo Leveling ARISE.webp";
+import bg189 from "@/assets/secciones/Sonic the Hedgehog.webp";
+import bg190 from "@/assets/secciones/Star Wars.webp";
+import bg191 from "@/assets/secciones/Stranger Things.jpg";
+import bg192 from "@/assets/secciones/Street Fighter en accion real.webp";
+import bg193 from "@/assets/secciones/Takumi Rx-T.jpg";
+import bg194 from "@/assets/secciones/Takumi.webp";
+import bg195 from "@/assets/secciones/Temporada de cosecha.webp";
+import bg196 from "@/assets/secciones/The Binding of Isaac.jpg";
+import bg197 from "@/assets/secciones/The Mandalorian.webp";
+import bg198 from "@/assets/secciones/The Slender Man.webp";
+import bg199 from "@/assets/secciones/The Walking Dead.jpg";
+import bg200 from "@/assets/secciones/Tiempo de entusiasmo 2.webp";
+import bg201 from "@/assets/secciones/Tiempo de entusiasmo.webp";
+import bg202 from "@/assets/secciones/TrailSmasher Ford Bronco.webp";
+import bg203 from "@/assets/secciones/Twinzer.webp";
+import bg204 from "@/assets/secciones/Vacio ardiente.webp";
+import bg205 from "@/assets/secciones/Verano en Gotham City.webp";
+import bg206 from "@/assets/secciones/Vibras maximas 2.jpg";
+import bg207 from "@/assets/secciones/Vibras maximas.webp";
+import bg208 from "@/assets/secciones/Viernes 13.webp";
+import bg209 from "@/assets/secciones/Volkswagen Golf GTI.webp";
+import bg210 from "@/assets/secciones/Vulcano.webp";
+import bg211 from "@/assets/secciones/WWE.webp";
+import bg212 from "@/assets/secciones/Yeat.jpg";
 
 export const LOCAL_BACKGROUNDS: { file: string; image: StaticImageData }[] = [
   { file: "99 Nights in the Forest.jpg", image: bg0 },
@@ -401,29 +402,30 @@ export const LOCAL_BACKGROUNDS: { file: string; image: StaticImageData }[] = [
   { file: "Scott Pilgrim.webp", image: bg184 },
   { file: "Scream.webp", image: bg185 },
   { file: "Shohei Ohtani.webp", image: bg186 },
-  { file: "Solo Leveling ARISE.webp", image: bg187 },
-  { file: "Sonic the Hedgehog.webp", image: bg188 },
-  { file: "Star Wars.webp", image: bg189 },
-  { file: "Stranger Things.jpg", image: bg190 },
-  { file: "Street Fighter en accion real.webp", image: bg191 },
-  { file: "Takumi Rx-T.jpg", image: bg192 },
-  { file: "Takumi.webp", image: bg193 },
-  { file: "Temporada de cosecha.webp", image: bg194 },
-  { file: "The Binding of Isaac.jpg", image: bg195 },
-  { file: "The Mandalorian.webp", image: bg196 },
-  { file: "The Slender Man.webp", image: bg197 },
-  { file: "The Walking Dead.jpg", image: bg198 },
-  { file: "Tiempo de entusiasmo 2.webp", image: bg199 },
-  { file: "Tiempo de entusiasmo.webp", image: bg200 },
-  { file: "TrailSmasher Ford Bronco.webp", image: bg201 },
-  { file: "Twinzer.webp", image: bg202 },
-  { file: "Vacio ardiente.webp", image: bg203 },
-  { file: "Verano en Gotham City.webp", image: bg204 },
-  { file: "Vibras maximas 2.jpg", image: bg205 },
-  { file: "Vibras maximas.webp", image: bg206 },
-  { file: "Viernes 13.webp", image: bg207 },
-  { file: "Volkswagen Golf GTI.webp", image: bg208 },
-  { file: "Vulcano.webp", image: bg209 },
-  { file: "WWE.webp", image: bg210 },
-  { file: "Yeat.jpg", image: bg211 },
+  { file: "Sin limite.webp", image: bg187 },
+  { file: "Solo Leveling ARISE.webp", image: bg188 },
+  { file: "Sonic the Hedgehog.webp", image: bg189 },
+  { file: "Star Wars.webp", image: bg190 },
+  { file: "Stranger Things.jpg", image: bg191 },
+  { file: "Street Fighter en accion real.webp", image: bg192 },
+  { file: "Takumi Rx-T.jpg", image: bg193 },
+  { file: "Takumi.webp", image: bg194 },
+  { file: "Temporada de cosecha.webp", image: bg195 },
+  { file: "The Binding of Isaac.jpg", image: bg196 },
+  { file: "The Mandalorian.webp", image: bg197 },
+  { file: "The Slender Man.webp", image: bg198 },
+  { file: "The Walking Dead.jpg", image: bg199 },
+  { file: "Tiempo de entusiasmo 2.webp", image: bg200 },
+  { file: "Tiempo de entusiasmo.webp", image: bg201 },
+  { file: "TrailSmasher Ford Bronco.webp", image: bg202 },
+  { file: "Twinzer.webp", image: bg203 },
+  { file: "Vacio ardiente.webp", image: bg204 },
+  { file: "Verano en Gotham City.webp", image: bg205 },
+  { file: "Vibras maximas 2.jpg", image: bg206 },
+  { file: "Vibras maximas.webp", image: bg207 },
+  { file: "Viernes 13.webp", image: bg208 },
+  { file: "Volkswagen Golf GTI.webp", image: bg209 },
+  { file: "Vulcano.webp", image: bg210 },
+  { file: "WWE.webp", image: bg211 },
+  { file: "Yeat.jpg", image: bg212 },
 ];

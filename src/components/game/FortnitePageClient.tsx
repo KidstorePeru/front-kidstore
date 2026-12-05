@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import { PAVOS, PAQUETES, CLUB, BATTLE_PASSES, FortniteProduct } from "@/data/fortnite";
+import { PAVOS, PAQUETES, CLUB, BATTLE_PASSES, FortniteProduct, isOnSale } from "@/data/fortnite";
+import { useFortniteClock } from "@/hooks/useFortniteClock";
 import FortniteShop from "@/components/game/fortnite-shop/FortniteShop";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
@@ -558,12 +559,13 @@ export default function FortnitePageClient() {
   const vis  = useGameVisibility(SLUG);
   const TABS = getTabs(lang, vis.tabVisible);
   const promo = usePromo();
+  const clock = useFortniteClock();
   return (
     <Suspense fallback={null}>
       <FortnitePageInner
         TABS={TABS}
         pavos={vis.filterProducts(PAVOS).map((p) => applyPromo("fortnite", p, promo))}
-        paquetes={vis.filterProducts(PAQUETES).map((p) => applyPromo("fortnite", p, promo))}
+        paquetes={vis.filterProducts(PAQUETES).filter((p) => isOnSale(p, clock)).map((p) => applyPromo("fortnite", p, promo))}
         club={vis.filterProducts(CLUB).map((p) => applyPromo("fortnite", p, promo))}
         battlePasses={vis.filterProducts(BATTLE_PASSES)}
       />

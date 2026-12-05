@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import { ALL_FORTNITE_PRODUCTS, ClubXboxOption } from "@/data/fortnite";
+import { ALL_FORTNITE_PRODUCTS, ClubXboxOption, isOnSale } from "@/data/fortnite";
+import { useFortniteClock } from "@/hooks/useFortniteClock";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -422,6 +423,7 @@ function MonthSelector({
 // ═══════════════════════════════════════════════════════════════════
 export default function FortniteProductClient({ slug }: { slug: string }) {
   const promo   = usePromo();
+  const clock   = useFortniteClock();
   const product = ALL_FORTNITE_PRODUCTS.find(p => p.slug === slug);
   if (!product) notFound();
 
@@ -439,6 +441,9 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
   const TABS   = getTabs(lang, vis.tabVisible);
   const hidden = !vis.productVisible(p.slug) || !vis.tabVisible(p.tab);
   useEffect(() => { if (hidden) router.replace(`/games/${SLUG}`); }, [hidden, router]);
+  // Producto retirado (fecha de retiro ya pasó): a su pestaña.
+  const retired = !isOnSale(p, clock);
+  useEffect(() => { if (retired) router.replace(`/games/${SLUG}?tab=${p.tab}`); }, [retired, router, p.tab]);
 
   const displayName = lang==="EN" ? (p.nameEN || p.name) ?? (p.amountEN || p.amount) ?? "" : p.name ?? p.amount ?? "";
 

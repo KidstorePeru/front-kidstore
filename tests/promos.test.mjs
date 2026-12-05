@@ -100,3 +100,14 @@ test("el script de arranque y promoAppliesTo deciden lo mismo", () => {
     assert.equal(runBoot(lima(2026, 11, 28), path).promo !== null, promoAppliesTo(promo, path), path);
   }
 });
+
+// ── Productos con fecha de retiro (availableUntil) ───────────────────────────
+const { isOnSale } = await import("../src/data/fortnite.ts");
+
+test("el Pack de la Conejita Momia se retira solo el sábado 5 de diciembre a las 7:00 pm (Lima)", () => {
+  const momia = ALL_FORTNITE_PRODUCTS.find((x) => x.slug === "pack-misiones-conejita-momia");
+  assert.equal(isOnSale(momia, lima(2026, 12, 5, 18, 59)), true);
+  assert.equal(isOnSale(momia, lima(2026, 12, 5, 19, 0)), false);
+  const pavos = ALL_FORTNITE_PRODUCTS.find((x) => x.slug === "pavos-800");
+  assert.equal(isOnSale(pavos, lima(2030, 1, 1)), true);
+});
