@@ -19,6 +19,7 @@ import { CATALOG } from "@/config/catalog";
 import { games } from "@/data";
 import TabTemporada from "@/components/admin/TabTemporada";
 import TabResenas from "@/components/admin/TabResenas";
+import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import Link from "next/link";
 
 // ══════════════════════════════════════════════════════════════
@@ -1015,50 +1016,72 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
   );
 }
 
-// Interruptor: comprobante obligatorio al comprar pavos (site_config "flow:comprobante").
+// Interruptores: comprobante obligatorio + chat del pedido, uno por grupo de productos de
+// Fortnite (site_config "flow:comprobante", "flow:comprobante:paquetes", "flow:comprobante:pases").
+const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
+  { key: PROOF_FLOW_KEYS.pavos,    label: "Pavos",               what: "pavos" },
+  { key: PROOF_FLOW_KEYS.paquetes, label: "Paquetes",            what: "paquetes" },
+  { key: PROOF_FLOW_KEYS.pases,    label: "Pases y Club",        what: "pases y el Club de Fortnite" },
+];
+
 function ProofFlowSwitch() {
   const { overrides, setOverride, refresh } = useVisibility();
-  const on = overrides["flow:comprobante"] === true;
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const anyOn = PROOF_SWITCHES.some((sw) => overrides[sw.key] === true);
 
-  async function toggle() {
-    const next = !on;
-    if (next === false && !window.confirm("¿Apagar el comprobante obligatorio? Los pedidos de pavos volverán al flujo anterior (pagan y te escriben por WhatsApp).")) return;
-    setSaving(true); setError("");
-    setOverride("flow:comprobante", next);
+  async function toggle(sw: (typeof PROOF_SWITCHES)[number]) {
+    const next = overrides[sw.key] !== true;
+    if (next === false && !window.confirm(`¿Apagar el comprobante obligatorio para ${sw.what}? Volverán al flujo anterior (pagan y te escriben por WhatsApp).`)) return;
+    setSaving(sw.key); setError("");
+    setOverride(sw.key, next);
     try {
       const res = await fetch("/api/admin-site-config", {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: "flow:comprobante", value: next }),
+        body: JSON.stringify({ key: sw.key, value: next }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) throw new Error(json?.error || `Error ${res.status}`);
       await refresh();
     } catch (e) {
-      setOverride("flow:comprobante", !next);
+      setOverride(sw.key, !next);
       setError(e instanceof Error ? e.message : "No se pudo guardar.");
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   }
 
   return (
-    <div className="rounded-2xl px-4 py-3 flex items-center gap-3 flex-wrap" style={{ ...card, ...(on ? { border: `1px solid ${STATUS.verificar.border}` } : {}) }}>
-      <Receipt size={16} style={{ color: on ? STATUS.verificar.color : "rgba(255,255,255,0.35)" }} />
-      <div className="flex-1 min-w-[200px]">
-        <p className="text-[13px] font-bold text-white">Comprobante obligatorio · pavos de Fortnite</p>
-        <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>
-          {on ? "Encendido: el pedido solo se crea si el cliente sube la captura de su pago."
-              : "Apagado: los pedidos de pavos funcionan como antes (pago y WhatsApp)."}
-        </p>
-        {error && <p className="text-[11px] mt-1" style={{ color: "#F87171" }}>{error}</p>}
+    <div className="rounded-2xl px-4 py-3 space-y-3" style={{ ...card, ...(anyOn ? { border: `1px solid ${STATUS.verificar.border}` } : {}) }}>
+      <div className="flex items-start gap-3">
+        <Receipt size={16} className="mt-0.5" style={{ color: anyOn ? STATUS.verificar.color : "rgba(255,255,255,0.35)" }} />
+        <div className="flex-1 min-w-[200px]">
+          <p className="text-[13px] font-bold text-white">Comprobante obligatorio + chat del pedido · Fortnite</p>
+          <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>
+            Encendido: el pedido solo se crea si el cliente sube la captura de su pago y se atiende por el chat.
+            Apagado: funciona como antes (pago y WhatsApp).
+          </p>
+          {error && <p className="text-[11px] mt-1" style={{ color: "#F87171" }}>{error}</p>}
+        </div>
       </div>
-      <button onClick={toggle} disabled={saving} role="switch" aria-checked={on}
-        className="relative w-12 h-7 rounded-full transition-all disabled:opacity-50 flex-shrink-0"
-        style={{ background: on ? "#A855F7" : "rgba(255,255,255,0.12)" }}>
-        <span className="absolute top-1 w-5 h-5 rounded-full bg-white transition-all" style={{ left: on ? 26 : 4 }} />
-      </button>
+      <div className="grid sm:grid-cols-3 gap-2">
+        {PROOF_SWITCHES.map((sw) => {
+          const on = overrides[sw.key] === true;
+          return (
+            <button key={sw.key} onClick={() => toggle(sw)} disabled={saving !== null} role="switch" aria-checked={on}
+              className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left disabled:opacity-50"
+              style={{ background: "rgba(255,255,255,0.03)", border: `1px solid ${on ? "rgba(168,85,247,0.45)" : "rgba(255,255,255,0.06)"}` }}>
+              <span>
+                <span className="block text-[12px] font-bold text-white">{sw.label}</span>
+                <span className="block text-[10px]" style={{ color: on ? "#C084FC" : "rgba(255,255,255,0.35)" }}>{on ? "Encendido" : "Apagado"}</span>
+              </span>
+              <span className="relative w-10 h-6 rounded-full flex-shrink-0 transition-all" style={{ background: on ? "#A855F7" : "rgba(255,255,255,0.12)" }}>
+                <span className="absolute top-1 w-4 h-4 rounded-full bg-white transition-all" style={{ left: on ? 20 : 4 }} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

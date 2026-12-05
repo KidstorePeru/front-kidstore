@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Bookmark, Check, CheckCircle2, Clock, Copy, KeyRound, Loader2, Mail, MessageCircle, PackageCheck, ShieldCheck, XCircle } from "lucide-react";
+import { Bookmark, Check, CheckCircle2, Clock, Copy, Gift, KeyRound, Loader2, Mail, MessageCircle, PackageCheck, ShieldCheck, UserPlus, XCircle } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -15,6 +15,7 @@ import { useAuthModal } from "@/components/auth/AuthModal";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
 import type { ChatOrderState } from "@/lib/orderChat";
+import { deliveryKind } from "@/lib/paymentProof";
 import OrderChat from "./OrderChat";
 
 interface TrackedOrder {
@@ -292,12 +293,17 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
     ? `Hi! My order #${order.orderId} has the payment confirmed. I'm ready for the delivery.`
     : `Hola! Mi pedido #${order.orderId} ya tiene el pago confirmado. Estoy listo para la entrega.`;
 
+  // Pases: se entregan como regalo (amistad en Epic), sin acceso a la cuenta.
+  const gift = deliveryKind(order.items.map((i) => i.id)) === "gift";
   const steps = chat
-    ? (EN ? ["Payment proof", "Verification", "Account access", "Delivery"]
-          : ["Comprobante", "Verificación", "Acceso a tu cuenta", "Entrega"])
+    ? (gift
+      ? (EN ? ["Payment proof", "Verification", "Epic friendship", "Gift"]
+            : ["Comprobante", "Verificación", "Amistad en Epic", "Regalo"])
+      : (EN ? ["Payment proof", "Verification", "Account access", "Delivery"]
+            : ["Comprobante", "Verificación", "Acceso a tu cuenta", "Entrega"]))
     : (EN ? ["Payment proof received", "Payment confirmed", "Delivered"]
           : ["Comprobante recibido", "Pago confirmado", "Entregado"]);
-  const stepIcons = chat ? [Clock, ShieldCheck, KeyRound, PackageCheck] : [Clock, ShieldCheck, PackageCheck];
+  const stepIcons = chat ? (gift ? [Clock, ShieldCheck, UserPlus, Gift] : [Clock, ShieldCheck, KeyRound, PackageCheck]) : [Clock, ShieldCheck, PackageCheck];
 
   return (
     <>

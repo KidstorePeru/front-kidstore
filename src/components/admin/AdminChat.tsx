@@ -50,6 +50,7 @@ const QUICK_REPLIES = [
   { label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
   { label: "⏳ No inicies sesión", text: "Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en Fortnite hasta que te avisemos 🙏" },
   { label: "⏱️ Un momento", text: "¡Gracias! Danos unos minutos y seguimos con tu pedido." },
+  { label: "🤝 Amistad enviada", text: "Te enviamos la solicitud de amistad en Fortnite 🤝 Acéptala y, apenas se cumplan las 48 h que exige Epic, te enviamos el regalo." },
 ];
 
 const UI: Record<string, { label: string; color: string; bg: string }> = {
@@ -367,6 +368,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.4)" }}>
               #{order.id} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")} · {money(order.total, order.currency)} · {order.paymentMethod}
               {order.formData?.platform ? ` · ${order.formData.platform}` : ""}
+              {order.formData?.gameName ? ` · Epic ID: ${order.formData.gameName}` : ""}
             </p>
           </div>
           <Pill status={status} />

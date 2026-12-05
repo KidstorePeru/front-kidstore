@@ -1,15 +1,52 @@
 // Pedidos con comprobante de pago (dic 2026).
-// Con el interruptor del panel "flow:comprobante" encendido, los pedidos que llevan pavos de
-// Fortnite solo se crean si el cliente sube la captura de su pago. El servidor lo vuelve a
-// comprobar (esto es solo para mostrar el paso a tiempo).
+// Con el interruptor del panel encendido, los pedidos de esos productos de Fortnite solo se
+// crean si el cliente sube la captura de su pago, y se siguen por el chat del pedido. Hay un
+// interruptor por grupo: pavos, paquetes y pases (pases incluye el Club de Fortnite).
+// El servidor lo vuelve a comprobar (back: lib/paymentProof.js, mismo criterio).
 
-export const PROOF_FLOW_KEY = "flow:comprobante";
+export const PROOF_FLOW_KEY = "flow:comprobante"; // pavos
+export const PROOF_FLOW_KEYS = {
+  pavos: PROOF_FLOW_KEY,
+  paquetes: "flow:comprobante:paquetes",
+  pases: "flow:comprobante:pases",
+} as const;
+export type ProofFlowGroup = keyof typeof PROOF_FLOW_KEYS;
 
-/** Mismo criterio que el servidor (back: lib/paymentProof.js → itemNeedsProof). */
-export const itemNeedsProof = (slug: string) => /^pavos-\d+$/.test(slug);
+export type ProductGroup = "pavos" | "paquetes" | "club" | "pases";
+
+export function productGroup(slug: string): ProductGroup | null {
+  if (/^pavos-\d+$/.test(slug)) return "pavos";
+  if (/^(pack-[a-z0-9-]+|[a-z0-9-]+-pack)$/.test(slug)) return "paquetes";
+  if (/^club-(turquia|xbox)$/.test(slug)) return "club";
+  if (/^pase-[a-z0-9-]+$/.test(slug)) return "pases";
+  return null;
+}
+
+/** Interruptor que manda en ese producto (null = ninguno). */
+export function proofFlowKeyFor(slug: string): string | null {
+  const g = productGroup(slug);
+  if (!g) return null;
+  return g === "club" ? PROOF_FLOW_KEYS.pases : PROOF_FLOW_KEYS[g];
+}
+
+export const itemNeedsProof = (slug: string) => proofFlowKeyFor(slug) !== null;
+
+/** ¿Este producto va por comprobante + chat ahora mismo? */
+export function proofFlowOnFor(slug: string, overrides: Record<string, boolean>): boolean {
+  const key = proofFlowKeyFor(slug);
+  return !!key && overrides[key] === true;
+}
 
 export function cartNeedsProof(slugs: string[], overrides: Record<string, boolean>): boolean {
-  return overrides[PROOF_FLOW_KEY] === true && slugs.some(itemNeedsProof);
+  return slugs.some((s) => proofFlowOnFor(s, overrides));
+}
+
+/** Cómo se entrega: regalo (pases), cuenta de Xbox (Club vía Xbox) o acceso a la cuenta de Epic. */
+export type DeliveryKind = "access" | "xbox" | "gift";
+export function deliveryKind(slugs: string[]): DeliveryKind {
+  if (slugs.length && slugs.every((s) => productGroup(s) === "pases")) return "gift";
+  if (slugs.includes("club-xbox")) return "xbox";
+  return "access";
 }
 
 /** Enlace de seguimiento del pedido (el código lo da el servidor al guardarlo). */

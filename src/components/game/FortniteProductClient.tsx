@@ -19,6 +19,9 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useT, useBadge } from "@/i18n";
+import { useVisibility } from "@/context/VisibilityContext";
+import { proofFlowOnFor } from "@/lib/paymentProof";
+import CustomerReviews from "@/components/reviews/CustomerReviews";
 
 const SLUG = "fortnite";
 
@@ -451,7 +454,12 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
   const displayName = lang==="EN" ? (p.nameEN || p.name) ?? (p.amountEN || p.amount) ?? "" : p.name ?? p.amount ?? "";
 
   // ── State ─────────────────────────────────────────────────────
-  const [whatsapp,     setWhatsapp]     = useState(false);
+  const [whatsappPick, setWhatsapp]     = useState(false);
+  // Con el interruptor del panel encendido: comprobante + chat del pedido (sin WhatsApp). El
+  // acceso a la cuenta se envía después, por el chat, con el botón seguro; los pases son regalo.
+  const { overrides } = useVisibility();
+  const viaChat  = proofFlowOnFor(p.slug, overrides);
+  const whatsapp = whatsappPick && !viaChat;
   const [platform,     setPlatform]     = useState<string | null>(null);
   const [lightbox,     setLightbox]     = useState(false);
   const [addedCart,    setAddedCart]    = useState(false);
@@ -479,13 +487,13 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
   const [errors,        setErrors]        = useState<Record<string, boolean>>({});
 
   // Qué campos son obligatorios según productType
-  const needsCredentials = type !== "battle-pass";
+  const needsCredentials = type !== "battle-pass" && !viaChat;
 
   function validate(): boolean {
     if (whatsapp) return true;
     const e: Record<string, boolean> = {};
     if (needsCredentials && !fieldUser.trim())  e.user     = true;
-    if (!fieldGameName.trim())                  e.gameName = true;
+    if (showGameNameField && !fieldGameName.trim()) e.gameName = true;
     if (type !== "battle-pass" && !platform)    e.platform = true;
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -547,7 +555,9 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
   const showFriendNotice   = type === "battle-pass";
   const showSecurityNotice = type !== "battle-pass";
   // Dato de cuenta (usuario/correo, SIN contraseña): todos excepto battle-pass
-  const showAccountField   = type !== "battle-pass";
+  const showAccountField   = type !== "battle-pass" && !viaChat;
+  // Nombre en el juego: con el chat solo hace falta en los pases (Epic ID para la amistad).
+  const showGameNameField  = !viaChat || type === "battle-pass";
   // Solo Xbox como plataforma para club-xbox
   const platformsToShow    = type === "club-xbox"
     ? ALL_PLATFORMS.filter(pl => pl.id === "xbox")
@@ -699,15 +709,26 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
                   <Shield size={15} className="text-blue-400 flex-shrink-0 mt-0.5"/>
                   <div className="text-xs" style={{ color:"var(--text-muted)" }}>
                     <p className="font-semibold mb-0.5" style={{ color:"#60A5FA" }}>{lang === "EN" ? "How the delivery works" : "Cómo funciona la entrega"}</p>
-                    <p>{lang === "EN"
-                      ? "This product needs access to your account. After payment we contact you on WhatsApp to coordinate access safely — we never ask for your password on this website."
-                      : "Este producto necesita acceso a tu cuenta. Tras el pago te contactamos por WhatsApp para coordinar el acceso de forma segura — nunca pedimos tu contraseña en la web."}</p>
+                    <p>{viaChat
+                      ? (lang === "EN"
+                        ? "This product needs access to your account. Don't type it here: after paying and uploading your payment screenshot, your order chat opens and you send it there with the secure button (encrypted and deleted when we finish)."
+                        : "Este producto necesita acceso a tu cuenta. No lo escribas aquí: después de pagar y subir la captura del pago se abre el chat de tu pedido y ahí nos lo envías con el botón seguro (va cifrado y se borra al terminar).")
+                      : (lang === "EN"
+                        ? "This product needs access to your account. After payment we contact you on WhatsApp to coordinate access safely — we never ask for your password on this website."
+                        : "Este producto necesita acceso a tu cuenta. Tras el pago te contactamos por WhatsApp para coordinar el acceso de forma segura — nunca pedimos tu contraseña en la web.")}</p>
                   </div>
                 </div>
               )}
 
               {/* Aviso 48h amigos (battle pass) */}
               {showFriendNotice && <FriendNotice />}
+              {showFriendNotice && viaChat && (
+                <p className="text-xs leading-relaxed px-1" style={{ color:"var(--text-muted)" }}>
+                  💬 {lang === "EN"
+                    ? "After paying and uploading your payment screenshot, your order chat opens: there we'll let you know when we send you the friend request and the gift. We never ask for your password."
+                    : "Después de pagar y subir la captura del pago se abre el chat de tu pedido: ahí te avisamos cuando te enviemos la solicitud de amistad y el regalo. Nunca te pedimos tu contraseña."}
+                </p>
+              )}
 
               {/* Selector de meses — SOLO club-xbox */}
               {showMonthSelector && p.monthOptions && (
@@ -719,7 +740,7 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
               )}
 
               {/* Toggle WhatsApp */}
-              <WhatsappToggle active={whatsapp} onToggle={() => setWhatsapp(!whatsapp)} />
+              {!viaChat && <WhatsappToggle active={whatsapp} onToggle={() => setWhatsapp(!whatsapp)} />}
 
               {/* Formulario — condicional según productType */}
               {!whatsapp ? (
@@ -755,7 +776,8 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
                     </div>
                   )}
 
-                  {/* Nombre en el juego — todos los productos */}
+                  {/* Nombre en el juego (con el chat, solo en pases: Epic ID) */}
+                  {showGameNameField && (
                   <div>
                     <label className="text-[11px] font-semibold uppercase tracking-wider mb-1.5 block"
                       style={{ color: errors.gameName ? "#EF4444" : "var(--text-subtle)" }}>
@@ -779,6 +801,7 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
                       onBlur={e  => (e.currentTarget.style.borderColor = errors.gameName ? "#EF4444" : "var(--border)")}
                     />
                   </div>
+                  )}
 
                   {/* Plataformas — todos excepto battle-pass */}
                   {type !== "battle-pass" && (
@@ -837,6 +860,10 @@ export default function FortniteProductClient({ slug }: { slug: string }) {
               </div>
             </div>
           </div>
+        </div>
+        {/* Reseñas de clientes (solo si hay aprobadas) */}
+        <div className="max-w-[1200px] mx-auto px-4 lg:px-8 pb-10 empty:hidden">
+          <CustomerReviews EN={lang === "EN"} />
         </div>
       </main>
 

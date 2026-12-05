@@ -6,11 +6,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2, Clock, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircleWarning, PartyPopper,
-  SendHorizontal, Star, X, XCircle,
+  SendHorizontal, Star, UserPlus, X, XCircle,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
-import { prepareProof } from "@/lib/paymentProof";
+import { type DeliveryKind, prepareProof } from "@/lib/paymentProof";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, CHAT_OPEN, REVIEW_MAX_COMMENT, chatTime, isSupportOpen,
   lastId, mergeMessages, statusLine,
@@ -24,6 +24,8 @@ interface ChatResponse extends ChatDeliveryState {
   success: boolean;
   chat: ChatInfo;
   orderId: string | number;
+  /** Cómo se entrega: acceso a la cuenta de Epic, cuenta de Xbox o regalo (pases). */
+  kind?: DeliveryKind;
   messages: ChatMessage[];
   order: ChatOrderState;
   seenByAdmin: number;
@@ -48,6 +50,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   const [delivery, setDelivery] = useState<ChatDeliveryState>({ received: false, review: null, deliveryShot: null });
   const [chat, setChat] = useState<ChatInfo>(CHAT_OPEN);
   const [orderNo, setOrderNo] = useState("");
+  const [kind, setKind] = useState<DeliveryKind>("access");
   const lastRef = useRef(0);
   const sinceRef = useRef("");
   const onStateRef = useRef(onState);
@@ -85,6 +88,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
           setDelivery({ received: data.received, review: data.review, deliveryShot: data.deliveryShot });
           setChat(data.chat ?? CHAT_OPEN);
           setOrderNo(String(data.orderId ?? ""));
+          setKind(data.kind ?? "access");
           onStateRef.current(data.order);
           setLoaded(true);
         } else if (status === 404) {
@@ -225,7 +229,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
 
       {/* Lo único que el cliente tiene que mirar: qué pasa ahora y qué debe hacer */}
       {loaded && (showAccess
-        ? <AccessForm EN={EN} base={base} onClose={() => setShowAccess(false)} />
+        ? <AccessForm EN={EN} base={base} kind={kind} onClose={() => setShowAccess(false)} />
         : status === "delivered"
           ? <DeliveredStep EN={EN} base={base} token={token} state={delivery} chat={chat} onChange={setDelivery}
               onChat={(c) => { setChat(c); setInfo((i) => ({ ...i, canWrite: !c.closed })); }}
@@ -233,7 +237,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
                 setText(EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: ");
                 requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
               }} />
-          : <NextStep EN={EN} status={status} accessSent={accessSent} canSendAccess={info.canSendAccess}
+          : <NextStep EN={EN} status={status} kind={kind} accessSent={accessSent} canSendAccess={info.canSendAccess}
               onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()} />)}
 
       <div ref={listRef} className="px-3 sm:px-4 py-4 space-y-2.5 overflow-y-auto" style={{ minHeight:200, maxHeight:"min(440px, 58vh)", background:"var(--bg)" }}>
@@ -282,7 +286,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
               <SendHorizontal size={18} />
             </button>
           </div>
-          {status === "processing" && (
+          {status === "processing" && kind !== "gift" && (
             <p className="text-[11px] flex items-center gap-1.5" style={{ color:"var(--text-subtle)" }}>
               <Lock size={11} className="flex-shrink-0" />
               {EN ? "Don't type passwords here. Use the green secure button." : "No escribas contraseñas aquí. Usa el botón verde seguro."}
@@ -297,8 +301,8 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
 }
 
 /** Franja fija bajo la cabecera: en qué va el pedido y la única acción que toca ahora. */
-function NextStep({ EN, status, accessSent, canSendAccess, onAccess, onImage }: {
-  EN: boolean; status: string; accessSent: boolean; canSendAccess: boolean; onAccess: () => void; onImage: () => void;
+function NextStep({ EN, status, kind, accessSent, canSendAccess, onAccess, onImage }: {
+  EN: boolean; status: string; kind: DeliveryKind; accessSent: boolean; canSendAccess: boolean; onAccess: () => void; onImage: () => void;
 }) {
   type Step = { icon: React.ReactNode; tone: string; title: string; text: string; action?: { label: string; icon: React.ReactNode; onClick: () => void }; link?: { label: string; onClick: () => void } };
   const green = "#059669";
@@ -308,9 +312,17 @@ function NextStep({ EN, status, accessSent, canSendAccess, onAccess, onImage }: 
     st = { icon: <Clock size={18} />, tone: "#7C3AED",
       title: EN ? "We're verifying your payment" : "Estamos verificando tu pago",
       text: EN ? "You don't need to do anything. We'll let you know here (and by email)." : "No tienes que hacer nada. Te avisamos aquí (y por correo)." };
+  } else if (status === "processing" && kind === "gift") {
+    // Pases: regalo dentro del juego. Sin contraseña; Epic exige 48 h de amistad.
+    st = { icon: <UserPlus size={18} />, tone: green,
+      title: EN ? "Your turn: accept our friend request" : "Tu turno: acepta nuestra solicitud de amistad",
+      text: EN ? "We'll send it to your Epic ID in Fortnite. After 48 h of friendship (Epic's rule) we send you the gift. If we're already friends, it's today."
+               : "Te la enviamos a tu Epic ID en Fortnite. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. Si ya somos amigos, te llega hoy." };
   } else if (status === "processing" && !accessSent) {
     st = { icon: <KeyRound size={18} />, tone: green,
-      title: EN ? "Your turn: send us your account access" : "Tu turno: envíanos el acceso a tu cuenta",
+      title: kind === "xbox"
+        ? (EN ? "Your turn: send us your Xbox account access" : "Tu turno: envíanos el acceso a tu cuenta de Xbox")
+        : (EN ? "Your turn: send us your account access" : "Tu turno: envíanos el acceso a tu cuenta"),
       text: EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar.",
       action: canSendAccess ? { label: EN ? "Send access securely" : "Enviar acceso de forma segura", icon: <Lock size={15} />, onClick: onAccess } : undefined };
   } else if (status === "processing") {
@@ -637,7 +649,7 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
   );
 }
 
-function AccessForm({ EN, base, onClose }: { EN: boolean; base: string; onClose: () => void }) {
+function AccessForm({ EN, base, kind, onClose }: { EN: boolean; base: string; kind: DeliveryKind; onClose: () => void }) {
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -666,7 +678,9 @@ function AccessForm({ EN, base, onClose }: { EN: boolean; base: string; onClose:
       <div className="flex items-start gap-2">
         <Lock size={16} className="mt-0.5 flex-shrink-0" style={{ color:"#059669" }} />
         <div className="flex-1">
-          <p className="text-sm font-bold" style={{ color:"var(--text)" }}>{EN ? "Access to your account" : "Acceso a tu cuenta"}</p>
+          <p className="text-sm font-bold" style={{ color:"var(--text)" }}>
+            {kind === "xbox" ? (EN ? "Access to your Xbox account" : "Acceso a tu cuenta de Xbox") : (EN ? "Access to your account" : "Acceso a tu cuenta")}
+          </p>
           <p className="text-[11px] leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>
             {EN ? "It's stored encrypted, only our team sees it and it's deleted automatically when your order ends (max. 24 h). If you get a verification code, send it in the chat."
                 : "Se guarda cifrado, solo lo ve nuestro equipo y se borra solo al terminar tu pedido (máx. 24 h). Si te llega un código de verificación, mándalo por el chat."}
