@@ -1,5 +1,7 @@
-import FortniteProductClient from "@/components/game/FortniteProductClient";
+import { notFound } from "next/navigation";
 import FortnitePavosClient from "@/components/game/FortnitePavosClient";
+import FortnitePaquetesClient from "@/components/game/FortnitePaquetesClient";
+import FortnitePasesClient from "@/components/game/FortnitePasesClient";
 import { ALL_FORTNITE_PRODUCTS } from "@/data/fortnite";
 
 interface Props {
@@ -22,8 +24,11 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function FortniteProductPage({ params }: Props) {
   const { slug } = await params;
-  // Pavos: una sola página con todas las cantidades (la del enlace llega ya elegida).
+  // Pavos, paquetes y pases (con el Club): cada grupo es una sola página con todas sus opciones;
+  // el producto del enlace llega ya elegido.
   const product = ALL_FORTNITE_PRODUCTS.find((p) => p.slug === slug);
-  if (product?.productType === "pavos") return <FortnitePavosClient slug={slug} />;
-  return <FortniteProductClient slug={slug} />;
+  if (!product) notFound();
+  if (product.productType === "pavos") return <FortnitePavosClient slug={slug} />;
+  if (product.productType === "paquete") return <FortnitePaquetesClient slug={slug} />;
+  return <FortnitePasesClient slug={slug} />;
 }

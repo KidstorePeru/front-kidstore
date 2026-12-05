@@ -17,14 +17,15 @@ const nextConfig: NextConfig = {
       ["pase-sendero-leyendas", "pase-sendero-leyendas-plus"].map((slug) => ({
         source: `/games/pokemon-go/${slug}`, destination: "/games/pokemon-go?tab=pases", permanent: true,
       })),
-      // Paquetes retirados (nov 2026): llevan a la pestaña de paquetes.
+      // Paquetes retirados (nov 2026): llevan a la página de paquetes.
       ["pack-dia-del-juicio", "pack-leyendas-de-anime", "operation-brite-starter-pack"].map((slug) => ({
-        source: `/games/fortnite/${slug}`, destination: "/games/fortnite?tab=paquetes", permanent: true,
+        source: `/games/fortnite/${slug}`, destination: "/games/fortnite/paquetes", permanent: true,
       })),
     ).concat([
-      // La pestaña de pavos ahora es una página propia (dic 2026).
-      { source: "/games/fortnite", destination: "/games/fortnite/pavos", permanent: false,
-        has: [{ type: "query", key: "tab", value: "pavos" }] } as { source: string; destination: string; permanent: boolean },
+      // Las pestañas de pavos, paquetes y pases ahora son páginas propias (dic 2026).
+      ...["pavos", "paquetes", "pases"].map((tab) => (
+        { source: "/games/fortnite", destination: `/games/fortnite/${tab}`, permanent: false,
+          has: [{ type: "query", key: "tab", value: tab }] } as { source: string; destination: string; permanent: boolean })),
     ]);
   },
   images: {

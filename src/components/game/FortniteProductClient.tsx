@@ -26,9 +26,12 @@ import CustomerReviews from "@/components/reviews/CustomerReviews";
 const SLUG = "fortnite";
 
 // ── Tabs ────────────────────────────────────────────────────────
-/** Enlace de cada pestaña. Pavos tiene su propia página (todas las cantidades en una). */
+/** Pestañas con página de compra propia (todo en una página, plantilla de compra). */
+export const FORTNITE_OWN_PAGES = ["pavos", "paquetes", "pases"];
+
+/** Enlace de cada pestaña: pavos, paquetes y pases tienen su propia página. */
 export function fortniteTabHref(id: string): string {
-  return id === "pavos" ? "/games/fortnite/pavos" : `/games/fortnite?tab=${id}`;
+  return FORTNITE_OWN_PAGES.includes(id) ? `/games/fortnite/${id}` : `/games/fortnite?tab=${id}`;
 }
 
 export function getTabs(lang: string, tabVisible: (id: string) => boolean) {

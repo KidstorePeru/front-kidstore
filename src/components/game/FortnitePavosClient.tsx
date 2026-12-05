@@ -7,9 +7,7 @@
 // Con el interruptor "comprobante" del panel encendido, se envía con el botón seguro del chat del
 // pedido (cifrado, se borra al terminar); apagado, se coordina por WhatsApp como antes.
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Lock, MessageCircle } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { PAVOS } from "@/data/fortnite";
@@ -20,12 +18,13 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEY } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
-import { ALL_PLATFORMS, PlatformIcon, fortniteTabHref, getTabs } from "@/components/game/FortniteProductClient";
+import { getTabs } from "@/components/game/FortniteProductClient";
+import {
+  AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, PlatformChips,
+} from "@/components/game/FortnitePurchaseParts";
 import NetPromo from "@/components/purchase/NetPromo";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
-import {
-  ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step,
-} from "@/components/purchase/PurchaseKit";
+import { HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step } from "@/components/purchase/PurchaseKit";
 
 const SLUG = "fortnite";
 
@@ -131,37 +130,14 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
       <Navbar />
       <main className="pb-28 lg:pb-0" style={{ background:"var(--bg)", minHeight:"100vh" }}>
 
-        {/* Pestañas de Fortnite */}
-        <div className="sticky top-[66px] md:top-[107px] z-30 w-full"
-          style={{ background:"var(--navbar-bg)", backdropFilter:"blur(16px)", WebkitBackdropFilter:"blur(16px)", borderBottom:"1px solid var(--border)" }}>
-          <div className="max-w-[1200px] mx-auto px-4 lg:px-8 flex justify-center overflow-x-auto" style={{ scrollbarWidth:"none" }}>
-            {TABS.map((tab) => (
-              <Link key={tab.id} href={fortniteTabHref(tab.id)}
-                className="flex-shrink-0 px-5 py-4 text-sm font-semibold relative whitespace-nowrap"
-                style={{ color: tab.id === "pavos" ? "var(--primary)" : "var(--text-muted)" }}>
-                {tab.label}
-                {tab.id === "pavos" && <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full" style={{ background:"var(--primary)" }} />}
-              </Link>
-            ))}
-          </div>
-        </div>
+        <FortniteTabs tabs={TABS} active="pavos" />
 
         <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
-          <nav aria-label="breadcrumb" className="flex items-center gap-1.5 text-xs mb-4 flex-wrap" style={{ color:"var(--text-subtle)" }}>
-            <Link href="/" className="hover:underline">{EN ? "Home" : "Inicio"}</Link><ChevronRight size={12} />
-            <Link href={`/games/${SLUG}`} className="hover:underline">Fortnite</Link><ChevronRight size={12} />
-            <span style={{ color:"var(--text-muted)" }}>{EN ? "V-Bucks" : "Pavos"}</span>
-          </nav>
-
-          <header className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-extrabold" style={{ color:"var(--text)" }}>
-              {EN ? "Fortnite V-Bucks top-up" : "Recarga de pavos de Fortnite"}
-            </h1>
-            <p className="text-sm mt-1" style={{ color:"var(--text-muted)" }}>
-              {EN ? "Straight to your account · Delivery in 5–10 minutes · All platforms except Nintendo"
-                  : "Directo a tu cuenta · Entrega en 5–10 minutos · Todas las plataformas excepto Nintendo"}
-            </p>
-          </header>
+          <FortniteCrumbs EN={EN} label={EN ? "V-Bucks" : "Pavos"} />
+          <FortniteHeader
+            title={EN ? "Fortnite V-Bucks top-up" : "Recarga de pavos de Fortnite"}
+            line={EN ? "Straight to your account · Delivery in 5–10 minutes · All platforms except Nintendo"
+                     : "Directo a tu cuenta · Entrega en 5–10 minutos · Todas las plataformas excepto Nintendo"} />
 
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start">
             {/* En el celular: paso 1 → paso 2 → resumen → cómo funciona */}
@@ -186,43 +162,9 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
 
               <div className="order-2">
                 <Step ref={detailsRef} n={2} title={EN ? "Your account" : "Tu cuenta"}>
-                  <ChoiceChips
-                    label={EN ? "How do you sign in to Fortnite?" : "¿Con qué inicias sesión en Fortnite?"}
-                    value={platform}
-                    onChange={(id) => { setPlatform(id); setErrors((prev) => ({ ...prev, platform: false })); setNotice(null); }}
-                    error={errors.platform ? (EN ? "Choose one option" : "Elige una opción") : undefined}
-                    options={ALL_PLATFORMS.map((pl) => ({ id: pl.id, label: pl.label, icon: <PlatformIcon id={pl.id} size={18} /> }))}
-                  />
-
-                  {viaChat ? (
-                    <div className="mt-5 flex items-start gap-3 rounded-xl p-4"
-                      style={{ background:"rgba(5,150,105,0.08)", border:"1px solid rgba(5,150,105,0.4)" }}>
-                      <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
-                        style={{ background:"#059669", color:"#fff" }}><Lock size={17} /></span>
-                      <div className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
-                        <p className="font-bold">{EN ? "Your account access, sent securely" : "El acceso a tu cuenta, de forma segura"}</p>
-                        <p className="mt-0.5" style={{ color:"var(--text-muted)" }}>
-                          {EN
-                            ? "Don't type it here. After paying and uploading your payment screenshot, your order chat opens: send us the access there with the secure button (it's encrypted and deleted when we finish). If you get a verification code, send it in the same chat."
-                            : "No lo escribas aquí. Después de pagar y subir la captura del pago se abre el chat de tu pedido: ahí nos envías el acceso con el botón seguro (va cifrado y se borra al terminar). Si te llega un código de verificación, lo mandas por el mismo chat."}
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-5 flex items-start gap-3 rounded-xl p-4"
-                      style={{ background:"rgba(37,211,102,0.10)", border:"1px solid rgba(37,211,102,0.45)" }}>
-                      <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
-                        style={{ background:"#25D366", color:"#fff" }}><MessageCircle size={18} /></span>
-                      <div className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
-                        <p className="font-bold">{EN ? "Your details are sent on WhatsApp" : "Tus datos se envían por WhatsApp"}</p>
-                        <p className="mt-0.5" style={{ color:"var(--text-muted)" }}>
-                          {EN
-                            ? "After paying, we'll ask for your account access on WhatsApp. Many accounts have two-step verification, so we'll ask you for the code you receive. Never type your password on the website."
-                            : "Después de pagar te pedimos el acceso a tu cuenta por WhatsApp. Muchas cuentas tienen verificación en dos pasos, así que te pediremos el código que te llegue. Nunca escribas tu contraseña en la web."}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                  <PlatformChips EN={EN} value={platform} error={errors.platform}
+                    onChange={(id) => { setPlatform(id); setErrors((prev) => ({ ...prev, platform: false })); setNotice(null); }} />
+                  <AccessNotice viaChat={viaChat} EN={EN} />
                 </Step>
               </div>
 

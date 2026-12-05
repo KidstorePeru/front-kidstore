@@ -19,7 +19,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useT, useBadge } from "@/i18n";
 import { SeasonSky } from "@/seasons/decor";
-import { fortniteTabHref } from "@/components/game/FortniteProductClient";
+import { FORTNITE_OWN_PAGES, fortniteTabHref } from "@/components/game/FortniteProductClient";
 
 const SLUG = "fortnite";
 
@@ -457,8 +457,8 @@ function FortnitePageInner({ TABS, pavos, paquetes, club, battlePasses }: {
   const shownTab = TABS.some(tb => tb.id === activeTab) ? activeTab : (TABS[0]?.id ?? activeTab);
 
   function handleTabClick(id: string) {
-    // Pavos tiene su propia página; el resto son pestañas de esta.
-    if (id === "pavos") router.push(fortniteTabHref(id));
+    // Pavos, paquetes y pases tienen su propia página; el resto son pestañas de esta.
+    if (FORTNITE_OWN_PAGES.includes(id)) router.push(fortniteTabHref(id));
     else router.push(`/games/fortnite?tab=${id}`, { scroll: false });
   }
 

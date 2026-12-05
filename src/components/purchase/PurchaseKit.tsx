@@ -42,6 +42,12 @@ export const Step = forwardRef<HTMLElement, { n: number; title: string; hint?: s
 // ── Opciones ─────────────────────────────────────────────────────────────────
 export interface PurchaseOption {
   id: string; title: string; img?: string; price: number; priceOld: number; badge?: string; badgeLabel?: string;
+  /** Línea corta debajo del nombre (qué incluye, región…). */
+  subtitle?: string;
+  /** Texto delante del precio, p. ej. "Desde". */
+  pricePrefix?: string;
+  /** "contain" para imágenes cuadradas (se ven completas sobre fondo suave). */
+  imgFit?: "cover" | "contain";
 }
 
 export function OptionGrid({ options, selected, onSelect, label }: {
@@ -64,19 +70,28 @@ export function OptionGrid({ options, selected, onSelect, label }: {
             }}>
             {o.img && (
               <div className="relative w-[72px] xl:w-full flex-shrink-0 overflow-hidden" style={{ aspectRatio:"3/4" }}>
-                <Image src={o.img} alt="" fill sizes="(max-width: 1280px) 72px, 200px" className="object-cover" />
+                <Image src={o.img} alt="" fill sizes="(max-width: 1280px) 72px, 200px"
+                  className={o.imgFit === "contain" ? "object-contain" : "object-cover"}
+                  style={o.imgFit === "contain" ? { background:"color-mix(in srgb, var(--primary) 10%, var(--card))" } : undefined} />
               </div>
             )}
             <div className={`flex-1 min-w-0 flex flex-col gap-1 ${o.img ? "p-3 justify-center" : "p-3 sm:p-4 justify-start"}`}>
-              <div className={`flex items-center gap-x-2 gap-y-1.5 flex-wrap ${o.img ? "" : "pr-7"}`}>
-                <span className="text-sm font-bold whitespace-nowrap" style={{ color:"var(--text)" }}>{o.title}</span>
+              <div className={`flex items-center gap-x-2 gap-y-1.5 flex-wrap pr-7 ${o.img ? "xl:pr-0" : ""}`}>
+                {/* Nombres cortos (cantidades) en una línea; los largos (paquetes) pueden partirse. */}
+                <span className={`text-sm font-bold leading-snug ${o.title.length > 20 ? "" : "whitespace-nowrap"}`} style={{ color:"var(--text)" }}>{o.title}</span>
                 {o.badge && (
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASS[o.badge] ?? "badge-popular"}`}>
                     {o.badgeLabel ?? o.badge}
                   </span>
                 )}
               </div>
-              <span className={`text-lg font-extrabold leading-none ${o.img ? "" : "mt-auto pt-1"}`} style={{ color:"var(--text)" }}>{formatPrice(o.price)}</span>
+              {o.subtitle && (
+                <span className="text-xs leading-snug" style={{ color:"var(--text-muted)" }}>{o.subtitle}</span>
+              )}
+              <span className={`text-lg font-extrabold leading-none ${o.img ? "" : "mt-auto pt-1"}`} style={{ color:"var(--text)" }}>
+                {o.pricePrefix && <span className="text-xs font-semibold mr-1" style={{ color:"var(--text-muted)" }}>{o.pricePrefix}</span>}
+                {formatPrice(o.price)}
+              </span>
               {pct > 0 && (
                 <span className="text-xs flex items-center gap-1.5">
                   <span className="line-through" style={{ color:"var(--text-subtle)" }}>{formatPrice(o.priceOld)}</span>
