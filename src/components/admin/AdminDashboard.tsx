@@ -12,6 +12,7 @@ import {
   ShieldCheck, Receipt,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
+import { TabChats, REJECT_REASONS } from "./AdminChat";
 import { useVisibility } from "@/context/VisibilityContext";
 import { gameKey, tabKey, productKey, isVisible as isVisibleBase } from "@/config/visibility";
 import { CATALOG } from "@/config/catalog";
@@ -43,6 +44,8 @@ interface Order {
   hasProof: boolean;     // el cliente subió la captura de su pago
   statusNote?: string;   // motivo del rechazo (lo ve el cliente)
   trackUrl?: string;     // página "Mi pedido" del cliente
+  chatUnread: number;    // mensajes del cliente sin leer en el chat del pedido
+  chatLastAt?: string | null;
 }
 interface Cliente {
   email: string;
@@ -173,6 +176,7 @@ const cardInner = { background: "rgba(255,255,255,0.03)", border: "1px solid rgb
 const NAV = [
   { id: "dashboard",   icon: <LayoutDashboard size={16} />, label: "Resumen" },
   { id: "pedidos",     icon: <ShoppingBag size={16} />,     label: "Pedidos" },
+  { id: "chats",       icon: <MessageCircle size={16} />,   label: "Chats" },
   { id: "clientes",    icon: <Users size={16} />,           label: "Clientes" },
   { id: "visibilidad", icon: <EyeOff size={16} />,          label: "Visibilidad" },
   { id: "temporada",   icon: <Sparkles size={16} />,        label: "Temporada" },
@@ -188,6 +192,7 @@ interface ApiOrder {
   formData?: Record<string, string>; createdAt: string; updatedAt?: string;
   items?: { id: string; name: string; price: number; quantity: number; image?: string }[];
   hasProof?: boolean; statusNote?: string | null; trackUrl?: string | null;
+  chatUnread?: number; chatLastAt?: string | null;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -237,6 +242,8 @@ async function fetchOrders(): Promise<Order[]> {
         hasProof: !!o.hasProof,
         statusNote: o.statusNote || undefined,
         trackUrl: o.trackUrl || undefined,
+        chatUnread: o.chatUnread ?? 0,
+        chatLastAt: o.chatLastAt ?? null,
       };
     });
   } catch { return []; }
@@ -376,8 +383,9 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [lastSync, setLastSync] = useState<Date | null>(null);
-  const [focusOrder, setFocusOrder] = useState<string | null>(null);
-  const openOrder = (id: string) => { setFocusOrder(id); setTab("pedidos"); };
+  // Chat abierto desde otra pestaña ("Revisar comprobante", avisos, "Abrir chat").
+  const [chatFocus, setChatFocus] = useState<string | null>(null);
+  const openChat = (dbId: string) => { setChatFocus(dbId); setTab("chats"); setSidebar(false); };
 
   useEffect(() => { if (!loading && !admin) router.push("/admin/login"); }, [admin, loading, router]);
 
@@ -410,6 +418,8 @@ export default function AdminDashboard() {
   const knownIds = useRef<Set<string>>(new Set());
   const firstLoad = useRef(true);
   const [toast, setToast] = useState<Order | null>(null);
+  const [chatToast, setChatToast] = useState<Order | null>(null);
+  const knownUnread = useRef<Map<string, number> | null>(null);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() =>
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported");
 
@@ -477,6 +487,23 @@ export default function AdminDashboard() {
     setTimeout(() => setToast(null), 25000);
   }, [orders, lastSync]);
 
+  // Mensajes nuevos de clientes en el chat (sonido + aviso). Un pedido recién llegado ya avisa arriba.
+  useEffect(() => {
+    if (!lastSync) return;
+    const prev = knownUnread.current;
+    knownUnread.current = new Map(orders.map(o => [o.dbId, o.chatUnread]));
+    if (!prev) return;
+    const grew = orders.filter(o => prev.has(o.dbId) && o.chatUnread > (prev.get(o.dbId) ?? 0));
+    if (grew.length === 0) return;
+    const o = grew[0];
+    playChime();
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(`💬 Mensaje nuevo · pedido #${o.id}`, { body: o.customerName, icon: "/brand/kidstore-isotipo.png" });
+    }
+    setChatToast(o);
+    setTimeout(() => setChatToast(null), 20000);
+  }, [orders, lastSync]);
+
   if (loading || !admin) return (
     <div data-theme="dark" className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg)" }}>
       <span className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
@@ -485,6 +512,12 @@ export default function AdminDashboard() {
   );
 
   const pending = orders.filter(o => NEEDS_ACTION.includes(o.status)).length;
+  const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? o.chatUnread : 0), 0);
+  const setStatusFromChat = async (dbId: string, ui: string, note?: string) => {
+    const ok = await pushStatus(dbId, ui, note);
+    await refresh();
+    return ok;
+  };
 
   return (
     <div data-theme="dark" className="h-screen flex overflow-hidden" style={{ background: "var(--bg)", color: "var(--text)" }}>
@@ -502,11 +535,29 @@ export default function AdminDashboard() {
               <p className="text-sm font-bold text-white truncate">{toast.customerName}</p>
               <p className="text-xs text-white/50">{money1(toast.total, toast.currency)}</p>
             </div>
-            <button onClick={() => { setToast(null); setTab("pedidos"); }}
+            <button onClick={() => { setToast(null); if (toast.hasProof) openChat(toast.dbId); else setTab("pedidos"); }}
               className="text-[10px] px-3 py-1.5 rounded-lg font-bold text-white flex-shrink-0" style={{ background: "rgba(255,255,255,0.2)" }}>
               Ver
             </button>
             <button onClick={() => setToast(null)} className="text-white/40 hover:text-white/80 flex-shrink-0"><X size={14} /></button>
+          </div>
+        </div>
+      )}
+
+      {chatToast && (
+        <div className="fixed right-4 z-[100]" style={{ top: toast ? 104 : 16, animation: "fadeSlideIn 0.3s ease" }}>
+          <div className="flex items-center gap-3 px-5 py-4 rounded-2xl shadow-2xl"
+            style={{ background: "#14532D", border: "1px solid rgba(255,255,255,0.15)", minWidth: 300 }}>
+            <MessageCircle size={18} className="text-white flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold text-white/70">💬 Mensaje nuevo · pedido #{chatToast.id}</p>
+              <p className="text-sm font-bold text-white truncate">{chatToast.customerName}</p>
+            </div>
+            <button onClick={() => { setChatToast(null); openChat(chatToast.dbId); }}
+              className="text-[10px] px-3 py-1.5 rounded-lg font-bold text-white flex-shrink-0" style={{ background: "rgba(255,255,255,0.2)" }}>
+              Abrir
+            </button>
+            <button onClick={() => setChatToast(null)} className="text-white/40 hover:text-white/80 flex-shrink-0"><X size={14} /></button>
           </div>
         </div>
       )}
@@ -550,6 +601,10 @@ export default function AdminDashboard() {
                 {item.id === "pedidos" && pending > 0 && (
                   <span className="ml-auto text-[10px] font-black w-5 h-5 flex items-center justify-center rounded-full"
                     style={{ background: "rgba(245,158,11,0.18)", color: "#F59E0B" }}>{pending}</span>
+                )}
+                {item.id === "chats" && unreadChats > 0 && (
+                  <span className="ml-auto text-[10px] font-black min-w-5 h-5 px-1 flex items-center justify-center rounded-full"
+                    style={{ background: "#22C55E", color: "#06210f" }}>{unreadChats}</span>
                 )}
               </button>
             );
@@ -615,8 +670,9 @@ export default function AdminDashboard() {
         </header>
 
         <main className="flex-1 overflow-auto p-4 lg:p-6" style={{ background: "var(--bg)" }}>
-          {tab === "dashboard"   && <TabDashboard orders={orders} clientes={clientes} onChangeTab={setTab} onOpenOrder={openOrder} onRefresh={refresh} />}
-          {tab === "pedidos"     && <TabPedidos key={focusOrder ?? ""} orders={orders} focusId={focusOrder} onRefresh={refresh} />}
+          {tab === "dashboard"   && <TabDashboard orders={orders} clientes={clientes} onChangeTab={setTab} onOpenChat={openChat} onRefresh={refresh} />}
+          {tab === "pedidos"     && <TabPedidos orders={orders} onOpenChat={openChat} onRefresh={refresh} />}
+          {tab === "chats"       && <TabChats key={chatFocus ?? ""} orders={orders} focusId={chatFocus} onSetStatus={setStatusFromChat} />}
           {tab === "clientes"    && <TabClientes clientes={clientes} orders={orders} />}
           {tab === "visibilidad" && <TabVisibilidad />}
           {tab === "temporada"   && <TabTemporada />}
@@ -629,8 +685,8 @@ export default function AdminDashboard() {
 // ══════════════════════════════════════════════════════════════
 // RESUMEN
 // ══════════════════════════════════════════════════════════════
-function TabDashboard({ orders, clientes, onChangeTab, onOpenOrder, onRefresh }: {
-  orders: Order[]; clientes: Cliente[]; onChangeTab: (t: string) => void; onOpenOrder: (id: string) => void; onRefresh: () => void;
+function TabDashboard({ orders, clientes, onChangeTab, onOpenChat, onRefresh }: {
+  orders: Order[]; clientes: Cliente[]; onChangeTab: (t: string) => void; onOpenChat: (dbId: string) => void; onRefresh: () => void;
 }) {
   // Primero los comprobantes por verificar (el cliente ya pagó), luego los pendientes.
   const pending = orders.filter(o => NEEDS_ACTION.includes(o.status))
@@ -728,7 +784,7 @@ function TabDashboard({ orders, clientes, onChangeTab, onOpenOrder, onRefresh }:
         ) : (
           <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.04)" }}>
             {pending.slice(0, 6).map(o => (
-              <OrderRow key={o.dbId} order={o} onOpen={() => onOpenOrder(o.id)} onRefresh={onRefresh} />
+              <OrderRow key={o.dbId} order={o} onOpen={() => onOpenChat(o.dbId)} onRefresh={onRefresh} />
             ))}
           </div>
         )}
@@ -825,14 +881,7 @@ function OrderRow({ order, onOpen, onRefresh }: { order: Order; onOpen: () => vo
 // ══════════════════════════════════════════════════════════════
 // Comprobante de pago: ver la captura, confirmar o rechazar (con motivo)
 // ══════════════════════════════════════════════════════════════
-const REJECT_REASONS = [
-  "El monto no coincide con el pedido",
-  "No nos llegó el pago",
-  "El comprobante no se ve bien",
-  "Comprobante repetido o de otro pedido",
-];
-
-function ProofPanel({ order, onRefresh }: { order: Order; onRefresh: () => void }) {
+function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh: () => void; onOpenChat: () => void }) {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -920,6 +969,12 @@ function ProofPanel({ order, onRefresh }: { order: Order; onRefresh: () => void 
             </div>
           )}
 
+          <button onClick={onOpenChat}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all hover:brightness-110"
+            style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)", color: "#4ADE80" }}>
+            <MessageCircle size={14} /> Abrir chat{order.chatUnread > 0 ? ` (${order.chatUnread} sin leer)` : ""}
+          </button>
+
           {order.trackUrl && (
             <div className="flex items-center gap-2 text-[11px]" style={{ color: "rgba(255,255,255,0.35)" }}>
               Página del cliente:
@@ -984,7 +1039,9 @@ function ProofFlowSwitch() {
 // ══════════════════════════════════════════════════════════════
 // PEDIDOS
 // ══════════════════════════════════════════════════════════════
-function TabPedidos({ orders, focusId, onRefresh }: { orders: Order[]; focusId?: string | null; onRefresh: () => void }) {
+function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
+  orders: Order[]; focusId?: string | null; onOpenChat: (dbId: string) => void; onRefresh: () => void;
+}) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("todos");
   const [range, setRange] = useState("todos");
@@ -1187,7 +1244,7 @@ function TabPedidos({ orders, focusId, onRefresh }: { orders: Order[]; focusId?:
                       </div>
                     )}
 
-                    {order.hasProof && <ProofPanel order={order} onRefresh={onRefresh} />}
+                    {order.hasProof && <ProofPanel order={order} onRefresh={onRefresh} onOpenChat={() => onOpenChat(order.dbId)} />}
 
                     {/* Productos */}
                     <div>

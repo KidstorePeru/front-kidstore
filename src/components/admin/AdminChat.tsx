@@ -1,0 +1,530 @@
+"use client";
+// Chat de los pedidos en el panel (dic 2026). Pestaña "Chats": lista de conversaciones (pedidos
+// con comprobante) y, al abrir una, el chat con la captura del pago, el acceso cifrado a la
+// cuenta del cliente y los botones para confirmar el pago, rechazarlo o marcar entregado.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft, Check, CheckCheck, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
+  PackageCheck, SendHorizontal, ShieldCheck, XCircle,
+} from "lucide-react";
+import { prepareProof } from "@/lib/paymentProof";
+import {
+  type ChatMessage, CHAT_MAX_TEXT, chatTime, lastId, mergeMessages, statusLine,
+} from "@/lib/orderChat";
+import { useChatScroll } from "@/lib/useChatScroll";
+
+/** Lo que el chat necesita de un pedido del panel. */
+export interface ChatOrder {
+  dbId: string;
+  id: string;
+  customerName: string;
+  phone?: string;
+  status: string;            // clave del panel: verificar | procesando | entregado | rechazado | cancelado | pendiente
+  total: number;
+  currency: string;
+  paymentMethod: string;
+  createdAt: string;
+  items: { name: string; quantity: number }[];
+  formData: Record<string, string>;
+  hasProof: boolean;
+  chatUnread: number;
+  chatLastAt?: string | null;
+  trackUrl?: string;
+}
+
+export const REJECT_REASONS = [
+  "El monto no coincide con el pedido",
+  "No nos llegó el pago",
+  "El comprobante no se ve bien",
+  "Comprobante repetido o de otro pedido",
+];
+
+// Respuestas rápidas: se ponen en el cuadro de texto (se pueden editar antes de enviar).
+const QUICK_REPLIES = [
+  { label: "👀 Revisando", text: "¡Hola! Ya estamos revisando tu comprobante 👀" },
+  { label: "🔒 Pedir acceso", text: "Tu pago está confirmado ✅ Envíanos el acceso a tu cuenta con el botón verde 🔒 de abajo." },
+  { label: "🔢 Pedir código", text: "Te debe haber llegado un código de verificación. ¿Me lo envías por aquí?" },
+  { label: "⏳ No inicies sesión", text: "Ya estoy dentro de tu cuenta. Por favor no inicies sesión hasta que te avise 🙏" },
+  { label: "🎉 Listo", text: "¡Listo! Ya tienes tus pavos 🎉 Gracias por comprar en KidStore 💜" },
+];
+
+const UI: Record<string, { label: string; color: string; bg: string }> = {
+  verificar:  { label: "Pago por verificar", color: "#C084FC", bg: "rgba(192,132,252,0.12)" },
+  pendiente:  { label: "Pendiente",          color: "#F59E0B", bg: "rgba(245,158,11,0.10)" },
+  procesando: { label: "Pago confirmado",    color: "#60A5FA", bg: "rgba(96,165,250,0.10)" },
+  entregado:  { label: "Entregado",          color: "#22C55E", bg: "rgba(34,197,94,0.10)" },
+  rechazado:  { label: "Rechazado",          color: "#F87171", bg: "rgba(248,113,113,0.10)" },
+  cancelado:  { label: "Cancelado",          color: "#EF4444", bg: "rgba(239,68,68,0.10)" },
+};
+const apiToUi = (s: string) => ({
+  payment_review: "verificar", pending: "pendiente", processing: "procesando",
+  delivered: "entregado", rejected: "rechazado", cancelled: "cancelado",
+} as Record<string, string>)[s] ?? s;
+const ACTIVE = ["verificar", "procesando", "pendiente"];
+
+const money = (n: number, c: string) => `${c === "USD" ? "$" : "S/"} ${n.toFixed(2)}`;
+function ago(iso?: string | null) {
+  if (!iso) return "";
+  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "ahora";
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h`;
+  return `${Math.floor(h / 24)} d`;
+}
+
+function Pill({ status }: { status: string }) {
+  const s = UI[status] ?? UI.pendiente;
+  return <span className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap" style={{ color: s.color, background: s.bg }}>{s.label}</span>;
+}
+
+// ══════════════════════════════════════════════════════════════
+// Pestaña "Chats"
+// ══════════════════════════════════════════════════════════════
+export function TabChats({ orders, focusId, onSetStatus }: {
+  orders: ChatOrder[];
+  focusId?: string | null;
+  onSetStatus: (dbId: string, ui: string, note?: string) => Promise<boolean>;
+}) {
+  const [filter, setFilter] = useState<"activos" | "todos">("activos");
+  const [selected, setSelected] = useState<string | null>(focusId ?? null);
+
+  const chats = useMemo(() => orders
+    .filter((o) => o.hasProof && (filter === "todos" || ACTIVE.includes(o.status) || o.chatUnread > 0 || o.dbId === selected))
+    .sort((a, b) =>
+      (b.chatUnread > 0 ? 1 : 0) - (a.chatUnread > 0 ? 1 : 0) ||
+      new Date(b.chatLastAt ?? b.createdAt).getTime() - new Date(a.chatLastAt ?? a.createdAt).getTime()),
+  [orders, filter, selected]);
+  const current = orders.find((o) => o.dbId === selected) ?? null;
+
+  return (
+    <div className="grid lg:grid-cols-[300px_minmax(0,1fr)] gap-4 min-w-0" style={{ height: "calc(100vh - 7.5rem)" }}>
+      {/* Lista */}
+      <div className={`${current ? "hidden lg:flex" : "flex"} flex-col min-h-0 rounded-2xl overflow-hidden`}
+        style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="p-3 flex gap-1.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          {(["activos", "todos"] as const).map((f) => (
+            <button key={f} onClick={() => setFilter(f)}
+              className="flex-1 py-1.5 rounded-lg text-[12px] font-semibold"
+              style={{ background: filter === f ? "rgba(124,104,214,0.16)" : "transparent", color: filter === f ? "#fff" : "rgba(255,255,255,0.45)" }}>
+              {f === "activos" ? "En curso" : "Todos"}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          {chats.length === 0 && (
+            <div className="p-8 text-center">
+              <MessageCircle size={24} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.2)" }} />
+              <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+                {filter === "activos" ? "No hay chats en curso." : "Aún no hay chats."}
+              </p>
+            </div>
+          )}
+          {chats.map((o) => {
+            const active = o.dbId === selected;
+            return (
+              <button key={o.dbId} onClick={() => setSelected(o.dbId)}
+                className="w-full text-left px-4 py-3 flex items-start gap-3 transition-all"
+                style={{ background: active ? "rgba(124,104,214,0.12)" : "transparent", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
+                <span className="w-9 h-9 rounded-full flex items-center justify-center text-[12px] font-black flex-shrink-0"
+                  style={{ background: "rgba(255,255,255,0.08)", color: "#fff" }}>
+                  {(o.customerName || "?").trim()[0]?.toUpperCase() ?? "?"}
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-center gap-2">
+                    <span className="text-[13px] font-bold text-white truncate">{o.customerName || "Cliente"}</span>
+                    <span className="ml-auto text-[10px] flex-shrink-0" style={{ color: "rgba(255,255,255,0.35)" }}>{ago(o.chatLastAt ?? o.createdAt)}</span>
+                  </span>
+                  <span className="flex items-center gap-2 mt-1">
+                    <span className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.4)" }}>
+                      #{o.id} · {o.items.map((i) => i.name).join(", ")}
+                    </span>
+                    {o.chatUnread > 0 && (
+                      <span className="ml-auto min-w-5 h-5 px-1.5 rounded-full text-[10px] font-black flex items-center justify-center flex-shrink-0"
+                        style={{ background: "#22C55E", color: "#06210f" }}>{o.chatUnread}</span>
+                    )}
+                  </span>
+                  <span className="block mt-1.5"><Pill status={o.status} /></span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Conversación */}
+      <div className={`${current ? "flex" : "hidden lg:flex"} min-h-0 min-w-0`}>
+        {current ? (
+          <ChatPanel key={current.dbId} order={current} onSetStatus={onSetStatus} onBack={() => setSelected(null)} />
+        ) : (
+          <div className="flex-1 rounded-2xl flex items-center justify-center text-center p-8"
+            style={{ background: "rgba(255,255,255,0.03)", border: "1px dashed rgba(255,255,255,0.08)" }}>
+            <div>
+              <MessageCircle size={28} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.2)" }} />
+              <p className="text-[13px]" style={{ color: "rgba(255,255,255,0.4)" }}>Elige un chat de la lista.</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
+// Conversación de un pedido
+// ══════════════════════════════════════════════════════════════
+interface AdminChatResponse {
+  success: boolean;
+  messages: ChatMessage[];
+  order: { status: string; statusNote: string | null; updatedAt: string };
+  seenByCustomer: number;
+  customerOnline: boolean;
+  error?: string;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export function ChatPanel({ order, onSetStatus, onBack }: {
+  order: ChatOrder;
+  onSetStatus: (dbId: string, ui: string, note?: string) => Promise<boolean>;
+  onBack?: () => void;
+}) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [live, setLive] = useState({ status: "", seenByCustomer: 0, online: false, offline: false });
+  const lastRef = useRef(0);
+  const sinceRef = useRef("");
+  const base = `/api/admin-orders/${order.dbId}/messages`;
+
+  useEffect(() => {
+    let alive = true;
+    let ctrl: AbortController | null = null;
+    let quick = true;
+    (async () => {
+      let fails = 0;
+      while (alive) {
+        ctrl = new AbortController();
+        const visible = document.visibilityState === "visible";
+        const qs = new URLSearchParams({ after: String(lastRef.current), seen: visible ? "1" : "0" });
+        if (!quick) { qs.set("wait", "1"); if (sinceRef.current) qs.set("since", sinceRef.current); }
+        let data: AdminChatResponse | null = null;
+        try {
+          const res = await fetch(`${base}?${qs}`, { signal: ctrl.signal, cache: "no-store" });
+          if (res.status === 401) { window.location.href = "/admin/login"; return; }
+          data = await res.json().catch(() => null);
+        } catch { /* sin conexión o cortado a propósito */ }
+        if (!alive) return;
+        if (data?.success) {
+          fails = 0; quick = false;
+          if (data.messages.length) {
+            setMessages((prev) => mergeMessages(prev, data.messages));
+            lastRef.current = Math.max(lastRef.current, lastId(data.messages));
+          }
+          sinceRef.current = data.order.updatedAt;
+          setLive({ status: apiToUi(data.order.status), seenByCustomer: data.seenByCustomer, online: data.customerOnline, offline: false });
+          setLoaded(true);
+        } else if (ctrl.signal.aborted) {
+          quick = true;
+        } else {
+          fails += 1;
+          if (fails >= 2) setLive((l) => ({ ...l, offline: true }));
+          await sleep(Math.min(20_000, 1500 * fails));
+        }
+      }
+    })();
+    const onVisible = () => { if (document.visibilityState === "visible") ctrl?.abort(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { alive = false; ctrl?.abort(); document.removeEventListener("visibilitychange", onVisible); };
+  }, [base]);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  useChatScroll(listRef, [messages.length, loaded]);
+
+  const status = live.status || order.status;
+
+  // ── Envío ──
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const post = useCallback(async (body: Record<string, unknown>) => {
+    setSending(true); setError("");
+    try {
+      const res = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) { setError(json?.error || `Error ${res.status}`); return false; }
+      return true;
+    } catch {
+      setError("No se pudo conectar."); return false;
+    } finally {
+      setSending(false);
+    }
+  }, [base]);
+
+  async function sendText() {
+    const t = text.trim();
+    if (!t || sending) return;
+    setText("");
+    if (!(await post({ text: t }))) setText(t);
+  }
+
+  async function sendImage(file: File) {
+    try {
+      const p = await prepareProof(file);
+      await post({ image: { data: p.data } });
+    } catch {
+      setError("No se pudo leer la imagen.");
+    }
+  }
+
+  // ── Acciones de estado ──
+  const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  async function setStatus(ui: string, note?: string) {
+    setBusy(true);
+    const ok = await onSetStatus(order.dbId, ui, note);
+    setBusy(false);
+    if (ok) { setRejecting(false); setReason(""); }
+    else setError("No se pudo cambiar el estado.");
+  }
+
+  const lastMine = [...messages].reverse().find((m) => m.from === "admin");
+  const btn = "flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all hover:brightness-110 disabled:opacity-50";
+
+  return (
+    <div className="flex-1 min-w-0 flex flex-col rounded-2xl overflow-hidden"
+      style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
+      {/* Cabecera */}
+      <div className="px-4 py-3 space-y-2.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+        <div className="flex items-center gap-3">
+          {onBack && (
+            <button onClick={onBack} className="lg:hidden" style={{ color: "rgba(255,255,255,0.6)" }} title="Volver"><ArrowLeft size={18} /></button>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[14px] font-black text-white">{order.customerName || "Cliente"}</span>
+              <span className="text-[11px] flex items-center gap-1" style={{ color: live.online ? "#22C55E" : "rgba(255,255,255,0.35)" }}>
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: live.online ? "#22C55E" : "rgba(255,255,255,0.25)" }} />
+                {live.offline ? "Reconectando…" : live.online ? "En la página" : "Fuera de la página"}
+              </span>
+            </div>
+            <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.4)" }}>
+              #{order.id} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")} · {money(order.total, order.currency)} · {order.paymentMethod}
+              {order.formData?.platform ? ` · ${order.formData.platform}` : ""}
+            </p>
+          </div>
+          <Pill status={status} />
+        </div>
+
+        {!rejecting ? (
+          <div className="flex flex-wrap gap-2">
+            {(status === "verificar" || status === "pendiente" || status === "rechazado") && (
+              <button disabled={busy} onClick={() => setStatus("procesando")} className={btn}
+                style={{ background: "linear-gradient(135deg,#22C55E,#16A34A)", color: "#fff" }}>
+                <ShieldCheck size={14} /> {busy ? "…" : "Confirmar pago"}
+              </button>
+            )}
+            {status === "procesando" && (
+              <button disabled={busy} onClick={() => setStatus("entregado")} className={btn}
+                style={{ background: "linear-gradient(135deg,#22C55E,#16A34A)", color: "#fff" }}>
+                <PackageCheck size={14} /> {busy ? "…" : "Marcar entregado"}
+              </button>
+            )}
+            {(status === "verificar" || status === "procesando" || status === "pendiente") && (
+              <button disabled={busy} onClick={() => setRejecting(true)} className={btn}
+                style={{ background: "rgba(248,113,113,0.10)", border: "1px solid rgba(248,113,113,0.3)", color: "#F87171" }}>
+                <XCircle size={14} /> Rechazar
+              </button>
+            )}
+            {(status === "entregado" || status === "cancelado") && (
+              <span className="text-[11px] flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.4)" }}>
+                <Check size={12} /> Pedido terminado. El acceso a la cuenta (si lo hubo) ya se borró.
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-[12px] font-semibold text-white">¿Por qué lo rechazas? (el cliente lo verá)</p>
+            <div className="flex flex-wrap gap-1.5">
+              {REJECT_REASONS.map((r) => (
+                <button key={r} onClick={() => setReason(r)} className="text-[11px] px-2.5 py-1 rounded-lg"
+                  style={{ background: reason === r ? "rgba(248,113,113,0.12)" : "rgba(255,255,255,0.04)",
+                    border: `1px solid ${reason === r ? "rgba(248,113,113,0.35)" : "rgba(255,255,255,0.08)"}`,
+                    color: reason === r ? "#F87171" : "rgba(255,255,255,0.55)" }}>{r}</button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="O escribe el motivo…"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl text-[13px] outline-none text-white placeholder:text-white/25"
+                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }} />
+              <button disabled={busy || !reason.trim()} onClick={() => setStatus("rechazado", reason.trim())}
+                className="px-3 py-2 rounded-xl text-[12px] font-bold disabled:opacity-40" style={{ background: "#DC2626", color: "#fff" }}>
+                {busy ? "…" : "Rechazar"}
+              </button>
+              <button onClick={() => { setRejecting(false); setReason(""); }} className="px-2 text-[12px]" style={{ color: "rgba(255,255,255,0.5)" }}>Cancelar</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Mensajes */}
+      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-4 space-y-2.5" style={{ background: "rgba(0,0,0,0.18)" }}>
+        {!loaded && <div className="h-full flex items-center justify-center"><Loader2 size={20} className="animate-spin" style={{ color: "rgba(255,255,255,0.3)" }} /></div>}
+        {loaded && messages.length === 0 && <p className="h-full flex items-center justify-center text-[12px] text-center" style={{ color: "rgba(255,255,255,0.35)" }}>Aún no hay mensajes en este pedido.</p>}
+        {messages.map((m) => (
+          <AdminBubble key={m.id} m={m} dbId={order.dbId}
+            seen={m.id === lastMine?.id && live.seenByCustomer >= m.id} />
+        ))}
+      </div>
+
+      {/* Respuestas rápidas + composer */}
+      {status !== "cancelado" && (
+        <div className="p-3 space-y-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_REPLIES.map((q) => (
+              <button key={q.label} onClick={() => { setText(q.text); inputRef.current?.focus(); }} title={q.text}
+                className="text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap"
+                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.6)" }}>
+                {q.label}
+              </button>
+            ))}
+          </div>
+          {error && <p className="text-[11px]" style={{ color: "#F87171" }}>{error}</p>}
+          <div className="flex items-end gap-2">
+            <button onClick={() => fileRef.current?.click()} title="Enviar imagen"
+              className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center"
+              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.6)" }}>
+              <ImagePlus size={17} />
+            </button>
+            <input ref={fileRef} type="file" accept="image/*" className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendImage(f); }} />
+            <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }}
+              placeholder="Escribe al cliente… (Enter envía, Shift+Enter salto de línea)"
+              className="flex-1 min-w-0 resize-none rounded-xl px-3 py-2.5 text-[13px] outline-none text-white placeholder:text-white/25 max-h-32"
+              style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", fieldSizing: "content" } as React.CSSProperties} />
+            <button onClick={sendText} disabled={!text.trim() || sending} title="Enviar"
+              className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center disabled:opacity-40"
+              style={{ background: "var(--primary)", color: "var(--on-primary)" }}>
+              {sending ? <Loader2 size={16} className="animate-spin" /> : <SendHorizontal size={17} />}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: boolean }) {
+  if (m.kind === "status") {
+    const s = statusLine(m.status, false);
+    const color = s.tone === "ok" ? "#22C55E" : s.tone === "bad" ? "#F87171" : "rgba(255,255,255,0.55)";
+    return (
+      <div className="flex justify-center py-1">
+        <div className="max-w-[90%] text-center rounded-full px-3 py-1 text-[11px] font-semibold"
+          style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color }}>
+          {s.icon} {s.text}{m.note ? ` — ${m.note}` : ""} <span className="font-normal opacity-60">· {chatTime(m.at)}</span>
+        </div>
+      </div>
+    );
+  }
+  const mine = m.from === "admin";
+  const img = `/api/admin-orders/${dbId}/messages/${m.id}/image`;
+  return (
+    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+      <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-[13px] ${mine ? "rounded-br-md" : "rounded-bl-md"}`}
+        style={mine ? { background: "var(--primary)", color: "var(--on-primary)" }
+                    : { background: "rgba(255,255,255,0.07)", color: "#fff", border: "1px solid rgba(255,255,255,0.08)" }}>
+        {m.kind === "access" ? (
+          <AccessCard m={m} dbId={dbId} />
+        ) : m.kind === "image" ? (
+          <a href={img} target="_blank" rel="noopener noreferrer" className="block" title="Abrir en grande">
+            {m.proof && <span className="block text-[11px] font-bold mb-1">🧾 Comprobante de pago — revisa monto, fecha y n.º de operación</span>}
+            {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por el proxy del panel */}
+            <img src={img} alt="Imagen del chat" className={`${m.proof ? "max-h-80" : "max-h-60"} rounded-lg`} loading="lazy" />
+            {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}
+          </a>
+        ) : (
+          <span className="whitespace-pre-wrap break-words">{m.text}</span>
+        )}
+        <span className="block text-[10px] mt-0.5 text-right opacity-60">
+          {chatTime(m.at)}{seen ? " · Visto ✓✓" : ""}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function AccessCard({ m, dbId }: { m: ChatMessage; dbId: string }) {
+  const [data, setData] = useState<{ login: string; password: string } | null>(null);
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // El acceso se oculta solo a los 2 minutos de abrirlo.
+  useEffect(() => {
+    if (!data) return;
+    const t = setTimeout(() => { setData(null); setShow(false); }, 120_000);
+    return () => clearTimeout(t);
+  }, [data]);
+
+  async function reveal() {
+    setLoading(true); setError("");
+    try {
+      const res = await fetch(`/api/admin-orders/${dbId}/messages/${m.id}/access`, { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.access) setError(json?.error || "No se pudo abrir.");
+      else setData(json.access);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-w-[230px]">
+      <p className="flex items-center gap-1.5 font-bold"><Lock size={14} style={{ color: "#22C55E" }} /> Acceso a la cuenta</p>
+      {!m.accessAvailable ? (
+        <p className="text-[11px] mt-1 opacity-60">Borrado (pedido terminado o pasaron 24 h).</p>
+      ) : data ? (
+        <div className="mt-2 space-y-1.5">
+          <Secret label="Correo / usuario" value={data.login} visible />
+          <Secret label="Contraseña" value={data.password} visible={show} onToggle={() => setShow((v) => !v)} />
+          <p className="text-[10px] opacity-50">Se oculta solo en 2 min · se borra al marcar Entregado/Rechazado.</p>
+        </div>
+      ) : (
+        <>
+          <button onClick={reveal} disabled={loading}
+            className="mt-2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-bold disabled:opacity-50"
+            style={{ background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.35)", color: "#4ADE80" }}>
+            {loading ? <Loader2 size={12} className="animate-spin" /> : <Eye size={12} />} Ver acceso
+          </button>
+          {error && <p className="text-[11px] mt-1" style={{ color: "#F87171" }}>{error}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Secret({ label, value, visible, onToggle }: { label: string; value: string; visible: boolean; onToggle?: () => void }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(0,0,0,0.25)" }}>
+      <div className="min-w-0 flex-1">
+        <p className="text-[9px] uppercase tracking-wider opacity-50">{label}</p>
+        <p className="text-[13px] font-mono truncate">{visible ? value : "•".repeat(Math.min(12, value.length || 8))}</p>
+      </div>
+      {onToggle && (
+        <button onClick={onToggle} title={visible ? "Ocultar" : "Mostrar"} className="opacity-60 hover:opacity-100">
+          {visible ? <EyeOff size={13} /> : <Eye size={13} />}
+        </button>
+      )}
+      <button title="Copiar" className="opacity-60 hover:opacity-100"
+        onClick={() => { navigator.clipboard.writeText(value).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+        {copied ? <CheckCheck size={13} /> : <Copy size={13} />}
+      </button>
+    </div>
+  );
+}

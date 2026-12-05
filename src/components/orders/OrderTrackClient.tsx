@@ -1,6 +1,7 @@
 "use client";
-// Página "Mi pedido": estado del pedido en vivo (se actualiza sola cada 15 s mientras está abierta).
-// Flujo con comprobante: Comprobante recibido → Pago confirmado → Entregado (o Rechazado con motivo).
+// Página "Mi pedido": estado del pedido en vivo (se actualiza sola mientras está abierta).
+// Flujo con comprobante: Comprobante recibido → Pago confirmado → Entregado (o Rechazado con motivo),
+// con el chat del pedido para coordinar la entrega con el equipo.
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,6 +12,8 @@ import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
+import type { ChatOrderState } from "@/lib/orderChat";
+import OrderChat from "./OrderChat";
 
 interface TrackedOrder {
   orderId: number;
@@ -58,6 +61,11 @@ export default function OrderTrackClient() {
     return () => { clearTimeout(first); clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [load]);
 
+  // El chat trae el estado al instante (sin esperar a la siguiente consulta de 15 s).
+  const onChatState = useCallback((st: ChatOrderState) => {
+    setOrder((o) => (o && (o.status !== st.status || o.statusNote !== st.statusNote) ? { ...o, ...st } : o));
+  }, []);
+
   // Quien llega recién de comprar ve "¡Listo!" una vez; la dirección queda limpia para guardarla.
   useEffect(() => {
     if (isNew) window.history.replaceState(null, "", `/mi-pedido?c=${encodeURIComponent(token)}`);
@@ -78,7 +86,10 @@ export default function OrderTrackClient() {
               </p>
             </Box>
           )}
-          {state === "ok" && order && <OrderView order={order} isNew={isNew} EN={EN} />}
+          {state === "ok" && order && (
+            <OrderView order={order} isNew={isNew} EN={EN}
+              chat={order.hasProof ? <OrderChat token={token} EN={EN} onState={onChatState} /> : null} />
+          )}
         </div>
       </main>
       <Footer />
@@ -126,7 +137,7 @@ function NotFound({ EN }: { EN: boolean }) {
 
 const money = (n: number, currency: string) => `${currency === "USD" ? "$" : "S/"} ${n.toFixed(2)}`;
 
-function OrderView({ order, isNew, EN }: { order: TrackedOrder; isNew: boolean; EN: boolean }) {
+function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boolean; EN: boolean; chat: React.ReactNode }) {
   const s = order.status;
   const rejected = s === "rejected";
   const cancelled = s === "cancelled";
@@ -186,8 +197,10 @@ function OrderView({ order, isNew, EN }: { order: TrackedOrder; isNew: boolean; 
               </p>
             )}
             <p className="text-xs mt-2" style={{ color:"var(--text-muted)" }}>
-              {EN ? "If you think this is a mistake, message us on WhatsApp and we'll look into it."
-                  : "Si crees que es un error, escríbenos por WhatsApp y lo revisamos."}
+              {chat ? (EN ? "If you think this is a mistake, write to us in the chat below and we'll look into it."
+                          : "Si crees que es un error, escríbenos por el chat de abajo y lo revisamos.")
+                    : (EN ? "If you think this is a mistake, message us on WhatsApp and we'll look into it."
+                          : "Si crees que es un error, escríbenos por WhatsApp y lo revisamos.")}
             </p>
           </div>
         ) : s === "pending" ? (
@@ -219,22 +232,39 @@ function OrderView({ order, isNew, EN }: { order: TrackedOrder; isNew: boolean; 
             <div className="rounded-xl p-4" style={{ background:"var(--bg)", border:"1px solid var(--border)" }}>
               {s === "payment_review" && (
                 <p className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
-                  {EN ? "We're checking your payment proof. It usually takes a few minutes during business hours. We'll let you know by email and here."
-                      : "Estamos revisando tu comprobante. Suele tomar unos minutos en horario de atención. Te avisaremos por correo y aquí mismo."}
+                  {EN ? "We're checking your payment proof. It usually takes a few minutes during business hours. We'll let you know here and by email."
+                      : "Estamos revisando tu comprobante. Suele tomar unos minutos en horario de atención. Te avisaremos aquí y por correo."}
+                  {chat && (EN ? " If you have questions, use the chat below." : " Si tienes dudas, usa el chat de abajo.")}
                 </p>
               )}
               {s === "processing" && (
                 <>
                   <p className="text-sm font-bold" style={{ color:"var(--text)" }}>{EN ? "Payment confirmed!" : "¡Pago confirmado!"}</p>
-                  <p className="text-sm mt-1 leading-relaxed" style={{ color:"var(--text-muted)" }}>
-                    {EN ? "We'll message you on WhatsApp to access your account. Keep your phone at hand: you may receive a verification code we'll ask you for."
-                        : "Te escribimos por WhatsApp para entrar a tu cuenta. Ten tu celular a mano: puede llegarte un código de verificación que te pediremos."}
-                  </p>
-                  <a href={whatsappLink(waDelivery)} target="_blank" rel="noopener noreferrer"
-                    className="mt-3 w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-white"
-                    style={{ background:"#16A34A" }}>
-                    <MessageCircle size={16} /> {EN ? "Coordinate delivery on WhatsApp" : "Coordinar la entrega por WhatsApp"}
-                  </a>
+                  {chat ? (
+                    <>
+                      <p className="text-sm mt-1 leading-relaxed" style={{ color:"var(--text-muted)" }}>
+                        {EN ? "We'll coordinate the delivery in the chat below. Send us your account access with the 🔒 secure button and keep your phone at hand: you may receive a verification code."
+                            : "Coordinamos la entrega por el chat de abajo. Envíanos el acceso a tu cuenta con el botón 🔒 seguro y ten tu celular a mano: puede llegarte un código de verificación."}
+                      </p>
+                      <a href="#chat"
+                        className="mt-3 w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"
+                        style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
+                        <MessageCircle size={16} /> {EN ? "Go to the chat" : "Ir al chat"}
+                      </a>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm mt-1 leading-relaxed" style={{ color:"var(--text-muted)" }}>
+                        {EN ? "We'll message you on WhatsApp to access your account. Keep your phone at hand: you may receive a verification code we'll ask you for."
+                            : "Te escribimos por WhatsApp para entrar a tu cuenta. Ten tu celular a mano: puede llegarte un código de verificación que te pediremos."}
+                      </p>
+                      <a href={whatsappLink(waDelivery)} target="_blank" rel="noopener noreferrer"
+                        className="mt-3 w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-white"
+                        style={{ background:"#16A34A" }}>
+                        <MessageCircle size={16} /> {EN ? "Coordinate delivery on WhatsApp" : "Coordinar la entrega por WhatsApp"}
+                      </a>
+                    </>
+                  )}
                 </>
               )}
               {s === "delivered" && (
@@ -247,6 +277,8 @@ function OrderView({ order, isNew, EN }: { order: TrackedOrder; isNew: boolean; 
           </>
         )}
       </Box>
+
+      {chat}
 
       <Box>
         <h2 className="text-sm font-bold mb-3" style={{ color:"var(--text)" }}>{EN ? "Your order" : "Tu pedido"}</h2>
@@ -275,7 +307,7 @@ function OrderView({ order, isNew, EN }: { order: TrackedOrder; isNew: boolean; 
         <a href={whatsappLink(waText)} target="_blank" rel="noopener noreferrer"
           className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"
           style={{ border:"1.5px solid var(--border)", color:"var(--text)" }}>
-          <MessageCircle size={16} style={{ color:"#16A34A" }} /> {EN ? "Questions? Message us" : "¿Dudas? Escríbenos"}
+          <MessageCircle size={16} style={{ color:"#16A34A" }} /> {chat ? (EN ? "Prefer WhatsApp?" : "¿Prefieres WhatsApp?") : (EN ? "Questions? Message us" : "¿Dudas? Escríbenos")}
         </a>
         <Link href="/games"
           className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"

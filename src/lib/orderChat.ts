@@ -1,0 +1,59 @@
+// Chat del pedido (dic 2026): tipos y textos compartidos entre la página "Mi pedido" y el panel.
+// Los mensajes nuevos llegan con "long polling": la consulta espera en el servidor hasta 25 s
+// y responde en cuanto alguien escribe o cambia el estado del pedido.
+
+export interface ChatMessage {
+  id: number;
+  from: "customer" | "admin" | "system";
+  kind: "text" | "image" | "status" | "access";
+  text?: string;
+  status?: string;
+  note?: string;
+  /** Primera imagen del chat: la captura del pago que subió el cliente. */
+  proof?: boolean;
+  hasImage?: boolean;
+  /** Solo en mensajes "access": el acceso cifrado sigue guardado (aún no se borró). */
+  accessAvailable?: boolean;
+  at: string;
+}
+
+export interface ChatOrderState {
+  status: string;
+  statusNote: string | null;
+  updatedAt: string;
+}
+
+/** Añade mensajes nuevos sin duplicar (por id) y en orden. */
+export function mergeMessages(prev: ChatMessage[], next: ChatMessage[]): ChatMessage[] {
+  if (next.length === 0) return prev;
+  const seen = new Set(prev.map((m) => m.id));
+  const added = next.filter((m) => !seen.has(m.id));
+  if (added.length === 0) return prev;
+  const all = [...prev, ...added].sort((a, b) => a.id - b.id);
+  // Si llega el aviso de pedido terminado, el servidor ya borró el acceso: se refleja al instante
+  // (los mensajes anteriores no se vuelven a pedir, así que se marca aquí).
+  const ended = added.some((m) => m.kind === "status" && m.status && CHAT_FINAL_STATUSES.includes(m.status));
+  return ended ? all.map((m) => (m.kind === "access" && m.accessAvailable ? { ...m, accessAvailable: false } : m)) : all;
+}
+
+export const CHAT_FINAL_STATUSES = ["delivered", "rejected", "cancelled"];
+
+export const lastId = (list: ChatMessage[]) => (list.length ? list[list.length - 1].id : 0);
+
+/** Aviso de cambio de estado dentro del chat. */
+export function statusLine(status: string | undefined, EN: boolean): { icon: string; text: string; tone: "info" | "ok" | "bad" } {
+  switch (status) {
+    case "payment_review": return { icon: "🧾", text: EN ? "Payment proof received — verifying payment" : "Comprobante recibido · verificando el pago", tone: "info" };
+    case "processing":     return { icon: "✅", text: EN ? "Payment confirmed" : "Pago confirmado", tone: "ok" };
+    case "delivered":      return { icon: "🎉", text: EN ? "Order delivered" : "Pedido entregado", tone: "ok" };
+    case "rejected":       return { icon: "❌", text: EN ? "Payment not confirmed" : "Pago no confirmado", tone: "bad" };
+    case "cancelled":      return { icon: "⛔", text: EN ? "Order cancelled" : "Pedido cancelado", tone: "bad" };
+    case "pending":        return { icon: "🕓", text: EN ? "Awaiting payment" : "Esperando pago", tone: "info" };
+    default:               return { icon: "•", text: status ?? "", tone: "info" };
+  }
+}
+
+export const chatTime = (iso: string, EN = false) =>
+  new Date(iso).toLocaleTimeString(EN ? "en-US" : "es-PE", { hour: "numeric", minute: "2-digit" });
+
+export const CHAT_MAX_TEXT = 1000;
