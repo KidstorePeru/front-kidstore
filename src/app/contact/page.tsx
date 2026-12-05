@@ -81,8 +81,8 @@ export default function ContactPage() {
               <Clock size={14} style={{ color: "var(--primary)" }}/>
               <span className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>
                 {isEN
-                  ? "Monday \u2013 Sunday \u00b7 12:00 AM \u2013 9:00 AM (Peru time)"
-                  : "Lunes \u2013 Domingo \u00b7 12:00 AM \u2013 9:00 AM (hora Per\u00fa)"}
+                  ? "Monday \u2013 Sunday \u00b7 9:00 AM \u2013 12:00 AM (Peru time)"
+                  : "Lunes \u2013 Domingo \u00b7 9:00 AM \u2013 12:00 AM (hora Per\u00fa)"}
               </span>
             </div>
           </div>
