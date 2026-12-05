@@ -6,10 +6,12 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, Check, CheckCircle2, Clock, KeyRound, MessageCircle, PackageCheck, ShieldCheck, XCircle } from "lucide-react";
+import { Bookmark, Check, CheckCircle2, Clock, Copy, KeyRound, Loader2, Mail, MessageCircle, PackageCheck, ShieldCheck, XCircle } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useAuth } from "@/context/AuthContext";
+import { useAuthModal } from "@/components/auth/AuthModal";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
 import type { ChatOrderState } from "@/lib/orderChat";
@@ -78,7 +80,7 @@ export default function OrderTrackClient() {
       <main className="px-4 py-8 md:py-12" style={{ background:"var(--bg)", minHeight:"75vh" }}>
         <div className="max-w-[640px] mx-auto space-y-4">
           {state === "loading" && <Skeleton />}
-          {state === "notfound" && <NotFound EN={EN} />}
+          {state === "notfound" && <FindOrder EN={EN} notFound={!!token} />}
           {state === "error" && (
             <Box>
               <p className="text-sm" style={{ color:"var(--text-muted)" }}>
@@ -88,7 +90,7 @@ export default function OrderTrackClient() {
             </Box>
           )}
           {state === "ok" && order && (
-            <OrderView order={order} isNew={isNew} EN={EN} accessSent={accessSent}
+            <OrderView order={order} isNew={isNew} EN={EN} accessSent={accessSent} token={token}
               chat={order.hasProof ? <OrderChat token={token} EN={EN} onState={onChatState} onAccessSent={setAccessSent} /> : null} />
           )}
         </div>
@@ -118,29 +120,161 @@ function Skeleton() {
   );
 }
 
-function NotFound({ EN }: { EN: boolean }) {
+// Sin enlace (o con uno que no existe): el cliente pide que le reenviemos los enlaces de sus
+// pedidos a su correo. La respuesta es la misma exista o no el correo (no revela quién compró).
+function FindOrder({ EN, notFound }: { EN: boolean; notFound: boolean }) {
+  const { user } = useAuth();
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError(EN ? "Enter a valid email." : "Escribe un correo válido.");
+      return;
+    }
+    setBusy(true); setError("");
+    const { data, error: err } = await api<{ success: boolean }>("/orders/track/resend", {
+      method: "POST",
+      body: JSON.stringify({ email: email.trim(), lang: EN ? "EN" : "ES" }),
+    });
+    setBusy(false);
+    if (data?.success) setSent(true);
+    else setError(err || (EN ? "Something went wrong. Try again." : "Algo salió mal. Inténtalo de nuevo."));
+  }
+
   return (
-    <Box className="text-center">
-      <AlertCircle size={32} className="mx-auto mb-3" style={{ color:"var(--text-subtle)" }} />
-      <h1 className="text-lg font-bold" style={{ color:"var(--text)" }}>{EN ? "Order not found" : "No encontramos este pedido"}</h1>
-      <p className="text-sm mt-1 mb-5" style={{ color:"var(--text-muted)" }}>
-        {EN ? "Open the link we sent to your email, or message us with your order number."
-            : "Abre el enlace que te enviamos a tu correo, o escríbenos con tu número de pedido."}
-      </p>
-      <a href={whatsappLink(EN ? "Hi! I can't find my KidStore order." : "Hola! No encuentro mi pedido de KidStore.")}
-        target="_blank" rel="noopener noreferrer"
-        className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-white" style={{ background:"#16A34A" }}>
-        <MessageCircle size={16} /> WhatsApp
-      </a>
+    <Box>
+      <div className="text-center">
+        <span className="w-12 h-12 rounded-2xl mx-auto mb-3 flex items-center justify-center"
+          style={{ background:"color-mix(in srgb, var(--primary) 14%, transparent)", color:"var(--primary)" }}>
+          <Mail size={22} />
+        </span>
+        <h1 className="text-lg font-bold" style={{ color:"var(--text)" }}>
+          {notFound ? (EN ? "We couldn't find this order" : "No encontramos este pedido")
+                    : (EN ? "Track your order" : "Sigue tu pedido")}
+        </h1>
+        <p className="text-sm mt-1" style={{ color:"var(--text-muted)" }}>
+          {EN ? "Open the link we emailed you when you bought. Lost it? Enter the email you used and we'll send you the links to your orders."
+              : "Abre el enlace que te enviamos al correo cuando compraste. ¿Lo perdiste? Escribe el correo con el que compraste y te reenviamos los enlaces de tus pedidos."}
+        </p>
+      </div>
+
+      {sent ? (
+        <div className="mt-5 rounded-xl p-4 text-sm flex items-start gap-3"
+          style={{ background:"rgba(5,150,105,0.08)", border:"1px solid rgba(5,150,105,0.35)", color:"var(--text)" }}>
+          <CheckCircle2 size={20} className="flex-shrink-0" style={{ color:"#059669" }} />
+          <p>
+            {EN ? "Done. If there are orders with that email, you'll get a message within a few minutes. Also check your Spam or Promotions folder."
+                : "Listo. Si hay pedidos con ese correo, te llegará un mensaje en unos minutos. Revisa también la carpeta de Spam o Promociones."}
+          </p>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="mt-5 space-y-3">
+          <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }}
+            placeholder={EN ? "you@email.com" : "tucorreo@gmail.com"} autoComplete="email" maxLength={200}
+            className="w-full px-4 py-3 rounded-xl text-sm outline-none"
+            style={{ background:"var(--bg)", border:`1px solid ${error ? "#EF4444" : "var(--border)"}`, color:"var(--text)" }} />
+          {error && <p className="text-xs" style={{ color:"#DC2626" }}>{error}</p>}
+          <button type="submit" disabled={busy}
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold disabled:opacity-60"
+            style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />}
+            {EN ? "Email me my order links" : "Enviarme los enlaces"}
+          </button>
+        </form>
+      )}
+
+      <div className="mt-5 pt-4 space-y-2 text-center text-xs" style={{ borderTop:"1px solid var(--border)", color:"var(--text-subtle)" }}>
+        {user && (
+          <p>
+            {EN ? "Signed in? Your orders are also in " : "¿Tienes cuenta? Tus pedidos también están en "}
+            <Link href="/profile?tab=pedidos" className="font-semibold underline underline-offset-2" style={{ color:"var(--text-muted)" }}>
+              {EN ? "My orders" : "Mis pedidos"}
+            </Link>.
+          </p>
+        )}
+        <p>
+          {EN ? "Still can't find it? " : "¿Sigues sin encontrarlo? "}
+          <a href={whatsappLink(EN ? "Hi! I can't find my KidStore order." : "Hola! No encuentro mi pedido de KidStore.")}
+            target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2" style={{ color:"var(--text-muted)" }}>
+            {EN ? "Message us on WhatsApp" : "Escríbenos por WhatsApp"}
+          </a>
+        </p>
+      </div>
     </Box>
+  );
+}
+
+/** Invitado (sin cuenta): este enlace es su única llave al pedido y al chat. */
+function GuestLinkNotice({ EN, token, strong }: { EN: boolean; token: string; strong: boolean }) {
+  const { openModal } = useAuthModal();
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(""); // si el navegador no deja copiar, se muestra el enlace
+  async function copy() {
+    const url = `${window.location.origin}/mi-pedido?c=${encodeURIComponent(token)}`;
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch {
+      // Respaldo para navegadores sin permiso de portapapeles
+      const ta = document.createElement("textarea");
+      ta.value = url; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch { ok = false; }
+      ta.remove();
+    }
+    if (ok) { setCopied(true); setTimeout(() => setCopied(false), 2500); }
+    else setManual(url);
+  }
+  return (
+    <div className="rounded-2xl p-4" style={strong
+      ? { background:"rgba(245,158,11,0.08)", border:"1px solid rgba(245,158,11,0.4)" }
+      : { background:"var(--card)", border:"1px solid var(--border)" }}>
+      <div className="flex items-start gap-3">
+        <Bookmark size={20} className="flex-shrink-0 mt-0.5" style={{ color:"#D97706" }} />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold" style={{ color:"var(--text)" }}>
+            {EN ? "Save the link to this page" : "Guarda el enlace de esta página"}
+          </p>
+          <p className="text-xs mt-0.5 leading-relaxed" style={{ color:"var(--text-muted)" }}>
+            {EN ? "You bought without an account, so this link is your access to the order and the chat. We also sent it to your email. If you lose it, request it again under \"Track my order\" at the bottom of the site."
+                : "Compraste sin cuenta, así que este enlace es tu acceso al pedido y al chat. También te lo enviamos al correo. Si lo pierdes, pídelo de nuevo en «Seguir mi pedido», al final de la web."}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={copy}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold"
+              style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
+              {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? (EN ? "Copied" : "Copiado") : (EN ? "Copy link" : "Copiar enlace")}
+            </button>
+            <button onClick={() => openModal("register")}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold"
+              style={{ border:"1px solid var(--border)", color:"var(--text)" }}>
+              {EN ? "Create an account with the same email" : "Crear cuenta con el mismo correo"}
+            </button>
+          </div>
+          {manual && (
+            <input readOnly value={manual} onFocus={(e) => e.currentTarget.select()} autoFocus
+              aria-label={EN ? "Order link" : "Enlace del pedido"}
+              className="mt-2 w-full px-3 py-2 rounded-lg text-[11px] outline-none"
+              style={{ background:"var(--bg)", border:"1px solid var(--border)", color:"var(--text)" }} />
+          )}
+          <p className="text-[11px] mt-2" style={{ color:"var(--text-subtle)" }}>
+            {EN ? "With an account, all your orders show up in \"My orders\"." : "Con cuenta, todos tus pedidos aparecen en «Mis pedidos»."}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }
 
 const money = (n: number, currency: string) => `${currency === "USD" ? "$" : "S/"} ${n.toFixed(2)}`;
 
-function OrderView({ order, isNew, EN, chat, accessSent }: {
-  order: TrackedOrder; isNew: boolean; EN: boolean; chat: React.ReactNode; accessSent: boolean;
+function OrderView({ order, isNew, EN, chat, accessSent, token }: {
+  order: TrackedOrder; isNew: boolean; EN: boolean; chat: React.ReactNode; accessSent: boolean; token: string;
 }) {
+  const { user, loading: authLoading } = useAuth();
+  const guest = !authLoading && !user;
   const s = order.status;
   const rejected = s === "rejected";
   const cancelled = s === "cancelled";
@@ -175,13 +309,16 @@ function OrderView({ order, isNew, EN, chat, accessSent }: {
             <p className="text-sm font-bold" style={{ color:"var(--text)" }}>
               {EN ? "Done! We received your order and your payment proof." : "¡Listo! Recibimos tu pedido y tu comprobante."}
             </p>
-            <p className="text-xs mt-0.5" style={{ color:"var(--text-muted)" }}>
-              {EN ? "We also sent this page's link to your email. You can close it; we'll keep you posted."
-                  : "También te enviamos el enlace de esta página a tu correo. Puedes cerrarla; te mantendremos al tanto."}
-            </p>
+            {!guest && (
+              <p className="text-xs mt-0.5" style={{ color:"var(--text-muted)" }}>
+                {EN ? "We also sent this page's link to your email. You can close it; we'll keep you posted."
+                    : "También te enviamos el enlace de esta página a tu correo. Puedes cerrarla; te mantendremos al tanto."}
+              </p>
+            )}
           </div>
         </div>
       )}
+      {isNew && guest && <GuestLinkNotice EN={EN} token={token} strong />}
 
       <Box>
         <div className="flex items-start justify-between gap-3 mb-5">
@@ -274,6 +411,8 @@ function OrderView({ order, isNew, EN, chat, accessSent }: {
       </Box>
 
       {chat}
+
+      {!isNew && guest && <GuestLinkNotice EN={EN} token={token} strong={false} />}
 
       <Box>
         <h2 className="text-sm font-bold mb-3" style={{ color:"var(--text)" }}>{EN ? "Your order" : "Tu pedido"}</h2>

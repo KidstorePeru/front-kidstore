@@ -14,6 +14,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useCart, maxQuantity } from "@/context/CartContext";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useAuthModal } from "@/components/auth/AuthModal";
 import { useAuth } from "@/context/AuthContext";
 import { useT } from "@/i18n";
 import { whatsappLink } from "@/config/site";
@@ -711,7 +712,10 @@ function CheckoutForm({ onOpenModal, onMethodChange, proofRequired = false }: {
   // el campo queda vacío para que lo escriban.
   // Mientras el cliente no toque un campo (null), se muestra el dato de su cuenta; así también
   // se rellena si inicia sesión después de abrir el checkout.
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const { openModal } = useAuthModal();
+  const { lang: uiLang } = usePreferences();
+  const EN = uiLang === "EN";
   const [nameRaw,  setName]  = useState<string | null>(null);
   const [emailRaw, setEmail] = useState<string | null>(null);
   const [phoneRaw, setPhone] = useState<string | null>(null);
@@ -766,6 +770,19 @@ function CheckoutForm({ onOpenModal, onMethodChange, proofRequired = false }: {
             style={{ background:"rgba(34,197,94,0.07)", border:"1px solid rgba(34,197,94,0.2)", color:"#4ADE80" }}>
             <Check size={12} className="flex-shrink-0"/>
             {t.checkout.prefilledNote}
+          </div>
+        )}
+        {/* Sin cuenta: el correo es su única forma de volver al pedido */}
+        {!user && !authLoading && (
+          <div className="mx-5 mt-4 px-3.5 py-3 rounded-xl text-xs leading-relaxed"
+            style={{ background:"rgba(245,158,11,0.08)", border:"1px solid rgba(245,158,11,0.35)", color:"var(--text-muted)" }}>
+            <strong style={{ color:"var(--text)" }}>{EN ? "Buying without an account? " : "¿Compras sin cuenta? "}</strong>
+            {EN ? "We'll email you the link to track your order and chat with us, so double-check your email. "
+                : "Te enviaremos a tu correo el enlace para seguir tu pedido y chatear con nosotros: revisa que esté bien escrito. "}
+            <button type="button" onClick={() => openModal("login")} className="font-bold underline underline-offset-2" style={{ color:"var(--primary)" }}>
+              {EN ? "Sign in" : "Inicia sesión"}
+            </button>
+            {EN ? " to keep all your orders in your account." : " para tener todos tus pedidos en tu cuenta."}
           </div>
         )}
         <div className="p-5 space-y-4">

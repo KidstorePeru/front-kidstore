@@ -745,14 +745,19 @@ interface MyOrder {
   createdAt:     string;
   updatedAt?:    string;
   items: { id: string; name: string; price: number; quantity: number; image?: string }[];
+  /** Código de la página del pedido (/mi-pedido?c=…); con comprobante, ahí está el chat. */
+  trackToken?:   string | null;
+  hasChat?:      boolean;
 }
 
 // Estados que pone el administrador desde el panel.
 const ORDER_STATUS: Record<string, { es: string; en: string; color: string; bg: string }> = {
-  pending:    { es: "Pendiente",  en: "Pending",    color: "#F59E0B", bg: "rgba(245,158,11,0.1)" },
-  processing: { es: "Procesando", en: "Processing", color: "#60A5FA", bg: "rgba(96,165,250,0.1)" },
-  delivered:  { es: "Entregado",  en: "Delivered",  color: "#22C55E", bg: "rgba(34,197,94,0.1)"  },
-  cancelled:  { es: "Cancelado",  en: "Cancelled",  color: "#EF4444", bg: "rgba(239,68,68,0.1)"  },
+  pending:        { es: "Pendiente",          en: "Pending",               color: "#F59E0B", bg: "rgba(245,158,11,0.1)" },
+  payment_review: { es: "Verificando pago",   en: "Verifying payment",     color: "#A78BFA", bg: "rgba(167,139,250,0.1)" },
+  processing:     { es: "Procesando",         en: "Processing",            color: "#60A5FA", bg: "rgba(96,165,250,0.1)" },
+  delivered:      { es: "Entregado",          en: "Delivered",             color: "#22C55E", bg: "rgba(34,197,94,0.1)"  },
+  rejected:       { es: "Pago no confirmado", en: "Payment not confirmed", color: "#EF4444", bg: "rgba(239,68,68,0.1)"  },
+  cancelled:      { es: "Cancelado",          en: "Cancelled",             color: "#EF4444", bg: "rgba(239,68,68,0.1)"  },
 };
 // Bizum y EUR ya no se ofrecen (nov 2026); se mantienen para mostrar pedidos antiguos.
 const PAYMENT_LABEL: Record<string, string> = {
@@ -902,6 +907,17 @@ function TabPedidos() {
                     <span style={{ color:"var(--text-muted)" }}>{ES ? "Pago:" : "Payment:"} <strong style={{ color:"var(--text)" }}>{PAYMENT_LABEL[order.paymentMethod] ?? order.paymentMethod}</strong></span>
                     <span className="text-sm font-black" style={{ color:"var(--primary)" }}>{sym} {order.total.toFixed(2)}</span>
                   </div>
+                  {order.trackToken && (
+                    <div className="px-4 pb-3">
+                      <Link href={`/mi-pedido?c=${encodeURIComponent(order.trackToken)}`}
+                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold"
+                        style={order.hasChat && !["delivered", "cancelled"].includes(order.status)
+                          ? { background:"var(--primary)", color:"var(--on-primary)" }
+                          : { background:"var(--surface)", border:"1px solid var(--border)", color:"var(--text)" }}>
+                        {order.hasChat ? (ES ? "💬 Ver pedido y chat" : "💬 View order and chat") : (ES ? "Ver pedido" : "View order")}
+                      </Link>
+                    </div>
+                  )}
                 </div>
               );
             })}
