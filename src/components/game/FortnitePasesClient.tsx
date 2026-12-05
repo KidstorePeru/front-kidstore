@@ -3,13 +3,13 @@
 //   /games/fortnite/pases           → nada elegido (a esta lleva la pestaña "Pases").
 //   /games/fortnite/<slug>          → ese pase o Club ya elegido.
 // Cada producto se entrega distinto, y el paso 2 pide solo lo necesario:
-//   Pases       → regalo dentro de Fortnite: se pide el Epic ID (amistad de 48 h, sin contraseña).
+//   Pases       → regalo dentro de Fortnite: el cliente agrega a uno de nuestros bots (Epic exige
+//                 48 h de amistad) y escribe su Epic ID junto al resumen. Sin contraseña.
 //   Club Global → acceso a la cuenta de Epic (después de pagar): solo con qué inicia sesión.
 //   Club Xbox   → meses (1, 3 o 6) y acceso a la cuenta de Xbox vinculada (después de pagar).
 // El acceso va por el chat seguro del pedido o por WhatsApp, según el interruptor "Pases y Club".
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { BATTLE_PASSES, CLUB, isOnSale, type FortniteProduct } from "@/data/fortnite";
@@ -23,7 +23,7 @@ import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import { getTabs } from "@/components/game/FortniteProductClient";
 import {
-  AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, GiftNotice, InfoList, PlatformChips,
+  AccessNotice, BotList, FortniteCrumbs, FortniteHeader, FortniteTabs, GiftNotice, InfoList, PlatformChips,
 } from "@/components/game/FortnitePurchaseParts";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import {
@@ -32,7 +32,6 @@ import {
 
 const SLUG = "fortnite";
 const BASE = `/games/${SLUG}/pases`;
-const CREW_URL = "https://www.fortnite.com/fortnite-crew-subscription";
 
 export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   const { lang } = usePreferences();
@@ -75,6 +74,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   const [added, setAdded] = useState(false);
   const pickRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
+  const epicRef = useRef<HTMLDivElement>(null);
 
   // Club Xbox: el precio depende de los meses (por defecto, la primera opción).
   const monthOpts = p?.monthOptions ?? [];
@@ -84,10 +84,12 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   const priceOld = monthOpt?.priceOld ?? p?.priceOld ?? null;
 
   const name = (o: FortniteProduct) => (EN ? o.nameEN || o.name : o.name) ?? "";
-  const sub = (o: FortniteProduct) => (EN ? o.subtitleEN || o.subtitle : o.subtitle) ?? "";
-  const title = !p ? "" : type === "club-xbox"
-    ? `${name(p)} ${monthLabel} (Xbox)`.replace(/\s+/g, " ").trim()
-    : type === "club-turquia" ? `${name(p)} (${sub(p)})` : name(p);
+  // Solo el nombre; el Club lleva en el nombre cómo se activa (Global / Vía Xbox).
+  const optTitle = (o: FortniteProduct) =>
+    o.productType === "club-turquia" ? `${name(o)} · Global`
+    : o.productType === "club-xbox" ? `${name(o)} · ${EN ? "Via Xbox" : "Vía Xbox"}`
+    : name(o);
+  const title = !p ? "" : type === "club-xbox" && monthLabel ? `${optTitle(p)} · ${monthLabel}` : optTitle(p);
 
   const docName = p ? name(p) : null;
   useEffect(() => {
@@ -115,10 +117,14 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
       pickRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       return false;
     }
-    if (e.epicId || e.platform) {
-      setNotice(e.epicId
-        ? (EN ? "Write your Epic ID (step 2)." : "Escribe tu Epic ID (paso 2).")
-        : (EN ? "Tell us how you sign in to Fortnite (step 2)." : "Dinos con qué inicias sesión en Fortnite (paso 2)."));
+    if (e.epicId) {
+      setNotice(EN ? "Write your Epic ID." : "Escribe tu Epic ID.");
+      epicRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      epicRef.current?.querySelector("input")?.focus({ preventScroll: true });
+      return false;
+    }
+    if (e.platform) {
+      setNotice(EN ? "Tell us how you sign in to Fortnite (step 2)." : "Dinos con qué inicias sesión en Fortnite (paso 2).");
       detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       return false;
     }
@@ -161,7 +167,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   const toOption = (o: FortniteProduct): PurchaseOption => {
     const from = o.monthOptions?.[0];
     return {
-      id: o.slug, img: o.img, title: name(o), subtitle: sub(o) || undefined,
+      id: o.slug, img: o.img, title: optTitle(o),
       price: from?.price ?? o.price, priceOld: from?.priceOld ?? o.priceOld,
       pricePrefix: o.monthOptions && o.monthOptions.length > 1 ? (EN ? "From" : "Desde") : undefined,
       imgFit: o.productType === "battle-pass" ? "contain" : undefined,
@@ -170,20 +176,6 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   };
 
   const chooseText = EN ? "Choose a pass" : "Elige un pase";
-  const crewIncludes = EN ? [
-    "Monthly bundle: a new outfit plus pickaxe, glider, emote and more",
-    "Full access to the current Battle Pass",
-    "1,000 V-Bucks",
-    "Rocket Pass Premium for Rocket League",
-    "Exclusive Crew styles",
-  ] : [
-    "Paquete mensual: un atuendo nuevo más pico, ala delta, gesto y más",
-    "Acceso completo al Pase de batalla actual",
-    "1.000 paVos",
-    "Rocket Pass Premium para Rocket League",
-    "Estilos exclusivos del Club",
-  ];
-
   const rows = !p ? [] : gift ? [
     { label: EN ? "Delivery" : "Entrega", value: EN ? "Gift in Fortnite" : "Regalo en Fortnite" },
     { label: EN ? "Time" : "Tiempo", value: EN ? "Immediate or up to 48 h" : "Inmediata o hasta 48 h" },
@@ -252,26 +244,11 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
                     </div>
                   )}
 
-                  {p && (
-                    <div className="mt-4">
-                      {gift ? (
-                        <InfoList title={EN ? `About the ${name(p)}` : `Sobre el ${name(p)}`}
-                          items={[sub(p), EN ? p.descriptionEN : p.description].filter(Boolean)} />
-                      ) : (
-                        <InfoList title={EN ? "What does the Fortnite Crew include?" : "¿Qué incluye el Club de Fortnite?"}
-                          items={[...crewIncludes,
-                            <a key="more" href={CREW_URL} target="_blank" rel="noopener noreferrer"
-                              className="underline inline-flex items-center gap-1" style={{ color:"var(--primary)" }}>
-                              {EN ? "More about the rewards" : "Más información sobre las recompensas"} <ExternalLink size={12} />
-                            </a>]} />
-                      )}
-                    </div>
-                  )}
                 </Step>
               </div>
 
               <div className="order-2">
-                <Step ref={detailsRef} n={2} title={gift ? (EN ? "Your Epic ID" : "Tu Epic ID") : (EN ? "Your account" : "Tu cuenta")}>
+                <Step ref={detailsRef} n={2} title={gift ? (EN ? "Add one of our bots" : "Agrega uno de nuestros bots") : (EN ? "Your account" : "Tu cuenta")}>
                   {!p && (
                     <p className="text-sm" style={{ color:"var(--text-muted)" }}>
                       {EN ? "First choose a pass or the Crew in step 1: we'll only ask for what's needed."
@@ -281,12 +258,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
 
                   {gift && (
                     <>
-                      <TextField id="epic-id" label={EN ? "Your Epic ID (Epic Games username)" : "Tu Epic ID (nombre de usuario de Epic Games)"}
-                        value={epicId} autoComplete="off" placeholder={EN ? "E.g. NinjaPeru123" : "Ej.: NinjaPeru123"}
-                        onChange={(v) => { setEpicId(v.slice(0, 40)); setErrors((prev) => ({ ...prev, epicId: false })); setNotice(null); }}
-                        error={errors.epicId ? (EN ? "Write your Epic ID" : "Escribe tu Epic ID") : undefined}
-                        hint={EN ? "It's the name your friends see in Fortnite. We'll send the friend request to it."
-                                 : "Es el nombre que ven tus amigos en Fortnite. A ese nombre te enviamos la solicitud de amistad."} />
+                      <BotList EN={EN} />
                       <GiftNotice viaChat={viaChat} EN={EN} />
                       <div className="mt-4">
                         <InfoList tone="warn" title={EN ? "Important requirements" : "Requisitos importantes"}
@@ -294,12 +266,12 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
                             "Have “Receive gifts” turned on in Fortnite settings.",
                             "Not have bought this pass before.",
                             "Be in the same or a compatible store region.",
-                            "Be friends on Epic Games for at least 48 hours.",
+                            "Have had one of our bots added on Epic Games for at least 48 hours.",
                           ] : [
                             "Tener activada la opción «Recibir regalos» en la configuración de Fortnite.",
                             "No haber comprado este pase antes.",
                             "Estar en la misma región de tienda o una compatible.",
-                            "Ser amigos en Epic Games mínimo 48 horas.",
+                            "Tenernos agregados en Epic Games mínimo 48 horas.",
                           ]} />
                       </div>
                     </>
@@ -344,21 +316,21 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
                       : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
                     { title:"Disfrutas del Club", text:"Lo activamos en tu cuenta en 5–10 minutos." },
                   ]) : (EN ? [
+                    { title:"Add a bot", text:"Add one of our bots as a friend in Fortnite or the Epic Games app. Epic Games requires 48 h of friendship before gifts." },
                     { title:"Choose and pay", text:`Pick the pass, write your Epic ID and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
-                    { title:"Accept our request", text:"We send you a friend request in Fortnite. Accept it: Epic Games requires 48 h of friendship before gifts." },
-                    { title:"Get your gift", text:"We send you the pass as a gift. Accept it when the notification shows up in Fortnite." },
+                    { title:"Get your gift", text:"Once the 48 h are up, we send you the pass as a gift. Accept it when the notification shows up in Fortnite." },
                   ] : [
+                    { title:"Agregas un bot", text:"Agrega como amigo a uno de nuestros bots desde Fortnite o la app de Epic Games. Epic Games exige 48 h de amistad para enviar regalos." },
                     { title:"Eliges y pagas", text:`Elige el pase, escribe tu Epic ID y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
-                    { title:"Aceptas la amistad", text:"Te enviamos una solicitud de amistad en Fortnite. Acéptala: Epic Games exige 48 h de amistad para enviar regalos." },
-                    { title:"Recibes tu regalo", text:"Te enviamos el pase como regalo. Acéptalo cuando te aparezca la notificación en Fortnite." },
+                    { title:"Recibes tu regalo", text:"Cumplidas las 48 h, te enviamos el pase como regalo. Acéptalo cuando te aparezca la notificación en Fortnite." },
                   ])}
                   faqs={EN ? [
-                    { q:"How does the pass arrive?", a:"As a gift inside Fortnite. We don't need your password, only your Epic ID." },
-                    { q:"Why 48 hours?", a:"Epic Games only allows gifts between friends of at least 48 hours. If we've been friends for longer, delivery is immediate." },
+                    { q:"How does the pass arrive?", a:"As a gift inside Fortnite. We don't need your password: just add one of our bots and give us your Epic ID." },
+                    { q:"Why 48 hours?", a:"Epic Games only allows gifts between friends of at least 48 hours, counted from when you add our bot. If you added it longer ago, delivery is immediate." },
                     { q:"What do I need for the Crew?", a:"Global: access to your Epic Games account (or the one you sign in with). Through Xbox: an Xbox account linked to Epic Games, with no parental controls (18+)." },
                   ] : [
-                    { q:"¿Cómo llega el pase?", a:"Como regalo dentro de Fortnite. No necesitamos tu contraseña, solo tu Epic ID." },
-                    { q:"¿Por qué 48 horas?", a:"Epic Games solo permite regalos entre amigos de al menos 48 horas. Si ya somos amigos hace más tiempo, la entrega es inmediata." },
+                    { q:"¿Cómo llega el pase?", a:"Como regalo dentro de Fortnite. No necesitamos tu contraseña: solo agregas a uno de nuestros bots y nos das tu Epic ID." },
+                    { q:"¿Por qué 48 horas?", a:"Epic Games solo permite regalos entre amigos de al menos 48 horas, contadas desde que agregas a nuestro bot. Si lo agregaste hace más tiempo, la entrega es inmediata." },
                     { q:"¿Qué necesito para el Club?", a:"Global: acceso a tu cuenta de Epic Games (o a la que usas para entrar). Vía Xbox: una cuenta de Xbox vinculada a Epic Games, sin controles parentales (18+)." },
                   ]}
                 />
@@ -375,7 +347,17 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
                 price={p ? price : null} priceOld={p ? priceOld : null}
                 inCart={!!p && isInCart(p.slug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
-              />
+              >
+                {gift && (
+                  <div ref={epicRef} className="scroll-mt-40">
+                    <TextField id="epic-id" label={EN ? "Your Epic ID" : "Tu Epic ID"}
+                      value={epicId} autoComplete="off" placeholder={EN ? "E.g. NinjaPeru123" : "Ej.: NinjaPeru123"}
+                      onChange={(v) => { setEpicId(v.slice(0, 40)); setErrors((prev) => ({ ...prev, epicId: false })); setNotice(null); }}
+                      error={errors.epicId ? (EN ? "Write your Epic ID" : "Escribe tu Epic ID") : undefined}
+                      hint={EN ? "Your Epic Games username: we send the gift to it." : "Tu nombre de usuario de Epic Games: a ese nombre te enviamos el regalo."} />
+                  </div>
+                )}
+              </OrderSummary>
             </div>
           </div>
         </div>

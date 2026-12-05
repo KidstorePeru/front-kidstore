@@ -313,11 +313,11 @@ function NextStep({ EN, status, kind, accessSent, canSendAccess, onAccess, onIma
       title: EN ? "We're verifying your payment" : "Estamos verificando tu pago",
       text: EN ? "You don't need to do anything. We'll let you know here (and by email)." : "No tienes que hacer nada. Te avisamos aquí (y por correo)." };
   } else if (status === "processing" && kind === "gift") {
-    // Pases: regalo dentro del juego. Sin contraseña; Epic exige 48 h de amistad.
+    // Pases: regalo dentro del juego. Sin contraseña; el cliente agrega a un bot y Epic exige 48 h.
     st = { icon: <UserPlus size={18} />, tone: green,
-      title: EN ? "Your turn: accept our friend request" : "Tu turno: acepta nuestra solicitud de amistad",
-      text: EN ? "We'll send it to your Epic ID in Fortnite. After 48 h of friendship (Epic's rule) we send you the gift. If we're already friends, it's today."
-               : "Te la enviamos a tu Epic ID en Fortnite. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. Si ya somos amigos, te llega hoy." };
+      title: EN ? "Your turn: add one of our bots" : "Tu turno: agrega a uno de nuestros bots",
+      text: EN ? "If you haven't yet, add KIDSTORE0001 (or any bot from the \"Add Bots\" tab) as a friend in Fortnite. After 48 h of friendship (Epic's rule) we send you the gift. If you added us earlier, it's today."
+               : "Si aún no lo hiciste, agrega como amigo a KIDSTORE0001 (o a cualquier bot de la pestaña «Agregar Bots») en Fortnite. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. Si ya nos tenías agregados, te llega hoy." };
   } else if (status === "processing" && !accessSent) {
     st = { icon: <KeyRound size={18} />, tone: green,
       title: kind === "xbox"

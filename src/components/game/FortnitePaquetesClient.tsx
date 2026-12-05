@@ -20,7 +20,7 @@ import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import { getTabs } from "@/components/game/FortniteProductClient";
 import {
-  AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, InfoList, PlatformChips,
+  AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, PlatformChips,
 } from "@/components/game/FortnitePurchaseParts";
 import NetPromo from "@/components/purchase/NetPromo";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
@@ -132,7 +132,6 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
   }
 
   const chooseText = EN ? "Choose a bundle" : "Elige un paquete";
-  const contents = p ? ((EN ? p.amountEN || p.amount : p.amount) ?? "") : "";
 
   return (
     <>
@@ -158,17 +157,10 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
                     onSelect={choose}
                     options={options.map((o) => ({
                       id: o.slug, img: o.img, price: o.price, priceOld: o.priceOld, title: name(o),
-                      subtitle: (EN ? o.amountEN || o.amount : o.amount) ?? undefined,
                       badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
                     }))}
                   />
                   {errors.pack && <p className="text-xs mt-2" style={{ color:"#DC2626" }}>{chooseText}</p>}
-                  {p && (
-                    <div className="mt-4">
-                      <InfoList title={EN ? `What's in “${title}”` : `Qué incluye «${title}»`}
-                        items={[contents, EN ? p.descriptionEN : p.description].filter(Boolean)} />
-                    </div>
-                  )}
                 </Step>
               </div>
 
@@ -216,7 +208,6 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
               <OrderSummary
                 img={p?.img} title={p ? title : chooseText}
                 rows={[
-                  ...(p ? [{ label: EN ? "Includes" : "Incluye", value: contents }] : []),
                   { label: EN ? "Region" : "Región", value: "Global" },
                   { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },
                 ]}

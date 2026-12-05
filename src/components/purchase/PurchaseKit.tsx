@@ -168,10 +168,11 @@ export function ChoiceChips({ label, options, value, onChange, error }: {
 
 // ── Resumen y botones ────────────────────────────────────────────────────────
 // Sin nada elegido (price = null): muestra "Elige…" y los botones llevan a elegir.
-export function OrderSummary({ img, title, rows, price, priceOld, inCart, added, wished, onBuy, onAdd, onWish, notice }: {
+// `children`: datos que se piden junto al pedido (p. ej. el Epic ID de los pases).
+export function OrderSummary({ img, title, rows, price, priceOld, inCart, added, wished, onBuy, onAdd, onWish, notice, children }: {
   img?: string; title: string; rows: { label: string; value: string }[];
   price: number | null; priceOld: number | null; inCart: boolean; added: boolean; wished: boolean;
-  onBuy: () => void; onAdd: () => void; onWish: () => void; notice?: string | null;
+  onBuy: () => void; onAdd: () => void; onWish: () => void; notice?: string | null; children?: ReactNode;
 }) {
   const { formatPrice, lang } = usePreferences();
   const EN = lang === "EN";
@@ -210,6 +211,8 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
           </div>
         )}
       </dl>
+
+      {children && <div className="px-5 py-4" style={{ borderBottom:"1px solid var(--border)" }}>{children}</div>}
 
       <div className="p-5 space-y-3">
         <div className="flex items-end justify-between gap-3">

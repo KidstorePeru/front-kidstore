@@ -20,11 +20,12 @@ import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useT, useBadge } from "@/i18n";
 import { SeasonSky } from "@/seasons/decor";
 import { FORTNITE_OWN_PAGES, fortniteTabHref } from "@/components/game/FortniteProductClient";
+import { FORTNITE_BOTS } from "@/data/fortniteBots";
 
 const SLUG = "fortnite";
 
 // ─── BOTS ─────────────────────────────────────────────────
-const BOTS = Array.from({ length: 20 }, (_, i) => `KIDSTORE${String(i + 1).padStart(4, "0")}`);
+const BOTS = FORTNITE_BOTS;
 const BOT_GRADIENTS = [
   ["#7C3AED","#4F46E5"], ["#0EA5E9","#6366F1"], ["#EC4899","#8B5CF6"],
   ["#14B8A6","#0EA5E9"], ["#F59E0B","#EF4444"], ["#10B981","#0EA5E9"],

@@ -50,7 +50,8 @@ const QUICK_REPLIES = [
   { label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
   { label: "⏳ No inicies sesión", text: "Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en Fortnite hasta que te avisemos 🙏" },
   { label: "⏱️ Un momento", text: "¡Gracias! Danos unos minutos y seguimos con tu pedido." },
-  { label: "🤝 Amistad enviada", text: "Te enviamos la solicitud de amistad en Fortnite 🤝 Acéptala y, apenas se cumplan las 48 h que exige Epic, te enviamos el regalo." },
+  { label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 Agrega como amigo a uno de ellos (del KIDSTORE0001 al KIDSTORE0020) desde Fortnite o la app de Epic Games y avísanos aquí." },
+  { label: "🤝 Ya nos agregaste", text: "¡Ya te vemos en nuestra lista de amigos! 🤝 Apenas se cumplan las 48 h que exige Epic, te enviamos el regalo." },
 ];
 
 const UI: Record<string, { label: string; color: string; bg: string }> = {
