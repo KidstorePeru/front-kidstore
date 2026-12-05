@@ -3,18 +3,21 @@
 //   /games/fortnite/pavos           → nada elegido (a esta lleva la pestaña "Recarga de Pavos").
 //   /games/fortnite/<slug-de-pavos> → esa cantidad ya elegida.
 // Al elegir, la dirección cambia a la de esa cantidad sin recargar.
-// Los datos de acceso SIEMPRE se coordinan por WhatsApp (muchas cuentas tienen verificación
-// en dos pasos y hay que pedir un código), así que aquí solo se pregunta con qué inicia sesión.
+// Aquí solo se pregunta con qué inicia sesión: el acceso a la cuenta se pide DESPUÉS de pagar.
+// Con el interruptor "comprobante" del panel encendido, se envía con el botón seguro del chat del
+// pedido (cifrado, se borra al terminar); apagado, se coordina por WhatsApp como antes.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, MessageCircle } from "lucide-react";
+import { ChevronRight, Lock, MessageCircle } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { PAVOS } from "@/data/fortnite";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useVisibility } from "@/context/VisibilityContext";
+import { PROOF_FLOW_KEY } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import { ALL_PLATFORMS, PlatformIcon, fortniteTabHref, getTabs } from "@/components/game/FortniteProductClient";
@@ -34,6 +37,8 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
   const { toggle: toggleWish, isWished } = useWishlist();
 
   const vis = useGameVisibility(SLUG);
+  const { overrides } = useVisibility();
+  const viaChat = overrides[PROOF_FLOW_KEY] === true; // acceso por el chat del pedido (no WhatsApp)
   const TABS = getTabs(lang, vis.tabVisible);
   const options = vis.filterProducts(PAVOS);
   const [selected, setSelected] = useState<string | null>(slug);
@@ -188,40 +193,60 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
                     options={ALL_PLATFORMS.map((pl) => ({ id: pl.id, label: pl.label, icon: <PlatformIcon id={pl.id} size={18} /> }))}
                   />
 
-                  <div className="mt-5 flex items-start gap-3 rounded-xl p-4"
-                    style={{ background:"rgba(37,211,102,0.10)", border:"1px solid rgba(37,211,102,0.45)" }}>
-                    <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
-                      style={{ background:"#25D366", color:"#fff" }}><MessageCircle size={18} /></span>
-                    <div className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
-                      <p className="font-bold">{EN ? "Your details are sent on WhatsApp" : "Tus datos se envían por WhatsApp"}</p>
-                      <p className="mt-0.5" style={{ color:"var(--text-muted)" }}>
-                        {EN
-                          ? "After paying, we'll ask for your account access on WhatsApp. Many accounts have two-step verification, so we'll ask you for the code you receive. Never type your password on the website."
-                          : "Después de pagar te pedimos el acceso a tu cuenta por WhatsApp. Muchas cuentas tienen verificación en dos pasos, así que te pediremos el código que te llegue. Nunca escribas tu contraseña en la web."}
-                      </p>
+                  {viaChat ? (
+                    <div className="mt-5 flex items-start gap-3 rounded-xl p-4"
+                      style={{ background:"rgba(5,150,105,0.08)", border:"1px solid rgba(5,150,105,0.4)" }}>
+                      <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+                        style={{ background:"#059669", color:"#fff" }}><Lock size={17} /></span>
+                      <div className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
+                        <p className="font-bold">{EN ? "Your account access, sent securely" : "El acceso a tu cuenta, de forma segura"}</p>
+                        <p className="mt-0.5" style={{ color:"var(--text-muted)" }}>
+                          {EN
+                            ? "Don't type it here. After paying and uploading your payment screenshot, your order chat opens: send us the access there with the secure button (it's encrypted and deleted when we finish). If you get a verification code, send it in the same chat."
+                            : "No lo escribas aquí. Después de pagar y subir la captura del pago se abre el chat de tu pedido: ahí nos envías el acceso con el botón seguro (va cifrado y se borra al terminar). Si te llega un código de verificación, lo mandas por el mismo chat."}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="mt-5 flex items-start gap-3 rounded-xl p-4"
+                      style={{ background:"rgba(37,211,102,0.10)", border:"1px solid rgba(37,211,102,0.45)" }}>
+                      <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
+                        style={{ background:"#25D366", color:"#fff" }}><MessageCircle size={18} /></span>
+                      <div className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
+                        <p className="font-bold">{EN ? "Your details are sent on WhatsApp" : "Tus datos se envían por WhatsApp"}</p>
+                        <p className="mt-0.5" style={{ color:"var(--text-muted)" }}>
+                          {EN
+                            ? "After paying, we'll ask for your account access on WhatsApp. Many accounts have two-step verification, so we'll ask you for the code you receive. Never type your password on the website."
+                            : "Después de pagar te pedimos el acceso a tu cuenta por WhatsApp. Muchas cuentas tienen verificación en dos pasos, así que te pediremos el código que te llegue. Nunca escribas tu contraseña en la web."}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </Step>
               </div>
 
               <div className="order-4">
                 <HowItWorks
                   steps={EN ? [
-                    { title:"Choose and pay", text:"Pick the amount, tell us how you sign in and pay with Yape, Plin, bank transfer, PayPal or Binance Pay." },
-                    { title:"We message you", text:"We contact you on WhatsApp to access your account safely and ask for the verification code if needed." },
+                    { title:"Choose and pay", text:`Pick the amount, tell us how you sign in and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
+                    viaChat
+                      ? { title:"Send us the access", text:"Upload your payment screenshot and, in your order chat, send us your account access with the secure button." }
+                      : { title:"We message you", text:"We contact you on WhatsApp to access your account safely and ask for the verification code if needed." },
                     { title:"Get your V-Bucks", text:"They arrive in your account in 5–10 minutes." },
                   ] : [
-                    { title:"Eliges y pagas", text:"Elige la cantidad, dinos con qué inicias sesión y paga con Yape, Plin, transferencia, PayPal o Binance Pay." },
-                    { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
+                    { title:"Eliges y pagas", text:`Elige la cantidad, dinos con qué inicias sesión y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
+                    viaChat
+                      ? { title:"Nos envías el acceso", text:"Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro." }
+                      : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
                     { title:"Recibes tus pavos", text:"Llegan a tu cuenta en 5–10 minutos." },
                   ]}
                   faqs={EN ? [
                     { q:"Is there any requirement?", a:"No. We only need access to your Epic Games account, or to the account you use to sign in to Fortnite (PlayStation, Xbox, Google…)." },
-                    { q:"Why will you ask me for a code?", a:"Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us on WhatsApp and we finish the top-up." },
+                    { q:"Why will you ask me for a code?", a:`Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the top-up.` },
                     { q:"Which platforms are supported?", a:"V-Bucks work on all platforms except Nintendo." },
                   ] : [
                     { q:"¿Hay algún requisito?", a:"No. Solo necesitamos acceso a tu cuenta de Epic Games o a la cuenta con la que inicias sesión en Fortnite (PlayStation, Xbox, Google…)." },
-                    { q:"¿Por qué me pedirán un código?", a:"Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas por WhatsApp y terminamos la recarga." },
+                    { q:"¿Por qué me pedirán un código?", a:`Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos la recarga.` },
                     { q:"¿En qué plataformas sirven?", a:"Los pavos sirven en todas las plataformas excepto Nintendo." },
                   ]}
                 />
