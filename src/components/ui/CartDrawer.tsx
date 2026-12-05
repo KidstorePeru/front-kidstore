@@ -9,7 +9,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useT } from "@/i18n";
 
 const REGION_EN: Record<string, string> = {
-  "Turquía": "Turkey", "Global": "Global", "LAN / LAS": "LAN / LAS",
+  "Turquía": "Turkey", "Global": "Global", "América": "America", "LAN / LAS": "LAN / LAS",
 };
 const TABLABEL_EN: Record<string, string> = {
   "Recarga de Pavos": "V-Bucks Recharge", "Paquetes": "Bundles", "Pases": "Passes",

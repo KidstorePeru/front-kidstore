@@ -54,7 +54,8 @@ const badgeStyle: Record<string, string> = {
   "Popular":"badge-popular", "Sale":"badge-oferta", "Best value":"badge-valor",
 };
 
-const ZZZ_SERVERS = ["America", "Europe", "Asia", "Sar Hong, Macau, Taiwan"];
+// Las recargas de ZZZ solo funcionan en el servidor de América.
+const ZZZ_SERVERS = ["America"];
 
 // ── Description ────────────────────────────────────────────────
 function ZZZDescription({ productType, bonus, recurringBonus }: { productType: string; bonus?: string; recurringBonus?: string }) {
@@ -174,7 +175,7 @@ export default function ZenlessZoneZeroProductClient({ slug }: { slug: string })
 
   const [fieldUser,    setFieldUser]    = useState("");
   const [fieldGame,   setFieldGame]   = useState("");
-  const [fieldServer, setFieldServer] = useState("");
+  const [fieldServer, setFieldServer] = useState(ZZZ_SERVERS[0]);
   const [whatsapp,    setWhatsapp]    = useState(false);
   const [addedCart,   setAddedCart]   = useState(false);
   const [errors,      setErrors]      = useState<Record<string, boolean>>({});
@@ -428,7 +429,7 @@ export default function ZenlessZoneZeroProductClient({ slug }: { slug: string })
                         const active = fieldServer === sv;
                         return (
                           <button key={sv}
-                            onClick={() => { setFieldServer(active ? "" : sv); setErrors(prev => ({ ...prev, server:false })); }}
+                            onClick={() => { setFieldServer(sv); setErrors(prev => ({ ...prev, server:false })); }}
                             className="py-3 px-3 rounded-xl text-xs font-semibold text-center transition-all"
                             style={{
                               background: active ? "var(--zzz-bg)" : "var(--card)",

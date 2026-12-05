@@ -577,6 +577,7 @@ export const es = {
   // ── Zenless Zone Zero ─────────────────────────────────────────
   zzz: {
     actionRPG:        "RPG de Acción",
+    americaServer:    "Servidor América",
     deliveryHero:     "Entrega en 5-10 min",
     uidOnly:          "🎮 Acceso a cuenta",
     firstBonusHero:   "✨ Doble en primera recarga",
@@ -624,7 +625,7 @@ export const es = {
     foto_use2:          "Cada 10 intentos en Signal Search cuesta 1.600 Polychromes.",
     foto_use3:          "También sirven para activar el Inter-Knot Membership.",
     noPasswordFeat:     "Nunca pedimos tu contraseña en la web.",
-    globalServers:      "Disponible para todos los servidores globales.",
+    globalServers:      "Solo para el servidor de América.",
     noPasswordNotice:   "Cómo funciona la entrega",
     noPasswordUID:      "Tras el pago te contactamos por WhatsApp para coordinar el acceso de forma segura. Nunca pedimos tu contraseña aquí.",
     uidLabel:           "Usuario / Correo de la cuenta",

@@ -31,11 +31,8 @@ export const PROMOS: Promo[] = [
     prices: {
       fortnite: {
         "pavos-800": 18.90, "pavos-2400": 47.90, "pavos-4500": 69.90, "pavos-12500": 164.90,
-        // Leyendas de Anime: solo mientras Epic lo tenga al 50% (si lo quita antes, retirar de aquí).
-        "pack-leyendas-de-anime": 24.90,
         "pack-dorado-tactico": 35.90, "pack-leyendas-glaciales": 35.90,
         "pack-misiones-conejita-momia": 18.90, "mainframe-break-pack": 18.90,
-        "operation-brite-starter-pack": 10.90,
         "club-turquia": 19.90,
       },
       "wild-rift": {

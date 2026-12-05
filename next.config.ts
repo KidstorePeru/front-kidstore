@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
         source: `/games/pokemon-go/${slug}`, destination: "/games/pokemon-go?tab=pases", permanent: true,
       })),
       // Paquetes retirados (nov 2026): llevan a la pestaña de paquetes.
-      ["pack-dia-del-juicio"].map((slug) => ({
+      ["pack-dia-del-juicio", "pack-leyendas-de-anime", "operation-brite-starter-pack"].map((slug) => ({
         source: `/games/fortnite/${slug}`, destination: "/games/fortnite?tab=paquetes", permanent: true,
       })),
     );

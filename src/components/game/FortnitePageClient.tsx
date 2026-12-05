@@ -51,48 +51,50 @@ function getTabs(lang: string, tabVisible: (id: string) => boolean) {
 }
 
 // ─── PRODUCT CARD ─────────────────────────────────────────
-function ProductCard({ name, subtitle, amount, description, price, priceOld, badge, img, slug, fromPrice }: {
-  name?:string; subtitle?:string; amount?:string; description:string;
+// Tarjeta de pavos, paquetes y pases: la imagen ocupa todo el recuadro (sin bordes vacíos)
+// y debajo solo el nombre, el precio y el botón. Toda la tarjeta lleva a la ficha.
+function ProductCard({ name, subtitle, price, priceOld, badge, img, slug, fromPrice, square }: {
+  name:string; subtitle?:string;
   price:number; priceOld:number; badge:string; img:string; slug:string;
   fromPrice?: boolean;
+  /** Imagen cuadrada (pases): el resto usa imágenes verticales 3:4. */
+  square?: boolean;
 }) {
   const { formatPrice: fmt, lang } = usePreferences();
   const t = useT();
   const translateBadge = useBadge();
   return (
-    <div className="rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 group season-card"
+    <Link href={`/games/fortnite/${slug}`}
+      className="rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 group season-card"
       style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
-      <div className="relative w-full overflow-hidden"
-        style={{ aspectRatio:"4/3", background:"linear-gradient(135deg,rgba(124,104,214,0.15),rgba(22,16,32,0.6))" }}>
-        <Image src={img} alt={name ?? amount ?? "producto"} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 300px"
-          className="object-contain p-3 transition-transform duration-300 group-hover:scale-105" />
+      <div className="relative w-full overflow-hidden" style={{ aspectRatio: square ? "1/1" : "3/4", background:"var(--surface)" }}>
+        <Image src={img} alt={name} fill sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 300px"
+          className="object-cover transition-transform duration-300 group-hover:scale-105" />
         {badge && (
-          <span className={`absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeStyle[badge] ?? "badge-popular"}`}>
+          <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeStyle[badge] ?? "badge-popular"}`}>
             {translateBadge(badge)}
           </span>
         )}
       </div>
-      <div className="p-4 flex flex-col flex-1">
-        {name     && <p className="text-sm font-bold leading-tight mb-0.5" style={{ color:"var(--text)" }}>{name}</p>}
-        {subtitle && <p className="text-[11px] mb-1" style={{ color:"var(--text-subtle)" }}>{subtitle}</p>}
-        {amount   && <p className="text-xs font-semibold mb-2" style={{ color:"var(--primary)" }}>{amount}</p>}
-        <p className="text-xs leading-relaxed mb-4 flex-1" style={{ color:"var(--text-muted)" }}>{description}</p>
-        <div className="flex items-end justify-between gap-3 mt-auto">
-          <div>
-            {!fromPrice && priceOld > price && <p className="text-[11px] line-through" style={{ color:"var(--text-subtle)" }}>{fmt(priceOld)}</p>}
-            <p className="text-xl font-bold" style={{ color:"var(--primary)" }}>
-              {fromPrice ? (lang === "EN" ? "From " : "Desde ") : ""}{fmt(price)}
-            </p>
-            {fromPrice && <p className="text-[10px]" style={{ color:"var(--text-subtle)" }}>{lang === "EN" ? "1 to 6 months" : "1 a 6 meses"}</p>}
-          </div>
-          <Link href={`/games/fortnite/${slug}`}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[var(--on-primary)] transition-all hover:scale-105 whitespace-nowrap"
-            style={{ background:"var(--primary)", boxShadow:"0 2px 12px rgba(124,104,214,0.35)" }}>
-            <ShoppingCart size={13} /> {t.product.buyNow}
-          </Link>
+      <div className="p-3 flex flex-col gap-2 flex-1">
+        <div>
+          <p className="text-sm font-bold leading-tight" style={{ color:"var(--text)" }}>{name}</p>
+          {subtitle && <p className="text-[11px] mt-0.5" style={{ color:"var(--text-subtle)" }}>{subtitle}</p>}
         </div>
+        <div className="mt-auto flex items-baseline gap-2 flex-wrap">
+          <span className="text-lg font-bold whitespace-nowrap" style={{ color:"var(--primary)" }}>
+            {fromPrice ? (lang === "EN" ? "From " : "Desde ") : ""}{fmt(price)}
+          </span>
+          {!fromPrice && priceOld > price && (
+            <span className="text-[11px] line-through whitespace-nowrap" style={{ color:"var(--text-subtle)" }}>{fmt(priceOld)}</span>
+          )}
+        </div>
+        <span className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl text-xs font-bold text-[var(--on-primary)] transition-all group-hover:brightness-110"
+          style={{ background:"var(--primary)" }}>
+          <ShoppingCart size={13} /> {t.product.buyNow}
+        </span>
       </div>
-    </div>
+    </Link>
   );
 }
 
@@ -179,7 +181,7 @@ function TabPavos({ products }: { products: FortniteProduct[] }) {
     <div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
         {products.map((p) => (
-          <ProductCard key={p.id} amount={lang==="EN"?p.amountEN||p.amount:p.amount} description={lang==="EN"?p.descriptionEN:p.description}
+          <ProductCard key={p.id} name={(lang==="EN"?p.amountEN||p.amount:p.amount) ?? ""}
             price={p.price} priceOld={p.priceOld} badge={p.badge} img={p.img} slug={p.slug}/>
         ))}
       </div>
@@ -276,9 +278,9 @@ function TabPaquetes({ products }: { products: FortniteProduct[] }) {
   const { lang } = usePreferences();
   return (
     <div>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-10">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-10">
         {products.map((p) => (
-          <ProductCard key={p.id} name={lang==="EN"?p.nameEN||p.name:p.name} amount={lang==="EN"?p.amountEN||p.amount:p.amount} description={lang==="EN"?p.descriptionEN:p.description}
+          <ProductCard key={p.id} name={(lang==="EN"?p.nameEN||p.name:p.name) ?? ""}
             price={p.price} priceOld={p.priceOld} badge={p.badge} img={p.img} slug={p.slug}/>
         ))}
       </div>
@@ -333,7 +335,7 @@ function TabPases({ club, bp }: { club: FortniteProduct[]; bp: FortniteProduct[]
       <h3 className="text-sm font-bold mb-4" style={{ color:"var(--text)" }}>🎮 {lang === "EN" ? "Fortnite Crew" : "Club de Fortnite"}</h3>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         {club.map((p) => (
-          <ProductCard key={p.id} name={lang==="EN"?p.nameEN||p.name:p.name} subtitle={lang==="EN"?p.subtitleEN||p.subtitle:p.subtitle} description={lang==="EN"?p.descriptionEN:p.description}
+          <ProductCard key={p.id} name={(lang==="EN"?p.nameEN||p.name:p.name) ?? ""} subtitle={lang==="EN"?p.subtitleEN||p.subtitle:p.subtitle}
             price={p.price} priceOld={p.priceOld} badge={p.badge} img={p.img} slug={p.slug}
             fromPrice={p.productType === "club-xbox"}/>
         ))}
@@ -345,7 +347,7 @@ function TabPases({ club, bp }: { club: FortniteProduct[]; bp: FortniteProduct[]
       <h3 className="text-sm font-bold mb-4" style={{ color:"var(--text)" }}>⭐ {lang === "EN" ? "Battle Passes" : "Pases de Batalla"}</h3>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
         {bp.map((p) => (
-          <ProductCard key={p.id} name={lang==="EN"?p.nameEN||p.name:p.name} subtitle={lang==="EN"?p.subtitleEN||p.subtitle:p.subtitle} description={lang==="EN"?p.descriptionEN:p.description}
+          <ProductCard key={p.id} name={(lang==="EN"?p.nameEN||p.name:p.name) ?? ""} square
             price={p.price} priceOld={p.priceOld} badge={p.badge} img={p.img} slug={p.slug}/>
         ))}
       </div>

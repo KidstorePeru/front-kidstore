@@ -344,7 +344,7 @@ function ZZZPageInner({ tabs, fotogramas, pases }: {
                     className="px-3 py-1 rounded-full text-xs font-semibold"
                     style={{ background:"rgba(200,255,0,0.15)", border:"1px solid rgba(200,255,0,0.45)", color:"#C8FF00" }}
                   >
-                    🌐 {t.product.global}
+                    🌎 {t.zzz.americaServer}
                   </span>
                 </div>
                 <h1 className="text-4xl md:text-6xl font-black text-white leading-tight mb-3">

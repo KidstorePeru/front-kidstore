@@ -576,6 +576,7 @@ export const en: Translations = {
 
   zzz: {
     actionRPG: "Action RPG",
+    americaServer: "America server",
     deliveryHero: "Delivery in 5-10 min",
     uidOnly: "🎮 Account access",
     firstBonusHero: "✨ Double on first recharge",
@@ -623,7 +624,7 @@ export const en: Translations = {
     foto_use2: "Each 10 pulls in Signal Search costs 1,600 Polychromes.",
     foto_use3: "Also used to activate the Inter-Knot Membership.",
     noPasswordFeat: "We never ask for your password on the website.",
-    globalServers: "Available for all global servers.",
+    globalServers: "Only for the America server.",
     noPasswordNotice: "How the delivery works",
     noPasswordUID: "After payment we contact you on WhatsApp to coordinate access safely. We never ask for your password here.",
     uidLabel: "Account username / Email",
