@@ -381,6 +381,7 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
         ) : m.kind === "image" ? (
           <a href={imgUrl} target="_blank" rel="noopener noreferrer" className="block">
             {m.proof && <span className="block text-[11px] font-semibold mb-1 opacity-90">🧾 {EN ? "Your payment proof" : "Tu comprobante de pago"}</span>}
+            {m.delivery && <span className="block text-[11px] font-semibold mb-1" style={{ color:"#059669" }}>📸 {EN ? "Your delivery" : "Captura de tu entrega"}</span>}
             {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada del pedido */}
             <img src={imgUrl} alt={EN ? "Image" : "Imagen"} className="max-h-60 rounded-lg" loading="lazy" />
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}

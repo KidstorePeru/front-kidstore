@@ -87,7 +87,7 @@ function Pill({ status }: { status: string }) {
 export function TabChats({ orders, focusId, onSetStatus }: {
   orders: ChatOrder[];
   focusId?: string | null;
-  onSetStatus: (dbId: string, ui: string, note?: string) => Promise<boolean>;
+  onSetStatus: (dbId: string, ui: string, note?: string, image?: { data: string }) => Promise<true | string>;
 }) {
   const [filter, setFilter] = useState<"activos" | "todos">("activos");
   const [selected, setSelected] = useState<string | null>(focusId ?? null);
@@ -189,7 +189,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function ChatPanel({ order, onSetStatus, onBack }: {
   order: ChatOrder;
-  onSetStatus: (dbId: string, ui: string, note?: string) => Promise<boolean>;
+  onSetStatus: (dbId: string, ui: string, note?: string, image?: { data: string }) => Promise<true | string>;
   onBack?: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -286,13 +286,39 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
-  async function setStatus(ui: string, note?: string) {
-    setBusy(true);
-    const ok = await onSetStatus(order.dbId, ui, note);
+  // Entrega: captura opcional (saldo de pavos, recarga hecha…) que el cliente ve en el chat.
+  const [delivering, setDelivering] = useState(false);
+  const [shot, setShot] = useState<{ data: string; preview: string } | null>(null);
+  const [shotError, setShotError] = useState("");
+  const shotRef = useRef<HTMLInputElement>(null);
+  async function setStatus(ui: string, note?: string, image?: { data: string }) {
+    setBusy(true); setError(""); setShotError("");
+    const r = await onSetStatus(order.dbId, ui, note, image);
     setBusy(false);
-    if (ok) { setRejecting(false); setReason(""); }
-    else setError("No se pudo cambiar el estado.");
+    if (r === true) { setRejecting(false); setReason(""); setDelivering(false); setShot(null); }
+    else if (delivering) setShotError(r);
+    else setError(r);
   }
+  async function pickShot(file: File) {
+    setShotError("");
+    try {
+      const p = await prepareProof(file);
+      setShot({ data: p.data, preview: p.preview });
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      setShotError(code === "not-image" ? "Eso no es una imagen." : code === "too-big" ? "La imagen es demasiado grande." : "No se pudo leer la imagen.");
+    }
+  }
+  // Con el panel de entrega abierto, Ctrl+V pega la captura de pantalla directamente.
+  useEffect(() => {
+    if (!delivering) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
+      if (file) { e.preventDefault(); pickShot(file); }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [delivering]);
 
   const lastMine = [...messages].reverse().find((m) => m.from === "admin");
   const btn = "flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all hover:brightness-110 disabled:opacity-50";
@@ -322,7 +348,37 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
           <Pill status={status} />
         </div>
 
-        {!rejecting ? (
+        {delivering ? (
+          <div className="space-y-2">
+            <p className="text-[12px] font-semibold text-white">Captura de la entrega <span className="font-normal" style={{ color: "rgba(255,255,255,0.45)" }}>— el cliente la verá en el chat junto al mensaje de entregado</span></p>
+            <input ref={shotRef} type="file" accept="image/*" className="hidden"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickShot(f); }} />
+            {shot ? (
+              <div className="flex items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
+                <img src={shot.preview} alt="Captura de la entrega" className="h-20 max-w-[160px] object-cover rounded-lg" style={{ border: "1px solid rgba(255,255,255,0.12)" }} />
+                <button onClick={() => shotRef.current?.click()} className="text-[12px] underline underline-offset-2" style={{ color: "rgba(255,255,255,0.6)" }}>Cambiar</button>
+              </div>
+            ) : (
+              <button onClick={() => shotRef.current?.click()}
+                className="w-full flex items-center justify-center gap-2 py-4 rounded-xl text-[12px] font-semibold"
+                style={{ border: "1.5px dashed rgba(34,197,94,0.45)", color: "#4ADE80", background: "rgba(34,197,94,0.05)" }}>
+                <ImagePlus size={16} /> Subir captura (o pégala con Ctrl+V)
+              </button>
+            )}
+            {shotError && <p className="text-[11px]" style={{ color: "#F87171" }}>{shotError}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <button disabled={busy || !shot} onClick={() => shot && setStatus("entregado", undefined, { data: shot.data })} className={btn}
+                style={{ background: "linear-gradient(135deg,#22C55E,#16A34A)", color: "#fff" }}>
+                <PackageCheck size={14} /> {busy ? "Enviando…" : "Entregar con captura"}
+              </button>
+              <button disabled={busy} onClick={() => setStatus("entregado")} className="px-2 text-[12px] underline underline-offset-2 disabled:opacity-50"
+                style={{ color: "rgba(255,255,255,0.55)" }}>Entregar sin captura</button>
+              <button disabled={busy} onClick={() => { setDelivering(false); setShot(null); setShotError(""); }} className="px-2 text-[12px]"
+                style={{ color: "rgba(255,255,255,0.5)" }}>Cancelar</button>
+            </div>
+          </div>
+        ) : !rejecting ? (
           <div className="flex flex-wrap gap-2">
             {(status === "verificar" || status === "pendiente" || status === "rechazado") && (
               <button disabled={busy} onClick={() => setStatus("procesando")} className={btn}
@@ -331,9 +387,9 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
               </button>
             )}
             {status === "procesando" && (
-              <button disabled={busy} onClick={() => setStatus("entregado")} className={btn}
+              <button disabled={busy} onClick={() => setDelivering(true)} className={btn}
                 style={{ background: "linear-gradient(135deg,#22C55E,#16A34A)", color: "#fff" }}>
-                <PackageCheck size={14} /> {busy ? "…" : "Marcar entregado"}
+                <PackageCheck size={14} /> Marcar entregado
               </button>
             )}
             {(status === "verificar" || status === "procesando" || status === "pendiente") && (
@@ -446,6 +502,7 @@ function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: bo
         ) : m.kind === "image" ? (
           <a href={img} target="_blank" rel="noopener noreferrer" className="block" title="Abrir en grande">
             {m.proof && <span className="block text-[11px] font-bold mb-1">🧾 Comprobante de pago — revisa monto, fecha y n.º de operación</span>}
+            {m.delivery && <span className="block text-[11px] font-bold mb-1">📸 Captura de la entrega</span>}
             {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por el proxy del panel */}
             <img src={img} alt="Imagen del chat" className={`${m.proof ? "max-h-80" : "max-h-60"} rounded-lg`} loading="lazy" />
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}

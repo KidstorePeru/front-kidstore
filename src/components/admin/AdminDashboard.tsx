@@ -513,10 +513,21 @@ export default function AdminDashboard() {
 
   const pending = orders.filter(o => NEEDS_ACTION.includes(o.status)).length;
   const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? o.chatUnread : 0), 0);
-  const setStatusFromChat = async (dbId: string, ui: string, note?: string) => {
-    const ok = await pushStatus(dbId, ui, note);
+  // Desde el chat: puede llevar la captura de la entrega y devuelve el error del servidor.
+  const setStatusFromChat = async (dbId: string, ui: string, note?: string, image?: { data: string }): Promise<true | string> => {
+    let result: true | string = "No se pudo cambiar el estado.";
+    try {
+      const res = await fetch(`/api/admin-orders/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: Number(dbId), status: STATUS[ui]?.api ?? ui, ...(note ? { note } : {}), ...(image ? { image } : {}) }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) result = true;
+      else if (json?.error) result = json.error;
+    } catch { /* sin conexión */ }
     await refresh();
-    return ok;
+    return result;
   };
 
   return (

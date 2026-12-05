@@ -16,6 +16,8 @@ export interface ChatMessage {
   accessAvailable?: boolean;
   /** Mensaje automático de KidStore (received, confirmed, access, delivered, rejected). */
   auto?: string;
+  /** Captura de la entrega que subió el equipo al marcar el pedido como entregado. */
+  delivery?: boolean;
   at: string;
 }
 
