@@ -3,7 +3,7 @@ import { SITE_URL } from "@/config/site";
 import { games } from "@/data";
 import { categories } from "@/data/categories";
 import { ALL_DISCORD_PRODUCTS } from "@/data/discord";
-import { ALL_FORTNITE_PRODUCTS } from "@/data/fortnite";
+import { ALL_FORTNITE_PRODUCTS, isOnSale } from "@/data/fortnite";
 import { ALL_GENSHIN_PRODUCTS } from "@/data/genshinimpact";
 import { ALL_HSR_PRODUCTS } from "@/data/honkaistarrail";
 import { ALL_HOK_PRODUCTS } from "@/data/honorofkings";
@@ -19,7 +19,8 @@ import { ALL_ZZZ_PRODUCTS } from "@/data/zenlesszonezero";
 // Páginas de producto por juego: las mismas listas que usan sus generateStaticParams.
 const PRODUCTS: Record<string, { slug: string }[]> = {
   "discord":            ALL_DISCORD_PRODUCTS,
-  "fortnite":           ALL_FORTNITE_PRODUCTS,
+  // Los paquetes retirados (availableUntil vencido) ya no se listan.
+  "fortnite":           ALL_FORTNITE_PRODUCTS.filter((p) => isOnSale(p, Date.now())),
   "genshin-impact":     ALL_GENSHIN_PRODUCTS,
   "honkai-star-rail":   ALL_HSR_PRODUCTS,
   "honor-of-kings":     ALL_HOK_PRODUCTS,
@@ -40,6 +41,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: url("/games"), changeFrequency: "daily",  priority: 0.9 },
     // La tienda de Fortnite cambia cada día.
     { url: url("/games/fortnite?tab=tienda"), changeFrequency: "daily", priority: 0.9 },
+    // Pavos, paquetes y pases de Fortnite: páginas con todas las opciones.
+    ...["pavos", "paquetes", "pases"].map((tab) => ({
+      url: url(`/games/fortnite/${tab}`), changeFrequency: "weekly" as const, priority: 0.85,
+    })),
     ...["/faq", "/contact", "/terms", "/privacy", "/refunds"].map((p) => ({
       url: url(p), changeFrequency: "monthly" as const, priority: 0.4,
     })),

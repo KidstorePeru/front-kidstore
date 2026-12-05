@@ -18,9 +18,8 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
-import { getTabs } from "@/components/game/FortniteProductClient";
 import {
-  AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, PlatformChips,
+  getTabs, AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, PlatformChips,
 } from "@/components/game/FortnitePurchaseParts";
 import NetPromo from "@/components/purchase/NetPromo";
 import CustomerReviews from "@/components/reviews/CustomerReviews";

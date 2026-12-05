@@ -21,9 +21,8 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
-import { getTabs } from "@/components/game/FortniteProductClient";
 import {
-  AccessNotice, BotList, FortniteCrumbs, FortniteHeader, FortniteTabs, GiftNotice, InfoList, PlatformChips,
+  getTabs, AccessNotice, BotList, FortniteCrumbs, FortniteHeader, FortniteTabs, GiftNotice, InfoList, PlatformChips,
 } from "@/components/game/FortnitePurchaseParts";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import {

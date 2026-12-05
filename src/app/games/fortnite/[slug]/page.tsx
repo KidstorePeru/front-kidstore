@@ -15,7 +15,8 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const product = ALL_FORTNITE_PRODUCTS.find((p) => p.slug === slug);
-  const name = product?.name ?? product?.amount ?? "Producto";
+  if (!product) notFound();
+  const name = product.name ?? product.amount;
   return {
     title: `${name} — Fortnite — KidStore`,
     description: `Compra ${name} al mejor precio. Entrega rápida y pago seguro.`,
