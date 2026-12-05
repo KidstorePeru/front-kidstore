@@ -9,9 +9,10 @@ import {
   SendHorizontal, Star, X, XCircle,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { whatsappLink } from "@/config/site";
 import { prepareProof } from "@/lib/paymentProof";
 import {
-  type ChatDeliveryState, type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, REVIEW_MAX_COMMENT, chatTime, isSupportOpen,
+  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, CHAT_OPEN, REVIEW_MAX_COMMENT, chatTime, isSupportOpen,
   lastId, mergeMessages, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
@@ -21,6 +22,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
 interface ChatResponse extends ChatDeliveryState {
   success: boolean;
+  chat: ChatInfo;
+  orderId: string | number;
   messages: ChatMessage[];
   order: ChatOrderState;
   seenByAdmin: number;
@@ -43,6 +46,8 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   const [info, setInfo] = useState({ seenByAdmin: 0, canWrite: true, canSendAccess: false, status: "" });
   const [offline, setOffline] = useState(false);
   const [delivery, setDelivery] = useState<ChatDeliveryState>({ received: false, review: null, deliveryShot: null });
+  const [chat, setChat] = useState<ChatInfo>(CHAT_OPEN);
+  const [orderNo, setOrderNo] = useState("");
   const lastRef = useRef(0);
   const sinceRef = useRef("");
   const onStateRef = useRef(onState);
@@ -78,6 +83,8 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
           sinceRef.current = data.order.updatedAt;
           setInfo({ seenByAdmin: data.seenByAdmin, canWrite: data.canWrite, canSendAccess: data.canSendAccess, status: data.order.status });
           setDelivery({ received: data.received, review: data.review, deliveryShot: data.deliveryShot });
+          setChat(data.chat ?? CHAT_OPEN);
+          setOrderNo(String(data.orderId ?? ""));
           onStateRef.current(data.order);
           setLoaded(true);
         } else if (status === 404) {
@@ -219,7 +226,8 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
       {loaded && (showAccess
         ? <AccessForm EN={EN} base={base} onClose={() => setShowAccess(false)} />
         : status === "delivered"
-          ? <DeliveredStep EN={EN} base={base} token={token} state={delivery} onChange={setDelivery}
+          ? <DeliveredStep EN={EN} base={base} token={token} state={delivery} chat={chat} onChange={setDelivery}
+              onChat={(c) => { setChat(c); setInfo((i) => ({ ...i, canWrite: !c.closed })); }}
               onProblem={() => {
                 setText(EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: ");
                 requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
@@ -281,9 +289,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
           )}
         </div>
       ) : (
-        <p className="p-4 text-xs text-center" style={{ color:"var(--text-subtle)", borderTop:"1px solid var(--border)" }}>
-          {EN ? "This chat is closed." : "Este chat está cerrado."}
-        </p>
+        <ClosedFooter EN={EN} reason={chat.closed} orderNo={orderNo} />
       )}
     </section>
   );
@@ -352,9 +358,9 @@ function NextStep({ EN, status, accessSent, canSendAccess, onAccess, onImage }: 
  * Pedido entregado: 1) el cliente confirma que lo recibió (o avisa de un problema), 2) deja una
  * reseña con estrellas, comentario opcional y la captura de la entrega, 3) gracias.
  */
-function DeliveredStep({ EN, base, token, state, onChange, onProblem }: {
-  EN: boolean; base: string; token: string; state: ChatDeliveryState;
-  onChange: (s: ChatDeliveryState) => void; onProblem: () => void;
+function DeliveredStep({ EN, base, token, state, chat, onChange, onChat, onProblem }: {
+  EN: boolean; base: string; token: string; state: ChatDeliveryState; chat: ChatInfo;
+  onChange: (s: ChatDeliveryState) => void; onChat: (c: ChatInfo) => void; onProblem: () => void;
 }) {
   const green = "#059669";
   const laterKey = `ks-review-later:${token}`;
@@ -367,7 +373,19 @@ function DeliveredStep({ EN, base, token, state, onChange, onProblem }: {
     setBusy(true); setError("");
     const { data, error: err } = await api<{ success: boolean }>(`${base}/received`, { method: "POST" });
     setBusy(false);
-    if (data?.success) onChange({ ...state, received: true });
+    if (data?.success) {
+      onChange({ ...state, received: true });
+      // Confirmar la recepción cierra el chat (salvo que el equipo lo haya reabierto).
+      if (chat.state !== "open" || chat.problem) onChat({ ...chat, closed: "received", state: "auto", problem: false });
+    } else setError(err || (EN ? "Couldn't save. Try again." : "No se pudo guardar. Inténtalo de nuevo."));
+  }
+
+  // "Tengo un problema": el chat queda abierto hasta que el equipo lo resuelva.
+  async function reportProblem() {
+    setBusy(true); setError("");
+    const { data, error: err } = await api<{ success: boolean }>(`${base}/problem`, { method: "POST" });
+    setBusy(false);
+    if (data?.success) { onChat({ closed: null, state: "open", problem: true }); onProblem(); }
     else setError(err || (EN ? "Couldn't save. Try again." : "No se pudo guardar. Inténtalo de nuevo."));
   }
 
@@ -401,8 +419,23 @@ function DeliveredStep({ EN, base, token, state, onChange, onProblem }: {
     )));
   }
 
-  // 1) ¿Lo recibió?
-  if (!state.received) {
+  // 1b) Avisó de un problema: lo atendemos por el chat; cuando esté resuelto, confirma.
+  if (!state.received && chat.problem) {
+    return wrap(<>
+      {head(<MessageCircleWarning size={18} />, "#D97706", EN ? "We're on it 🛠️" : "Te estamos ayudando 🛠️",
+        EN ? "Tell us below what happened and we'll reply right here." : "Cuéntanos abajo qué pasó y te respondemos aquí mismo.")}
+      {error && <p className="text-xs" style={{ color:"#DC2626" }}>{error}</p>}
+      <button onClick={markReceived} disabled={busy}
+        className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-60"
+        style={{ border:`1px solid ${green}`, color: green, background:"transparent" }}>
+        {busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+        {EN ? "All good now, I got it" : "Ya está todo bien, lo recibí"}
+      </button>
+    </>);
+  }
+
+  // 1) ¿Lo recibió? (si el chat ya se cerró por tiempo, se pasa directo a la reseña)
+  if (!state.received && !chat.closed) {
     return wrap(<>
       {head(<PartyPopper size={18} />, green, EN ? "Order delivered! Did you get it?" : "¡Pedido entregado! ¿Ya lo recibiste?",
         EN ? "Check your account and confirm it here." : "Revisa tu cuenta y confírmanoslo aquí.")}
@@ -414,8 +447,8 @@ function DeliveredStep({ EN, base, token, state, onChange, onProblem }: {
           {busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
           {EN ? "Yes, I got it" : "Sí, ya lo recibí"}
         </button>
-        <button onClick={onProblem}
-          className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
+        <button onClick={reportProblem} disabled={busy}
+          className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold disabled:opacity-60"
           style={{ border:"1px solid var(--border)", color:"var(--text-muted)", background:"var(--bg)" }}>
           <MessageCircleWarning size={15} /> {EN ? "I have a problem" : "Tengo un problema"}
         </button>
@@ -426,7 +459,7 @@ function DeliveredStep({ EN, base, token, state, onChange, onProblem }: {
   // 2) Reseña (o la pospuso)
   if (later) {
     return wrap(<div className="flex items-center gap-3">
-      <span className="flex-1 min-w-0">{head(<PartyPopper size={18} />, green, EN ? "Enjoy your order! 🎉" : "¡Disfruta tu pedido! 🎉")}</span>
+      <span className="flex-1 min-w-0">{head(<CheckCircle2 size={18} />, green, EN ? "Order completed ✅" : "Pedido completado ✅")}</span>
       <button onClick={() => { setLater(false); try { localStorage.removeItem(laterKey); } catch { /* */ } }}
         className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold"
         style={{ border:"1px solid var(--border)", color:"var(--text)" }}>
@@ -521,12 +554,34 @@ function ReviewForm({ EN, base, token, shot, onDone, onLater }: {
   );
 }
 
+/** Chat cerrado: se puede leer todo; para algo nuevo, WhatsApp con el número de pedido. */
+function ClosedFooter({ EN, reason, orderNo }: { EN: boolean; reason: ChatInfo["closed"]; orderNo: string }) {
+  const done = reason !== "cancelled";
+  const msg = EN ? `Hi! I have a question about my KidStore order${orderNo ? ` #${orderNo}` : ""}.`
+                 : `¡Hola! Tengo una consulta sobre mi pedido${orderNo ? ` #${orderNo}` : ""} de KidStore.`;
+  return (
+    <div className="p-4 space-y-2.5 text-center" style={{ borderTop:"1px solid var(--border)" }}>
+      <p className="text-xs flex items-center justify-center gap-1.5" style={{ color:"var(--text-muted)" }}>
+        <Lock size={12} />
+        {done ? (EN ? "Order completed ✅ · This chat is closed." : "Pedido completado ✅ · Este chat se cerró.")
+              : (EN ? "This order was cancelled. This chat is closed." : "Este pedido fue cancelado. Este chat está cerrado.")}
+      </p>
+      <a href={whatsappLink(msg)} target="_blank" rel="noopener noreferrer"
+        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold"
+        style={{ border:"1px solid rgba(37,211,102,0.5)", color:"#16A34A", background:"rgba(37,211,102,0.08)" }}>
+        <MessageCircleWarning size={15} /> {EN ? "Any problem? Message us on WhatsApp" : "¿Algún problema? Escríbenos por WhatsApp"}
+      </a>
+    </div>
+  );
+}
+
 function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; token: string; seen: boolean; first: boolean }) {
   // "Comprobante recibido" ya lo dicen la franja de arriba y el saludo automático.
   if (m.kind === "status" && m.status === "payment_review") return null;
   if (m.kind === "status") {
     const s = statusLine(m.status, EN, m.rating);
     if (m.status === "received") s.text = EN ? "You confirmed you received it" : "Confirmaste que lo recibiste";
+    if (m.status === "problem") s.text = EN ? "You reported a problem" : "Reportaste un problema";
     const color = s.tone === "ok" ? "#047857" : s.tone === "bad" ? "#B91C1C" : "var(--text-muted)";
     return (
       <div className="flex items-center gap-2 py-1.5" role="separator">

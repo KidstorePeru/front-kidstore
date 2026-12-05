@@ -41,6 +41,20 @@ export interface ChatDeliveryState {
 
 export const REVIEW_MAX_COMMENT = 500;
 
+/**
+ * Estado del chat. Tras la entrega se cierra solo: al confirmar que lo recibió o a las 48 h.
+ * Si el cliente avisa de un problema (o lo reabres en el panel) sigue abierto.
+ */
+export interface ChatInfo {
+  /** null = abierto; si no, por qué se cerró. */
+  closed: null | "cancelled" | "admin" | "received" | "timeout";
+  state: "auto" | "open" | "closed";
+  /** Avisó de un problema tras la entrega y aún no confirma que lo recibió. */
+  problem: boolean;
+}
+
+export const CHAT_OPEN: ChatInfo = { closed: null, state: "auto", problem: false };
+
 export interface ChatOrderState {
   status: string;
   statusNote: string | null;
@@ -67,6 +81,9 @@ export const lastId = (list: ChatMessage[]) => (list.length ? list[list.length -
 /** Aviso de cambio de estado dentro del chat. */
 export function statusLine(status: string | undefined, EN: boolean, rating?: number): { icon: string; text: string; tone: "info" | "ok" | "bad" } {
   switch (status) {
+    case "problem":        return { icon: "⚠️", text: EN ? "Customer reported a problem" : "El cliente reportó un problema", tone: "bad" };
+    case "chat_open":      return { icon: "💬", text: EN ? "Chat reopened" : "Chat reabierto", tone: "info" };
+    case "chat_closed":    return { icon: "🔒", text: EN ? "Chat closed" : "Chat cerrado", tone: "info" };
     case "received":       return { icon: "📦", text: EN ? "Customer confirmed they received it" : "El cliente confirmó que lo recibió", tone: "ok" };
     case "reviewed":       return { icon: "⭐", text: EN ? `Review left${rating ? ` · ${rating}/5` : ""}` : `Reseña enviada${rating ? ` · ${rating}/5` : ""}`, tone: "ok" };
     case "payment_review": return { icon: "🧾", text: EN ? "Payment proof received — verifying payment" : "Comprobante recibido · verificando el pago", tone: "info" };

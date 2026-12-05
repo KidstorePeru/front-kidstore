@@ -49,6 +49,7 @@ interface Order {
   chatLastAt?: string | null;
   reviewStatus?: "pending" | "approved" | "hidden" | null; // reseña del cliente (si dejó una)
   receivedAt?: string | null; // el cliente confirmó que recibió el pedido
+  chatState?: string | null;  // 'open' = avisó de un problema o reabriste el chat
 }
 interface Cliente {
   email: string;
@@ -198,6 +199,7 @@ interface ApiOrder {
   hasProof?: boolean; statusNote?: string | null; trackUrl?: string | null;
   chatUnread?: number; chatLastAt?: string | null;
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
+  chatState?: string | null;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -251,6 +253,7 @@ async function fetchOrders(): Promise<Order[]> {
         chatLastAt: o.chatLastAt ?? null,
         reviewStatus: o.reviewStatus ?? null,
         receivedAt: o.receivedAt ?? null,
+        chatState: o.chatState ?? null,
       };
     });
   } catch { return []; }

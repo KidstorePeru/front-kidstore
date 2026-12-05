@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { prepareProof } from "@/lib/paymentProof";
 import {
-  type ChatDeliveryState, type ChatMessage, CHAT_MAX_TEXT, chatTime, lastId, mergeMessages, statusLine,
+  type ChatDeliveryState, type ChatInfo, type ChatMessage, CHAT_MAX_TEXT, CHAT_OPEN, chatTime, lastId, mergeMessages, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
 
@@ -30,6 +30,7 @@ export interface ChatOrder {
   chatUnread: number;
   chatLastAt?: string | null;
   trackUrl?: string;
+  chatState?: string | null; // 'open' = el cliente avisó de un problema o lo reabriste
 }
 
 export const REJECT_REASONS = [
@@ -93,7 +94,8 @@ export function TabChats({ orders, focusId, onSetStatus }: {
   const [selected, setSelected] = useState<string | null>(focusId ?? null);
 
   const chats = useMemo(() => orders
-    .filter((o) => o.hasProof && (filter === "todos" || ACTIVE.includes(o.status) || o.chatUnread > 0 || o.dbId === selected))
+    .filter((o) => o.hasProof && (filter === "todos" || ACTIVE.includes(o.status) || o.chatUnread > 0 || o.dbId === selected
+      || (o.status === "entregado" && o.chatState === "open")))
     .sort((a, b) =>
       (b.chatUnread > 0 ? 1 : 0) - (a.chatUnread > 0 ? 1 : 0) ||
       new Date(b.chatLastAt ?? b.createdAt).getTime() - new Date(a.chatLastAt ?? a.createdAt).getTime()),
@@ -178,6 +180,7 @@ export function TabChats({ orders, focusId, onSetStatus }: {
 // ══════════════════════════════════════════════════════════════
 interface AdminChatResponse extends ChatDeliveryState {
   success: boolean;
+  chat: ChatInfo;
   messages: ChatMessage[];
   order: { status: string; statusNote: string | null; updatedAt: string };
   seenByCustomer: number;
@@ -196,6 +199,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   const [loaded, setLoaded] = useState(false);
   const [live, setLive] = useState({ status: "", seenByCustomer: 0, online: false, offline: false });
   const [after, setAfter] = useState<ChatDeliveryState>({ received: false, review: null, deliveryShot: null });
+  const [chat, setChat] = useState<ChatInfo>(CHAT_OPEN);
   const lastRef = useRef(0);
   const sinceRef = useRef("");
   const base = `/api/admin-orders/${order.dbId}/messages`;
@@ -227,6 +231,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
           sinceRef.current = data.order.updatedAt;
           setLive({ status: apiToUi(data.order.status), seenByCustomer: data.seenByCustomer, online: data.customerOnline, offline: false });
           setAfter({ received: data.received, review: data.review, deliveryShot: data.deliveryShot });
+          setChat(data.chat ?? CHAT_OPEN);
           setLoaded(true);
         } else if (ctrl.signal.aborted) {
           quick = true;
@@ -322,6 +327,23 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
     return () => window.removeEventListener("paste", onPaste);
   }, [delivering]);
 
+  // Reabrir / cerrar el chat de un pedido entregado.
+  async function setChatState(state: "open" | "closed") {
+    setBusy(true); setError("");
+    try {
+      const res = await fetch(`/api/admin-orders/${order.dbId}/chat`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) setError(json?.error || `Error ${res.status}`);
+      else setChat((c) => ({ ...c, state, closed: state === "closed" ? "admin" : null, problem: state === "open" ? c.problem : false }));
+    } catch {
+      setError("No se pudo conectar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const lastMine = [...messages].reverse().find((m) => m.from === "admin");
   const btn = "flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all hover:brightness-110 disabled:opacity-50";
 
@@ -406,6 +428,29 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
               </span>
             )}
             {status === "entregado" && (
+              <div className="w-full flex items-center gap-2 flex-wrap text-[11px]">
+                {chat.problem ? (
+                  <span className="font-bold px-2 py-1 rounded-lg" style={{ color: "#FBBF24", background: "rgba(251,191,36,0.10)" }}>
+                    ⚠️ El cliente reportó un problema · el chat sigue abierto
+                  </span>
+                ) : chat.closed ? (
+                  <span style={{ color: "rgba(255,255,255,0.5)" }}>
+                    🔒 Chat cerrado para el cliente ({chat.closed === "received" ? "confirmó que lo recibió"
+                      : chat.closed === "timeout" ? "pasaron 48 h desde la entrega" : "lo cerraste tú"})
+                  </span>
+                ) : (
+                  <span style={{ color: "rgba(255,255,255,0.5)" }}>
+                    💬 Chat abierto{chat.state === "open" ? " (lo reabriste)" : " · se cierra cuando confirme que lo recibió o a las 48 h"}
+                  </span>
+                )}
+                <button disabled={busy} onClick={() => setChatState(chat.closed ? "open" : "closed")}
+                  className="ml-auto px-2.5 py-1 rounded-lg font-semibold disabled:opacity-50"
+                  style={{ border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}>
+                  {chat.closed ? "Reabrir chat" : chat.problem ? "Resuelto: cerrar chat" : "Cerrar chat"}
+                </button>
+              </div>
+            )}
+            {status === "entregado" && (
               <span className="w-full text-[11px] flex items-center gap-1.5 flex-wrap" style={{ color: "rgba(255,255,255,0.55)" }}>
                 {after.review ? (
                   <>⭐ Reseña: <strong style={{ color: "#F59E0B" }}>{"★".repeat(after.review.rating)}{"☆".repeat(5 - after.review.rating)}</strong>
@@ -414,7 +459,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
                       · {after.review.status === "approved" ? "publicada" : after.review.status === "hidden" ? "oculta" : after.review.consent ? "por revisar (pestaña Reseñas)" : "privada (no aceptó publicarla)"}
                     </span></>
                 ) : after.received ? "📦 El cliente confirmó que lo recibió · aún sin reseña"
-                  : "⏳ Esperando que el cliente confirme que lo recibió"}
+                  : chat.closed ? "El cliente no confirmó la recepción · sin reseña" : "⏳ Esperando que el cliente confirme que lo recibió"}
               </span>
             )}
           </div>
