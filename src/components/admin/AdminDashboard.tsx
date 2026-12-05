@@ -9,6 +9,7 @@ import {
   Menu, AlertCircle, Eye, EyeOff, CheckCircle, XCircle,
   RotateCcw, Copy, CheckCheck, ExternalLink,
   Phone, Mail, Calendar, Hash, Bell, BellOff, MessageCircle, Sparkles,
+  ShieldCheck, Receipt,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { useVisibility } from "@/context/VisibilityContext";
@@ -31,7 +32,7 @@ interface Order {
   email: string;
   customerName: string;
   phone?: string;
-  status: string;        // pendiente | procesando | entregado | cancelado
+  status: string;        // verificar | pendiente | procesando | entregado | rechazado | cancelado
   createdAt: string;
   updatedAt?: string;
   paymentMethod: string;
@@ -39,6 +40,9 @@ interface Order {
   currency: string;
   formData: Record<string, string>;
   items: OrderItem[];
+  hasProof: boolean;     // el cliente subió la captura de su pago
+  statusNote?: string;   // motivo del rechazo (lo ve el cliente)
+  trackUrl?: string;     // página "Mi pedido" del cliente
 }
 interface Cliente {
   email: string;
@@ -126,21 +130,30 @@ const FORM_LABELS: Record<string, string> = {
 function formLabel(k: string) { return FORM_LABELS[k] || k.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()); }
 
 // ── Status ─────────────────────────────────────────────────────
-// El backend solo acepta 4 estados: pending | processing | delivered | cancelled
+// Backend: payment_review | pending | processing | delivered | rejected | cancelled.
+// "verificar" = el cliente subió la captura del pago y falta revisarla; "rechazado" = pago no
+// válido (con motivo que ve el cliente).
 const STATUS: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ReactNode; api: string }> = {
+  verificar:  { label: "Pago por verificar", color: "#C084FC", bg: "rgba(192,132,252,0.12)", border: "rgba(192,132,252,0.32)", icon: <Receipt size={12} />, api: "payment_review" },
   pendiente:  { label: "Pendiente",  color: "#F59E0B", bg: "rgba(245,158,11,0.10)", border: "rgba(245,158,11,0.28)", icon: <Clock size={12} />,       api: "pending" },
   procesando: { label: "Procesando", color: "#60A5FA", bg: "rgba(96,165,250,0.10)", border: "rgba(96,165,250,0.28)", icon: <RotateCcw size={12} />,   api: "processing" },
   entregado:  { label: "Entregado",  color: "#22C55E", bg: "rgba(34,197,94,0.10)",  border: "rgba(34,197,94,0.28)",  icon: <CheckCircle size={12} />, api: "delivered" },
   cancelado:  { label: "Cancelado",  color: "#EF4444", bg: "rgba(239,68,68,0.10)",  border: "rgba(239,68,68,0.28)",  icon: <XCircle size={12} />,     api: "cancelled" },
+  rechazado:  { label: "Rechazado",  color: "#F87171", bg: "rgba(248,113,113,0.10)", border: "rgba(248,113,113,0.30)", icon: <XCircle size={12} />,    api: "rejected" },
 };
-const STATUS_ORDER = ["pendiente", "procesando", "entregado", "cancelado"];
+const STATUS_ORDER = ["verificar", "pendiente", "procesando", "entregado", "rechazado", "cancelado"];
+/** Estados que esperan una acción tuya (resumen, contador del menú). */
+const NEEDS_ACTION = ["verificar", "pendiente"];
 /** Siguiente paso lógico del flujo (para el botón rápido). */
 const NEXT_STATUS: Record<string, string | null> = {
-  pendiente: "procesando", procesando: "entregado", entregado: null, cancelado: null,
+  verificar: "procesando", pendiente: "procesando", procesando: "entregado", entregado: null, cancelado: null, rechazado: null,
 };
+/** Texto del botón rápido (confirmar un comprobante se llama "Confirmar pago"). */
+const nextLabel = (from: string, to: string) => (from === "verificar" ? "Confirmar pago" : STATUS[to].label);
 function apiToUi(s: string): string {
   return s === "pending" ? "pendiente" : s === "processing" ? "procesando"
-    : s === "delivered" ? "entregado" : s === "cancelled" ? "cancelado" : s;
+    : s === "delivered" ? "entregado" : s === "cancelled" ? "cancelado"
+    : s === "payment_review" ? "verificar" : s === "rejected" ? "rechazado" : s;
 }
 
 const PAYMENT: Record<string, { label: string; color: string; bg: string }> = {
@@ -174,6 +187,7 @@ interface ApiOrder {
   total?: number | string; currency?: string; paymentMethod?: string; status: string;
   formData?: Record<string, string>; createdAt: string; updatedAt?: string;
   items?: { id: string; name: string; price: number; quantity: number; image?: string }[];
+  hasProof?: boolean; statusNote?: string | null; trackUrl?: string | null;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -220,6 +234,9 @@ async function fetchOrders(): Promise<Order[]> {
           slug: i.id, name: i.name, img: i.image || "",
           price: i.price, quantity: i.quantity, total: `${i.price * i.quantity}`,
         })),
+        hasProof: !!o.hasProof,
+        statusNote: o.statusNote || undefined,
+        trackUrl: o.trackUrl || undefined,
       };
     });
   } catch { return []; }
@@ -257,13 +274,13 @@ async function fetchClientes(orders: Order[]): Promise<Cliente[]> {
   return Array.from(map.values());
 }
 
-async function pushStatus(dbId: string, uiStatus: string) {
+async function pushStatus(dbId: string, uiStatus: string, note?: string) {
   const api = STATUS[uiStatus]?.api ?? uiStatus;
   try {
     const res = await fetch(`/api/admin-orders/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: Number(dbId), status: api }),
+      body: JSON.stringify({ id: Number(dbId), status: api, ...(note ? { note } : {}) }),
     });
     return res.ok;
   } catch { return false; }
@@ -305,6 +322,14 @@ function WhatsAppButton({ order, compact }: { order: Order; compact?: boolean })
     "",
     order.status === "pendiente"
       ? "¿Me confirmas el comprobante de pago para procesarlo? 🎮"
+      : order.status === "verificar"
+      ? "Recibimos tu comprobante y lo estamos verificando. En unos minutos te confirmo. 🙌"
+      : order.status === "procesando" && order.hasProof
+      ? "¡Tu pago está confirmado! ✅ Para la entrega necesito entrar a tu cuenta: ¿me pasas el correo o usuario? Si te llega un código de verificación, envíamelo por aquí. 🎮"
+      : order.status === "entregado"
+      ? "¡Listo, tu pedido fue entregado! ✅ Gracias por comprar en KidStore. 💜"
+      : order.status === "rechazado"
+      ? `No pudimos confirmar tu pago${order.statusNote ? ` (${order.statusNote})` : ""}. ¿Me ayudas a revisarlo? 🙏`
       : "Seguimos con la entrega. Cualquier duda me dices. 🎮",
   ].join("\n");
   const link = waLink(order.phone, msg);
@@ -351,6 +376,8 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [lastSync, setLastSync] = useState<Date | null>(null);
+  const [focusOrder, setFocusOrder] = useState<string | null>(null);
+  const openOrder = (id: string) => { setFocusOrder(id); setTab("pedidos"); };
 
   useEffect(() => { if (!loading && !admin) router.push("/admin/login"); }, [admin, loading, router]);
 
@@ -457,7 +484,7 @@ export default function AdminDashboard() {
     </div>
   );
 
-  const pending = orders.filter(o => o.status === "pendiente").length;
+  const pending = orders.filter(o => NEEDS_ACTION.includes(o.status)).length;
 
   return (
     <div data-theme="dark" className="h-screen flex overflow-hidden" style={{ background: "var(--bg)", color: "var(--text)" }}>
@@ -471,7 +498,7 @@ export default function AdminDashboard() {
               <ShoppingBag size={18} className="text-white" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-white/70">🔔 Nuevo pedido #{toast.id}</p>
+              <p className="text-xs font-bold text-white/70">🔔 Nuevo pedido #{toast.id}{toast.status === "verificar" ? " · pago por verificar" : ""}</p>
               <p className="text-sm font-bold text-white truncate">{toast.customerName}</p>
               <p className="text-xs text-white/50">{money1(toast.total, toast.currency)}</p>
             </div>
@@ -588,8 +615,8 @@ export default function AdminDashboard() {
         </header>
 
         <main className="flex-1 overflow-auto p-4 lg:p-6" style={{ background: "var(--bg)" }}>
-          {tab === "dashboard"   && <TabDashboard orders={orders} clientes={clientes} onChangeTab={setTab} onRefresh={refresh} />}
-          {tab === "pedidos"     && <TabPedidos orders={orders} onRefresh={refresh} />}
+          {tab === "dashboard"   && <TabDashboard orders={orders} clientes={clientes} onChangeTab={setTab} onOpenOrder={openOrder} onRefresh={refresh} />}
+          {tab === "pedidos"     && <TabPedidos key={focusOrder ?? ""} orders={orders} focusId={focusOrder} onRefresh={refresh} />}
           {tab === "clientes"    && <TabClientes clientes={clientes} orders={orders} />}
           {tab === "visibilidad" && <TabVisibilidad />}
           {tab === "temporada"   && <TabTemporada />}
@@ -602,10 +629,12 @@ export default function AdminDashboard() {
 // ══════════════════════════════════════════════════════════════
 // RESUMEN
 // ══════════════════════════════════════════════════════════════
-function TabDashboard({ orders, clientes, onChangeTab, onRefresh }: {
-  orders: Order[]; clientes: Cliente[]; onChangeTab: (t: string) => void; onRefresh: () => void;
+function TabDashboard({ orders, clientes, onChangeTab, onOpenOrder, onRefresh }: {
+  orders: Order[]; clientes: Cliente[]; onChangeTab: (t: string) => void; onOpenOrder: (id: string) => void; onRefresh: () => void;
 }) {
-  const pending = orders.filter(o => o.status === "pendiente");
+  // Primero los comprobantes por verificar (el cliente ya pagó), luego los pendientes.
+  const pending = orders.filter(o => NEEDS_ACTION.includes(o.status))
+    .sort((a, b) => NEEDS_ACTION.indexOf(a.status) - NEEDS_ACTION.indexOf(b.status));
   const processing = orders.filter(o => o.status === "procesando");
   const delivered = orders.filter(o => o.status === "entregado");
 
@@ -638,7 +667,7 @@ function TabDashboard({ orders, clientes, onChangeTab, onRefresh }: {
   const topProducts = [...prodMap.values()].sort((a, b) => b.units - a.units).slice(0, 6);
 
   const KPIS = [
-    { label: "Pendientes",  value: String(pending.length),    color: "#F59E0B", icon: <Clock size={17} />,      hint: pending.length ? "Requieren tu atención" : "Todo al día", go: "pedidos" },
+    { label: "Por atender", value: String(pending.length),    color: "#F59E0B", icon: <Clock size={17} />,      hint: pending.length ? "Requieren tu atención" : "Todo al día", go: "pedidos" },
     { label: "En proceso",  value: String(processing.length), color: "#60A5FA", icon: <RotateCcw size={17} />,  hint: "Los estás atendiendo" },
     { label: "Entregados",  value: String(delivered.length),  color: "#22C55E", icon: <CheckCircle size={17} />, hint: "Completados con éxito" },
     { label: "Pedidos hoy", value: String(ordersToday.length), color: "#AA91FF", icon: <ShoppingBag size={17} />, hint: `${orders.length} en total` },
@@ -699,7 +728,7 @@ function TabDashboard({ orders, clientes, onChangeTab, onRefresh }: {
         ) : (
           <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.04)" }}>
             {pending.slice(0, 6).map(o => (
-              <OrderRow key={o.dbId} order={o} onRefresh={onRefresh} />
+              <OrderRow key={o.dbId} order={o} onOpen={() => onOpenOrder(o.id)} onRefresh={onRefresh} />
             ))}
           </div>
         )}
@@ -748,9 +777,11 @@ function TabDashboard({ orders, clientes, onChangeTab, onRefresh }: {
 // ══════════════════════════════════════════════════════════════
 // Fila de pedido reutilizable (resumen + acciones rápidas)
 // ══════════════════════════════════════════════════════════════
-function OrderRow({ order, onRefresh }: { order: Order; onRefresh: () => void }) {
+function OrderRow({ order, onOpen, onRefresh }: { order: Order; onOpen: () => void; onRefresh: () => void }) {
   const [busy, setBusy] = useState(false);
   const next = NEXT_STATUS[order.status];
+  // Un pago con comprobante no se confirma a ciegas: primero se abre para ver la captura.
+  const review = order.status === "verificar";
 
   async function advance() {
     if (!next) return;
@@ -774,11 +805,17 @@ function OrderRow({ order, onRefresh }: { order: Order; onRefresh: () => void })
       </div>
       <span className="text-[14px] font-black flex-shrink-0" style={{ color: "var(--primary)" }}>{money1(order.total, order.currency)}</span>
       <WhatsAppButton order={order} compact />
-      {next && (
+      {review ? (
+        <button onClick={onOpen}
+          className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-all hover:opacity-80"
+          style={{ background: STATUS.verificar.bg, border: `1px solid ${STATUS.verificar.border}`, color: STATUS.verificar.color }}>
+          <Receipt size={12} /> Revisar comprobante
+        </button>
+      ) : next && (
         <button onClick={advance} disabled={busy}
           className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-all hover:opacity-80 disabled:opacity-40"
           style={{ background: STATUS[next].bg, border: `1px solid ${STATUS[next].border}`, color: STATUS[next].color }}>
-          {busy ? "..." : <>{STATUS[next].icon} {STATUS[next].label}</>}
+          {busy ? "..." : <>{STATUS[next].icon} {nextLabel(order.status, next)}</>}
         </button>
       )}
     </div>
@@ -786,13 +823,179 @@ function OrderRow({ order, onRefresh }: { order: Order; onRefresh: () => void })
 }
 
 // ══════════════════════════════════════════════════════════════
+// Comprobante de pago: ver la captura, confirmar o rechazar (con motivo)
+// ══════════════════════════════════════════════════════════════
+const REJECT_REASONS = [
+  "El monto no coincide con el pedido",
+  "No nos llegó el pago",
+  "El comprobante no se ve bien",
+  "Comprobante repetido o de otro pedido",
+];
+
+function ProofPanel({ order, onRefresh }: { order: Order; onRefresh: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [failed, setFailed] = useState(false);
+  const src = `/api/admin-orders/${order.dbId}/proof`;
+  const reviewing = order.status === "verificar";
+
+  async function set(ui: string, note?: string) {
+    setBusy(true);
+    const ok = await pushStatus(order.dbId, ui, note);
+    await onRefresh();
+    setBusy(false);
+    if (ok) { setRejecting(false); setReason(""); }
+  }
+
+  return (
+    <div>
+      <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.28)" }}>Comprobante de pago</p>
+      <div className="flex flex-col sm:flex-row gap-4 p-3 rounded-xl" style={{ ...cardInner, ...(reviewing ? { border: `1px solid ${STATUS.verificar.border}` } : {}) }}>
+        <a href={src} target="_blank" rel="noopener noreferrer" title="Abrir en grande"
+          className="relative w-full sm:w-40 h-52 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center"
+          style={{ background: "rgba(255,255,255,0.05)" }}>
+          {failed ? (
+            <span className="text-[11px] px-3 text-center" style={{ color: "rgba(255,255,255,0.4)" }}>No se pudo cargar la imagen</span>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por el proxy del panel
+            <img src={src} alt={`Comprobante del pedido #${order.id}`} className="w-full h-full object-contain"
+              onError={() => setFailed(true)} />
+          )}
+          <span className="absolute bottom-1.5 right-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1"
+            style={{ background: "rgba(0,0,0,0.6)", color: "#fff" }}><ExternalLink size={10} /> Ampliar</span>
+        </a>
+
+        <div className="flex-1 min-w-0 space-y-3">
+          <div className="text-[12px] leading-relaxed" style={{ color: "rgba(255,255,255,0.55)" }}>
+            Revisa que el <strong className="text-white">monto ({money1(order.total, order.currency)})</strong>, la fecha y el
+            número de operación coincidan con lo que llegó a tu cuenta de <strong className="text-white">{paymentInfo(order.paymentMethod).label}</strong>.
+          </div>
+
+          {order.status === "rechazado" && order.statusNote && (
+            <p className="text-[12px] px-3 py-2 rounded-lg" style={{ background: STATUS.rechazado.bg, color: STATUS.rechazado.color }}>
+              Rechazado: {order.statusNote}
+            </p>
+          )}
+
+          {!rejecting ? (
+            <div className="flex flex-wrap gap-2">
+              {(reviewing || order.status === "rechazado") && (
+                <button onClick={() => set("procesando")} disabled={busy}
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-bold transition-all hover:brightness-110 disabled:opacity-50"
+                  style={{ background: "linear-gradient(135deg,#22C55E,#16A34A)", color: "#fff" }}>
+                  <ShieldCheck size={15} /> {busy ? "..." : "Confirmar pago"}
+                </button>
+              )}
+              {order.status !== "entregado" && order.status !== "rechazado" && (
+                <button onClick={() => setRejecting(true)} disabled={busy}
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-bold transition-all hover:opacity-80 disabled:opacity-50"
+                  style={{ background: STATUS.rechazado.bg, border: `1px solid ${STATUS.rechazado.border}`, color: STATUS.rechazado.color }}>
+                  <XCircle size={15} /> Rechazar pago
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-[12px] font-semibold text-white">¿Por qué lo rechazas? (el cliente lo verá)</p>
+              <div className="flex flex-wrap gap-1.5">
+                {REJECT_REASONS.map(r => (
+                  <button key={r} onClick={() => setReason(r)}
+                    className="text-[11px] px-2.5 py-1 rounded-lg transition-all"
+                    style={{ background: reason === r ? STATUS.rechazado.bg : "rgba(255,255,255,0.04)",
+                      border: `1px solid ${reason === r ? STATUS.rechazado.border : "rgba(255,255,255,0.08)"}`,
+                      color: reason === r ? STATUS.rechazado.color : "rgba(255,255,255,0.55)" }}>{r}</button>
+                ))}
+              </div>
+              <input value={reason} onChange={e => setReason(e.target.value)} maxLength={300}
+                placeholder="O escribe el motivo…"
+                className="w-full px-3 py-2.5 rounded-xl text-[13px] outline-none text-white placeholder:text-white/25" style={card} />
+              <div className="flex gap-2">
+                <button onClick={() => set("rechazado", reason.trim())} disabled={busy || !reason.trim()}
+                  className="px-4 py-2 rounded-xl text-[12px] font-bold disabled:opacity-40"
+                  style={{ background: "#DC2626", color: "#fff" }}>{busy ? "..." : "Rechazar y avisar al cliente"}</button>
+                <button onClick={() => { setRejecting(false); setReason(""); }}
+                  className="px-4 py-2 rounded-xl text-[12px] font-semibold" style={{ color: "rgba(255,255,255,0.5)" }}>Cancelar</button>
+              </div>
+            </div>
+          )}
+
+          {order.trackUrl && (
+            <div className="flex items-center gap-2 text-[11px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+              Página del cliente:
+              <a href={order.trackUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">Mi pedido</a>
+              <CopyBtn text={order.trackUrl} label="Copiar enlace" />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Interruptor: comprobante obligatorio al comprar pavos (site_config "flow:comprobante").
+function ProofFlowSwitch() {
+  const { overrides, setOverride, refresh } = useVisibility();
+  const on = overrides["flow:comprobante"] === true;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function toggle() {
+    const next = !on;
+    if (next === false && !window.confirm("¿Apagar el comprobante obligatorio? Los pedidos de pavos volverán al flujo anterior (pagan y te escriben por WhatsApp).")) return;
+    setSaving(true); setError("");
+    setOverride("flow:comprobante", next);
+    try {
+      const res = await fetch("/api/admin-site-config", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: "flow:comprobante", value: next }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) throw new Error(json?.error || `Error ${res.status}`);
+      await refresh();
+    } catch (e) {
+      setOverride("flow:comprobante", !next);
+      setError(e instanceof Error ? e.message : "No se pudo guardar.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="rounded-2xl px-4 py-3 flex items-center gap-3 flex-wrap" style={{ ...card, ...(on ? { border: `1px solid ${STATUS.verificar.border}` } : {}) }}>
+      <Receipt size={16} style={{ color: on ? STATUS.verificar.color : "rgba(255,255,255,0.35)" }} />
+      <div className="flex-1 min-w-[200px]">
+        <p className="text-[13px] font-bold text-white">Comprobante obligatorio · pavos de Fortnite</p>
+        <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>
+          {on ? "Encendido: el pedido solo se crea si el cliente sube la captura de su pago."
+              : "Apagado: los pedidos de pavos funcionan como antes (pago y WhatsApp)."}
+        </p>
+        {error && <p className="text-[11px] mt-1" style={{ color: "#F87171" }}>{error}</p>}
+      </div>
+      <button onClick={toggle} disabled={saving} role="switch" aria-checked={on}
+        className="relative w-12 h-7 rounded-full transition-all disabled:opacity-50 flex-shrink-0"
+        style={{ background: on ? "#A855F7" : "rgba(255,255,255,0.12)" }}>
+        <span className="absolute top-1 w-5 h-5 rounded-full bg-white transition-all" style={{ left: on ? 26 : 4 }} />
+      </button>
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
 // PEDIDOS
 // ══════════════════════════════════════════════════════════════
-function TabPedidos({ orders, onRefresh }: { orders: Order[]; onRefresh: () => void }) {
+function TabPedidos({ orders, focusId, onRefresh }: { orders: Order[]; focusId?: string | null; onRefresh: () => void }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("todos");
   const [range, setRange] = useState("todos");
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(focusId ?? null);
+  // Viene de "Revisar comprobante" en el resumen: lleva la vista a ese pedido.
+  useEffect(() => {
+    if (!focusId) return;
+    const t = window.setTimeout(() =>
+      document.getElementById(`pedido-${focusId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    return () => window.clearTimeout(t);
+  }, [focusId]);
   const [busy, setBusy] = useState<string | null>(null);
 
   const RANGES: Record<string, number> = { hoy: 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000, todos: 0 };
@@ -829,6 +1032,8 @@ function TabPedidos({ orders, onRefresh }: { orders: Order[]; onRefresh: () => v
 
   return (
     <div className="space-y-4">
+      <ProofFlowSwitch />
+
       {/* Filtros de estado */}
       <div className="flex flex-wrap gap-1.5">
         {[{ id: "todos", label: "Todos" }, ...STATUS_ORDER.map(s => ({ id: s, label: STATUS[s].label }))].map(f => {
@@ -888,7 +1093,7 @@ function TabPedidos({ orders, onRefresh }: { orders: Order[]; onRefresh: () => v
             const gameData = Object.entries(order.formData).filter(([k, v]) => !["name","phone","email"].includes(k) && v);
 
             return (
-              <div key={order.dbId} className="rounded-2xl overflow-hidden transition-all"
+              <div key={order.dbId} id={`pedido-${order.id}`} className="rounded-2xl overflow-hidden transition-all scroll-mt-20"
                 style={{ ...card, ...(exp ? { border: `1px solid ${sc.border}` } : {}) }}>
 
                 {/* Cabecera */}
@@ -982,6 +1187,8 @@ function TabPedidos({ orders, onRefresh }: { orders: Order[]; onRefresh: () => v
                       </div>
                     )}
 
+                    {order.hasProof && <ProofPanel order={order} onRefresh={onRefresh} />}
+
                     {/* Productos */}
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.28)" }}>Productos</p>
@@ -1020,7 +1227,7 @@ function TabPedidos({ orders, onRefresh }: { orders: Order[]; onRefresh: () => v
                         <CopyBtn text={orderSummaryText(order)} label="Copiar resumen" />
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {STATUS_ORDER.map(key => {
+                        {STATUS_ORDER.filter(key => order.status === key || !["verificar", "rechazado"].includes(key)).map(key => {
                           const s = STATUS[key];
                           const active = order.status === key;
                           const loading = busy === order.dbId;

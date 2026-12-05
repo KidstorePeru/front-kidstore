@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
       // Páginas privadas o sin contenido para buscadores.
-      disallow: ["/admin", "/api/", "/checkout", "/profile", "/reset-password", "/login", "/register", "/forgot-password"],
+      disallow: ["/admin", "/api/", "/checkout", "/profile", "/reset-password", "/mi-pedido", "/login", "/register", "/forgot-password"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

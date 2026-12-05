@@ -2,11 +2,14 @@
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ShoppingCart, ArrowLeft, Shield, Zap, MessageCircle,
   ChevronRight, Check, AlertCircle, X, Copy, CheckCheck,
-  Trash2, Plus, Minus,
+  Trash2, Plus, Minus, ImagePlus,
 } from "lucide-react";
+import { useVisibility } from "@/context/VisibilityContext";
+import { cartNeedsProof, prepareProof, trackPath, type PreparedProof } from "@/lib/paymentProof";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useCart, maxQuantity } from "@/context/CartContext";
@@ -169,12 +172,62 @@ function CopyBtn({ text }: { text: string }) {
 }
 
 // ── Payment Modal ──────────────────────────────────────────────
-function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLoading, error }: {
+// Paso "Sube la captura de tu pago" (pedidos que exigen comprobante).
+function ProofUpload({ proof, onPick, busy, error, color }: {
+  proof: PreparedProof | null; onPick: (f: File) => void; busy: boolean; error: string; color: string;
+}) {
+  const { lang } = usePreferences();
+  const EN = lang === "EN";
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <div className="rounded-xl p-3 space-y-2" style={{ background:"var(--bg)", border:`1.5px dashed ${error ? "#DC2626" : color}` }}>
+      <p className="text-xs font-bold" style={{ color:"var(--text)" }}>
+        📸 {EN ? "After paying, upload a screenshot of your payment" : "Después de pagar, sube la captura de tu pago"}
+      </p>
+      <input ref={inputRef} type="file" accept="image/*" className="hidden"
+        onChange={e => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ""; }} />
+      {proof ? (
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={proof.preview} alt={EN ? "Payment screenshot" : "Captura del pago"}
+            className="w-16 h-20 object-cover rounded-lg flex-shrink-0" style={{ border:"1px solid var(--border)" }} />
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold flex items-center gap-1" style={{ color:"#059669" }}>
+              <Check size={13}/> {EN ? "Screenshot ready" : "Captura lista"}
+            </p>
+            <button type="button" onClick={() => inputRef.current?.click()}
+              className="text-xs font-semibold underline mt-1" style={{ color:"var(--text-muted)" }}>
+              {EN ? "Change image" : "Cambiar imagen"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}
+          className="w-full py-3 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all hover:brightness-110 disabled:opacity-60"
+          style={{ background: color, color:"#fff" }}>
+          {busy
+            ? <><span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"/> {EN ? "Preparing…" : "Preparando…"}</>
+            : <><ImagePlus size={16}/> {EN ? "Upload screenshot" : "Subir captura"}</>}
+        </button>
+      )}
+      {error && <p className="text-[11px] font-semibold" style={{ color:"#DC2626" }}>{error}</p>}
+      <p className="text-[10px] leading-relaxed" style={{ color:"var(--text-subtle)" }}>
+        {EN ? "It must show the amount, date and operation number. We verify it and then message you on WhatsApp for the delivery."
+            : "Debe verse el monto, la fecha y el número de operación. Lo verificamos y te escribimos por WhatsApp para la entrega."}
+      </p>
+    </div>
+  );
+}
+
+function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLoading, error, proofRequired = false, proof = null, onPickProof, proofBusy = false, proofError = "" }: {
   paymentId: PaymentId; total: number; onConfirm: () => void; onClose: () => void; loading?: boolean; error?: string;
+  proofRequired?: boolean; proof?: PreparedProof | null; onPickProof?: (f: File) => void; proofBusy?: boolean; proofError?: string;
 }) {
   const { lang } = usePreferences();
   const t = useT();
   const info = PAYMENT_INFO[paymentId];
+  const missingProof = proofRequired && !proof;
+  const proofHint = lang === "EN" ? "Upload the payment screenshot below." : "Sube la captura de tu pago aquí abajo.";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -291,7 +344,7 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
                     <div className="rounded-xl px-3 py-2 flex gap-2"
                       style={{ background:"rgba(245,158,11,0.07)", border:"1px solid rgba(245,158,11,0.2)" }}>
                       <AlertCircle size={12} className="text-yellow-400 flex-shrink-0 mt-0.5"/>
-                      <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>{t.checkout.attachReceipt}</p>
+                      <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>{proofRequired ? proofHint : t.checkout.attachReceipt}</p>
                     </div>
                   </>
                 );
@@ -314,7 +367,7 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
                       style={{ background:"rgba(240,185,11,0.07)", border:"1px solid rgba(240,185,11,0.25)" }}>
                       <AlertCircle size={13} className="text-yellow-400 flex-shrink-0 mt-0.5"/>
                       <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>
-                        {t.checkout.binanceUsePayId} {t.checkout.attachReceipt}
+                        {t.checkout.binanceUsePayId} {proofRequired ? proofHint : t.checkout.attachReceipt}
                       </p>
                     </div>
                   </>
@@ -323,6 +376,7 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
             </div>
           )}
 
+          {!proofRequired && (
           <p className="text-xs text-center" style={{ color:"var(--text-subtle)" }}>
             {paymentId === "yape" ? t.checkout.instrYape
             : paymentId === "plin" ? t.checkout.instrPlin
@@ -330,6 +384,11 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
             : paymentId === "paypal" ? t.checkout.instrPaypal
             : t.checkout.instrBinance}
           </p>
+          )}
+
+          {proofRequired && onPickProof && (
+            <ProofUpload proof={proof} onPick={onPickProof} busy={proofBusy} error={proofError} color={info.color} />
+          )}
         </div>
 
         <div className="flex-shrink-0 p-4 space-y-2"
@@ -341,12 +400,16 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
               <span>{error}</span>
             </div>
           )}
-          <button onClick={onConfirm} disabled={confirmLoading}
-            className="w-full py-3.5 rounded-xl text-sm font-black tracking-wide text-white transition-all hover:scale-[1.02] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          <button onClick={onConfirm} disabled={confirmLoading || missingProof || proofBusy}
+            className="w-full py-3.5 rounded-xl text-sm font-black tracking-wide text-white transition-all hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             style={{ background:`linear-gradient(135deg,${info.color},${info.colorLight})`, boxShadow:`0 4px 20px ${info.color}60` }}>
             {confirmLoading ? (
               <><span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"/> {lang === "EN" ? "Processing..." : "Procesando..."}</>
-            ) : t.checkout.confirmOrder}
+            ) : proofRequired
+              ? (missingProof
+                  ? (lang === "EN" ? "Upload your screenshot to continue" : "Sube tu captura para continuar")
+                  : (lang === "EN" ? "✓ SEND PROOF AND CONFIRM" : "✓ ENVIAR COMPROBANTE Y CONFIRMAR"))
+              : t.checkout.confirmOrder}
           </button>
           <button onClick={onClose}
             className="w-full py-3 rounded-xl text-xs font-semibold transition-all hover:opacity-70"
@@ -637,9 +700,11 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
 }
 
 // ── Checkout Form ──────────────────────────────────────────────
-function CheckoutForm({ onOpenModal, onMethodChange }: {
+function CheckoutForm({ onOpenModal, onMethodChange, proofRequired = false }: {
   onOpenModal: (method: PaymentId, contact: ContactData) => void;
   onMethodChange: (method: PaymentId) => void;
+  /** Pedido con comprobante obligatorio: la captura se sube aquí, no por WhatsApp. */
+  proofRequired?: boolean;
 }) {
   // ── Pre-fill con los "Datos de compra" de la cuenta ────────
   // Nombre completo (fullName), NO el username. Si aún no lo han guardado,
@@ -748,7 +813,14 @@ function CheckoutForm({ onOpenModal, onMethodChange }: {
                 </div>
                 <div className="flex-1">
                   <p className="text-sm font-bold" style={{ color: active ? info.colorLight : "var(--text)" }}>{m.label}</p>
-                  <p className="text-[11px] mt-0.5" style={{ color:"var(--text-subtle)" }}>{m.desc}</p>
+                  <p className="text-[11px] mt-0.5" style={{ color:"var(--text-subtle)" }}>
+                    {proofRequired && m.id !== "paypal" && m.id !== "binance"
+                      ? (() => {
+                          const via = m.id === "transferencia" ? "BCP, Interbank o BBVA" : m.label.replace(" - QR", "");
+                          return lang === "EN" ? `Pay with ${via.replace(" o ", " or ")} and upload the screenshot here.` : `Paga con ${via} y sube la captura aquí mismo.`;
+                        })()
+                      : m.desc}
+                  </p>
                 </div>
                 <div className="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all"
                   style={{ borderColor: active ? info.colorLight : "var(--border)", background: active ? info.colorLight : "transparent" }}>
@@ -813,6 +885,30 @@ export default function CheckoutPageClient() {
   const { rates, lang } = usePreferences();
   const { items, totalPrice, clearCart } = useCart();
   const t = useT();
+  const router = useRouter();
+  const { overrides } = useVisibility();
+
+  // Comprobante de pago (pavos con el interruptor del panel encendido). forceProof: el servidor
+  // lo pidió aunque esta pantalla aún no lo sabía (interruptor encendido hace un momento).
+  const [forceProof, setForceProof] = useState(false);
+  const proofRequired = forceProof || cartNeedsProof(items.map(i => i.slug), overrides);
+  const [proof, setProof] = useState<PreparedProof | null>(null);
+  const [proofBusy, setProofBusy] = useState(false);
+  const [proofError, setProofError] = useState("");
+  async function pickProof(file: File) {
+    setProofBusy(true);
+    setProofError("");
+    try {
+      setProof(await prepareProof(file));
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      setProofError(lang === "EN"
+        ? (code === "too-big" ? "The image is too large (max 15 MB)." : "That file isn't an image we can read. Upload a screenshot (JPG or PNG).")
+        : (code === "too-big" ? "La imagen es demasiado grande (máximo 15 MB)." : "No pudimos leer ese archivo. Sube una captura (JPG o PNG)."));
+    } finally {
+      setProofBusy(false);
+    }
+  }
   const [modal,          setModal]          = useState<PaymentId | null>(null);
   const [selectedMethod, setSelectedMethod] = useState<PaymentId>("yape");
   const [success,        setSuccess]        = useState(false);
@@ -824,7 +920,7 @@ export default function CheckoutPageClient() {
 
   // Guarda el pedido en el backend (que además envía los correos). Devuelve false si no se
   // pudo: en ese caso NO se vacía el carrito ni se muestra la pantalla de éxito.
-  async function saveOrder(method: PaymentId, total: number, ordNum: string): Promise<boolean> {
+  async function saveOrder(method: PaymentId, total: number, ordNum: string): Promise<{ ok: boolean; token?: string; error?: string; proofMissing?: boolean }> {
     // Works for both logged-in users and guests — backend only needs email
     const orderItems = items.map(i => ({
       productId: i.slug, name: i.name, price: i.price, quantity: i.quantity, image: i.img,
@@ -862,6 +958,7 @@ export default function CheckoutPageClient() {
         lang: lang === "EN" ? "EN" : "ES",
         formData,
         items: orderItems.map(i => ({ id: i.productId, name: i.name, price: i.price, quantity: i.quantity, image: i.image })),
+        ...(proofRequired && proof ? { proof: { data: proof.data } } : {}),
       },
     };
 
@@ -869,15 +966,18 @@ export default function CheckoutPageClient() {
     // que sí entró devuelve 200 y NO crea otra fila. Solo reintentamos ante
     // fallos de red / timeout, no ante un 4xx (payload inválido: no se arregla).
     let savedToBackend = false;
+    let token: string | undefined;
+    let clientError: string | undefined;
     for (let attempt = 0; attempt < 3 && !savedToBackend; attempt++) {
       try {
         if (attempt > 0) await new Promise(r => setTimeout(r, 1000 * attempt));
-        const { error, status } = await api("/orders", { method: "POST", body: JSON.stringify(orderPayload) });
+        const { data, error, status } = await api<{ token?: string }>("/orders", { method: "POST", body: JSON.stringify(orderPayload) });
         if (!error) {
           savedToBackend = true;
+          token = data?.token ?? undefined;
         } else {
           console.error(`[checkout] Order save attempt ${attempt + 1} — status ${status}:`, error);
-          if (status >= 400 && status < 500) break; // no reintentar
+          if (status >= 400 && status < 500) { clientError = error; break; } // no reintentar
         }
       } catch (e) {
         console.error(`[checkout] Order save attempt ${attempt + 1} error:`, e);
@@ -889,7 +989,9 @@ export default function CheckoutPageClient() {
     }
     // Los correos (recibo al cliente + aviso al admin) los envía el backend al guardar el
     // pedido. El historial del perfil lo lee del backend (GET /orders/me).
-    return savedToBackend;
+    if (savedToBackend) return { ok: true, token };
+    const proofMissing = !!clientError && /captura|comprobante/i.test(clientError);
+    return { ok: false, error: clientError, proofMissing };
   }
 
   const [confirming,     setConfirming]     = useState(false);
@@ -913,11 +1015,24 @@ export default function CheckoutPageClient() {
     setSnapCurrency(txCurrency);
     setSaveError("");
     try {
+      const usedProof = proofRequired && !!proof;
       const saved = await saveOrder(paidWith, finalTotal, orderNumber);
-      if (!saved) {
-        setSaveError(lang === "EN"
+      if (!saved.ok) {
+        if (saved.proofMissing) {
+          setForceProof(true);
+          setSaveError(saved.error ?? "");
+          return;
+        }
+        setSaveError(saved.error && /comprobante|imagen|captura/i.test(saved.error) ? saved.error : lang === "EN"
           ? "We couldn't register your order. Check your connection and press Confirm again, or message us on WhatsApp. Your cart is still saved."
           : "No pudimos registrar tu pedido. Revisa tu conexión y pulsa Confirmar de nuevo, o escríbenos por WhatsApp. Tu carrito sigue guardado.");
+        return;
+      }
+      // Pedido con comprobante: la página del pedido muestra su estado en vivo.
+      if (usedProof && saved.token) {
+        clearCart();
+        setModal(null);
+        router.push(`${trackPath(saved.token)}&nuevo=1`);
         return;
       }
       clearCart();
@@ -967,7 +1082,7 @@ export default function CheckoutPageClient() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-start">
-            <CheckoutForm onMethodChange={setSelectedMethod} onOpenModal={(m, c) => {
+            <CheckoutForm proofRequired={proofRequired} onMethodChange={setSelectedMethod} onOpenModal={(m, c) => {
               setPaidWith(m);
               setContact(c);
               setOrderNumber(genOrderNumber());
@@ -990,6 +1105,11 @@ export default function CheckoutPageClient() {
           onClose={() => !confirming && setModal(null)}
           loading={confirming}
           error={saveError}
+          proofRequired={proofRequired}
+          proof={proof}
+          onPickProof={pickProof}
+          proofBusy={proofBusy}
+          proofError={proofError}
         />
       )}
     </>
