@@ -14,6 +14,8 @@ export interface ChatMessage {
   hasImage?: boolean;
   /** Solo en mensajes "access": el acceso cifrado sigue guardado (aún no se borró). */
   accessAvailable?: boolean;
+  /** Mensaje automático de KidStore (received, confirmed, access, delivered, rejected). */
+  auto?: string;
   at: string;
 }
 
@@ -57,3 +59,8 @@ export const chatTime = (iso: string, EN = false) =>
   new Date(iso).toLocaleTimeString(EN ? "en-US" : "es-PE", { hour: "numeric", minute: "2-digit" });
 
 export const CHAT_MAX_TEXT = 1000;
+
+/** Horario de atención: 9:00 a. m. – 12:00 a. m., hora de Perú (UTC-5, sin horario de verano). */
+export function isSupportOpen(date = new Date()) {
+  return (date.getUTCHours() + 24 - 5) % 24 >= 9;
+}

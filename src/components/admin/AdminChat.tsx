@@ -40,12 +40,15 @@ export const REJECT_REASONS = [
 ];
 
 // Respuestas rápidas: se ponen en el cuadro de texto (se pueden editar antes de enviar).
+// Respuestas rápidas (el resto lo cubren los mensajes automáticos: comprobante recibido, pago
+// confirmado + pedir acceso, acceso recibido, entregado y rechazado — ver back/src/lib/chatAuto.js).
 const QUICK_REPLIES = [
-  { label: "👀 Revisando", text: "¡Hola! Ya estamos revisando tu comprobante 👀" },
-  { label: "🔒 Pedir acceso", text: "Tu pago está confirmado ✅ Envíanos el acceso a tu cuenta con el botón verde 🔒 de abajo." },
-  { label: "🔢 Pedir código", text: "Te debe haber llegado un código de verificación. ¿Me lo envías por aquí?" },
-  { label: "⏳ No inicies sesión", text: "Ya estoy dentro de tu cuenta. Por favor no inicies sesión hasta que te avise 🙏" },
-  { label: "🎉 Listo", text: "¡Listo! Ya tienes tus pavos 🎉 Gracias por comprar en KidStore 💜" },
+  { label: "👀 Revisando", text: "Ya estamos revisando tu comprobante, danos un momento por favor 🙏" },
+  { label: "🧾 Captura ilegible", text: "No se ve bien tu captura 😕 ¿Puedes enviarnos otra donde se vean el monto, la fecha y el n.º de operación?" },
+  { label: "🔢 Pedir código", text: "Epic Games te acaba de enviar un código de verificación a tu correo. ¿Nos lo escribes aquí, por favor?" },
+  { label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
+  { label: "⏳ No inicies sesión", text: "Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en Fortnite hasta que te avisemos 🙏" },
+  { label: "⏱️ Un momento", text: "¡Gracias! Danos unos minutos y seguimos con tu pedido." },
 ];
 
 const UI: Record<string, { label: string; color: string; bg: string }> = {
@@ -451,7 +454,7 @@ function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: bo
           <span className="whitespace-pre-wrap break-words">{m.text}</span>
         )}
         <span className="block text-[10px] mt-0.5 text-right opacity-60">
-          {chatTime(m.at)}{seen ? " · Visto ✓✓" : ""}
+          {m.auto ? "🤖 Automático · " : ""}{chatTime(m.at)}{seen ? " · Visto ✓✓" : ""}
         </span>
       </div>
     </div>

@@ -4,11 +4,11 @@
 // El botón 🔒 envía el acceso a la cuenta por un canal aparte: se guarda cifrado, solo lo ve el
 // asesor y se borra solo al terminar el pedido (o a las 24 h).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, ImagePlus, Loader2, Lock, SendHorizontal, ShieldCheck, X } from "lucide-react";
+import { Clock, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, PartyPopper, SendHorizontal, X, XCircle } from "lucide-react";
 import { api } from "@/lib/api";
 import { prepareProof } from "@/lib/paymentProof";
 import {
-  type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, chatTime, lastId, mergeMessages, statusLine,
+  type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, chatTime, isSupportOpen, lastId, mergeMessages, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
 
@@ -25,11 +25,13 @@ interface ChatResponse {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export default function OrderChat({ token, EN, onState }: {
+export default function OrderChat({ token, EN, onState, onAccessSent }: {
   token: string;
   EN: boolean;
   /** El chat también trae el estado del pedido: así la página se actualiza al instante. */
   onState: (s: ChatOrderState) => void;
+  /** Avisa si el acceso a la cuenta ya se envió (para el avance de la página). */
+  onAccessSent?: (sent: boolean) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -177,27 +179,47 @@ export default function OrderChat({ token, EN, onState }: {
 
   const accessSent = messages.some((m) => m.kind === "access" && m.accessAvailable);
   const lastCustomer = [...messages].reverse().find((m) => m.from === "customer");
+  const status = info.status;
+  const open = isSupportOpen();
+
+  // La página muestra el avance (paso "Acceso enviado") con lo que sabe el chat.
+  const onAccessRef = useRef(onAccessSent);
+  useEffect(() => { onAccessRef.current = onAccessSent; }, [onAccessSent]);
+  useEffect(() => { onAccessRef.current?.(accessSent); }, [accessSent]);
 
   return (
     <section id="chat" className="rounded-2xl overflow-hidden flex flex-col" style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
-      <header className="px-5 py-3.5 flex items-center gap-3" style={{ borderBottom:"1px solid var(--border)" }}>
-        <span className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-black flex-shrink-0"
-          style={{ background:"var(--primary)", color:"var(--on-primary)" }}>KS</span>
+      {/* Cabecera: con quién hablas y cuándo responden */}
+      <header className="px-4 sm:px-5 py-3 flex items-center gap-3" style={{ borderBottom:"1px solid var(--border)" }}>
+        <span className="relative flex-shrink-0">
+          <span className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-black"
+            style={{ background:"var(--primary)", color:"var(--on-primary)" }}>KS</span>
+          <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full"
+            style={{ background: offline ? "#9CA3AF" : open ? "#22C55E" : "#F59E0B", border:"2px solid var(--card)" }} />
+        </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-bold leading-tight" style={{ color:"var(--text)" }}>{EN ? "Chat with KidStore" : "Chat con KidStore"}</h2>
+          <h2 className="text-sm font-bold leading-tight" style={{ color:"var(--text)" }}>{EN ? "KidStore support" : "Soporte KidStore"}</h2>
           <p className="text-[11px] leading-snug" style={{ color:"var(--text-subtle)" }}>
             {offline ? (EN ? "Reconnecting…" : "Reconectando…")
-              : EN ? "We reply here. If you close the page, we'll email you." : "Te respondemos aquí. Si cierras la página, te avisamos por correo."}
+              : open ? (EN ? "Online · we usually reply in a few minutes" : "En línea · solemos responder en minutos")
+              : (EN ? "Closed now · open 9:00 AM – 12:00 AM (Peru)" : "Fuera de horario · atendemos de 9:00 a. m. a 12:00 a. m.")}
           </p>
         </div>
       </header>
 
-      <div ref={listRef} className="px-3 sm:px-4 py-4 space-y-2.5 overflow-y-auto" style={{ height:"min(460px, 60vh)", background:"var(--bg)" }}>
+      {/* Lo único que el cliente tiene que mirar: qué pasa ahora y qué debe hacer */}
+      {loaded && (showAccess
+        ? <AccessForm EN={EN} base={base} onClose={() => setShowAccess(false)} />
+        : <NextStep EN={EN} status={status} accessSent={accessSent} canSendAccess={info.canSendAccess}
+            onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()} />)}
+
+      <div ref={listRef} className="px-3 sm:px-4 py-4 space-y-2.5 overflow-y-auto" style={{ minHeight:200, maxHeight:"min(440px, 58vh)", background:"var(--bg)" }}>
         {!loaded && (
-          <div className="h-full flex items-center justify-center"><Loader2 size={20} className="animate-spin" style={{ color:"var(--text-subtle)" }} /></div>
+          <div className="h-[168px] flex items-center justify-center"><Loader2 size={20} className="animate-spin" style={{ color:"var(--text-subtle)" }} /></div>
         )}
-        {messages.map((m) => (
+        {messages.map((m, i) => (
           <Bubble key={m.id} m={m} EN={EN} token={token}
+            first={m.from !== messages[i - 1]?.from || messages[i - 1]?.kind === "status"}
             seen={m.id === lastCustomer?.id && info.seenByAdmin >= m.id} />
         ))}
         {pending.map((p) => (
@@ -212,56 +234,40 @@ export default function OrderChat({ token, EN, onState }: {
         ))}
       </div>
 
-      {info.canSendAccess && info.status === "processing" && !accessSent && !showAccess && (
-        <div className="mx-3 sm:mx-4 mt-3 rounded-xl p-3 flex items-center gap-3"
-          style={{ background:"rgba(5,150,105,0.08)", border:"1px solid rgba(5,150,105,0.3)" }}>
-          <ShieldCheck size={20} className="flex-shrink-0" style={{ color:"#059669" }} />
-          <p className="text-xs flex-1" style={{ color:"var(--text)" }}>
-            {EN ? "To deliver your order we need to log in to your account. Send us the access with the secure button."
-                : "Para entregarte el pedido necesitamos entrar a tu cuenta. Envíanos el acceso con el botón seguro."}
-          </p>
-        </div>
-      )}
-
-      {showAccess && <AccessForm EN={EN} base={base} onClose={() => setShowAccess(false)} />}
+      <input ref={fileRef} type="file" accept="image/*" className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendImage(f); }} />
 
       {info.canWrite ? (
-        <div className="p-3 sm:p-4 space-y-2" style={{ borderTop: showAccess ? "none" : undefined }}>
+        <div className="p-3 sm:p-4 space-y-2" style={{ borderTop:"1px solid var(--border)" }}>
           {error && <p className="text-xs" style={{ color:"#DC2626" }}>{error}</p>}
-          {info.canSendAccess && !showAccess && (
-            <button onClick={() => setShowAccess(true)}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold"
-              style={{ background:"#059669", color:"#fff" }}>
-              <Lock size={15} /> {accessSent ? (EN ? "Send the account access again" : "Volver a enviar el acceso") : (EN ? "Send my account access (secure)" : "Enviar acceso a mi cuenta (seguro)")}
-            </button>
-          )}
           <div className="flex items-end gap-2">
             <button onClick={() => fileRef.current?.click()} title={EN ? "Send image" : "Enviar imagen"}
+              aria-label={EN ? "Send image" : "Enviar imagen"}
               className="w-11 h-11 flex-shrink-0 rounded-xl flex items-center justify-center"
               style={{ border:"1px solid var(--border)", color:"var(--text-muted)", background:"var(--bg)" }}>
               <ImagePlus size={18} />
             </button>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendImage(f); }} />
             <textarea value={text} rows={1} maxLength={CHAT_MAX_TEXT}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }}
-              placeholder={EN ? "Write a message…" : "Escribe un mensaje…"}
+              placeholder={EN ? "Write your message…" : "Escribe tu mensaje…"}
               className="flex-1 min-w-0 resize-none rounded-xl px-3.5 py-2.5 text-sm outline-none max-h-32"
               style={{ background:"var(--bg)", border:"1px solid var(--border)", color:"var(--text)", fieldSizing:"content" } as React.CSSProperties} />
-            <button onClick={sendText} disabled={!text.trim()} title={EN ? "Send" : "Enviar"}
+            <button onClick={sendText} disabled={!text.trim()} title={EN ? "Send" : "Enviar"} aria-label={EN ? "Send" : "Enviar"}
               className="w-11 h-11 flex-shrink-0 rounded-xl flex items-center justify-center disabled:opacity-40"
               style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
               <SendHorizontal size={18} />
             </button>
           </div>
-          <p className="text-[10px]" style={{ color:"var(--text-subtle)" }}>
-            {EN ? "Never type your password in a normal message: use the 🔒 button."
-                : "Nunca escribas tu contraseña en un mensaje normal: usa el botón 🔒."}
-          </p>
+          {status === "processing" && (
+            <p className="text-[11px] flex items-center gap-1.5" style={{ color:"var(--text-subtle)" }}>
+              <Lock size={11} className="flex-shrink-0" />
+              {EN ? "Don't type passwords here. Use the green secure button." : "No escribas contraseñas aquí. Usa el botón verde seguro."}
+            </p>
+          )}
         </div>
       ) : (
-        <p className="p-4 text-xs text-center" style={{ color:"var(--text-subtle)" }}>
+        <p className="p-4 text-xs text-center" style={{ color:"var(--text-subtle)", borderTop:"1px solid var(--border)" }}>
           {EN ? "This chat is closed." : "Este chat está cerrado."}
         </p>
       )}
@@ -269,16 +275,82 @@ export default function OrderChat({ token, EN, onState }: {
   );
 }
 
-function Bubble({ m, EN, token, seen }: { m: ChatMessage; EN: boolean; token: string; seen: boolean }) {
+/** Franja fija bajo la cabecera: en qué va el pedido y la única acción que toca ahora. */
+function NextStep({ EN, status, accessSent, canSendAccess, onAccess, onImage }: {
+  EN: boolean; status: string; accessSent: boolean; canSendAccess: boolean; onAccess: () => void; onImage: () => void;
+}) {
+  type Step = { icon: React.ReactNode; tone: string; title: string; text: string; action?: { label: string; icon: React.ReactNode; onClick: () => void }; link?: { label: string; onClick: () => void } };
+  const green = "#059669";
+  let st: Step | null = null;
+
+  if (status === "payment_review") {
+    st = { icon: <Clock size={18} />, tone: "#7C3AED",
+      title: EN ? "We're verifying your payment" : "Estamos verificando tu pago",
+      text: EN ? "You don't need to do anything. We'll let you know here (and by email)." : "No tienes que hacer nada. Te avisamos aquí (y por correo)." };
+  } else if (status === "processing" && !accessSent) {
+    st = { icon: <KeyRound size={18} />, tone: green,
+      title: EN ? "Your turn: send us your account access" : "Tu turno: envíanos el acceso a tu cuenta",
+      text: EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar.",
+      action: canSendAccess ? { label: EN ? "Send access securely" : "Enviar acceso de forma segura", icon: <Lock size={15} />, onClick: onAccess } : undefined };
+  } else if (status === "processing") {
+    st = { icon: <Gamepad2 size={18} />, tone: "var(--primary)",
+      title: EN ? "We're loading your order" : "Estamos cargando tu pedido",
+      text: EN ? "Keep your email at hand: if you get a verification code, type it below." : "Ten tu correo a mano: si te llega un código de verificación, escríbelo abajo.",
+      link: canSendAccess ? { label: EN ? "Send the access again" : "Volver a enviar el acceso", onClick: onAccess } : undefined };
+  } else if (status === "delivered") {
+    st = { icon: <PartyPopper size={18} />, tone: green,
+      title: EN ? "Order delivered!" : "¡Pedido entregado!",
+      text: EN ? "Thanks for shopping at KidStore. Any questions? Write below." : "Gracias por comprar en KidStore. ¿Alguna duda? Escribe abajo." };
+  } else if (status === "rejected") {
+    st = { icon: <XCircle size={18} />, tone: "#DC2626",
+      title: EN ? "We couldn't confirm your payment" : "No pudimos confirmar tu pago",
+      text: EN ? "Send another screenshot showing the amount, date and transaction number." : "Envía otra captura donde se vean el monto, la fecha y el n.º de operación.",
+      action: { label: EN ? "Send another screenshot" : "Enviar otra captura", icon: <ImagePlus size={15} />, onClick: onImage } };
+  } else if (status === "cancelled") {
+    st = { icon: <XCircle size={18} />, tone: "var(--text-subtle)",
+      title: EN ? "Order cancelled" : "Pedido cancelado", text: EN ? "If you have questions, message us on WhatsApp." : "Si tienes dudas, escríbenos por WhatsApp." };
+  }
+  if (!st) return null;
+
+  return (
+    <div className="px-4 sm:px-5 py-3.5 space-y-3" style={{ borderBottom:"1px solid var(--border)", background:"var(--card)" }}>
+      <div className="flex items-start gap-3">
+        <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+          style={{ color: st.tone, background:`color-mix(in srgb, ${st.tone} 14%, transparent)` }}>{st.icon}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold leading-snug" style={{ color:"var(--text)" }}>{st.title}</p>
+          <p className="text-xs leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>{st.text}</p>
+          {st.link && (
+            <button onClick={st.link.onClick} className="text-xs font-semibold underline underline-offset-2 mt-1" style={{ color:"var(--text-muted)" }}>
+              {st.link.label}
+            </button>
+          )}
+        </div>
+      </div>
+      {st.action && (
+        <button onClick={st.action.onClick}
+          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"
+          style={{ background: st.tone, color:"#fff" }}>
+          {st.action.icon} {st.action.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; token: string; seen: boolean; first: boolean }) {
+  // "Comprobante recibido" ya lo dicen la franja de arriba y el saludo automático.
+  if (m.kind === "status" && m.status === "payment_review") return null;
   if (m.kind === "status") {
     const s = statusLine(m.status, EN);
     const color = s.tone === "ok" ? "#047857" : s.tone === "bad" ? "#B91C1C" : "var(--text-muted)";
     return (
-      <div className="flex justify-center py-1">
-        <div className="max-w-[90%] text-center rounded-full px-3 py-1 text-[11px] font-semibold"
-          style={{ background:"var(--card)", border:"1px solid var(--border)", color }}>
+      <div className="flex items-center gap-2 py-1.5" role="separator">
+        <span className="flex-1 h-px" style={{ background:"var(--border)" }} />
+        <span className="max-w-[85%] text-center text-[11px] font-semibold" style={{ color }}>
           {s.icon} {s.text}{m.note ? ` — ${m.note}` : ""} <span className="font-normal opacity-70">· {chatTime(m.at, EN)}</span>
-        </div>
+        </span>
+        <span className="flex-1 h-px" style={{ background:"var(--border)" }} />
       </div>
     );
   }
@@ -286,11 +358,15 @@ function Bubble({ m, EN, token, seen }: { m: ChatMessage; EN: boolean; token: st
   const mine = m.from === "customer";
   const imgUrl = `${API_URL}/orders/track/${encodeURIComponent(token)}/messages/${m.id}/image`;
   return (
-    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm ${mine ? "rounded-br-md" : "rounded-bl-md"}`}
+    <div className={`flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${first ? "pt-1" : ""}`}>
+      {!mine && (
+        <span className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-black"
+          style={first ? { background:"var(--primary)", color:"var(--on-primary)" } : { visibility:"hidden" }}>KS</span>
+      )}
+      <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${mine ? "rounded-br-md" : "rounded-bl-md"}`}
         style={mine ? { background:"var(--primary)", color:"var(--on-primary)" }
                     : { background:"var(--card)", color:"var(--text)", border:"1px solid var(--border)" }}>
-        {!mine && <span className="block text-[10px] font-bold mb-0.5" style={{ color:"var(--primary)" }}>KidStore</span>}
+        {!mine && first && <span className="block text-[11px] font-bold mb-0.5" style={{ color:"var(--primary)" }}>KidStore</span>}
         {m.kind === "access" ? (
           <span className="flex items-start gap-2">
             <Lock size={15} className="mt-0.5 flex-shrink-0" />
@@ -304,7 +380,7 @@ function Bubble({ m, EN, token, seen }: { m: ChatMessage; EN: boolean; token: st
           </span>
         ) : m.kind === "image" ? (
           <a href={imgUrl} target="_blank" rel="noopener noreferrer" className="block">
-            {m.proof && <span className="block text-[11px] font-semibold mb-1 opacity-90">🧾 {EN ? "Payment proof" : "Comprobante de pago"}</span>}
+            {m.proof && <span className="block text-[11px] font-semibold mb-1 opacity-90">🧾 {EN ? "Your payment proof" : "Tu comprobante de pago"}</span>}
             {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada del pedido */}
             <img src={imgUrl} alt={EN ? "Image" : "Imagen"} className="max-h-60 rounded-lg" loading="lazy" />
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}
@@ -344,7 +420,7 @@ function AccessForm({ EN, base, onClose }: { EN: boolean; base: string; onClose:
 
   const field = { background:"var(--bg)", border:"1px solid var(--border)", color:"var(--text)" };
   return (
-    <form onSubmit={submit} autoComplete="off" className="mx-3 sm:mx-4 mt-3 rounded-xl p-4 space-y-3"
+    <form onSubmit={submit} autoComplete="off" className="m-3 sm:m-4 rounded-xl p-4 space-y-3"
       style={{ background:"var(--card)", border:"1.5px solid rgba(5,150,105,0.45)" }}>
       <div className="flex items-start gap-2">
         <Lock size={16} className="mt-0.5 flex-shrink-0" style={{ color:"#059669" }} />

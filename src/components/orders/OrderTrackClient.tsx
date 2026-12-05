@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, Check, CheckCircle2, Clock, MessageCircle, PackageCheck, ShieldCheck, XCircle } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Clock, KeyRound, MessageCircle, PackageCheck, ShieldCheck, XCircle } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -65,6 +65,7 @@ export default function OrderTrackClient() {
   const onChatState = useCallback((st: ChatOrderState) => {
     setOrder((o) => (o && (o.status !== st.status || o.statusNote !== st.statusNote) ? { ...o, ...st } : o));
   }, []);
+  const [accessSent, setAccessSent] = useState(false);
 
   // Quien llega recién de comprar ve "¡Listo!" una vez; la dirección queda limpia para guardarla.
   useEffect(() => {
@@ -87,8 +88,8 @@ export default function OrderTrackClient() {
             </Box>
           )}
           {state === "ok" && order && (
-            <OrderView order={order} isNew={isNew} EN={EN}
-              chat={order.hasProof ? <OrderChat token={token} EN={EN} onState={onChatState} /> : null} />
+            <OrderView order={order} isNew={isNew} EN={EN} accessSent={accessSent}
+              chat={order.hasProof ? <OrderChat token={token} EN={EN} onState={onChatState} onAccessSent={setAccessSent} /> : null} />
           )}
         </div>
       </main>
@@ -137,12 +138,17 @@ function NotFound({ EN }: { EN: boolean }) {
 
 const money = (n: number, currency: string) => `${currency === "USD" ? "$" : "S/"} ${n.toFixed(2)}`;
 
-function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boolean; EN: boolean; chat: React.ReactNode }) {
+function OrderView({ order, isNew, EN, chat, accessSent }: {
+  order: TrackedOrder; isNew: boolean; EN: boolean; chat: React.ReactNode; accessSent: boolean;
+}) {
   const s = order.status;
   const rejected = s === "rejected";
   const cancelled = s === "cancelled";
-  // Paso actual de la línea de tiempo (0 = comprobante recibido … 2 = entregado).
-  const step = s === "delivered" ? 2 : s === "processing" ? 1 : 0;
+  // Paso actual de la línea de tiempo. Con chat: comprobante → pago verificado → acceso → entregado
+  // (lo que hay que hacer en cada paso lo dice el chat). Sin chat: comprobante → pago → entregado.
+  const step = chat
+    ? (s === "delivered" ? 4 : s === "processing" ? (accessSent ? 3 : 2) : 1)
+    : (s === "delivered" ? 2 : s === "processing" ? 1 : 0);
   const date = new Date(order.createdAt).toLocaleString(EN ? "en-US" : "es-PE", { dateStyle: "medium", timeStyle: "short" });
 
   const waText = EN
@@ -152,9 +158,12 @@ function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boo
     ? `Hi! My order #${order.orderId} has the payment confirmed. I'm ready for the delivery.`
     : `Hola! Mi pedido #${order.orderId} ya tiene el pago confirmado. Estoy listo para la entrega.`;
 
-  const steps = EN
-    ? ["Payment proof received", "Payment confirmed", "Delivered"]
-    : ["Comprobante recibido", "Pago confirmado", "Entregado"];
+  const steps = chat
+    ? (EN ? ["Payment proof", "Verification", "Account access", "Delivery"]
+          : ["Comprobante", "Verificación", "Acceso a tu cuenta", "Entrega"])
+    : (EN ? ["Payment proof received", "Payment confirmed", "Delivered"]
+          : ["Comprobante recibido", "Pago confirmado", "Entregado"]);
+  const stepIcons = chat ? [Clock, ShieldCheck, KeyRound, PackageCheck] : [Clock, ShieldCheck, PackageCheck];
 
   return (
     <>
@@ -196,12 +205,12 @@ function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boo
                 <strong>{EN ? "Reason:" : "Motivo:"}</strong> {order.statusNote}
               </p>
             )}
-            <p className="text-xs mt-2" style={{ color:"var(--text-muted)" }}>
-              {chat ? (EN ? "If you think this is a mistake, write to us in the chat below and we'll look into it."
-                          : "Si crees que es un error, escríbenos por el chat de abajo y lo revisamos.")
-                    : (EN ? "If you think this is a mistake, message us on WhatsApp and we'll look into it."
-                          : "Si crees que es un error, escríbenos por WhatsApp y lo revisamos.")}
-            </p>
+            {!chat && (
+              <p className="text-xs mt-2" style={{ color:"var(--text-muted)" }}>
+                {EN ? "If you think this is a mistake, message us on WhatsApp and we'll look into it."
+                    : "Si crees que es un error, escríbenos por WhatsApp y lo revisamos."}
+              </p>
+            )}
           </div>
         ) : s === "pending" ? (
           <p className="text-sm rounded-xl p-4" style={{ background:"var(--bg)", color:"var(--text-muted)" }}>
@@ -210,17 +219,18 @@ function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boo
           </p>
         ) : (
           <>
-            <ol className="grid grid-cols-3 gap-2 mb-5" aria-label={EN ? "Order progress" : "Avance del pedido"}>
+            <ol className={`grid ${chat ? "grid-cols-4" : "grid-cols-3 mb-5"} gap-2`} aria-label={EN ? "Order progress" : "Avance del pedido"}>
               {steps.map((label, i) => {
                 const done = i < step || s === "delivered";
                 const current = i === step && s !== "delivered";
+                const Icon = stepIcons[i];
                 return (
                   <li key={label} className="flex flex-col items-center text-center gap-1.5">
                     <span className="w-9 h-9 rounded-full flex items-center justify-center"
                       style={done ? { background:"#059669", color:"#fff" }
-                        : current ? { background:"var(--primary)", color:"var(--on-primary)" }
+                        : current ? { background:"var(--primary)", color:"var(--on-primary)", boxShadow:"0 0 0 4px color-mix(in srgb, var(--primary) 25%, transparent)" }
                         : { background:"var(--bg)", color:"var(--text-subtle)", border:"1px solid var(--border)" }}>
-                      {done ? <Check size={18} strokeWidth={3} /> : i === 0 ? <Clock size={17} /> : i === 1 ? <ShieldCheck size={17} /> : <PackageCheck size={17} />}
+                      {done ? <Check size={18} strokeWidth={3} /> : <Icon size={17} />}
                     </span>
                     <span className="text-[11px] sm:text-xs font-semibold leading-tight"
                       style={{ color: done || current ? "var(--text)" : "var(--text-subtle)" }}>{label}</span>
@@ -229,30 +239,16 @@ function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boo
               })}
             </ol>
 
-            <div className="rounded-xl p-4" style={{ background:"var(--bg)", border:"1px solid var(--border)" }}>
+            {!chat && <div className="rounded-xl p-4" style={{ background:"var(--bg)", border:"1px solid var(--border)" }}>
               {s === "payment_review" && (
                 <p className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
                   {EN ? "We're checking your payment proof. It usually takes a few minutes during business hours. We'll let you know here and by email."
                       : "Estamos revisando tu comprobante. Suele tomar unos minutos en horario de atención. Te avisaremos aquí y por correo."}
-                  {chat && (EN ? " If you have questions, use the chat below." : " Si tienes dudas, usa el chat de abajo.")}
                 </p>
               )}
               {s === "processing" && (
                 <>
                   <p className="text-sm font-bold" style={{ color:"var(--text)" }}>{EN ? "Payment confirmed!" : "¡Pago confirmado!"}</p>
-                  {chat ? (
-                    <>
-                      <p className="text-sm mt-1 leading-relaxed" style={{ color:"var(--text-muted)" }}>
-                        {EN ? "We'll coordinate the delivery in the chat below. Send us your account access with the 🔒 secure button and keep your phone at hand: you may receive a verification code."
-                            : "Coordinamos la entrega por el chat de abajo. Envíanos el acceso a tu cuenta con el botón 🔒 seguro y ten tu celular a mano: puede llegarte un código de verificación."}
-                      </p>
-                      <a href="#chat"
-                        className="mt-3 w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"
-                        style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
-                        <MessageCircle size={16} /> {EN ? "Go to the chat" : "Ir al chat"}
-                      </a>
-                    </>
-                  ) : (
                     <>
                       <p className="text-sm mt-1 leading-relaxed" style={{ color:"var(--text-muted)" }}>
                         {EN ? "We'll message you on WhatsApp to access your account. Keep your phone at hand: you may receive a verification code we'll ask you for."
@@ -264,7 +260,6 @@ function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boo
                         <MessageCircle size={16} /> {EN ? "Coordinate delivery on WhatsApp" : "Coordinar la entrega por WhatsApp"}
                       </a>
                     </>
-                  )}
                 </>
               )}
               {s === "delivered" && (
@@ -273,7 +268,7 @@ function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boo
                       : "¡Todo listo! Tu pedido fue entregado. Gracias por comprar en KidStore."}
                 </p>
               )}
-            </div>
+            </div>}
           </>
         )}
       </Box>
@@ -303,11 +298,26 @@ function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boo
         </div>
       </Box>
 
+      {chat ? (
+        <div className="space-y-3">
+          <Link href="/games"
+            className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"
+            style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
+            {EN ? "Back to the store" : "Volver a la tienda"}
+          </Link>
+          <p className="text-xs text-center" style={{ color:"var(--text-subtle)" }}>
+            {EN ? "Trouble with the chat? " : "¿Problemas con el chat? "}
+            <a href={whatsappLink(waText)} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2" style={{ color:"var(--text-muted)" }}>
+              {EN ? "Message us on WhatsApp" : "Escríbenos por WhatsApp"}
+            </a>
+          </p>
+        </div>
+      ) : (
       <div className="flex flex-col sm:flex-row gap-3">
         <a href={whatsappLink(waText)} target="_blank" rel="noopener noreferrer"
           className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"
           style={{ border:"1.5px solid var(--border)", color:"var(--text)" }}>
-          <MessageCircle size={16} style={{ color:"#16A34A" }} /> {chat ? (EN ? "Prefer WhatsApp?" : "¿Prefieres WhatsApp?") : (EN ? "Questions? Message us" : "¿Dudas? Escríbenos")}
+          <MessageCircle size={16} style={{ color:"#16A34A" }} /> {EN ? "Questions? Message us" : "¿Dudas? Escríbenos"}
         </a>
         <Link href="/games"
           className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold"
@@ -315,6 +325,7 @@ function OrderView({ order, isNew, EN, chat }: { order: TrackedOrder; isNew: boo
           {EN ? "Back to the store" : "Volver a la tienda"}
         </Link>
       </div>
+      )}
     </>
   );
 }
