@@ -9,7 +9,7 @@ import {
   Menu, AlertCircle, Eye, EyeOff, CheckCircle, XCircle,
   RotateCcw, Copy, CheckCheck, ExternalLink,
   Phone, Mail, Calendar, Hash, Bell, BellOff, MessageCircle, Sparkles,
-  ShieldCheck, Receipt,
+  ShieldCheck, Receipt, Star,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { TabChats, REJECT_REASONS } from "./AdminChat";
@@ -18,6 +18,7 @@ import { gameKey, tabKey, productKey, isVisible as isVisibleBase } from "@/confi
 import { CATALOG } from "@/config/catalog";
 import { games } from "@/data";
 import TabTemporada from "@/components/admin/TabTemporada";
+import TabResenas from "@/components/admin/TabResenas";
 import Link from "next/link";
 
 // ══════════════════════════════════════════════════════════════
@@ -46,6 +47,8 @@ interface Order {
   trackUrl?: string;     // página "Mi pedido" del cliente
   chatUnread: number;    // mensajes del cliente sin leer en el chat del pedido
   chatLastAt?: string | null;
+  reviewStatus?: "pending" | "approved" | "hidden" | null; // reseña del cliente (si dejó una)
+  receivedAt?: string | null; // el cliente confirmó que recibió el pedido
 }
 interface Cliente {
   email: string;
@@ -177,6 +180,7 @@ const NAV = [
   { id: "dashboard",   icon: <LayoutDashboard size={16} />, label: "Resumen" },
   { id: "pedidos",     icon: <ShoppingBag size={16} />,     label: "Pedidos" },
   { id: "chats",       icon: <MessageCircle size={16} />,   label: "Chats" },
+  { id: "resenas",     icon: <Star size={16} />,            label: "Reseñas" },
   { id: "clientes",    icon: <Users size={16} />,           label: "Clientes" },
   { id: "visibilidad", icon: <EyeOff size={16} />,          label: "Visibilidad" },
   { id: "temporada",   icon: <Sparkles size={16} />,        label: "Temporada" },
@@ -193,6 +197,7 @@ interface ApiOrder {
   items?: { id: string; name: string; price: number; quantity: number; image?: string }[];
   hasProof?: boolean; statusNote?: string | null; trackUrl?: string | null;
   chatUnread?: number; chatLastAt?: string | null;
+  reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -244,6 +249,8 @@ async function fetchOrders(): Promise<Order[]> {
         trackUrl: o.trackUrl || undefined,
         chatUnread: o.chatUnread ?? 0,
         chatLastAt: o.chatLastAt ?? null,
+        reviewStatus: o.reviewStatus ?? null,
+        receivedAt: o.receivedAt ?? null,
       };
     });
   } catch { return []; }
@@ -513,6 +520,7 @@ export default function AdminDashboard() {
 
   const pending = orders.filter(o => NEEDS_ACTION.includes(o.status)).length;
   const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? o.chatUnread : 0), 0);
+  const pendingReviews = orders.filter(o => o.reviewStatus === "pending").length;
   // Desde el chat: puede llevar la captura de la entrega y devuelve el error del servidor.
   const setStatusFromChat = async (dbId: string, ui: string, note?: string, image?: { data: string }): Promise<true | string> => {
     let result: true | string = "No se pudo cambiar el estado.";
@@ -617,6 +625,10 @@ export default function AdminDashboard() {
                   <span className="ml-auto text-[10px] font-black min-w-5 h-5 px-1 flex items-center justify-center rounded-full"
                     style={{ background: "#22C55E", color: "#06210f" }}>{unreadChats}</span>
                 )}
+                {item.id === "resenas" && pendingReviews > 0 && (
+                  <span className="ml-auto text-[10px] font-black min-w-5 h-5 px-1 flex items-center justify-center rounded-full"
+                    style={{ background: "rgba(245,158,11,0.18)", color: "#F59E0B" }}>{pendingReviews}</span>
+                )}
               </button>
             );
           })}
@@ -684,6 +696,7 @@ export default function AdminDashboard() {
           {tab === "dashboard"   && <TabDashboard orders={orders} clientes={clientes} onChangeTab={setTab} onOpenChat={openChat} onRefresh={refresh} />}
           {tab === "pedidos"     && <TabPedidos orders={orders} onOpenChat={openChat} onRefresh={refresh} />}
           {tab === "chats"       && <TabChats key={chatFocus ?? ""} orders={orders} focusId={chatFocus} onSetStatus={setStatusFromChat} />}
+          {tab === "resenas"     && <TabResenas onOpenChat={openChat} onChanged={refresh} />}
           {tab === "clientes"    && <TabClientes clientes={clientes} orders={orders} />}
           {tab === "visibilidad" && <TabVisibilidad />}
           {tab === "temporada"   && <TabTemporada />}

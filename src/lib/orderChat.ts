@@ -18,8 +18,28 @@ export interface ChatMessage {
   auto?: string;
   /** Captura de la entrega que subió el equipo al marcar el pedido como entregado. */
   delivery?: boolean;
+  /** Aviso "dejó una reseña": estrellas que puso el cliente. */
+  rating?: number;
   at: string;
 }
+
+/** Reseña que dejó el cliente (una por pedido). Se publica solo si aceptó y el equipo la aprobó. */
+export interface OrderReview {
+  rating: number;
+  comment: string;
+  consent: boolean;
+  status: "pending" | "approved" | "hidden";
+  withImage: boolean;
+}
+
+/** Después de entregar: confirmación de recepción, reseña y captura de la entrega (id del mensaje). */
+export interface ChatDeliveryState {
+  received: boolean;
+  review: OrderReview | null;
+  deliveryShot: number | null;
+}
+
+export const REVIEW_MAX_COMMENT = 500;
 
 export interface ChatOrderState {
   status: string;
@@ -45,8 +65,10 @@ export const CHAT_FINAL_STATUSES = ["delivered", "rejected", "cancelled"];
 export const lastId = (list: ChatMessage[]) => (list.length ? list[list.length - 1].id : 0);
 
 /** Aviso de cambio de estado dentro del chat. */
-export function statusLine(status: string | undefined, EN: boolean): { icon: string; text: string; tone: "info" | "ok" | "bad" } {
+export function statusLine(status: string | undefined, EN: boolean, rating?: number): { icon: string; text: string; tone: "info" | "ok" | "bad" } {
   switch (status) {
+    case "received":       return { icon: "📦", text: EN ? "Customer confirmed they received it" : "El cliente confirmó que lo recibió", tone: "ok" };
+    case "reviewed":       return { icon: "⭐", text: EN ? `Review left${rating ? ` · ${rating}/5` : ""}` : `Reseña enviada${rating ? ` · ${rating}/5` : ""}`, tone: "ok" };
     case "payment_review": return { icon: "🧾", text: EN ? "Payment proof received — verifying payment" : "Comprobante recibido · verificando el pago", tone: "info" };
     case "processing":     return { icon: "✅", text: EN ? "Payment confirmed" : "Pago confirmado", tone: "ok" };
     case "delivered":      return { icon: "🎉", text: EN ? "Order delivered" : "Pedido entregado", tone: "ok" };

@@ -4,17 +4,22 @@
 // El botón 🔒 envía el acceso a la cuenta por un canal aparte: se guarda cifrado, solo lo ve el
 // asesor y se borra solo al terminar el pedido (o a las 24 h).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clock, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, PartyPopper, SendHorizontal, X, XCircle } from "lucide-react";
+import {
+  CheckCircle2, Clock, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircleWarning, PartyPopper,
+  SendHorizontal, Star, X, XCircle,
+} from "lucide-react";
 import { api } from "@/lib/api";
 import { prepareProof } from "@/lib/paymentProof";
 import {
-  type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, chatTime, isSupportOpen, lastId, mergeMessages, statusLine,
+  type ChatDeliveryState, type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, REVIEW_MAX_COMMENT, chatTime, isSupportOpen,
+  lastId, mergeMessages, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
+import Stars from "@/components/reviews/Stars";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-interface ChatResponse {
+interface ChatResponse extends ChatDeliveryState {
   success: boolean;
   messages: ChatMessage[];
   order: ChatOrderState;
@@ -37,6 +42,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   const [loaded, setLoaded] = useState(false);
   const [info, setInfo] = useState({ seenByAdmin: 0, canWrite: true, canSendAccess: false, status: "" });
   const [offline, setOffline] = useState(false);
+  const [delivery, setDelivery] = useState<ChatDeliveryState>({ received: false, review: null, deliveryShot: null });
   const lastRef = useRef(0);
   const sinceRef = useRef("");
   const onStateRef = useRef(onState);
@@ -71,6 +77,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
           }
           sinceRef.current = data.order.updatedAt;
           setInfo({ seenByAdmin: data.seenByAdmin, canWrite: data.canWrite, canSendAccess: data.canSendAccess, status: data.order.status });
+          setDelivery({ received: data.received, review: data.review, deliveryShot: data.deliveryShot });
           onStateRef.current(data.order);
           setLoaded(true);
         } else if (status === 404) {
@@ -121,6 +128,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   const [error, setError] = useState("");
   const [showAccess, setShowAccess] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const base = `/orders/track/${encodeURIComponent(token)}`;
   // Borradores "Enviando…" que esperan a que su mensaje real llegue por la lectura.
   const pendingIds = useRef(new Map<number, () => void>());
@@ -210,8 +218,14 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
       {/* Lo único que el cliente tiene que mirar: qué pasa ahora y qué debe hacer */}
       {loaded && (showAccess
         ? <AccessForm EN={EN} base={base} onClose={() => setShowAccess(false)} />
-        : <NextStep EN={EN} status={status} accessSent={accessSent} canSendAccess={info.canSendAccess}
-            onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()} />)}
+        : status === "delivered"
+          ? <DeliveredStep EN={EN} base={base} token={token} state={delivery} onChange={setDelivery}
+              onProblem={() => {
+                setText(EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: ");
+                requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+              }} />
+          : <NextStep EN={EN} status={status} accessSent={accessSent} canSendAccess={info.canSendAccess}
+              onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()} />)}
 
       <div ref={listRef} className="px-3 sm:px-4 py-4 space-y-2.5 overflow-y-auto" style={{ minHeight:200, maxHeight:"min(440px, 58vh)", background:"var(--bg)" }}>
         {!loaded && (
@@ -247,7 +261,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
               style={{ border:"1px solid var(--border)", color:"var(--text-muted)", background:"var(--bg)" }}>
               <ImagePlus size={18} />
             </button>
-            <textarea value={text} rows={1} maxLength={CHAT_MAX_TEXT}
+            <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }}
               placeholder={EN ? "Write your message…" : "Escribe tu mensaje…"}
@@ -297,10 +311,6 @@ function NextStep({ EN, status, accessSent, canSendAccess, onAccess, onImage }: 
       title: EN ? "We're loading your order" : "Estamos cargando tu pedido",
       text: EN ? "Keep your email at hand: if you get a verification code, type it below." : "Ten tu correo a mano: si te llega un código de verificación, escríbelo abajo.",
       link: canSendAccess ? { label: EN ? "Send the access again" : "Volver a enviar el acceso", onClick: onAccess } : undefined };
-  } else if (status === "delivered") {
-    st = { icon: <PartyPopper size={18} />, tone: green,
-      title: EN ? "Order delivered!" : "¡Pedido entregado!",
-      text: EN ? "Thanks for shopping at KidStore. Any questions? Write below." : "Gracias por comprar en KidStore. ¿Alguna duda? Escribe abajo." };
   } else if (status === "rejected") {
     st = { icon: <XCircle size={18} />, tone: "#DC2626",
       title: EN ? "We couldn't confirm your payment" : "No pudimos confirmar tu pago",
@@ -338,11 +348,185 @@ function NextStep({ EN, status, accessSent, canSendAccess, onAccess, onImage }: 
   );
 }
 
+/**
+ * Pedido entregado: 1) el cliente confirma que lo recibió (o avisa de un problema), 2) deja una
+ * reseña con estrellas, comentario opcional y la captura de la entrega, 3) gracias.
+ */
+function DeliveredStep({ EN, base, token, state, onChange, onProblem }: {
+  EN: boolean; base: string; token: string; state: ChatDeliveryState;
+  onChange: (s: ChatDeliveryState) => void; onProblem: () => void;
+}) {
+  const green = "#059669";
+  const laterKey = `ks-review-later:${token}`;
+  // "Ahora no" se recuerda en este navegador (el chat solo se muestra en el cliente).
+  const [later, setLater] = useState(() => { try { return localStorage.getItem(laterKey) === "1"; } catch { return false; } });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function markReceived() {
+    setBusy(true); setError("");
+    const { data, error: err } = await api<{ success: boolean }>(`${base}/received`, { method: "POST" });
+    setBusy(false);
+    if (data?.success) onChange({ ...state, received: true });
+    else setError(err || (EN ? "Couldn't save. Try again." : "No se pudo guardar. Inténtalo de nuevo."));
+  }
+
+  const wrap = (children: React.ReactNode) => (
+    <div className="px-4 sm:px-5 py-3.5 space-y-3" style={{ borderBottom:"1px solid var(--border)", background:"var(--card)" }}>{children}</div>
+  );
+  const head = (icon: React.ReactNode, tone: string, title: string, text?: React.ReactNode) => (
+    <div className="flex items-start gap-3">
+      <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+        style={{ color: tone, background:`color-mix(in srgb, ${tone} 14%, transparent)` }}>{icon}</span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold leading-snug" style={{ color:"var(--text)" }}>{title}</p>
+        {text && <div className="text-xs leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>{text}</div>}
+      </div>
+    </div>
+  );
+
+  // 3) Ya dejó su reseña
+  if (state.review) {
+    const r = state.review;
+    return wrap(head(<CheckCircle2 size={18} />, green, EN ? "Thanks for your review! 💜" : "¡Gracias por tu reseña! 💜", (
+      <>
+        <Stars value={r.rating} size={14} />
+        <span className="block mt-1">
+          {r.status === "approved" ? (EN ? "It's already published on our website." : "Ya está publicada en nuestra web.")
+            : !r.consent ? (EN ? "Only our team will see it." : "Solo la verá nuestro equipo.")
+            : r.status === "hidden" ? (EN ? "Our team read it. Thanks!" : "Nuestro equipo ya la leyó. ¡Gracias!")
+            : (EN ? "We'll review it before publishing it." : "La revisamos antes de publicarla.")}
+        </span>
+      </>
+    )));
+  }
+
+  // 1) ¿Lo recibió?
+  if (!state.received) {
+    return wrap(<>
+      {head(<PartyPopper size={18} />, green, EN ? "Order delivered! Did you get it?" : "¡Pedido entregado! ¿Ya lo recibiste?",
+        EN ? "Check your account and confirm it here." : "Revisa tu cuenta y confírmanoslo aquí.")}
+      {error && <p className="text-xs" style={{ color:"#DC2626" }}>{error}</p>}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button onClick={markReceived} disabled={busy}
+          className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold disabled:opacity-60"
+          style={{ background: green, color:"#fff" }}>
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+          {EN ? "Yes, I got it" : "Sí, ya lo recibí"}
+        </button>
+        <button onClick={onProblem}
+          className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold"
+          style={{ border:"1px solid var(--border)", color:"var(--text-muted)", background:"var(--bg)" }}>
+          <MessageCircleWarning size={15} /> {EN ? "I have a problem" : "Tengo un problema"}
+        </button>
+      </div>
+    </>);
+  }
+
+  // 2) Reseña (o la pospuso)
+  if (later) {
+    return wrap(<div className="flex items-center gap-3">
+      <span className="flex-1 min-w-0">{head(<PartyPopper size={18} />, green, EN ? "Enjoy your order! 🎉" : "¡Disfruta tu pedido! 🎉")}</span>
+      <button onClick={() => { setLater(false); try { localStorage.removeItem(laterKey); } catch { /* */ } }}
+        className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold"
+        style={{ border:"1px solid var(--border)", color:"var(--text)" }}>
+        <Star size={13} style={{ color:"#F59E0B" }} /> {EN ? "Leave a review" : "Dejar reseña"}
+      </button>
+    </div>);
+  }
+  return wrap(<ReviewForm EN={EN} base={base} token={token} shot={state.deliveryShot}
+    onDone={(review) => onChange({ ...state, received: true, review })}
+    onLater={() => { setLater(true); try { localStorage.setItem(laterKey, "1"); } catch { /* */ } }} />);
+}
+
+function ReviewForm({ EN, base, token, shot, onDone, onLater }: {
+  EN: boolean; base: string; token: string; shot: number | null;
+  onDone: (r: NonNullable<ChatDeliveryState["review"]>) => void; onLater: () => void;
+}) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [withImage, setWithImage] = useState(true);
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const shotUrl = shot ? `${API_URL}/orders/track/${encodeURIComponent(token)}/messages/${shot}/image` : null;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rating) { setError(EN ? "Choose from 1 to 5 stars." : "Elige de 1 a 5 estrellas."); return; }
+    setBusy(true); setError("");
+    const body = { rating, comment: comment.trim(), includeImage: !!shotUrl && withImage, consent };
+    const { data, error: err } = await api<{ success: boolean }>(`${base}/review`, { method: "POST", body: JSON.stringify(body) });
+    setBusy(false);
+    if (data?.success) onDone({ rating, comment: body.comment, consent, status: "pending", withImage: body.includeImage });
+    else setError(err || (EN ? "Couldn't send your review. Try again." : "No se pudo enviar tu reseña. Inténtalo de nuevo."));
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <div>
+        <p className="text-sm font-bold leading-snug" style={{ color:"var(--text)" }}>
+          {EN ? "How was your purchase? ⭐" : "¿Qué tal tu compra? ⭐"}
+        </p>
+        <p className="text-xs leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>
+          {EN ? "Your review helps other gamers buy with confidence." : "Tu reseña ayuda a otros gamers a comprar con confianza."}
+        </p>
+      </div>
+
+      <Stars value={rating} onChange={setRating} size={30} EN={EN} />
+
+      <div>
+        <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={REVIEW_MAX_COMMENT} rows={2}
+          placeholder={EN ? "Tell us how it went (optional)" : "Cuéntanos cómo te fue (opcional)"}
+          className="w-full resize-none rounded-xl px-3.5 py-2.5 text-sm outline-none"
+          style={{ background:"var(--bg)", border:"1px solid var(--border)", color:"var(--text)" }} />
+        {comment.length > REVIEW_MAX_COMMENT - 80 && (
+          <p className="text-[10px] text-right" style={{ color:"var(--text-subtle)" }}>{comment.length}/{REVIEW_MAX_COMMENT}</p>
+        )}
+      </div>
+
+      {shotUrl && (
+        <label className="flex items-center gap-3 p-2 rounded-xl cursor-pointer" style={{ border:"1px solid var(--border)", background:"var(--bg)" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada del pedido */}
+          <img src={shotUrl} alt="" className={`w-16 h-16 object-cover rounded-lg flex-shrink-0 transition-opacity ${withImage ? "" : "opacity-40"}`} />
+          <span className="flex-1 min-w-0 text-xs leading-snug" style={{ color:"var(--text)" }}>
+            <strong className="block">{EN ? "Add the delivery screenshot" : "Agregar la captura de la entrega"}</strong>
+            <span style={{ color:"var(--text-muted)" }}>{EN ? "The one we sent you when we delivered." : "La que te enviamos al entregar tu pedido."}</span>
+          </span>
+          <input type="checkbox" checked={withImage} onChange={(e) => setWithImage(e.target.checked)} className="w-4 h-4 flex-shrink-0 accent-[var(--primary)]" />
+        </label>
+      )}
+
+      <label className="flex items-start gap-2 text-xs leading-snug cursor-pointer" style={{ color:"var(--text-muted)" }}>
+        <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="w-4 h-4 mt-px flex-shrink-0 accent-[var(--primary)]" />
+        <span>
+          {EN ? "KidStore may publish my review on its website, showing only my first name and last initial."
+              : "Acepto que KidStore publique mi reseña en su web, mostrando solo mi nombre y la inicial de mi apellido."}
+        </span>
+      </label>
+
+      {error && <p className="text-xs" style={{ color:"#DC2626" }}>{error}</p>}
+      <div className="flex items-center gap-2">
+        <button type="submit" disabled={busy || !rating}
+          className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold disabled:opacity-50"
+          style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
+          {busy ? <Loader2 size={15} className="animate-spin" /> : <Star size={15} />}
+          {EN ? "Send review" : "Enviar reseña"}
+        </button>
+        <button type="button" onClick={onLater} className="px-3 py-3 rounded-xl text-xs font-semibold" style={{ color:"var(--text-subtle)" }}>
+          {EN ? "Not now" : "Ahora no"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; token: string; seen: boolean; first: boolean }) {
   // "Comprobante recibido" ya lo dicen la franja de arriba y el saludo automático.
   if (m.kind === "status" && m.status === "payment_review") return null;
   if (m.kind === "status") {
-    const s = statusLine(m.status, EN);
+    const s = statusLine(m.status, EN, m.rating);
+    if (m.status === "received") s.text = EN ? "You confirmed you received it" : "Confirmaste que lo recibiste";
     const color = s.tone === "ok" ? "#047857" : s.tone === "bad" ? "#B91C1C" : "var(--text-muted)";
     return (
       <div className="flex items-center gap-2 py-1.5" role="separator">
@@ -383,7 +567,7 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
             {m.proof && <span className="block text-[11px] font-semibold mb-1 opacity-90">🧾 {EN ? "Your payment proof" : "Tu comprobante de pago"}</span>}
             {m.delivery && <span className="block text-[11px] font-semibold mb-1" style={{ color:"#059669" }}>📸 {EN ? "Your delivery" : "Captura de tu entrega"}</span>}
             {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada del pedido */}
-            <img src={imgUrl} alt={EN ? "Image" : "Imagen"} className="max-h-60 rounded-lg" loading="lazy" />
+            <img src={imgUrl} alt={EN ? "Image" : "Imagen"} className="max-h-60 rounded-lg" />
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}
           </a>
         ) : (

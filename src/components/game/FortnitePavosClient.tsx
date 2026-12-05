@@ -22,6 +22,7 @@ import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import { ALL_PLATFORMS, PlatformIcon, fortniteTabHref, getTabs } from "@/components/game/FortniteProductClient";
 import NetPromo from "@/components/purchase/NetPromo";
+import CustomerReviews from "@/components/reviews/CustomerReviews";
 import {
   ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step,
 } from "@/components/purchase/PurchaseKit";
@@ -250,6 +251,10 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
                     { q:"¿En qué plataformas sirven?", a:"Los pavos sirven en todas las plataformas excepto Nintendo." },
                   ]}
                 />
+              </div>
+
+              <div className="order-5 empty:hidden">
+                <CustomerReviews EN={EN} />
               </div>
             </div>
 

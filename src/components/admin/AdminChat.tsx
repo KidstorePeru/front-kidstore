@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { prepareProof } from "@/lib/paymentProof";
 import {
-  type ChatMessage, CHAT_MAX_TEXT, chatTime, lastId, mergeMessages, statusLine,
+  type ChatDeliveryState, type ChatMessage, CHAT_MAX_TEXT, chatTime, lastId, mergeMessages, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
 
@@ -176,7 +176,7 @@ export function TabChats({ orders, focusId, onSetStatus }: {
 // ══════════════════════════════════════════════════════════════
 // Conversación de un pedido
 // ══════════════════════════════════════════════════════════════
-interface AdminChatResponse {
+interface AdminChatResponse extends ChatDeliveryState {
   success: boolean;
   messages: ChatMessage[];
   order: { status: string; statusNote: string | null; updatedAt: string };
@@ -195,6 +195,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [live, setLive] = useState({ status: "", seenByCustomer: 0, online: false, offline: false });
+  const [after, setAfter] = useState<ChatDeliveryState>({ received: false, review: null, deliveryShot: null });
   const lastRef = useRef(0);
   const sinceRef = useRef("");
   const base = `/api/admin-orders/${order.dbId}/messages`;
@@ -225,6 +226,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
           }
           sinceRef.current = data.order.updatedAt;
           setLive({ status: apiToUi(data.order.status), seenByCustomer: data.seenByCustomer, online: data.customerOnline, offline: false });
+          setAfter({ received: data.received, review: data.review, deliveryShot: data.deliveryShot });
           setLoaded(true);
         } else if (ctrl.signal.aborted) {
           quick = true;
@@ -403,6 +405,18 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
                 <Check size={12} /> Pedido terminado. El acceso a la cuenta (si lo hubo) ya se borró.
               </span>
             )}
+            {status === "entregado" && (
+              <span className="w-full text-[11px] flex items-center gap-1.5 flex-wrap" style={{ color: "rgba(255,255,255,0.55)" }}>
+                {after.review ? (
+                  <>⭐ Reseña: <strong style={{ color: "#F59E0B" }}>{"★".repeat(after.review.rating)}{"☆".repeat(5 - after.review.rating)}</strong>
+                    {after.review.comment ? <span className="italic truncate max-w-[260px]">“{after.review.comment}”</span> : null}
+                    <span style={{ color: "rgba(255,255,255,0.4)" }}>
+                      · {after.review.status === "approved" ? "publicada" : after.review.status === "hidden" ? "oculta" : after.review.consent ? "por revisar (pestaña Reseñas)" : "privada (no aceptó publicarla)"}
+                    </span></>
+                ) : after.received ? "📦 El cliente confirmó que lo recibió · aún sin reseña"
+                  : "⏳ Esperando que el cliente confirme que lo recibió"}
+              </span>
+            )}
           </div>
         ) : (
           <div className="space-y-2">
@@ -479,7 +493,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
 
 function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: boolean }) {
   if (m.kind === "status") {
-    const s = statusLine(m.status, false);
+    const s = statusLine(m.status, false, m.rating);
     const color = s.tone === "ok" ? "#22C55E" : s.tone === "bad" ? "#F87171" : "rgba(255,255,255,0.55)";
     return (
       <div className="flex justify-center py-1">
@@ -504,7 +518,7 @@ function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: bo
             {m.proof && <span className="block text-[11px] font-bold mb-1">🧾 Comprobante de pago — revisa monto, fecha y n.º de operación</span>}
             {m.delivery && <span className="block text-[11px] font-bold mb-1">📸 Captura de la entrega</span>}
             {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por el proxy del panel */}
-            <img src={img} alt="Imagen del chat" className={`${m.proof ? "max-h-80" : "max-h-60"} rounded-lg`} loading="lazy" />
+            <img src={img} alt="Imagen del chat" className={`${m.proof ? "max-h-80" : "max-h-60"} rounded-lg`} />
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}
           </a>
         ) : (
