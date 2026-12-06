@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
       ...["pavos", "paquetes", "pases"].map((tab) => (
         { source: "/games/fortnite", destination: `/games/fortnite/${tab}`, permanent: false,
           has: [{ type: "query", key: "tab", value: tab }] } as { source: string; destination: string; permanent: boolean })),
+      // Wild Rift (dic 2026): la pestaña de paquetes es una página propia.
+      { source: "/games/wild-rift", destination: "/games/wild-rift/paquetes", permanent: false,
+        has: [{ type: "query", key: "tab", value: "bundles" }] } as { source: string; destination: string; permanent: boolean },
     ]);
   },
   images: {

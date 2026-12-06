@@ -150,7 +150,7 @@ function feeLabel(method: PaymentId, t?: { checkout: { feePaypal: string; feeBin
 const PLATFORM_LABELS: Record<string, string> = {
   epic:"Epic Games", xbox:"Xbox", facebook:"Facebook",
   google:"Google", playstation:"PlayStation", steam:"Steam",
-  apple:"Apple", lego:"LEGO",
+  apple:"Apple", lego:"LEGO", riot:"Riot",
 };
 
 // ── Copy button ────────────────────────────────────────────────

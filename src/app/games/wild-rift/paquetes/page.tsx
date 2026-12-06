@@ -1,0 +1,11 @@
+import WildRiftBuyClient from "@/components/game/WildRiftBuyClient";
+
+// Pestaña "Paquetes": todos los paquetes en una página, sin ninguno elegido.
+export const metadata = {
+  title: "Paquetes — Wild Rift — KidStore",
+  description: "Paquetes de League of Legends: Wild Rift al mejor precio. Cuentas LAN y LAS, entrega en 5–10 minutos y pago seguro.",
+};
+
+export default function WildRiftPaquetesPage() {
+  return <WildRiftBuyClient group="bundles" slug={null} />;
+}
