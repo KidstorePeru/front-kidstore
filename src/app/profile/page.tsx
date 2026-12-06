@@ -14,6 +14,7 @@ import Footer from "@/components/layout/Footer";
 import { useAuth, type User } from "@/context/AuthContext";
 import { useWishlist, type WishlistItem } from "@/context/WishlistContext";
 import { useCart } from "@/context/CartContext";
+import { cartSlugForWish } from "@/lib/cartRefresh";
 import { usePreferences } from "@/context/PreferencesContext";
 import { api } from "@/lib/api";
 import { SeasonSky } from "@/seasons/decor";
@@ -942,7 +943,7 @@ function TabWishlist({ items, removeWish, addToCart, formatPrice }: {
 
   function handleAddToCart(item: WishlistItem) {
     addToCart({
-      slug: item.slug, name: item.name, img: item.img,
+      slug: cartSlugForWish(item.slug), name: item.name, img: item.img,
       price: item.price, priceOld: item.priceOld,
       region: item.region, format: item.format, tabLabel: item.tabLabel,
     });

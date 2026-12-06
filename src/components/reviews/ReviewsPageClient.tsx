@@ -72,7 +72,8 @@ function ReviewsInner() {
     const e = next.estrellas !== undefined ? next.estrellas : rating;
     if (j) q.set("juego", j);
     if (e) q.set("estrellas", String(e));
-    router.replace(`/resenas${q.size ? `?${q}` : ""}`, { scroll: false });
+    const qs = q.toString(); // (URLSearchParams.size no existe en Safari 16)
+    router.replace(`/resenas${qs ? `?${qs}` : ""}`, { scroll: false });
   }
 
   const games = all ? all.games : [];

@@ -8,6 +8,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useWishlist, WishlistItem } from "@/context/WishlistContext";
 import { useCart } from "@/context/CartContext";
+import { cartSlugForWish } from "@/lib/cartRefresh";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useT } from "@/i18n";
 
@@ -132,7 +133,7 @@ export default function WishlistPage() {
 
   function handleAddToCart(item: WishlistItem) {
     addItem({
-      slug:     item.slug,
+      slug:     cartSlugForWish(item.slug),
       name:     item.name,
       img:      item.img,
       price:    item.price,
@@ -207,7 +208,7 @@ export default function WishlistPage() {
                   item={item}
                   onRemove={() => removeItem(item.slug)}
                   onAddCart={() => handleAddToCart(item)}
-                  inCart={isInCart(item.slug)}
+                  inCart={isInCart(cartSlugForWish(item.slug))}
                 />
               ))}
             </div>

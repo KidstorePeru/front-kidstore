@@ -44,6 +44,12 @@ for (const list of [
 }
 
 /** Lo que vale y cómo se llama hoy ese producto del carrito; null = ya no se vende. */
+/** Slug con el que un producto de la lista de deseos entra al carrito. Wuthering Waves se vende
+ *  por método ("-cuenta" / "-uid"): desde la lista entra "Vía Cuenta", el método por defecto de su página. */
+export function cartSlugForWish(slug: string): string {
+  return ALL_WW_PRODUCTS.some((p) => p.slug === slug) ? `${slug}-cuenta` : slug;
+}
+
 export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Current | null {
   const { slug } = item;
 
