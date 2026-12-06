@@ -142,7 +142,8 @@ export function TextField({ id, label, value, onChange, placeholder, hint, error
 
 // ── Elegir una opción (chips) ────────────────────────────────────────────────
 export function ChoiceChips({ label, options, value, onChange, error }: {
-  label: string; options: { id: string; label: string; icon?: ReactNode }[];
+  /** wide: ocupa dos casillas (nombres largos, p. ej. "Central de Entrenadores Pokémon"). */
+  label: string; options: { id: string; label: string; icon?: ReactNode; wide?: boolean }[];
   value: string | null; onChange: (id: string) => void; error?: string;
 }) {
   return (
@@ -153,7 +154,7 @@ export function ChoiceChips({ label, options, value, onChange, error }: {
           const active = value === o.id;
           return (
             <button key={o.id} type="button" aria-pressed={active} onClick={() => onChange(o.id)}
-              className="h-11 px-3 rounded-xl flex items-center gap-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+              className={`h-11 px-3 rounded-xl flex items-center gap-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${o.wide ? "col-span-2" : ""}`}
               style={{
                 background: active ? "color-mix(in srgb, var(--primary) 8%, var(--card))" : "var(--bg)",
                 border: `1.5px solid ${active ? "var(--primary)" : error ? "#DC2626" : "var(--border)"}`,

@@ -150,7 +150,7 @@ function feeLabel(method: PaymentId, t?: { checkout: { feePaypal: string; feeBin
 const PLATFORM_LABELS: Record<string, string> = {
   epic:"Epic Games", xbox:"Xbox", facebook:"Facebook",
   google:"Google", playstation:"PlayStation", steam:"Steam",
-  apple:"Apple", lego:"LEGO", riot:"Riot", ptc:"Pokémon Trainer Club",
+  apple:"Apple", lego:"LEGO", riot:"Riot", ptc:"Central de Entrenadores Pokémon",
 };
 
 // ── Copy button ────────────────────────────────────────────────
@@ -959,7 +959,8 @@ export default function CheckoutPageClient() {
         else if (!isShop && !formData.gameAccount) formData.gameAccount = od.user;
       }
       if (od?.gameName && !formData.gameName)  formData.gameName = od.gameName;
-      if (od?.platform && !formData.platform)  formData.platform = od.platform;
+      // Se guarda el nombre ("Central de Entrenadores Pokémon", "Epic Games"…), no el código interno: así se lee en el panel y los correos.
+      if (od?.platform && !formData.platform)  formData.platform = PLATFORM_LABELS[od.platform] ?? od.platform;
     }
 
     // Directo al backend (CORS permite la web): así su límite por IP cuenta la IP del cliente

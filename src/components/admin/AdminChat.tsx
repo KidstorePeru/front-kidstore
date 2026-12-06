@@ -43,15 +43,16 @@ export const REJECT_REASONS = [
 // Respuestas rápidas: se ponen en el cuadro de texto (se pueden editar antes de enviar).
 // Respuestas rápidas (el resto lo cubren los mensajes automáticos: comprobante recibido, pago
 // confirmado + pedir acceso, acceso recibido, entregado y rechazado — ver back/src/lib/chatAuto.js).
-const QUICK_REPLIES = [
+// `access`: solo en pedidos que piden el acceso a la cuenta; `gift`: solo en regalos de Fortnite (bots).
+const QUICK_REPLIES: { label: string; text: string; only?: "access" | "gift" }[] = [
   { label: "👀 Revisando", text: "Ya estamos revisando tu comprobante, danos un momento por favor 🙏" },
   { label: "🧾 Captura ilegible", text: "No se ve bien tu captura 😕 ¿Puedes enviarnos otra donde se vean el monto, la fecha y el n.º de operación?" },
-  { label: "🔢 Pedir código", text: "Te acaba de llegar un código de verificación a tu correo o celular. ¿Nos lo escribes aquí, por favor?" },
-  { label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
-  { label: "⏳ No inicies sesión", text: "Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en el juego hasta que te avisemos 🙏" },
+  { label: "🔢 Pedir código", text: "Te acaba de llegar un código de verificación a tu correo o celular. ¿Nos lo escribes aquí, por favor?", only: "access" },
+  { label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat).", only: "access" },
+  { label: "⏳ No inicies sesión", text: "Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en el juego hasta que te avisemos 🙏", only: "access" },
   { label: "⏱️ Un momento", text: "¡Gracias! Danos unos minutos y seguimos con tu pedido." },
-  { label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 Agrega como amigo a uno de ellos (del KIDSTORE0001 al KIDSTORE0020) desde Fortnite o la app de Epic Games y avísanos aquí." },
-  { label: "🤝 Ya nos agregaste", text: "¡Ya te vemos en nuestra lista de amigos! 🤝 Apenas se cumplan las 48 h que exige Epic, te enviamos el regalo." },
+  { label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 Agrega como amigo a uno de ellos (del KIDSTORE0001 al KIDSTORE0020) desde Fortnite o la app de Epic Games y avísanos aquí.", only: "gift" },
+  { label: "🤝 Ya nos agregaste", text: "¡Ya te vemos en nuestra lista de amigos! 🤝 Apenas se cumplan las 48 h que exige Epic, te enviamos el regalo.", only: "gift" },
 ];
 
 const UI: Record<string, { label: string; color: string; bg: string }> = {
@@ -187,6 +188,7 @@ interface AdminChatResponse extends ChatDeliveryState {
   order: { status: string; statusNote: string | null; updatedAt: string };
   seenByCustomer: number;
   customerOnline: boolean;
+  kind?: string; // cómo se entrega (ver lib/paymentProof.ts → DeliveryKind)
   error?: string;
 }
 
@@ -199,7 +201,8 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [live, setLive] = useState({ status: "", seenByCustomer: 0, online: false, offline: false });
+  // kind: cómo se entrega (access / xbox / gift / wildrift / pokemongo / multi / uid), lo dice el servidor.
+  const [live, setLive] = useState({ status: "", seenByCustomer: 0, online: false, offline: false, kind: "" });
   const [after, setAfter] = useState<ChatDeliveryState>({ received: false, review: null, deliveryShot: null });
   const [chat, setChat] = useState<ChatInfo>(CHAT_OPEN);
   const lastRef = useRef(0);
@@ -231,7 +234,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             lastRef.current = Math.max(lastRef.current, lastId(data.messages));
           }
           sinceRef.current = data.order.updatedAt;
-          setLive({ status: apiToUi(data.order.status), seenByCustomer: data.seenByCustomer, online: data.customerOnline, offline: false });
+          setLive({ status: apiToUi(data.order.status), seenByCustomer: data.seenByCustomer, online: data.customerOnline, offline: false, kind: data.kind || "" });
           setAfter({ received: data.received, review: data.review, deliveryShot: data.deliveryShot });
           setChat(data.chat ?? CHAT_OPEN);
           setLoaded(true);
@@ -369,7 +372,8 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.4)" }}>
               #{order.id} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")} · {money(order.total, order.currency)} · {order.paymentMethod}
               {order.formData?.platform ? ` · ${order.formData.platform}` : ""}
-              {order.formData?.gameName ? ` · Epic ID: ${order.formData.gameName}` : ""}
+              {order.formData?.gameName ? ` · ${["access", "xbox", "gift", ""].includes(live.kind) ? "Epic ID" : live.kind === "pokemongo" ? "Entrenador" : "Nombre en el juego"}: ${order.formData.gameName}` : ""}
+              {order.formData?.uid ? ` · UID: ${order.formData.uid}` : ""}
             </p>
           </div>
           <Pill status={status} />
@@ -505,7 +509,8 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
       {status !== "cancelado" && (
         <div className="p-3 space-y-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
           <div className="flex flex-wrap gap-1.5">
-            {QUICK_REPLIES.map((q) => (
+            {QUICK_REPLIES.filter((q) => !q.only || !live.kind
+              || (q.only === "gift" ? live.kind === "gift" : !["gift", "uid"].includes(live.kind))).map((q) => (
               <button key={q.label} onClick={() => { setText(q.text); inputRef.current?.focus(); }} title={q.text}
                 className="text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap"
                 style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.6)" }}>

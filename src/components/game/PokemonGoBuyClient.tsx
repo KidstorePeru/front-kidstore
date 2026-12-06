@@ -5,8 +5,8 @@
 //   /games/pokemon-go/entradas  → Entradas, nada elegido.
 //   /games/pokemon-go/<slug>    → esa opción ya elegida, en su grupo.
 // Al elegir, la dirección cambia a la de esa opción sin recargar.
-// Se pide el nombre de entrenador y con qué inicia sesión: el acceso a la cuenta se pide DESPUÉS de
-// pagar. Con el interruptor "Pokémon GO" del panel encendido va por el botón seguro del chat del
+// Se pide con qué inicia sesión (paso 2) y el nombre de entrenador (en el resumen del pedido): el
+// acceso a la cuenta se pide DESPUÉS de pagar. Con el interruptor "Pokémon GO" del panel encendido va por el botón seguro del chat del
 // pedido (cifrado, se borra al terminar); apagado, por WhatsApp.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -33,7 +33,10 @@ export type PokemonGoGroup = "coins" | "pases" | "entradas";
 /** Enlace de cada pestaña (los ids son los del panel de visibilidad). */
 export const pokemonGoTabHref = (id: PokemonGoGroup) => (id === "coins" ? `/games/${SLUG}` : `/games/${SLUG}/${id}`);
 
-const PLATFORMS = [{ id:"ptc", label:"Trainer Club" }, { id:"facebook", label:"Facebook" }];
+const PLATFORMS = [
+  { id:"ptc", label:"Central de Entrenadores Pokémon", labelEN:"Pokémon Trainer Club", wide: true },
+  { id:"facebook", label:"Facebook" }, { id:"google", label:"Google" },
+];
 const LISTS: Record<PokemonGoGroup, PokemonGoProduct[]> = { coins: POKECOINS, pases: PASES, entradas: ENTRADAS };
 
 export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGroup; slug: string | null }) {
@@ -73,6 +76,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
   const [added, setAdded] = useState(false);
   const optionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
+  const trainerRef = useRef<HTMLDivElement>(null);
 
   const coins = group === "coins";
   const title = p ? (EN ? p.nameEN || p.name : p.name) : "";
@@ -105,9 +109,15 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
       optionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       return false;
     }
-    if (e.trainer || e.platform) {
-      setNotice(EN ? "Enter your trainer name and how you sign in (step 2)." : "Escribe tu nombre de entrenador y con qué inicias sesión (paso 2).");
+    if (e.platform) {
+      setNotice(EN ? "Tell us how you sign in to Pokémon GO (step 2)." : "Dinos con qué inicias sesión en Pokémon GO (paso 2).");
       detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return false;
+    }
+    if (e.trainer) {
+      setNotice(EN ? "Enter your trainer name." : "Escribe tu nombre de entrenador.");
+      trainerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      trainerRef.current?.querySelector("input")?.focus({ preventScroll: true });
       return false;
     }
     setNotice(null);
@@ -187,18 +197,13 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
 
               <div className="order-2">
                 <Step ref={detailsRef} n={2} title={EN ? "Your account" : "Tu cuenta"}>
-                  <div className="space-y-5">
-                    <TextField id="pgo-trainer" label={EN ? "Trainer name" : "Nombre de entrenador"} value={trainer} autoComplete="off"
-                      placeholder={EN ? "Your name in Pokémon GO" : "Tu nombre en Pokémon GO"}
-                      onChange={(v) => { setTrainer(v); setErrors((prev) => ({ ...prev, trainer: false })); setNotice(null); }}
-                      error={errors.trainer ? (EN ? "Enter your trainer name" : "Escribe tu nombre de entrenador") : undefined}
-                      hint={EN ? "So we can check it's the right account." : "Para comprobar que entramos a la cuenta correcta."} />
+                  <div>
                     <ChoiceChips
                       label={EN ? "How do you sign in to Pokémon GO?" : "¿Con qué inicias sesión en Pokémon GO?"}
                       value={platform}
                       onChange={(id) => { setPlatform(id); setErrors((prev) => ({ ...prev, platform: false })); setNotice(null); }}
                       error={errors.platform ? (EN ? "Choose one option" : "Elige una opción") : undefined}
-                      options={PLATFORMS.map((pl) => ({ id: pl.id, label: pl.label, icon: <PlatformIcon id={pl.id} size={18} /> }))}
+                      options={PLATFORMS.map((pl) => ({ id: pl.id, label: EN ? pl.labelEN ?? pl.label : pl.label, wide: pl.wide, icon: <PlatformIcon id={pl.id} size={18} /> }))}
                     />
                   </div>
                   <AccessNotice viaChat={viaChat} EN={EN} account="Pokémon GO" />
@@ -221,11 +226,11 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
                     { title: coins ? "Recibes tus Pokémonedas" : group === "pases" ? "Recibes tu pase" : "Recibes tu entrada", text:"Llega a tu cuenta en pocos minutos." },
                   ]}
                   faqs={EN ? [
-                    { q:"What do you need from my account?", a:"Your trainer name and the account you sign in with (Pokémon Trainer Club or Facebook). Accounts from any region." },
+                    { q:"What do you need from my account?", a:"Your trainer name and the account you sign in with (Pokémon Trainer Club, Facebook or Google). Accounts from any region." },
                     { q:"Why will you ask me for a code?", a:`Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the delivery.` },
                     ...(coins ? [{ q:"What is the bonus?", a:"Some amounts come with extra PokéCoins: for example, 1,300 + 100 bonus PokéCoins." }] : []),
                   ] : [
-                    { q:"¿Qué necesitan de mi cuenta?", a:"Tu nombre de entrenador y la cuenta con la que inicias sesión (Pokémon Trainer Club o Facebook). Sirve para cuentas de cualquier región." },
+                    { q:"¿Qué necesitan de mi cuenta?", a:"Tu nombre de entrenador y la cuenta con la que inicias sesión (Central de Entrenadores Pokémon, Facebook o Google). Sirve para cuentas de cualquier región." },
                     { q:"¿Por qué me pedirán un código?", a:`Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos la entrega.` },
                     ...(coins ? [{ q:"¿Qué es el bono?", a:"Algunas cantidades traen Pokémonedas extra: por ejemplo, 1.300 + 100 Pokémonedas de bono." }] : []),
                   ]}
@@ -248,7 +253,15 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
                 price={p?.price ?? null} priceOld={p?.priceOld ?? null}
                 inCart={!!p && isInCart(p.slug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
-              />
+              >
+                <div ref={trainerRef} className="scroll-mt-40">
+                  <TextField id="pgo-trainer" label={EN ? "Your trainer name" : "Tu nombre de entrenador"} value={trainer} autoComplete="off"
+                    placeholder={EN ? "Your name in Pokémon GO" : "Tu nombre en Pokémon GO"}
+                    onChange={(v) => { setTrainer(v); setErrors((prev) => ({ ...prev, trainer: false })); setNotice(null); }}
+                    error={errors.trainer ? (EN ? "Enter your trainer name" : "Escribe tu nombre de entrenador") : undefined}
+                    hint={EN ? "So we can check it's the right account." : "Para comprobar que entramos a la cuenta correcta."} />
+                </div>
+              </OrderSummary>
             </div>
           </div>
         </div>
