@@ -4,6 +4,8 @@ import {
   createContext, useContext, useState, useCallback, useMemo,
   useEffect, ReactNode,
 } from "react";
+import { usePreferences } from "@/context/PreferencesContext";
+import { refreshCart } from "@/lib/cartRefresh";
 
 // ── Types ──────────────────────────────────────────────────────
 export interface CartItem {
@@ -84,7 +86,12 @@ function saveCart(items: CartItem[]) {
 const CartContext = createContext<CartContextType | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const { lang } = usePreferences();
+  const EN = lang === "EN";
+  // `stored`: lo guardado en el navegador. `items`: lo que se muestra y se cobra, siempre con el precio y
+  // el nombre vigentes del catálogo (lo que ya no se vende no aparece). Ver lib/cartRefresh.
+  const [stored, setItems] = useState<CartItem[]>([]);
+  const items = useMemo(() => refreshCart(stored, EN), [stored, EN]);
   const [hydrated, setHydrated] = useState(false);
 
   // Cargar desde localStorage al montar (solo existe en el cliente; leerlo en el primer render
@@ -95,7 +102,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setHydrated(true);
   }, []);
 
-  // Guardar en localStorage cada vez que cambia
+  // Guardar en localStorage cada vez que cambia (ya actualizado)
   useEffect(() => {
     if (hydrated) saveCart(items);
   }, [items, hydrated]);

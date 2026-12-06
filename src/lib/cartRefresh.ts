@@ -1,0 +1,124 @@
+// Carrito siempre al día (dic 2026): el carrito vive en el navegador del cliente, así que al abrir la web,
+// al añadir algo y al cambiar de idioma cada producto toma el PRECIO y el NOMBRE vigentes del catálogo
+// (src/data). Si un producto ya no se vende (se quitó o venció su fecha), sale del carrito.
+// Los objetos de la tienda diaria de Fortnite se recalculan con la tarifa actual por cada 100 pavos.
+//
+// Cada forma de producto del carrito tiene aquí su regla (mismo slug, nombre y precio que pone su página).
+// Al crear una página con un carrito distinto, añadir su regla: lo que no se reconoce se quita del carrito.
+import type { CartItem } from "@/context/CartContext";
+import { ALL_FORTNITE_PRODUCTS, PEN_PER_100_VBUCKS, isOnSale } from "@/data/fortnite";
+import { ALL_DISCORD_PRODUCTS } from "@/data/discord";
+import { ALL_GENSHIN_PRODUCTS } from "@/data/genshinimpact";
+import { ALL_HSR_PRODUCTS } from "@/data/honkaistarrail";
+import { ALL_HOK_PRODUCTS } from "@/data/honorofkings";
+import { ALL_MARVEL_RIVALS_PRODUCTS } from "@/data/marvelrivals";
+import { ALL_POKEMON_GO_PRODUCTS } from "@/data/pokemongo";
+import { ALL_ROBLOX_PRODUCTS, calcGamePassPrice, calcRobuxAfterTax } from "@/data/roblox";
+import { ALL_ROCKET_LEAGUE_PRODUCTS, BULK_PRICES } from "@/data/rocketleague";
+import { ALL_TFT_PRODUCTS } from "@/data/tft";
+import { ALL_WILDRIFT_PRODUCTS } from "@/data/wildrift";
+import { ALL_WW_PRODUCTS } from "@/data/wutheringwaves";
+import { ALL_ZZZ_PRODUCTS } from "@/data/zenlesszonezero";
+
+interface Named {
+  slug: string; name?: string; nameEN?: string; amount?: string; amountEN?: string;
+  price?: number; priceOld?: number; availableUntil?: number;
+}
+type Current = Pick<CartItem, "name" | "price" | "priceOld">;
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Nombre del producto como lo muestran sus páginas. */
+const nameOf = (p: Named, EN: boolean) =>
+  (EN ? (p.nameEN || p.name) ?? (p.amountEN || p.amount) : p.name ?? p.amount) ?? "";
+
+// Productos con precio propio, por slug (los de Wuthering Waves tienen precio por método: regla aparte).
+const CATALOG = new Map<string, Named>();
+for (const list of [
+  ALL_FORTNITE_PRODUCTS, ALL_DISCORD_PRODUCTS, ALL_GENSHIN_PRODUCTS, ALL_HSR_PRODUCTS, ALL_HOK_PRODUCTS,
+  ALL_MARVEL_RIVALS_PRODUCTS, ALL_POKEMON_GO_PRODUCTS, ALL_ROBLOX_PRODUCTS, ALL_ROCKET_LEAGUE_PRODUCTS,
+  ALL_TFT_PRODUCTS, ALL_WILDRIFT_PRODUCTS, ALL_ZZZ_PRODUCTS,
+] as Named[][]) {
+  for (const p of list) if (typeof p.price === "number" && !CATALOG.has(p.slug)) CATALOG.set(p.slug, p);
+}
+
+/** Lo que vale y cómo se llama hoy ese producto del carrito; null = ya no se vende. */
+export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Current | null {
+  const { slug } = item;
+
+  // Tienda diaria de Fortnite: el precio sale de sus pavos (guardados en "format", p. ej. "1,500 V-Bucks").
+  if (item.tabLabel === "Tienda") {
+    const vbucks = Number((item.format.match(/([\d.,]+)\s*V-Bucks/i)?.[1] ?? "").replace(/[.,]/g, ""));
+    if (!vbucks) return { name: item.name, price: item.price, priceOld: item.priceOld };
+    const price = round2((vbucks / 100) * PEN_PER_100_VBUCKS);
+    // El precio tachado mantiene la misma proporción (su descuento en pavos no cambia).
+    const priceOld = item.price > 0 ? round2(item.priceOld * (price / item.price)) : item.priceOld;
+    return { name: item.name, price, priceOld: Math.max(priceOld, price) };
+  }
+
+  // Club de Fortnite vía Xbox: el precio depende de los meses elegidos.
+  if (slug === "club-xbox") {
+    const p = CATALOG.get(slug) as (Named & { monthOptions?: { months: number; label: string; labelEN: string; price: number; priceOld: number }[] }) | undefined;
+    const opts = p?.monthOptions ?? [];
+    const opt = opts.find((m) => m.months === item.orderData?.months) ?? opts[0];
+    if (!p || !opt) return null;
+    return {
+      name: `${nameOf(p, EN)} ${EN ? opt.labelEN : opt.label} (Xbox)`.replace(/\s+/g, " ").trim(),
+      price: opt.price, priceOld: opt.priceOld,
+    };
+  }
+
+  // Wuthering Waves: "<slug>-cuenta" o "<slug>-uid", con precio distinto según el método.
+  const ww = slug.match(/^(.+)-(cuenta|uid)$/);
+  if (ww) {
+    const p = ALL_WW_PRODUCTS.find((x) => x.slug === ww[1]);
+    if (p) {
+      const uid = ww[2] === "uid";
+      return {
+        name: `${EN ? p.nameEN || p.name : p.name} (${uid ? (EN ? "Via UID" : "Vía UID") : (EN ? "Via Account" : "Vía Cuenta")})`,
+        price: uid ? p.priceUID : p.priceCuenta,
+        priceOld: uid ? p.priceOldUID : p.priceOldCuenta,
+      };
+    }
+  }
+
+  // Rocket League por cantidad: "rl-bulk-<créditos>".
+  const rl = slug.match(/^rl-bulk-(\d+)$/);
+  if (rl) {
+    const credits = Number(rl[1]);
+    const row = BULK_PRICES.find((b) => b.credits === credits);
+    if (!row) return null;
+    return { name: EN ? `${credits} RL Credits (Bulk)` : `${credits} RL Créditos (Granel)`, price: row.price, priceOld: row.priceOld };
+  }
+
+  // Roblox Game Pass: "gamepass-<robux>", precio por fórmula.
+  const gp = slug.match(/^gamepass-(\d+)$/);
+  if (gp) {
+    const robux = Number(gp[1]);
+    const price = calcGamePassPrice(robux);
+    return {
+      name: `${robux.toLocaleString()} Robux (Game Pass) → ${calcRobuxAfterTax(robux).toLocaleString()} net`,
+      price, priceOld: Math.ceil(price * 1.4 * 100) / 100,
+    };
+  }
+
+  // Resto: el producto tal cual, con su slug.
+  const p = CATALOG.get(slug);
+  if (!p || !isOnSale(p, now)) return null;
+  return { name: nameOf(p, EN), price: p.price!, priceOld: p.priceOld ?? p.price! };
+}
+
+/** Carrito con precios y nombres vigentes; quita lo que ya no se vende. */
+export function refreshCart(items: CartItem[], EN: boolean, now = Date.now()): CartItem[] {
+  let changed = false;
+  const out: CartItem[] = [];
+  for (const it of items) {
+    const cur = currentOf(it, EN, now);
+    if (!cur) { changed = true; continue; }
+    if (cur.name !== it.name || cur.price !== it.price || cur.priceOld !== it.priceOld || it.promoEnd != null) {
+      changed = true;
+      out.push({ ...it, ...cur, promoEnd: undefined });
+    } else out.push(it);
+  }
+  return changed ? out : items;
+}
