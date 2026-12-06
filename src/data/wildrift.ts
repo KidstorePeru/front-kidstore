@@ -1,4 +1,6 @@
 // src/data/wildrift.ts
+// Imágenes: public/wildrift/*-v3.webp. Los archivos con el nombre viejo (425-wc.png, 20000-wc.webp…)
+// se mantienen con el dibujo nuevo para los carritos, favoritos y pedidos guardados antes del cambio.
 
 export type WRProductType = "wild-cores" | "bundle";
 

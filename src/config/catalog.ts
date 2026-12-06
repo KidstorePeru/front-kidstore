@@ -61,7 +61,7 @@ export const CATALOG: CatalogGame[] = [
   },
   {
     slug: "wild-rift", name: "Wild Rift",
-    tabs: [{ id: "cores", label: "Wild Cores" }, { id: "bundles", label: "Bundles" }],
+    tabs: [{ id: "cores", label: "Wild Cores" }, { id: "bundles", label: "Paquetes" }],
     products: prods(ALL_WILDRIFT_PRODUCTS, "cores"),
   },
   {
