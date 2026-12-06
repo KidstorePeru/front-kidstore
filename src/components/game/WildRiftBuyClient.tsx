@@ -32,7 +32,7 @@ export const wildRiftTabHref = (id: WildRiftGroup) => (id === "cores" ? `/games/
 
 const PLATFORMS = [
   { id:"riot", label:"Riot" }, { id:"google", label:"Google" }, { id:"facebook", label:"Facebook" },
-  { id:"apple", label:"Apple" }, { id:"xbox", label:"Xbox" },
+  { id:"xbox", label:"Xbox" },
 ];
 
 /** 20.000 o más se entregan en varias recargas de 10.000 (p. ej. 30.000 = 3 recargas). */
@@ -211,11 +211,11 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
                     { title: cores ? "Recibes tus Wild Cores" : "Recibes tu paquete", text:"Llega a tu cuenta en 5–10 minutos." },
                   ]}
                   faqs={EN ? [
-                    { q:"Is there any requirement?", a:"Your account must be on LAN or LAS, and we need access to the account you use to sign in to Wild Rift (Riot, Google, Facebook, Apple or Xbox)." },
+                    { q:"Is there any requirement?", a:"Your account must be on LAN or LAS, and we need access to the account you use to sign in to Wild Rift (Riot, Google, Facebook or Xbox)." },
                     { q:"Why will you ask me for a code?", a:"Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us on WhatsApp and we finish the top-up." },
                     ...(cores ? [{ q:"How are 20,000 or more delivered?", a:"In several top-ups of 10,000. For example, 30,000 = 3 top-ups of 10,000." }] : []),
                   ] : [
-                    { q:"¿Hay algún requisito?", a:"Que tu cuenta sea de LAN o LAS y darnos acceso a la cuenta con la que inicias sesión en Wild Rift (Riot, Google, Facebook, Apple o Xbox)." },
+                    { q:"¿Hay algún requisito?", a:"Que tu cuenta sea de LAN o LAS y darnos acceso a la cuenta con la que inicias sesión en Wild Rift (Riot, Google, Facebook o Xbox)." },
                     { q:"¿Por qué me pedirán un código?", a:"Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas por WhatsApp y terminamos la recarga." },
                     ...(cores ? [{ q:"¿Cómo se entregan 20.000 o más?", a:"En varias recargas de 10.000. Por ejemplo, 30.000 = 3 recargas de 10.000." }] : []),
                   ]}
