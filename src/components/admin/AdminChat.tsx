@@ -394,7 +394,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
 
         {delivering ? (
           <div className="space-y-2">
-            <p className="text-[12px] font-semibold text-white">Captura de la entrega <span className="font-normal" style={{ color: "rgba(255,255,255,0.7)" }}>— el cliente la verá en el chat junto al mensaje de entregado</span></p>
+            <p className="text-[12px] font-semibold text-white">Captura de la entrega <span className="font-normal" style={{ color: "rgba(255,255,255,0.7)" }}>— el cliente la verá en el chat y puede ponerla en su reseña pública: que no se vean correos ni datos de su cuenta</span></p>
             <input ref={shotRef} type="file" accept="image/*" className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickShot(f); }} />
             {shot ? (
@@ -476,7 +476,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
                   <>⭐ Reseña: <strong style={{ color: "#F59E0B" }}>{"★".repeat(after.review.rating)}{"☆".repeat(5 - after.review.rating)}</strong>
                     {after.review.comment ? <span className="italic truncate max-w-[260px]">“{after.review.comment}”</span> : null}
                     <span style={{ color: "rgba(255,255,255,0.7)" }}>
-                      · {after.review.status === "approved" ? "publicada" : after.review.status === "hidden" ? "oculta" : after.review.consent ? "por revisar (pestaña Reseñas)" : "privada (no aceptó publicarla)"}
+                      · {after.review.status === "approved" ? "publicada" : after.review.status === "hidden" ? "oculta" : after.review.status === "pending" ? "retenida: revísala en Reseñas" : "privada (no aceptó publicarla)"}
                     </span></>
                 ) : after.received ? "📦 El cliente confirmó que lo recibió · aún sin reseña"
                   : chat.closed ? "El cliente no confirmó la recepción · sin reseña" : "⏳ Esperando que el cliente confirme que lo recibió"}

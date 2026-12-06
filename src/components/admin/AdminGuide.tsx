@@ -3,8 +3,8 @@
 // de la casa. Pensada para cualquier administrador nuevo: sin términos técnicos.
 import type { ReactNode } from "react";
 import {
-  BadgeCheck, Ban, CheckCircle, Clock, Eye, KeyRound, MessageCircle, Receipt, RotateCcw, ShieldCheck,
-  Star, ToggleRight, Truck, XCircle,
+  BadgeCheck, Ban, Bell, CheckCircle, Clock, Eye, KeyRound, MessageCircle, Receipt, RotateCcw, ShieldCheck,
+  Smartphone, Star, ToggleRight, Truck, XCircle,
 } from "lucide-react";
 
 const card = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 16 };
@@ -12,7 +12,7 @@ const card = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255
 const STEPS: { icon: ReactNode; color: string; title: string; body: ReactNode }[] = [
   {
     icon: <Receipt size={18} />, color: "#C084FC", title: "1. Llega el pedido con su captura",
-    body: <>Suena un aviso y aparece en <b>Inicio</b> como <b>Pago por verificar</b>. Abre el chat del pedido: ahí ves la captura del pago.</>,
+    body: <>Te llega un aviso al celular o a la PC y aparece en <b>Inicio</b> como <b>Pago por verificar</b>. Toca el aviso (o abre el chat del pedido): ahí ves la captura del pago.</>,
   },
   {
     icon: <ShieldCheck size={18} />, color: "#22C55E", title: "2. Revisa el pago y confirma",
@@ -24,11 +24,11 @@ const STEPS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   },
   {
     icon: <Truck size={18} />, color: "#22C55E", title: "4. Marca «Entregado»",
-    body: <>Cuando termines, pulsa <b>Marcar entregado</b>. Si puedes, adjunta una captura de la entrega: el cliente la ve y puede usarla en su reseña.</>,
+    body: <>Cuando termines, pulsa <b>Marcar entregado</b>. Si puedes, adjunta una captura de la entrega: el cliente la ve y puede ponerla en su reseña pública, así que <b>que no se vean correos ni datos</b> de su cuenta.</>,
   },
   {
     icon: <Star size={18} />, color: "#F59E0B", title: "5. Reseña",
-    body: <>El cliente confirma que lo recibió y puede dejar una reseña. Llega a <b>Reseñas</b> para que la publiques u ocultes.</>,
+    body: <>El cliente confirma que lo recibió y deja su reseña. Si aceptó publicarla, <b>sale sola en la web</b> (buena o mala). Solo las que podrían tener insultos o datos personales esperan en <b>Reseñas</b> a que las revises.</>,
   },
 ];
 
@@ -47,7 +47,7 @@ const RULES: { ok: boolean; text: ReactNode }[] = [
   { ok: true,  text: <>Si llega un código de verificación, usa la respuesta rápida <b>«Pedir código»</b> en el chat.</> },
   { ok: true,  text: <>Avisa al cliente con <b>«No inicies sesión»</b> mientras estás dentro de su cuenta.</> },
   { ok: false, text: <>No confirmes un pago sin ver el dinero en la cuenta: una captura se puede editar.</> },
-  { ok: true,  text: <>Publica reseñas buenas y malas si son reales. Oculta solo insultos o datos personales.</> },
+  { ok: true,  text: <>Las reseñas buenas y malas se publican solas. Quita de la web solo las que tengan insultos o datos personales; a una mala, respóndele resolviendo el problema por el chat.</> },
 ];
 
 export default function AdminGuide() {
@@ -82,6 +82,20 @@ export default function AdminGuide() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="rounded-2xl p-5 text-[13px] leading-relaxed [&_b]:text-white" style={{ ...card, color: "rgba(255,255,255,0.72)" }}>
+        <h2 className="text-lg font-black text-white flex items-center gap-2"><Bell size={18} style={{ color: "#F59E0B" }} /> Avisos en tu celular o PC</h2>
+        <p className="mt-1">Actívalos en cada dispositivo que uses con el botón <b>Activar avisos</b> (arriba a la derecha). Te avisan al instante, aunque el panel esté cerrado, de:
+          pedidos nuevos, pagos por verificar, mensajes de clientes, accesos recibidos, clientes con un problema y reseñas para revisar o de 1–2 estrellas.
+          Al tocar el aviso se abre el chat de ese pedido. Usa <b>Enviar aviso de prueba</b> para comprobarlo.</p>
+        <ul className="mt-3 grid gap-2 md:grid-cols-3">
+          <li className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)" }}><b>PC (Chrome o Edge):</b> pulsa Activar avisos y elige «Permitir».</li>
+          <li className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)" }}><b>Android (Chrome):</b> abre el panel, pulsa Activar avisos y «Permitir». Funciona con el celular bloqueado.</li>
+          <li className="rounded-xl px-3 py-2.5 flex gap-2" style={{ background: "rgba(255,255,255,0.03)" }}><Smartphone size={16} className="flex-shrink-0 mt-0.5" style={{ color: "#60A5FA" }} />
+            <span><b>iPhone:</b> en Safari, Compartir → «Añadir a pantalla de inicio». Abre el panel desde ese ícono y activa los avisos (iOS 16.4 o más).</span></li>
+        </ul>
+        <p className="mt-3">El cliente también recibe avisos (si los activa en la página de su pedido) cuando confirmas el pago, le escribes o entregas; si no, le llega un correo.</p>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">

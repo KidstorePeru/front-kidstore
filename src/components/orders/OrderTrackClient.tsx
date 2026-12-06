@@ -17,6 +17,7 @@ import { whatsappLink } from "@/config/site";
 import type { ChatOrderState } from "@/lib/orderChat";
 import { deliveryKind, directMode } from "@/lib/paymentProof";
 import OrderChat from "./OrderChat";
+import OrderPushOptIn from "./OrderPushOptIn";
 
 interface TrackedOrder {
   orderId: number;
@@ -428,6 +429,9 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
           </>
         )}
       </Box>
+
+      {/* Avisos en el celular/PC mientras el pedido sigue en curso. */}
+      {!cancelled && s !== "delivered" && <OrderPushOptIn token={token} EN={EN} />}
 
       {chat}
 

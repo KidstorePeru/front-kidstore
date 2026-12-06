@@ -23,12 +23,13 @@ export interface ChatMessage {
   at: string;
 }
 
-/** Reseña que dejó el cliente (una por pedido). Se publica solo si aceptó y el equipo la aprobó. */
+/** Reseña que dejó el cliente (una por pedido). Si aceptó publicarla sale sola; "pending" = retenida para revisar. */
+export type ReviewStatus = "pending" | "approved" | "hidden" | "private";
 export interface OrderReview {
   rating: number;
   comment: string;
   consent: boolean;
-  status: "pending" | "approved" | "hidden";
+  status: ReviewStatus;
   withImage: boolean;
 }
 

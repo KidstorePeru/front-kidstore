@@ -8,7 +8,7 @@ import {
   Clock, Check, X, Search, ChevronDown, RefreshCw, Package,
   Menu, AlertCircle, Eye, EyeOff, CheckCircle, XCircle,
   RotateCcw, Copy, CheckCheck, ExternalLink,
-  Phone, Mail, Calendar, Hash, Bell, BellOff, MessageCircle, Sparkles,
+  Phone, Mail, Calendar, Hash, MessageCircle, Sparkles,
   ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
@@ -20,6 +20,8 @@ import { games } from "@/data";
 import TabTemporada from "@/components/admin/TabTemporada";
 import TabResenas from "@/components/admin/TabResenas";
 import AdminGuide from "@/components/admin/AdminGuide";
+import { useAdminPush, AdminPushButton, AdminPushBanner, AdminPushHelp } from "@/components/admin/AdminPush";
+import { onPushOpen } from "@/lib/push";
 import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import Link from "next/link";
 
@@ -50,7 +52,7 @@ interface Order {
   trackUrl?: string;     // página "Mi pedido" del cliente
   chatUnread: number;    // mensajes del cliente sin leer en el chat del pedido
   chatLastAt?: string | null;
-  reviewStatus?: "pending" | "approved" | "hidden" | null; // reseña del cliente (si dejó una)
+  reviewStatus?: "pending" | "approved" | "hidden" | "private" | null; // reseña del cliente (si dejó una)
   receivedAt?: string | null; // el cliente confirmó que recibió el pedido
   chatState?: string | null;  // 'open' = avisó de un problema o reabriste el chat
 }
@@ -187,7 +189,7 @@ const NAV_GROUPS: { title: string; items: { id: string; icon: React.ReactNode; l
     { id: "dashboard",   icon: <LayoutDashboard size={17} />, label: "Inicio",            desc: "Lo que hay que hacer ahora" },
     { id: "chats",       icon: <MessageCircle size={17} />,   label: "Chats",             desc: "Habla con el cliente, confirma y entrega" },
     { id: "pedidos",     icon: <ShoppingBag size={17} />,     label: "Pedidos",           desc: "Todos los pedidos y su estado" },
-    { id: "resenas",     icon: <Star size={17} />,            label: "Reseñas",           desc: "Decide qué reseñas se publican" },
+    { id: "resenas",     icon: <Star size={17} />,            label: "Reseñas",           desc: "Se publican solas; revisa las retenidas" },
   ] },
   { title: "Tienda", items: [
     { id: "clientes",    icon: <Users size={17} />,           label: "Clientes",          desc: "Quién compró y quién tiene cuenta" },
@@ -396,6 +398,14 @@ function orderSummaryText(o: Order): string {
   ].filter(Boolean).join("\n");
 }
 
+/** Lo que falta por hacer (el número del Inicio y de la pestaña del navegador). */
+function countTodo(orders: Order[]) {
+  return orders.filter(o => NEEDS_ACTION.includes(o.status)).length
+    + orders.filter(o => o.status === "procesando").length
+    + orders.filter(o => o.reviewStatus === "pending").length
+    + orders.filter(o => o.hasProof && o.chatUnread > 0).length;
+}
+
 // ══════════════════════════════════════════════════════════════
 // ROOT
 // ══════════════════════════════════════════════════════════════
@@ -413,6 +423,22 @@ export default function AdminDashboard() {
   // Chat abierto desde otra pestaña ("Revisar comprobante", avisos, "Abrir chat").
   const [chatFocus, setChatFocus] = useState<string | null>(null);
   const openChat = (dbId: string) => { setChatFocus(dbId); setTabState("chats"); setSidebar(false); };
+
+  // Avisos push: /admin?chat=<id> abre ese chat; /admin?tab=<pestaña> abre la pestaña.
+  useEffect(() => {
+    const go = (url: string) => {
+      const q = new URL(url, window.location.origin).searchParams;
+      const chat = q.get("chat");
+      const t = q.get("tab");
+      if (chat && /^\d{1,12}$/.test(chat)) { setChatFocus(chat); setTabState("chats"); setSidebar(false); }
+      else if (t && NAV.some((n) => n.id === t)) { setOrdersFilter("todos"); setTabState(t); setSidebar(false); }
+    };
+    if (window.location.search) {
+      go(window.location.href);
+      window.history.replaceState(null, "", "/admin");
+    }
+    return onPushOpen(go);
+  }, []);
 
   useEffect(() => { if (!loading && !admin) router.push("/admin/login"); }, [admin, loading, router]);
 
@@ -447,8 +473,10 @@ export default function AdminDashboard() {
   const [toast, setToast] = useState<Order | null>(null);
   const [chatToast, setChatToast] = useState<Order | null>(null);
   const knownUnread = useRef<Map<string, number> | null>(null);
-  const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(() =>
-    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported");
+  const push = useAdminPush();
+  // Con los avisos push activos en este dispositivo, el aviso del sistema lo muestra /sw.js (sin duplicar).
+  const pushOn = useRef(false);
+  useEffect(() => { pushOn.current = push.state === "on"; }, [push.state]);
 
   useEffect(() => {
     // Desbloquear el audio con la primera interacción (política de autoplay).
@@ -485,12 +513,6 @@ export default function AdminDashboard() {
     } catch {}
   }
 
-  async function enableNotifs() {
-    if (!("Notification" in window)) return;
-    const p = await Notification.requestPermission();
-    setNotifPerm(p);
-  }
-
   useEffect(() => {
     if (!lastSync) return; // aún sin la primera respuesta
     if (firstLoad.current) {
@@ -504,7 +526,7 @@ export default function AdminDashboard() {
 
     const latest = [...fresh].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
     playChime();
-    if ("Notification" in window && Notification.permission === "granted") {
+    if (!pushOn.current && "Notification" in window && Notification.permission === "granted") {
       new Notification(`🛒 Nuevo pedido #${latest.id}`, {
         body: `${latest.customerName} — ${money1(latest.total, latest.currency)}`,
         icon: "/brand/kidstore-isotipo.png",
@@ -524,12 +546,18 @@ export default function AdminDashboard() {
     if (grew.length === 0) return;
     const o = grew[0];
     playChime();
-    if ("Notification" in window && Notification.permission === "granted") {
+    if (!pushOn.current && "Notification" in window && Notification.permission === "granted") {
       new Notification(`💬 Mensaje nuevo · pedido #${o.id}`, { body: o.customerName, icon: "/brand/kidstore-isotipo.png" });
     }
     setChatToast(o);
     setTimeout(() => setChatToast(null), 20000);
   }, [orders, lastSync]);
+
+  // Pestaña del navegador: "(3) Panel — KidStore" mientras haya cosas por hacer.
+  useEffect(() => {
+    const n = countTodo(orders);
+    document.title = n > 0 ? `(${n}) Panel — KidStore` : "Panel — KidStore";
+  }, [orders]);
 
   if (loading || !admin) return (
     <div data-theme="dark" className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg)" }}>
@@ -541,8 +569,7 @@ export default function AdminDashboard() {
   const pending = orders.filter(o => NEEDS_ACTION.includes(o.status)).length;
   const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? o.chatUnread : 0), 0);
   const pendingReviews = orders.filter(o => o.reviewStatus === "pending").length;
-  const toDeliver = orders.filter(o => o.status === "procesando").length;
-  const todo = pending + toDeliver + pendingReviews + orders.filter(o => o.hasProof && o.chatUnread > 0).length;
+  const todo = countTodo(orders);
   // Desde el chat: puede llevar la captura de la entrega y devuelve el error del servidor.
   const setStatusFromChat = async (dbId: string, ui: string, note?: string, image?: { data: string }): Promise<true | string> => {
     let result: true | string = "No se pudo cambiar el estado.";
@@ -689,24 +716,7 @@ export default function AdminDashboard() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {/* Notif state */}
-            {notifPerm === "granted" ? (
-              <span className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold"
-                style={{ background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.2)", color: "#22C55E" }}>
-                <Bell size={12} /> Avisos activos
-              </span>
-            ) : notifPerm === "denied" ? (
-              <span className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold"
-                style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)", color: "#F87171" }}>
-                <BellOff size={12} /> Avisos bloqueados
-              </span>
-            ) : notifPerm !== "unsupported" ? (
-              <button onClick={enableNotifs}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all hover:opacity-80"
-                style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.25)", color: "#F59E0B" }}>
-                <Bell size={12} /> Activar avisos
-              </button>
-            ) : null}
+            <AdminPushButton push={push} />
             <button onClick={refresh}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium transition-all hover:opacity-70"
               style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.7)" }}>
@@ -721,6 +731,7 @@ export default function AdminDashboard() {
         </header>
 
         <main className="flex-1 overflow-auto p-4 lg:p-6" style={{ background: "var(--bg)" }}>
+          {tab === "dashboard"   && <AdminPushBanner push={push} />}
           {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} onChangeTab={setTab} onOpenChat={openChat} onRefresh={refresh} />}
           {tab === "pedidos"     && <TabPedidos key={ordersFilter} initialStatus={ordersFilter} orders={orders} onOpenChat={openChat} onRefresh={refresh} />}
           {tab === "chats"       && <TabChats key={chatFocus ?? ""} orders={orders} focusId={chatFocus} onSetStatus={setStatusFromChat} />}
@@ -732,6 +743,7 @@ export default function AdminDashboard() {
           {tab === "guia"        && <AdminGuide />}
         </main>
       </div>
+      <AdminPushHelp push={push} />
     </div>
   );
 }
@@ -799,7 +811,7 @@ function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefre
     { n: waiting.length, color: STATUS.pendiente.color, icon: <Clock size={20} />, title: "Esperando pago (WhatsApp)",
       help: "Pedidos sin captura: escríbeles por WhatsApp.", cta: "Ver cuáles", go: () => onChangeTab("pedidos", "pendiente") },
     { n: reviews.length, color: "#FBBF24", icon: <Star size={20} />, title: "Reseñas por revisar",
-      help: "Publícalas u ocúltalas.", cta: "Ir a reseñas", go: () => onChangeTab("resenas") },
+      help: "Retenidas por posibles insultos o datos personales: publícalas u ocúltalas.", cta: "Ir a reseñas", go: () => onChangeTab("resenas") },
   ];
   const open = TASKS.filter(t => t.n > 0);
   const hour = Number(new Date().toLocaleString("en-US", { timeZone: "America/Lima", hour: "numeric", hour12: false }));

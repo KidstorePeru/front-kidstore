@@ -1,19 +1,25 @@
 "use client";
-// Panel → Reseñas: las deja el cliente en "Mi pedido" después de la entrega. Ninguna se publica
-// sola: solo las que el cliente aceptó publicar y tú apruebas aparecen en la web.
-// Cada reseña sale en la página del juego de su pedido (y en /resenas). "Destacar" la pone primero.
+// Panel → Reseñas: las deja el cliente en "Mi pedido" después de la entrega. Si aceptó publicarla,
+// sale sola en la web (buena o mala); solo se retienen ("Por revisar") las que podrían tener insultos
+// o datos personales. Sin su permiso queda privada. Cada reseña sale en la página del juego de su
+// pedido (y en /resenas). "Destacar" la pone primero; "Quitar de la web" la oculta.
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, Eye, EyeOff, MessageCircle, Pin, PinOff, RotateCcw, ShieldAlert, Star } from "lucide-react";
 import Stars from "@/components/reviews/Stars";
 import { RatingBars } from "@/components/reviews/ReviewParts";
 
-type ReviewStatus = "pending" | "approved" | "hidden";
+type ReviewStatus = "pending" | "approved" | "hidden" | "private";
 interface AdminReview {
   id: number; rating: number; comment: string; displayName: string; product: string | null;
   consent: boolean; status: ReviewStatus; createdAt: string; moderatedAt: string | null;
   hasImage: boolean; dbId: string; orderId: string; customerName: string; email: string;
-  games: string[]; featured: boolean;
+  games: string[]; featured: boolean; flag: string | null;
 }
+
+/** Por qué se retuvo (back/src/lib/reviewCheck.js). */
+const FLAGS: Record<string, string> = {
+  insulto: "posible insulto", correo: "tiene un correo", enlace: "tiene un enlace", numero: "tiene un número largo (teléfono, DNI o ID)",
+};
 
 /** Slug del juego → nombre (igual que back/src/lib/reviewGames.js). */
 const GAME_NAMES: Record<string, string> = {
@@ -28,15 +34,17 @@ const STATUS: Record<ReviewStatus, { label: string; color: string; bg: string }>
   pending:  { label: "Por revisar", color: "#F59E0B", bg: "rgba(245,158,11,0.12)" },
   approved: { label: "Publicada",   color: "#22C55E", bg: "rgba(34,197,94,0.12)" },
   hidden:   { label: "Oculta",      color: "rgba(255,255,255,0.5)", bg: "rgba(255,255,255,0.06)" },
+  private:  { label: "Privada",     color: "#93C5FD", bg: "rgba(147,197,253,0.10)" },
 };
 const FILTERS: { id: "todas" | ReviewStatus; label: string }[] = [
-  { id: "pending", label: "Por revisar" }, { id: "approved", label: "Publicadas" }, { id: "hidden", label: "Ocultas" }, { id: "todas", label: "Todas" },
+  { id: "pending", label: "Por revisar" }, { id: "approved", label: "Publicadas" }, { id: "hidden", label: "Quitadas" },
+  { id: "private", label: "Privadas" }, { id: "todas", label: "Todas" },
 ];
 const fmt = (iso: string) => new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", dateStyle: "medium", timeStyle: "short" });
 
 export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbId: string) => void; onChanged?: () => void }) {
   const [list, setList] = useState<AdminReview[] | null>(null);
-  const [filter, setFilter] = useState<"todas" | ReviewStatus>("pending");
+  const [filter, setFilter] = useState<"todas" | ReviewStatus | null>(null); // null = aún no elegido
   const [busy, setBusy] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
@@ -54,7 +62,9 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
       const res = await fetch("/api/admin-reviews", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
-      setList(json.reviews as AdminReview[]);
+      const reviews = json.reviews as AdminReview[];
+      setList(reviews);
+      setFilter((f) => f ?? (reviews.some((r) => r.status === "pending") ? "pending" : "approved"));
     } catch (e) {
       setMsg({ text: e instanceof Error ? e.message : "No se pudieron cargar las reseñas.", ok: false });
       setList((l) => l ?? []);
@@ -77,8 +87,9 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
-      setList((l) => l?.map((x) => (x.id === r.id ? { ...x, status, featured: status === "approved" && x.featured, moderatedAt: new Date().toISOString() } : x)) ?? l);
-      setMsg({ text: status === "approved" ? "Reseña publicada en la web." : status === "hidden" ? "Reseña oculta." : "Reseña devuelta a «Por revisar».", ok: true });
+      const next = (json.status as ReviewStatus) || status;
+      setList((l) => l?.map((x) => (x.id === r.id ? { ...x, status: next, featured: next === "approved" && x.featured, moderatedAt: new Date().toISOString() } : x)) ?? l);
+      setMsg({ text: next === "approved" ? "Reseña publicada en la web." : next === "hidden" ? "Reseña quitada de la web." : next === "private" ? "Reseña devuelta (privada: el cliente no aceptó publicarla)." : "Reseña devuelta a «Por revisar».", ok: true });
       onChanged?.();
     } catch (e) {
       setMsg({ text: e instanceof Error ? e.message : "No se pudo guardar.", ok: false });
@@ -105,7 +116,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
   }
 
   const all = (list ?? []).filter((r) => game === "todos" || (game === "sin-juego" ? r.games.length === 0 : r.games.includes(game)));
-  const shown = filter === "todas" ? all : all.filter((r) => r.status === filter);
+  const shown = filter === "todas" || filter === null ? all : all.filter((r) => r.status === filter);
   const published = all.filter((r) => r.status === "approved");
   const dist = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } as Record<1 | 2 | 3 | 4 | 5, number>;
   for (const r of published) dist[r.rating as 1 | 2 | 3 | 4 | 5] += 1;
@@ -117,9 +128,10 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
     <div className="space-y-5">
       <div className="rounded-2xl p-4 text-[13px] leading-relaxed space-y-1" style={{ ...card, color: "rgba(255,255,255,0.7)" }}>
         <p className="font-bold text-white">¿Qué hago aquí?</p>
-        <p>1. Lee la reseña. 2. Pulsa <strong className="text-white">Publicar</strong> si es real y respetuosa (buena o mala), u <strong className="text-white">Ocultar</strong> si tiene insultos o datos personales.</p>
+        <p>Las reseñas <strong className="text-white">se publican solas</strong>, buenas o malas, si el cliente aceptó. Solo esperan en <strong className="text-white">Por revisar</strong> las que podrían tener
+          insultos o datos personales (teléfono, correo, enlace): <strong className="text-white">Publicar</strong> si están bien u <strong className="text-white">Ocultar</strong> si no.</p>
         <p>Cada reseña sale en la página del juego que compró el cliente y en <a href="/resenas" target="_blank" className="underline text-white">la página de reseñas</a>.
-          <strong className="text-white"> Destacar</strong> la pone primero. Si el cliente no aceptó publicarla, solo la ves tú.</p>
+          <strong className="text-white"> Destacar</strong> la pone primero; <strong className="text-white">Quitar de la web</strong> la oculta. Las privadas (el cliente no aceptó publicarlas) solo las ves tú.</p>
       </div>
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)]">
@@ -174,7 +186,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
         <div className="p-8 text-center" style={card}>
           <Star size={22} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.5)" }} />
           <p className="text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>
-            {filter === "pending" ? "No hay reseñas por revisar." : "No hay reseñas aquí todavía."}
+            {filter === "pending" ? "No hay reseñas por revisar: todo está publicado." : "No hay reseñas aquí todavía."}
           </p>
         </div>
       ) : (
@@ -213,8 +225,13 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
                   : <p className="text-xs italic" style={{ color: "rgba(255,255,255,0.6)" }}>Sin comentario.</p>}
 
                 {!r.consent && (
-                  <p className="text-[11px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg" style={{ color: "#FBBF24", background: "rgba(251,191,36,0.08)" }}>
+                  <p className="text-[11px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg" style={{ color: "#93C5FD", background: "rgba(147,197,253,0.08)" }}>
                     <ShieldAlert size={12} /> El cliente no aceptó que se publique: solo la ves tú.
+                  </p>
+                )}
+                {r.status === "pending" && r.flag && (
+                  <p className="text-[11px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg" style={{ color: "#FBBF24", background: "rgba(251,191,36,0.08)" }}>
+                    <ShieldAlert size={12} /> Retenida: {FLAGS[r.flag] ?? r.flag}. Léela antes de publicarla.
                   </p>
                 )}
 
@@ -226,7 +243,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
                       <Eye size={13} /> Publicar
                     </button>
                   )}
-                  {r.status !== "hidden" && (
+                  {r.status !== "hidden" && r.status !== "private" && (
                     <button disabled={busy === r.id} onClick={() => setStatus(r, "hidden")}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
                       style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.75)", border: "1px solid rgba(255,255,255,0.08)" }}>
@@ -246,7 +263,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
                       <ExternalLink size={13} /> Ver en la web
                     </a>
                   )}
-                  {r.status === "hidden" && (
+                  {r.status === "hidden" && r.consent && (
                     <button disabled={busy === r.id} onClick={() => setStatus(r, "pending")}
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
                       style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.75)", border: "1px solid rgba(255,255,255,0.08)" }}>

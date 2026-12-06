@@ -12,7 +12,7 @@ import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
 import { type DeliveryKind, type DirectMode, accessGameName, needsAccess, prepareProof } from "@/lib/paymentProof";
 import {
-  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, CHAT_OPEN, REVIEW_MAX_COMMENT, chatTime, isSupportOpen,
+  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderReview, CHAT_MAX_TEXT, CHAT_OPEN, REVIEW_MAX_COMMENT, chatTime, isSupportOpen,
   lastId, mergeMessages, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
@@ -524,9 +524,10 @@ function ReviewForm({ EN, base, token, shot, onDone, onLater }: {
     if (!rating) { setError(EN ? "Choose from 1 to 5 stars." : "Elige de 1 a 5 estrellas."); return; }
     setBusy(true); setError("");
     const body = { rating, comment: comment.trim(), includeImage: !!shotUrl && withImage, consent };
-    const { data, error: err } = await api<{ success: boolean }>(`${base}/review`, { method: "POST", body: JSON.stringify(body) });
+    const { data, error: err } = await api<{ success: boolean; status?: string }>(`${base}/review`, { method: "POST", body: JSON.stringify(body) });
     setBusy(false);
-    if (data?.success) onDone({ rating, comment: body.comment, consent, status: "pending", withImage: body.includeImage });
+    // Si aceptó publicarla sale sola en la web (salvo que se retenga para revisarla).
+    if (data?.success) onDone({ rating, comment: body.comment, consent, status: (data.status as OrderReview["status"] | undefined) ?? (consent ? "approved" : "private"), withImage: body.includeImage });
     else setError(EN ? "Couldn't send your review. Try again." : (err || "No se pudo enviar tu reseña. Inténtalo de nuevo."));
   }
 
