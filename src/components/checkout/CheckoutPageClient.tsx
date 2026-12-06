@@ -468,7 +468,7 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
     const isShop = item.tabLabel === "Tienda"; // regalo de la tienda de Fortnite
     let line = `\u00B7 ${item.name} x${item.quantity} - S/ ${(item.price * item.quantity).toFixed(2)}`;
     if (od?.gameName) line += `\n   \uD83D\uDC64 ${L.ign}: ${od.gameName}`;
-    if (od?.user)     line += `\n   \uD83C\uDFAE ${isShop ? L.epic : L.account}: ${od.user}`;
+    if (od?.user)     line += `\n   \uD83C\uDFAE ${isShop ? L.epic : item.tabLabel === "Lattices" ? "UID" : L.account}: ${od.user}`; // Lattices: UID de Marvel Rivals
     if (od?.platform) line += `\n   \uD83D\uDCF1 ${L.platform}: ${PLATFORM_LABELS[od.platform] ?? od.platform}`;
     if (od?.months)   line += `\n   \uD83D\uDCC5 ${L.duration}: ${od.months} ${od.months === 1 ? L.month : L.months}`;
     return line;
@@ -596,6 +596,7 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
             const od = item.orderData;
             const disc = item.priceOld > item.price ? Math.round((1 - item.price / item.priceOld) * 100) : 0;
             const isShopItem = item.tabLabel === "Tienda";
+            const isUid = item.tabLabel === "Lattices"; // Marvel Rivals: se entrega por UID
             return (
               <div key={item.slug} className="p-4 space-y-2">
                 <div className="flex gap-3">
@@ -643,7 +644,7 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
                   <div className="rounded-xl p-2.5 space-y-1"
                     style={{ background:"var(--surface)", border:"1px solid var(--border)" }}>
                     {od.gameName && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>👤 <strong style={{ color:"var(--text)" }}>{t.checkout.userLabel}:</strong> {od.gameName}</p>}
-                    {od.user     && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>{isShopItem ? "🎮" : "📧"} <strong style={{ color:"var(--text)" }}>{isShopItem ? `${t.checkout.epicUserLabel}:` : `${t.checkout.accountLabel}:`}</strong> {od.user}</p>}
+                    {od.user     && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>{isShopItem || isUid ? "🎮" : "📧"} <strong style={{ color:"var(--text)" }}>{isShopItem ? `${t.checkout.epicUserLabel}:` : isUid ? "UID:" : `${t.checkout.accountLabel}:`}</strong> {od.user}</p>}
                     {od.platform && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🎮 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel}:</strong> {PLATFORM_LABELS[od.platform] ?? od.platform}</p>}
                     {od.months   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>📅 <strong style={{ color:"var(--text)" }}>{t.checkout.durationLabel}:</strong> {od.months} {od.months === 1 ? t.checkout.month : t.checkout.months}</p>}
                   </div>

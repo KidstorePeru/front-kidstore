@@ -1,10 +1,10 @@
-import MarvelRivalsPageClient from "@/components/game/MarvelRivalsPageClient";
+import MarvelRivalsBuyClient from "@/components/game/MarvelRivalsBuyClient";
 
 export const metadata = {
-  title: "Marvel Rivals — KidStore",
-  description: "Lattice para Marvel Rivals con entrega por UID. Sin acceso a tu cuenta.",
+  title: "Lattices — Marvel Rivals — KidStore",
+  description: "Recarga Lattices de Marvel Rivals solo con tu UID, sin contraseña. Cualquier región, entrega en minutos.",
 };
 
 export default function MarvelRivalsPage() {
-  return <MarvelRivalsPageClient />;
+  return <MarvelRivalsBuyClient slug={null} />;
 }

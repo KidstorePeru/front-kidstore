@@ -1,4 +1,5 @@
-import MarvelRivalsProductClient from "@/components/game/MarvelRivalsProductClient";
+import { notFound } from "next/navigation";
+import MarvelRivalsBuyClient from "@/components/game/MarvelRivalsBuyClient";
 import { ALL_MARVEL_RIVALS_PRODUCTS } from "@/data/marvelrivals";
 
 interface Props {
@@ -6,21 +7,22 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return ALL_MARVEL_RIVALS_PRODUCTS.map(p => ({ slug: p.slug }));
+  return ALL_MARVEL_RIVALS_PRODUCTS.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const product = ALL_MARVEL_RIVALS_PRODUCTS.find(p => p.slug === slug);
+  const product = ALL_MARVEL_RIVALS_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
   return {
-    title: product ? `${product.name} — Marvel Rivals — KidStore` : "Marvel Rivals — KidStore",
-    description: product
-      ? `Compra ${product.name} para Marvel Rivals al mejor precio. Entrega en minutos.`
-      : "Marvel Rivals Lattices al mejor precio.",
+    title: `${product.name} — Marvel Rivals — KidStore`,
+    description: `Compra ${product.name} para Marvel Rivals solo con tu UID, sin contraseña. Entrega en minutos.`,
   };
 }
 
+// Todos los Lattices son una sola página; la cantidad del enlace llega ya elegida.
 export default async function MarvelRivalsProductPage({ params }: Props) {
   const { slug } = await params;
-  return <MarvelRivalsProductClient slug={slug} />;
+  if (!ALL_MARVEL_RIVALS_PRODUCTS.some((p) => p.slug === slug)) notFound();
+  return <MarvelRivalsBuyClient slug={slug} />;
 }
