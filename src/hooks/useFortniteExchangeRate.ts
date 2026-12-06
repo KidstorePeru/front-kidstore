@@ -1,8 +1,8 @@
 "use client";
 import { usePreferences } from "@/context/PreferencesContext";
 
-// Precio fijo base: 100 V-Bucks = S/ 1.30 PEN
-const PEN_PER_100_VBUCKS = 1.30;
+// Precio fijo base: 100 V-Bucks = S/ 1.70 PEN (dic 2026)
+const PEN_PER_100_VBUCKS = 1.70;
 
 export function useFortniteExchangeRate() {
   const { currency, rates, lang } = usePreferences();
