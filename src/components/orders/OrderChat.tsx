@@ -330,12 +330,14 @@ function NextStep({ EN, status, kind, accessSent, canSendAccess, onAccess, onIma
         ? (EN ? "Your turn: send us your Xbox account access" : "Tu turno: envíanos el acceso a tu cuenta de Xbox")
         : kind === "wildrift"
         ? (EN ? "Your turn: send us your Wild Rift account access" : "Tu turno: envíanos el acceso a tu cuenta de Wild Rift")
+        : kind === "pokemongo"
+        ? (EN ? "Your turn: send us your Pokémon GO account access" : "Tu turno: envíanos el acceso a tu cuenta de Pokémon GO")
         : kind === "multi"
         ? (EN ? "Your turn: send us the access to each account" : "Tu turno: envíanos el acceso de cada cuenta")
         : (EN ? "Your turn: send us your account access" : "Tu turno: envíanos el acceso a tu cuenta"),
       text: kind === "multi"
-        ? (EN ? "One for Fortnite (Epic Games) and one for Wild Rift: send them one at a time. They're encrypted and deleted when we finish."
-              : "Una para Fortnite (Epic Games) y otra para Wild Rift: envíalas una por una. Van cifradas y se borran al terminar.")
+        ? (EN ? "One for each game in your order: send them one at a time. They're encrypted and deleted when we finish."
+              : "Una por cada juego de tu pedido: envíalas una por una. Van cifradas y se borran al terminar.")
         : (EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar."),
       action: canSendAccess ? { label: EN ? "Send access securely" : "Enviar acceso de forma segura", icon: <Lock size={15} />, onClick: onAccess } : undefined };
   } else if (status === "processing") {
@@ -694,6 +696,7 @@ function AccessForm({ EN, base, kind, onClose }: { EN: boolean; base: string; ki
           <p className="text-sm font-bold" style={{ color:"var(--text)" }}>
             {kind === "xbox" ? (EN ? "Access to your Xbox account" : "Acceso a tu cuenta de Xbox")
               : kind === "wildrift" ? (EN ? "Access to your Wild Rift account" : "Acceso a tu cuenta de Wild Rift")
+              : kind === "pokemongo" ? (EN ? "Access to your Pokémon GO account" : "Acceso a tu cuenta de Pokémon GO")
               : (EN ? "Access to your account" : "Acceso a tu cuenta")}
           </p>
           <p className="text-[11px] leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>

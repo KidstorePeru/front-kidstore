@@ -1,6 +1,11 @@
-// Íconos de las cuentas con las que se inicia sesión (Epic, Riot, Xbox, Google…), para los chips
+// Íconos de las cuentas con las que se inicia sesión (Epic, Riot, Xbox, Google, Trainer Club…), para los chips
 // de "¿Con qué inicias sesión?" de las páginas de compra.
 export default function PlatformIcon({ id, size = 22 }: { id: string; size?: number }) {
+  if (id === "ptc") return ( // Pokémon Trainer Club: una Poké Ball sencilla
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width={size} height={size}>
+      <circle cx="12" cy="12" r="9" /><path d="M3 12h6m6 0h6" /><circle cx="12" cy="12" r="3" />
+    </svg>
+  );
   if (id === "riot") return (
     <svg viewBox="0 0 24 24" fill="currentColor" width={size} height={size}>
       <path d="M12.534 21.77L9.22 18.5H4.5v-14h15v14h-4.737l-2.229 3.27zM6.5 6.5v10h3.72l1.78 2.42 1.78-2.42H17.5v-10H6.5zm2 2h7v1.5h-7V8.5zm0 3h7v1.5h-7V11.5zm0 3h5v1.5h-5V14.5z"/>

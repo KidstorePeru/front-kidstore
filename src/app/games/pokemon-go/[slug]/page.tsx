@@ -1,4 +1,5 @@
-import PokemonGoProductClient from "@/components/game/PokemonGoProductClient";
+import { notFound } from "next/navigation";
+import PokemonGoBuyClient from "@/components/game/PokemonGoBuyClient";
 import { ALL_POKEMON_GO_PRODUCTS } from "@/data/pokemongo";
 
 interface Props {
@@ -6,21 +7,24 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return ALL_POKEMON_GO_PRODUCTS.map(p => ({ slug: p.slug }));
+  return ALL_POKEMON_GO_PRODUCTS.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const product = ALL_POKEMON_GO_PRODUCTS.find(p => p.slug === slug);
+  const product = ALL_POKEMON_GO_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
   return {
-    title: product ? `${product.name} — Pokémon GO — KidStore` : "Pokémon GO — KidStore",
-    description: product
-      ? `Compra ${product.name} para Pokémon GO al mejor precio. Entrega en minutos.`
-      : "PokéCoins al mejor precio.",
+    title: `${product.name} — Pokémon GO — KidStore`,
+    description: `Compra ${product.name} para Pokémon GO al mejor precio. Cuentas de cualquier región, entrega en minutos.`,
   };
 }
 
+// Cada grupo (Pokémonedas / Pases / Entradas) es una sola página; el producto del enlace llega ya elegido.
 export default async function PokemonGoProductPage({ params }: Props) {
   const { slug } = await params;
-  return <PokemonGoProductClient slug={slug} />;
+  const product = ALL_POKEMON_GO_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
+  const group = product.productType === "pase" ? "pases" : product.productType === "entrada" ? "entradas" : "coins";
+  return <PokemonGoBuyClient group={group} slug={slug} />;
 }

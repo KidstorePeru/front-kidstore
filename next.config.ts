@@ -29,6 +29,10 @@ const nextConfig: NextConfig = {
       // Wild Rift (dic 2026): la pestaña de paquetes es una página propia.
       { source: "/games/wild-rift", destination: "/games/wild-rift/paquetes", permanent: false,
         has: [{ type: "query", key: "tab", value: "bundles" }] } as { source: string; destination: string; permanent: boolean },
+      // Pokémon GO (dic 2026): pases y entradas son páginas propias.
+      ...["pases", "entradas"].map((tab) => (
+        { source: "/games/pokemon-go", destination: `/games/pokemon-go/${tab}`, permanent: false,
+          has: [{ type: "query", key: "tab", value: tab }] } as { source: string; destination: string; permanent: boolean })),
     ]);
   },
   images: {

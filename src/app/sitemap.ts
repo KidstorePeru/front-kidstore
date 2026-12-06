@@ -42,6 +42,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     // La tienda de Fortnite cambia cada día.
     { url: url("/games/fortnite?tab=tienda"), changeFrequency: "daily", priority: 0.9 },
     { url: url("/games/wild-rift/paquetes"), changeFrequency: "weekly" as const, priority: 0.85 },
+    { url: url("/games/pokemon-go/pases"), changeFrequency: "weekly" as const, priority: 0.85 },
+    { url: url("/games/pokemon-go/entradas"), changeFrequency: "weekly" as const, priority: 0.85 },
     // Pavos, paquetes y pases de Fortnite: páginas con todas las opciones.
     ...["pavos", "paquetes", "pases"].map((tab) => ({
       url: url(`/games/fortnite/${tab}`), changeFrequency: "weekly" as const, priority: 0.85,
