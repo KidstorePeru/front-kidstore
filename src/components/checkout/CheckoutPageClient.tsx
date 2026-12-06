@@ -441,6 +441,14 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
 
 interface ContactData { name: string; email: string; phone: string; }
 
+// Clave secreta de cada compra: si un reintento llega como "pedido ya registrado"
+// (se cortó la respuesta), solo con ella el servidor devuelve el enlace del pedido.
+function genCheckoutKey() {
+  const bytes = new Uint8Array(18);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+
 function genOrderNumber() {
   // Cabe en INTEGER de Postgres (< 2.147e9) y con colisión prácticamente nula:
   // ventana de timestamp (~2.7 h de resolución) × 100 + 2 dígitos aleatorios.
@@ -958,6 +966,8 @@ export default function CheckoutPageClient() {
   const [orderNumber,    setOrderNumber]    = useState("");
 
   const [saveError, setSaveError] = useState("");
+  // Una clave por número de pedido: los reintentos del mismo pedido reutilizan la misma.
+  const checkoutKeyRef = useRef<{ ordNum: string; key: string } | null>(null);
 
   // Guarda el pedido en el backend (que además envía los correos). Devuelve false si no se
   // pudo: en ese caso NO se vacía el carrito ni se muestra la pantalla de éxito.
@@ -1004,10 +1014,13 @@ export default function CheckoutPageClient() {
     // y no la del servidor de Next, que sumaría los pedidos de todos los clientes.
     const txCurrency = ["paypal","binance"].includes(method) ? "USD" : "PEN";
 
+    if (checkoutKeyRef.current?.ordNum !== ordNum) checkoutKeyRef.current = { ordNum, key: genCheckoutKey() };
+
     const orderPayload = {
       email: contact.email,
       order: {
         orderId: Number(ordNum),
+        checkoutKey: checkoutKeyRef.current.key,
         total,
         currency: txCurrency,
         paymentMethod: method,
