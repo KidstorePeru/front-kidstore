@@ -15,11 +15,12 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, uaSlug } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import {
   getTabs, AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, PlatformChips,
+  RegionPicker, regionName, regionPrice, type FnRegion,
 } from "@/components/game/FortnitePurchaseParts";
 import NetPromo from "@/components/purchase/NetPromo";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
@@ -43,16 +44,23 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
   const viaChat = overrides[PROOF_FLOW_KEYS.paquetes] === true; // acceso por el chat del pedido (no WhatsApp)
   const TABS = getTabs(lang, vis.tabVisible);
   // Solo los que se venden ahora (los retirados por fecha desaparecen a su hora).
-  const options = vis.filterProducts(PAQUETES).filter((o) => isOnSale(o, clock));
+  const allOptions = vis.filterProducts(PAQUETES).filter((o) => isOnSale(o, clock));
+  // Región de la cuenta: Global (cualquier cuenta) o Ucrania (solo cuentas con esa región, más barato).
+  // En Ucrania solo se muestran los paquetes que tienen precio para esa región.
+  const [region, setRegion] = useState<FnRegion>("global");
+  const hasUA = allOptions.some((o) => o.priceUA != null);
+  const options = region === "ua" ? allOptions.filter((o) => o.priceUA != null) : allOptions;
   const [selected, setSelected] = useState<string | null>(slug);
   const p = options.find((o) => o.slug === selected) ?? null;
-  const hidden = options.length === 0 || !vis.tabVisible("paquetes");
+  const price = p ? regionPrice(p, region) : null;
+  const cartSlug = p ? (region === "ua" ? uaSlug(p.slug) : p.slug) : null;
+  const hidden = allOptions.length === 0 || !vis.tabVisible("paquetes");
   useEffect(() => { if (hidden) router.replace(`/games/${SLUG}`); }, [hidden, router]);
 
   // Enlace a un paquete oculto o ya retirado: se queda en la lista, sin nada elegido.
   useEffect(() => {
-    if (selected && !p && !hidden) window.history.replaceState(null, "", BASE);
-  }, [selected, p, hidden]);
+    if (selected && !p && !hidden && !allOptions.some((o) => o.slug === selected)) window.history.replaceState(null, "", BASE);
+  }, [selected, p, hidden, allOptions]);
   // Quien llega desde el enlace viejo (?tab=paquetes) ve la dirección limpia.
   useEffect(() => {
     if (window.location.search.includes("tab=")) window.history.replaceState(null, "", window.location.pathname);
@@ -81,6 +89,19 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
     window.history.replaceState(null, "", `/games/${SLUG}/${next}`);
   }
 
+  function pickRegion(next: FnRegion) {
+    if (next === region) return;
+    setRegion(next);
+    setAdded(false);
+    setNotice(null);
+    // Ese producto no se vende en la otra región: se quita la elección.
+    const cur = allOptions.find((o) => o.slug === selected);
+    if (cur && regionPrice(cur, next) == null) {
+      setSelected(null);
+      window.history.replaceState(null, "", BASE);
+    }
+  }
+
   function validate(): boolean {
     const e: Record<string, boolean> = {};
     if (!p) e.pack = true;
@@ -101,11 +122,11 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
   }
 
   function addToCart(bump = true) {
-    if (!p) return;
+    if (!p || price == null || !cartSlug) return;
     addItem({
-      slug: p.slug, name: title, img: p.img,
-      price: p.price, priceOld: p.priceOld,
-      region: p.region, format: p.format, tabLabel: p.tabLabel,
+      slug: cartSlug, name: region === "ua" ? `${title} · ${EN ? "Ukraine region" : "Región Ucrania"}` : title, img: p.img,
+      price, priceOld: p.priceOld,
+      region: region === "ua" ? "Ucrania" : p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: { platform: platform ?? undefined },
     }, { bump });
   }
@@ -151,12 +172,13 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
             <div className="contents lg:flex lg:flex-col lg:gap-6">
               <div className="order-1">
                 <Step ref={packRef} n={1} title={EN ? "Choose the bundle" : "Elige el paquete"}>
+                  {hasUA && <RegionPicker EN={EN} value={region} onChange={pickRegion} />}
                   <OptionGrid
                     label={EN ? "Bundle" : "Paquete"}
                     selected={p?.slug ?? null}
                     onSelect={choose}
                     options={options.map((o) => ({
-                      id: o.slug, img: o.img, price: o.price, priceOld: o.priceOld, title: name(o),
+                      id: o.slug, img: o.img, price: regionPrice(o, region) ?? o.price, priceOld: o.priceOld, title: name(o),
                       badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
                     }))}
                   />
@@ -208,11 +230,11 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
               <OrderSummary
                 img={p?.img} title={p ? title : chooseText}
                 rows={[
-                  { label: EN ? "Region" : "Región", value: "Global" },
+                  { label: EN ? "Region" : "Región", value: regionName(region, EN) },
                   { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },
                 ]}
-                price={p?.price ?? null} priceOld={p?.priceOld ?? null}
-                inCart={!!p && isInCart(p.slug)} added={added} wished={!!p && isWished(p.slug)}
+                price={price} priceOld={p?.priceOld ?? null}
+                inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
               />
               <NetPromo variant="card" campaign="fortnite-paquete-ficha" />
@@ -220,7 +242,7 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
           </div>
         </div>
       </main>
-      <MobileBuyBar title={p ? title : chooseText} price={p?.price ?? null} onBuy={onBuy} />
+      <MobileBuyBar title={p ? title : chooseText} price={price} onBuy={onBuy} />
       <Footer />
     </>
   );

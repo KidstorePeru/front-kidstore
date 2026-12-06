@@ -7,7 +7,7 @@ import {
   ArrowLeft, Check, CheckCheck, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
   PackageCheck, SendHorizontal, ShieldCheck, XCircle,
 } from "lucide-react";
-import { prepareProof } from "@/lib/paymentProof";
+import { isUkraineItem, prepareProof } from "@/lib/paymentProof";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, CHAT_MAX_TEXT, CHAT_OPEN, chatTime, lastId, mergeMessages, statusLine,
 } from "@/lib/orderChat";
@@ -24,7 +24,7 @@ export interface ChatOrder {
   currency: string;
   paymentMethod: string;
   createdAt: string;
-  items: { name: string; quantity: number; details?: Record<string, string> | null }[];
+  items: { slug?: string; name: string; quantity: number; details?: Record<string, string> | null }[];
   formData: Record<string, string>;
   hasProof: boolean;
   chatUnread: number;
@@ -382,6 +382,11 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
               {order.formData?.server ? ` · Servidor: ${order.formData.server}` : ""}
               {order.formData?.link ? ` · Discord: ${order.formData.link}` : ""}
             </p>
+            {order.items.some((i) => i.slug && isUkraineItem(i.slug)) && (
+              <p className="mt-1 text-[12px] font-bold" style={{ color: "#FDE68A" }}>
+                ⚠️ Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.
+              </p>
+            )}
             {perItem.length > 1 && (
               <ul className="mt-1 space-y-0.5 text-[12px]" style={{ color: "#FDE68A" }}>
                 <li className="font-bold">⚠️ Productos para cuentas distintas:</li>

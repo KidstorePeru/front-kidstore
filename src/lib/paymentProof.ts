@@ -80,9 +80,19 @@ const BY_ID: Record<string, GroupDef> = Object.fromEntries(GROUPS.map((g) => [g.
 
 export type ProductGroup = string;
 
+/**
+ * Región Ucrania (dic 2026): el carrito guarda "pavos-800-ua" (800 pavos para una cuenta con región
+ * Ucrania, se compran en UAH). Es el mismo producto que el global: mismo grupo, juego y entrega.
+ */
+const UA_SUFFIX = "-ua";
+export const uaSlug = (slug: string) => `${slug}${UA_SUFFIX}`;
+export const isUkraineItem = (slug: string) => slug.endsWith(UA_SUFFIX);
+export const baseSlug = (slug: string) => (isUkraineItem(slug) ? slug.slice(0, -UA_SUFFIX.length) : slug);
+
 /** Grupo del producto ('pavos', 'wrcores', 'hoktokens'…) o null (sin este flujo). */
 export function productGroup(slug: string): ProductGroup | null {
-  const g = GROUPS.find((x) => (x.list ? x.list.includes(slug) : x.test!.test(slug)));
+  const id = baseSlug(slug);
+  const g = GROUPS.find((x) => (x.list ? x.list.includes(id) : x.test!.test(id)));
   return g ? g.id : null;
 }
 const groupOf = (s: string) => { const g = productGroup(s); return g ? BY_ID[g] : undefined; };

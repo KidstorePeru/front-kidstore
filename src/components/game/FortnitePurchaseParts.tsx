@@ -9,8 +9,8 @@
 //   BotList            → IDs de nuestros bots para copiar.
 //   PlatformChips      → con qué inicias sesión en Fortnite.
 //   getTabs / fortniteTabHref / PlatformIcon / ALL_PLATFORMS → datos y enlaces comunes.
-import { useState } from "react";
-import { Check, ChevronDown, Copy, Gift } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Check, ChevronDown, Copy, Gift, Globe } from "lucide-react";
 import { FORTNITE_BOTS } from "@/data/fortniteBots";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
 import {
@@ -146,3 +146,66 @@ export function PlatformChips({ EN, value, onChange, error, only }: {
     />
   );
 }
+
+// ── Región de la cuenta (dic 2026) ───────────────────────────
+// Global: se compra en la región Turquía y sirve para cualquier cuenta. Ucrania: se compra en UAH desde la
+// PC y solo sirve si la cuenta del cliente tiene región Ucrania (más barato). El carrito guarda la versión
+// de Ucrania como "<slug>-ua" (ver uaSlug en lib/paymentProof).
+export type FnRegion = "global" | "ua";
+
+/** Precio en esa región (null = ese producto no se vende en esa región). */
+export function regionPrice(p: { price: number; priceUA?: number }, region: FnRegion): number | null {
+  return region === "ua" ? (p.priceUA ?? null) : p.price;
+}
+
+export const regionName = (region: FnRegion, EN: boolean) => (region === "ua" ? (EN ? "Ukraine" : "Ucrania") : "Global");
+
+/** Bandera de Ucrania dibujada (los emojis de banderas no se ven en Windows). */
+function UaFlag() {
+  return (
+    <span aria-hidden className="inline-flex flex-col w-[18px] h-[13px] rounded-[3px] overflow-hidden" style={{ boxShadow:"0 0 0 1px rgba(0,0,0,0.10)" }}>
+      <span className="flex-1" style={{ background:"#0057B7" }} />
+      <span className="flex-1" style={{ background:"#FFD700" }} />
+    </span>
+  );
+}
+
+export function RegionPicker({ EN, value, onChange }: { EN: boolean; value: FnRegion; onChange: (r: FnRegion) => void }) {
+  const opts: { id: FnRegion; icon: ReactNode; text: string }[] = [
+    { id: "global", icon: <Globe size={18} />, text: EN ? "Any account, from any country" : "Cualquier cuenta, de cualquier país" },
+    { id: "ua", icon: <UaFlag />, text: EN ? "Only accounts with Ukraine region · cheaper" : "Solo cuentas con región Ucrania · más barato" },
+  ];
+  return (
+    <fieldset className="mb-4">
+      <legend className="block text-sm font-semibold mb-2" style={{ color:"var(--text)" }}>{EN ? "Your account's region" : "Región de tu cuenta"}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {opts.map((o) => {
+          const active = value === o.id;
+          return (
+            <button key={o.id} type="button" aria-pressed={active} onClick={() => onChange(o.id)}
+              className="px-3 py-2.5 rounded-xl flex items-start gap-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+              style={{
+                background: active ? "color-mix(in srgb, var(--primary) 8%, var(--card))" : "var(--bg)",
+                border: `1.5px solid ${active ? "var(--primary)" : "var(--border)"}`,
+              }}>
+              <span className="mt-0.5 flex-shrink-0 flex" style={{ color: active ? "var(--primary)" : "var(--text-muted)" }}>{o.icon}</span>
+              <span className="min-w-0">
+                <span className="block text-sm font-bold" style={{ color: active ? "var(--primary)" : "var(--text)" }}>{regionName(o.id, EN)}</span>
+                <span className="block text-xs leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>{o.text}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {value === "ua" && (
+        <p className="text-xs mt-2 leading-relaxed px-3 py-2 rounded-lg"
+          style={{ background:"color-mix(in srgb, #FFD700 16%, transparent)", border:"1px solid color-mix(in srgb, #D97706 35%, transparent)", color:"var(--text)" }}>
+          {EN
+            ? <>Only works if your Epic Games account has <b>Country/Region: Ukraine</b> (check it in your account settings). If it is from another country, choose <b>Global</b>.</>
+            : <>Solo sirve si tu cuenta de Epic Games tiene <b>País/Región: Ucrania</b> (lo ves en la configuración de tu cuenta). Si es de otro país, elige <b>Global</b>.</>}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+

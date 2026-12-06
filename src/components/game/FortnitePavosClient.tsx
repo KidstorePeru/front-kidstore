@@ -15,11 +15,12 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEY } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEY, uaSlug } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import {
   getTabs, AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, PlatformChips,
+  RegionPicker, regionName, regionPrice, type FnRegion,
 } from "@/components/game/FortnitePurchaseParts";
 import NetPromo from "@/components/purchase/NetPromo";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
@@ -40,10 +41,16 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
   const { overrides } = useVisibility();
   const viaChat = overrides[PROOF_FLOW_KEY] === true; // acceso por el chat del pedido (no WhatsApp)
   const TABS = getTabs(lang, vis.tabVisible);
-  const options = vis.filterProducts(PAVOS);
+  const allOptions = vis.filterProducts(PAVOS);
+  // Región de la cuenta: Global (cualquier cuenta) o Ucrania (solo cuentas con esa región, más barato).
+  const [region, setRegion] = useState<FnRegion>("global");
+  const hasUA = allOptions.some((o) => o.priceUA != null);
+  const options = region === "ua" ? allOptions.filter((o) => o.priceUA != null) : allOptions;
   const [selected, setSelected] = useState<string | null>(slug);
   const p = options.find((o) => o.slug === selected) ?? null;
-  const hidden = options.length === 0 || !vis.tabVisible("pavos");
+  const price = p ? regionPrice(p, region) : null;
+  const cartSlug = p ? (region === "ua" ? uaSlug(p.slug) : p.slug) : null;
+  const hidden = allOptions.length === 0 || !vis.tabVisible("pavos");
   useEffect(() => { if (hidden) router.replace(`/games/${SLUG}`); }, [hidden, router]);
 
   // Quien llega desde el enlace viejo (?tab=pavos) ve la dirección limpia.
@@ -73,6 +80,19 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
     window.history.replaceState(null, "", `/games/${SLUG}/${next}`);
   }
 
+  function pickRegion(next: FnRegion) {
+    if (next === region) return;
+    setRegion(next);
+    setAdded(false);
+    setNotice(null);
+    // Ese producto no se vende en la otra región: se quita la elección.
+    const cur = allOptions.find((o) => o.slug === selected);
+    if (cur && regionPrice(cur, next) == null) {
+      setSelected(null);
+      window.history.replaceState(null, "", `/games/${SLUG}/pavos`);
+    }
+  }
+
   function validate(): boolean {
     const e: Record<string, boolean> = {};
     if (!p) e.amount = true;
@@ -93,11 +113,11 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
   }
 
   function addToCart(bump = true) {
-    if (!p) return;
+    if (!p || price == null || !cartSlug) return;
     addItem({
-      slug: p.slug, name: title, img: p.img,
-      price: p.price, priceOld: p.priceOld,
-      region: p.region, format: p.format, tabLabel: p.tabLabel,
+      slug: cartSlug, name: region === "ua" ? `${title} · ${EN ? "Ukraine region" : "Región Ucrania"}` : title, img: p.img,
+      price, priceOld: p.priceOld,
+      region: region === "ua" ? "Ucrania" : p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: { platform: platform ?? undefined },
     }, { bump });
   }
@@ -144,12 +164,13 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
             <div className="contents lg:flex lg:flex-col lg:gap-6">
               <div className="order-1">
                 <Step ref={amountRef} n={1} title={EN ? "Choose the amount" : "Elige la cantidad"}>
+                  {hasUA && <RegionPicker EN={EN} value={region} onChange={pickRegion} />}
                   <OptionGrid
                     label={EN ? "V-Bucks amount" : "Cantidad de pavos"}
                     selected={p?.slug ?? null}
                     onSelect={choose}
                     options={options.map((o) => ({
-                      id: o.slug, img: o.img, price: o.price, priceOld: o.priceOld,
+                      id: o.slug, img: o.img, price: regionPrice(o, region) ?? o.price, priceOld: o.priceOld,
                       title: (EN ? o.amountEN || o.amount : o.amount) ?? "",
                       badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
                     }))}
@@ -204,11 +225,11 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
               <OrderSummary
                 img={p?.img} title={p ? title : chooseText}
                 rows={[
-                  { label: EN ? "Region" : "Región", value: "Global" },
+                  { label: EN ? "Region" : "Región", value: regionName(region, EN) },
                   { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },
                 ]}
-                price={p?.price ?? null} priceOld={p?.priceOld ?? null}
-                inCart={!!p && isInCart(p.slug)} added={added} wished={!!p && isWished(p.slug)}
+                price={price} priceOld={p?.priceOld ?? null}
+                inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
               />
               <NetPromo variant="card" campaign="fortnite-pavos-ficha" />
@@ -216,7 +237,7 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
           </div>
         </div>
       </main>
-      <MobileBuyBar title={p ? title : chooseText} price={p?.price ?? null} onBuy={onBuy} />
+      <MobileBuyBar title={p ? title : chooseText} price={price} onBuy={onBuy} />
       <Footer />
     </>
   );
