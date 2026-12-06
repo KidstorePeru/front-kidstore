@@ -46,9 +46,9 @@ export const REJECT_REASONS = [
 const QUICK_REPLIES = [
   { label: "👀 Revisando", text: "Ya estamos revisando tu comprobante, danos un momento por favor 🙏" },
   { label: "🧾 Captura ilegible", text: "No se ve bien tu captura 😕 ¿Puedes enviarnos otra donde se vean el monto, la fecha y el n.º de operación?" },
-  { label: "🔢 Pedir código", text: "Epic Games te acaba de enviar un código de verificación a tu correo. ¿Nos lo escribes aquí, por favor?" },
+  { label: "🔢 Pedir código", text: "Te acaba de llegar un código de verificación a tu correo o celular. ¿Nos lo escribes aquí, por favor?" },
   { label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
-  { label: "⏳ No inicies sesión", text: "Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en Fortnite hasta que te avisemos 🙏" },
+  { label: "⏳ No inicies sesión", text: "Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en el juego hasta que te avisemos 🙏" },
   { label: "⏱️ Un momento", text: "¡Gracias! Danos unos minutos y seguimos con tu pedido." },
   { label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 Agrega como amigo a uno de ellos (del KIDSTORE0001 al KIDSTORE0020) desde Fortnite o la app de Epic Games y avísanos aquí." },
   { label: "🤝 Ya nos agregaste", text: "¡Ya te vemos en nuestra lista de amigos! 🤝 Apenas se cumplan las 48 h que exige Epic, te enviamos el regalo." },

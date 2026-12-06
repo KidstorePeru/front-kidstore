@@ -24,7 +24,7 @@ interface ChatResponse extends ChatDeliveryState {
   success: boolean;
   chat: ChatInfo;
   orderId: string | number;
-  /** Cómo se entrega: acceso a la cuenta de Epic, cuenta de Xbox o regalo (pases). */
+  /** Cómo se entrega: acceso a la cuenta de Epic, de Xbox, de Wild Rift, de ambos juegos o regalo (pases). */
   kind?: DeliveryKind;
   messages: ChatMessage[];
   order: ChatOrderState;
@@ -322,8 +322,15 @@ function NextStep({ EN, status, kind, accessSent, canSendAccess, onAccess, onIma
     st = { icon: <KeyRound size={18} />, tone: green,
       title: kind === "xbox"
         ? (EN ? "Your turn: send us your Xbox account access" : "Tu turno: envíanos el acceso a tu cuenta de Xbox")
+        : kind === "wildrift"
+        ? (EN ? "Your turn: send us your Wild Rift account access" : "Tu turno: envíanos el acceso a tu cuenta de Wild Rift")
+        : kind === "multi"
+        ? (EN ? "Your turn: send us the access to each account" : "Tu turno: envíanos el acceso de cada cuenta")
         : (EN ? "Your turn: send us your account access" : "Tu turno: envíanos el acceso a tu cuenta"),
-      text: EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar.",
+      text: kind === "multi"
+        ? (EN ? "One for Fortnite (Epic Games) and one for Wild Rift: send them one at a time. They're encrypted and deleted when we finish."
+              : "Una para Fortnite (Epic Games) y otra para Wild Rift: envíalas una por una. Van cifradas y se borran al terminar.")
+        : (EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar."),
       action: canSendAccess ? { label: EN ? "Send access securely" : "Enviar acceso de forma segura", icon: <Lock size={15} />, onClick: onAccess } : undefined };
   } else if (status === "processing") {
     st = { icon: <Gamepad2 size={18} />, tone: "var(--primary)",
@@ -679,7 +686,9 @@ function AccessForm({ EN, base, kind, onClose }: { EN: boolean; base: string; ki
         <Lock size={16} className="mt-0.5 flex-shrink-0" style={{ color:"#059669" }} />
         <div className="flex-1">
           <p className="text-sm font-bold" style={{ color:"var(--text)" }}>
-            {kind === "xbox" ? (EN ? "Access to your Xbox account" : "Acceso a tu cuenta de Xbox") : (EN ? "Access to your account" : "Acceso a tu cuenta")}
+            {kind === "xbox" ? (EN ? "Access to your Xbox account" : "Acceso a tu cuenta de Xbox")
+              : kind === "wildrift" ? (EN ? "Access to your Wild Rift account" : "Acceso a tu cuenta de Wild Rift")
+              : (EN ? "Access to your account" : "Acceso a tu cuenta")}
           </p>
           <p className="text-[11px] leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>
             {EN ? "It's stored encrypted, only our team sees it and it's deleted automatically when your order ends (max. 24 h). If you get a verification code, send it in the chat."

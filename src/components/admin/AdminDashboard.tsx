@@ -1016,12 +1016,14 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
   );
 }
 
-// Interruptores: comprobante obligatorio + chat del pedido, uno por grupo de productos de
-// Fortnite (site_config "flow:comprobante", "flow:comprobante:paquetes", "flow:comprobante:pases").
+// Interruptores: comprobante obligatorio + chat del pedido, uno por grupo de productos
+// (site_config "flow:comprobante", "flow:comprobante:paquetes", "flow:comprobante:pases" de Fortnite
+// y "flow:comprobante:wildrift" para todo Wild Rift).
 const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.pavos,    label: "Pavos",               what: "pavos" },
   { key: PROOF_FLOW_KEYS.paquetes, label: "Paquetes",            what: "paquetes" },
   { key: PROOF_FLOW_KEYS.pases,    label: "Pases y Club",        what: "pases y el Club de Fortnite" },
+  { key: PROOF_FLOW_KEYS.wildrift, label: "Wild Rift",           what: "los Wild Cores y paquetes de Wild Rift" },
 ];
 
 function ProofFlowSwitch() {
@@ -1056,7 +1058,7 @@ function ProofFlowSwitch() {
       <div className="flex items-start gap-3">
         <Receipt size={16} className="mt-0.5" style={{ color: anyOn ? STATUS.verificar.color : "rgba(255,255,255,0.35)" }} />
         <div className="flex-1 min-w-[200px]">
-          <p className="text-[13px] font-bold text-white">Comprobante obligatorio + chat del pedido · Fortnite</p>
+          <p className="text-[13px] font-bold text-white">Comprobante obligatorio + chat del pedido · Fortnite y Wild Rift</p>
           <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>
             Encendido: el pedido solo se crea si el cliente sube la captura de su pago y se atiende por el chat.
             Apagado: funciona como antes (pago y WhatsApp).
@@ -1064,7 +1066,7 @@ function ProofFlowSwitch() {
           {error && <p className="text-[11px] mt-1" style={{ color: "#F87171" }}>{error}</p>}
         </div>
       </div>
-      <div className="grid sm:grid-cols-3 gap-2">
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
         {PROOF_SWITCHES.map((sw) => {
           const on = overrides[sw.key] === true;
           return (

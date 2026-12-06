@@ -9,16 +9,22 @@ export const PROOF_FLOW_KEYS = {
   pavos: PROOF_FLOW_KEY,
   paquetes: "flow:comprobante:paquetes",
   pases: "flow:comprobante:pases",
+  wildrift: "flow:comprobante:wildrift", // Wild Rift: Wild Cores y paquetes
 } as const;
+
+/** Paquetes de Wild Rift (sus slugs no siguen un patrón: añadir aquí y en el back los nuevos). */
+export const WR_BUNDLES = ["regalo-estelacornio", "bendicion-celestial"];
 export type ProofFlowGroup = keyof typeof PROOF_FLOW_KEYS;
 
-export type ProductGroup = "pavos" | "paquetes" | "club" | "pases";
+export type ProductGroup = "pavos" | "paquetes" | "club" | "pases" | "wrcores" | "wrpaquetes";
 
 export function productGroup(slug: string): ProductGroup | null {
   if (/^pavos-\d+$/.test(slug)) return "pavos";
   if (/^(pack-[a-z0-9-]+|[a-z0-9-]+-pack)$/.test(slug)) return "paquetes";
   if (/^club-(turquia|xbox)$/.test(slug)) return "club";
   if (/^pase-[a-z0-9-]+$/.test(slug)) return "pases";
+  if (/^wild-cores-\d+$/.test(slug)) return "wrcores";
+  if (WR_BUNDLES.includes(slug)) return "wrpaquetes";
   return null;
 }
 
@@ -26,7 +32,9 @@ export function productGroup(slug: string): ProductGroup | null {
 export function proofFlowKeyFor(slug: string): string | null {
   const g = productGroup(slug);
   if (!g) return null;
-  return g === "club" ? PROOF_FLOW_KEYS.pases : PROOF_FLOW_KEYS[g];
+  if (g === "club") return PROOF_FLOW_KEYS.pases;
+  if (g === "wrcores" || g === "wrpaquetes") return PROOF_FLOW_KEYS.wildrift;
+  return PROOF_FLOW_KEYS[g];
 }
 
 export const itemNeedsProof = (slug: string) => proofFlowKeyFor(slug) !== null;
@@ -41,10 +49,17 @@ export function cartNeedsProof(slugs: string[], overrides: Record<string, boolea
   return slugs.some((s) => proofFlowOnFor(s, overrides));
 }
 
-/** Cómo se entrega: regalo (pases), cuenta de Xbox (Club vía Xbox) o acceso a la cuenta de Epic. */
-export type DeliveryKind = "access" | "xbox" | "gift";
+/**
+ * Cómo se entrega: regalo (pases), cuenta de Xbox (Club vía Xbox), cuenta de Wild Rift,
+ * Wild Rift + Fortnite en el mismo pedido ("multi") o acceso a la cuenta de Epic.
+ */
+export type DeliveryKind = "access" | "xbox" | "gift" | "wildrift" | "multi";
+const isWildRift = (s: string) => ["wrcores", "wrpaquetes"].includes(productGroup(s) ?? "");
 export function deliveryKind(slugs: string[]): DeliveryKind {
   if (slugs.length && slugs.every((s) => productGroup(s) === "pases")) return "gift";
+  const wr = slugs.filter(isWildRift).length;
+  if (wr && wr === slugs.length) return "wildrift";
+  if (wr) return "multi";
   if (slugs.includes("club-xbox")) return "xbox";
   return "access";
 }

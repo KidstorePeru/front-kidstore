@@ -4,8 +4,10 @@
 //   /games/wild-rift/paquetes  → Paquetes, nada elegido.
 //   /games/wild-rift/<slug>    → esa opción ya elegida, en su grupo.
 // Al elegir, la dirección cambia a la de esa opción sin recargar.
-// Solo se pregunta con qué inicia sesión: el acceso a la cuenta se coordina por WhatsApp DESPUÉS
-// de pagar (muchas cuentas tienen verificación en dos pasos). Solo cuentas LAN y LAS.
+// Solo se pregunta con qué inicia sesión: el acceso a la cuenta se pide DESPUÉS de pagar (muchas
+// cuentas tienen verificación en dos pasos). Con el interruptor "Wild Rift" del panel encendido se
+// envía con el botón seguro del chat del pedido (cifrado, se borra al terminar); apagado, por
+// WhatsApp. Solo cuentas LAN y LAS.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Globe } from "lucide-react";
@@ -16,6 +18,8 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
+import { useVisibility } from "@/context/VisibilityContext";
+import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
@@ -51,6 +55,8 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
   const cores = group === "cores";
 
   const vis = useGameVisibility(SLUG);
+  const { overrides } = useVisibility();
+  const viaChat = overrides[PROOF_FLOW_KEYS.wildrift] === true; // acceso por el chat del pedido (no WhatsApp)
   const TABS = vis.filterTabs([
     { id:"cores" as const,   label:"💎 Wild Cores" },
     { id:"bundles" as const, label: EN ? "📦 Bundles" : "📦 Paquetes" },
@@ -195,28 +201,32 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
                     {EN ? "Your account must be on the Latin America North (LAN) or South (LAS) server. We can't top up accounts from other regions."
                         : "Tu cuenta debe ser del servidor Latinoamérica Norte (LAN) o Sur (LAS). No podemos recargar cuentas de otras regiones."}
                   </NoticeBox>
-                  <AccessNotice viaChat={false} EN={EN} />
+                  <AccessNotice viaChat={viaChat} EN={EN} account="Wild Rift" />
                 </Step>
               </div>
 
               <div className="order-4">
                 <HowItWorks
                   steps={EN ? [
-                    { title:"Choose and pay", text:`Pick the ${cores ? "amount" : "bundle"}, tell us how you sign in and pay with Yape, Plin, bank transfer, PayPal or Binance Pay.` },
-                    { title:"We message you", text:"We contact you on WhatsApp to access your account safely and ask for the verification code if needed." },
+                    { title:"Choose and pay", text:`Pick the ${cores ? "amount" : "bundle"}, tell us how you sign in and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
+                    viaChat
+                      ? { title:"Send us the access", text:"Upload your payment screenshot and, in your order chat, send us your account access with the secure button." }
+                      : { title:"We message you", text:"We contact you on WhatsApp to access your account safely and ask for the verification code if needed." },
                     { title:`Get your ${what}`, text:"It arrives in your account in 5–10 minutes." },
                   ] : [
-                    { title:"Eliges y pagas", text:`Elige ${cores ? "la cantidad" : "el paquete"}, dinos con qué inicias sesión y paga con Yape, Plin, transferencia, PayPal o Binance Pay.` },
-                    { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
+                    { title:"Eliges y pagas", text:`Elige ${cores ? "la cantidad" : "el paquete"}, dinos con qué inicias sesión y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
+                    viaChat
+                      ? { title:"Nos envías el acceso", text:"Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro." }
+                      : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
                     { title: cores ? "Recibes tus Wild Cores" : "Recibes tu paquete", text:"Llega a tu cuenta en 5–10 minutos." },
                   ]}
                   faqs={EN ? [
                     { q:"Is there any requirement?", a:"Your account must be on LAN or LAS, and we need access to the account you use to sign in to Wild Rift (Riot, Google, Facebook or Xbox)." },
-                    { q:"Why will you ask me for a code?", a:"Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us on WhatsApp and we finish the top-up." },
+                    { q:"Why will you ask me for a code?", a:`Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the top-up.` },
                     ...(cores ? [{ q:"How are 20,000 or more delivered?", a:"In several top-ups of 10,000. For example, 30,000 = 3 top-ups of 10,000." }] : []),
                   ] : [
                     { q:"¿Hay algún requisito?", a:"Que tu cuenta sea de LAN o LAS y darnos acceso a la cuenta con la que inicias sesión en Wild Rift (Riot, Google, Facebook o Xbox)." },
-                    { q:"¿Por qué me pedirán un código?", a:"Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas por WhatsApp y terminamos la recarga." },
+                    { q:"¿Por qué me pedirán un código?", a:`Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos la recarga.` },
                     ...(cores ? [{ q:"¿Cómo se entregan 20.000 o más?", a:"En varias recargas de 10.000. Por ejemplo, 30.000 = 3 recargas de 10.000." }] : []),
                   ]}
                 />
