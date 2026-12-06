@@ -954,7 +954,8 @@ export default function CheckoutPageClient() {
       const od = item.orderData;
       const isShop = item.tabLabel === "Tienda";
       if (od?.user) {
-        if (isShop && !formData.epicUser)         formData.epicUser = od.user;
+        if (item.tabLabel === "Lattices") { if (!formData.uid) formData.uid = od.user; } // UID de Marvel Rivals
+        else if (isShop && !formData.epicUser)    formData.epicUser = od.user;
         else if (!isShop && !formData.gameAccount) formData.gameAccount = od.user;
       }
       if (od?.gameName && !formData.gameName)  formData.gameName = od.gameName;

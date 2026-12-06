@@ -10,13 +10,14 @@ export const PROOF_FLOW_KEYS = {
   paquetes: "flow:comprobante:paquetes",
   pases: "flow:comprobante:pases",
   wildrift: "flow:comprobante:wildrift", // Wild Rift: Wild Cores y paquetes
+  marvelrivals: "flow:comprobante:marvelrivals", // Marvel Rivals: Lattices (por UID)
 } as const;
 
 /** Paquetes de Wild Rift (sus slugs no siguen un patrón: añadir aquí y en el back los nuevos). */
 export const WR_BUNDLES = ["regalo-estelacornio", "bendicion-celestial"];
 export type ProofFlowGroup = keyof typeof PROOF_FLOW_KEYS;
 
-export type ProductGroup = "pavos" | "paquetes" | "club" | "pases" | "wrcores" | "wrpaquetes";
+export type ProductGroup = "pavos" | "paquetes" | "club" | "pases" | "wrcores" | "wrpaquetes" | "mrlattices";
 
 export function productGroup(slug: string): ProductGroup | null {
   if (/^pavos-\d+$/.test(slug)) return "pavos";
@@ -25,6 +26,7 @@ export function productGroup(slug: string): ProductGroup | null {
   if (/^pase-[a-z0-9-]+$/.test(slug)) return "pases";
   if (/^wild-cores-\d+$/.test(slug)) return "wrcores";
   if (WR_BUNDLES.includes(slug)) return "wrpaquetes";
+  if (/^lattices-\d+$/.test(slug)) return "mrlattices";
   return null;
 }
 
@@ -34,6 +36,7 @@ export function proofFlowKeyFor(slug: string): string | null {
   if (!g) return null;
   if (g === "club") return PROOF_FLOW_KEYS.pases;
   if (g === "wrcores" || g === "wrpaquetes") return PROOF_FLOW_KEYS.wildrift;
+  if (g === "mrlattices") return PROOF_FLOW_KEYS.marvelrivals;
   return PROOF_FLOW_KEYS[g];
 }
 
@@ -51,11 +54,14 @@ export function cartNeedsProof(slugs: string[], overrides: Record<string, boolea
 
 /**
  * Cómo se entrega: regalo (pases), cuenta de Xbox (Club vía Xbox), cuenta de Wild Rift,
- * Wild Rift + Fortnite en el mismo pedido ("multi") o acceso a la cuenta de Epic.
+ * Wild Rift + Fortnite en el mismo pedido ("multi"), por UID (Marvel Rivals, sin acceso) o
+ * acceso a la cuenta de Epic. Los Lattices no cambian cómo se entrega lo demás del pedido.
  */
-export type DeliveryKind = "access" | "xbox" | "gift" | "wildrift" | "multi";
+export type DeliveryKind = "access" | "xbox" | "gift" | "wildrift" | "multi" | "uid";
 const isWildRift = (s: string) => ["wrcores", "wrpaquetes"].includes(productGroup(s) ?? "");
-export function deliveryKind(slugs: string[]): DeliveryKind {
+export function deliveryKind(all: string[]): DeliveryKind {
+  const slugs = all.filter((s) => productGroup(s) !== "mrlattices");
+  if (all.length && !slugs.length) return "uid";
   if (slugs.length && slugs.every((s) => productGroup(s) === "pases")) return "gift";
   const wr = slugs.filter(isWildRift).length;
   if (wr && wr === slugs.length) return "wildrift";
@@ -63,6 +69,9 @@ export function deliveryKind(slugs: string[]): DeliveryKind {
   if (slugs.includes("club-xbox")) return "xbox";
   return "access";
 }
+
+/** ¿Hay que pedirle el acceso a su cuenta? (no en regalos ni en recargas por UID) */
+export const needsAccess = (kind: DeliveryKind) => kind !== "gift" && kind !== "uid";
 
 /** Enlace de seguimiento del pedido (el código lo da el servidor al guardarlo). */
 export const trackPath = (token: string) => `/mi-pedido?c=${encodeURIComponent(token)}`;

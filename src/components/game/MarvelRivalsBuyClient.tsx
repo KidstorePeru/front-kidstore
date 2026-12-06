@@ -4,6 +4,8 @@
 //   /games/marvel-rivals/<slug>   → esa cantidad ya elegida.
 // Al elegir, la dirección cambia a la de esa opción sin recargar.
 // Se entrega por UID: solo pedimos el UID (nunca el acceso a la cuenta). Va en el resumen del pedido.
+// Con el interruptor "Marvel Rivals" del panel encendido, el pedido pide la captura del pago y se
+// sigue por el chat del pedido en la web; apagado, como antes (pago y WhatsApp).
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -15,6 +17,8 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
+import { useVisibility } from "@/context/VisibilityContext";
+import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import {
@@ -66,6 +70,8 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   const { toggle: toggleWish, isWished } = useWishlist();
 
   const vis = useGameVisibility(SLUG);
+  const { overrides } = useVisibility();
+  const viaChat = overrides[PROOF_FLOW_KEYS.marvelrivals] === true; // pedido con captura + chat en la web
   const options = vis.filterProducts(LATTICES);
   const [selected, setSelected] = useState<string | null>(slug);
   const p = options.find((o) => o.slug === selected) ?? null;
@@ -182,20 +188,24 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
               <div className="order-4">
                 <HowItWorks
                   steps={EN ? [
-                    { title:"Choose and pay", text:"Pick the amount, enter your UID and pay with Yape, Plin, bank transfer, PayPal or Binance Pay." },
-                    { title:"We load them", text:"We top up your account using your UID. You don't have to share any access." },
+                    { title:"Choose and pay", text:`Pick the amount, enter your UID and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
+                    viaChat
+                      ? { title:"We load them", text:"We confirm your payment and top up your UID. You follow everything in your order chat, without sharing any access." }
+                      : { title:"We load them", text:"We top up your account using your UID. You don't have to share any access." },
                     { title:"Get your Lattices", text:"They arrive in your account within minutes." },
                   ] : [
-                    { title:"Eliges y pagas", text:"Elige la cantidad, escribe tu UID y paga con Yape, Plin, transferencia, PayPal o Binance Pay." },
-                    { title:"Los cargamos", text:"Recargamos tu cuenta con tu UID. No tienes que darnos ningún acceso." },
+                    { title:"Eliges y pagas", text:`Elige la cantidad, escribe tu UID y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
+                    viaChat
+                      ? { title:"Los cargamos", text:"Confirmamos tu pago y recargamos tu UID. Todo lo sigues en el chat de tu pedido, sin darnos ningún acceso." }
+                      : { title:"Los cargamos", text:"Recargamos tu cuenta con tu UID. No tienes que darnos ningún acceso." },
                     { title:"Recibes tus Lattices", text:"Llegan a tu cuenta en pocos minutos." },
                   ]}
                   faqs={EN ? [
                     { q:"Which regions does it work for?", a:"Accounts from any region (Global)." },
-                    { q:"What if I typed the wrong UID?", a:"Lattices are loaded to the UID you enter, so check it before paying. If you notice a mistake, message us right away." },
+                    { q:"What if I typed the wrong UID?", a:`Lattices are loaded to the UID you enter, so check it before paying. If you notice a mistake, message us right away ${viaChat ? "in your order chat" : "on WhatsApp"}.` },
                   ] : [
                     { q:"¿Para qué regiones sirve?", a:"Para cuentas de cualquier región (Global)." },
-                    { q:"¿Y si escribí mal mi UID?", a:"Los Lattices se cargan al UID que escribas, así que revísalo antes de pagar. Si notas un error, escríbenos de inmediato." },
+                    { q:"¿Y si escribí mal mi UID?", a:`Los Lattices se cargan al UID que escribas, así que revísalo antes de pagar. Si notas un error, escríbenos de inmediato ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"}.` },
                   ]}
                 />
               </div>

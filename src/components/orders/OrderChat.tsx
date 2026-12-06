@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
-import { type DeliveryKind, prepareProof } from "@/lib/paymentProof";
+import { type DeliveryKind, needsAccess, prepareProof } from "@/lib/paymentProof";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, CHAT_OPEN, REVIEW_MAX_COMMENT, chatTime, isSupportOpen,
   lastId, mergeMessages, statusLine,
@@ -286,7 +286,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
               <SendHorizontal size={18} />
             </button>
           </div>
-          {status === "processing" && kind !== "gift" && (
+          {status === "processing" && needsAccess(kind) && (
             <p className="text-[11px] flex items-center gap-1.5" style={{ color:"var(--text-subtle)" }}>
               <Lock size={11} className="flex-shrink-0" />
               {EN ? "Don't type passwords here. Use the green secure button." : "No escribas contraseñas aquí. Usa el botón verde seguro."}
@@ -318,6 +318,12 @@ function NextStep({ EN, status, kind, accessSent, canSendAccess, onAccess, onIma
       title: EN ? "Your turn: add one of our bots" : "Tu turno: agrega a uno de nuestros bots",
       text: EN ? "If you haven't yet, add KIDSTORE0001 (or any bot from the \"Add Bots\" tab) as a friend in Fortnite. After 48 h of friendship (Epic's rule) we send you the gift. If you added us earlier, it's today."
                : "Si aún no lo hiciste, agrega como amigo a KIDSTORE0001 (o a cualquier bot de la pestaña «Agregar Bots») en Fortnite. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. Si ya nos tenías agregados, te llega hoy." };
+  } else if (status === "processing" && kind === "uid") {
+    // Marvel Rivals: se recarga con su UID. Sin contraseña ni acceso: el cliente no tiene que hacer nada.
+    st = { icon: <Gamepad2 size={18} />, tone: "var(--primary)",
+      title: EN ? "We're loading your top-up to your UID" : "Estamos cargando tu recarga a tu UID",
+      text: EN ? "You don't need to send anything: no password or access. We'll let you know here when it's in your account."
+               : "No tienes que enviarnos nada: ni contraseña ni acceso. Te avisamos aquí cuando esté en tu cuenta." };
   } else if (status === "processing" && !accessSent) {
     st = { icon: <KeyRound size={18} />, tone: green,
       title: kind === "xbox"

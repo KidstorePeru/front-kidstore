@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Bookmark, Check, CheckCircle2, Clock, Copy, Gift, KeyRound, Loader2, Mail, MessageCircle, PackageCheck, ShieldCheck, UserPlus, XCircle } from "lucide-react";
+import { Bookmark, Check, CheckCircle2, Clock, Copy, Gamepad2, Gift, KeyRound, Loader2, Mail, MessageCircle, PackageCheck, ShieldCheck, UserPlus, XCircle } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -293,17 +293,24 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
     ? `Hi! My order #${order.orderId} has the payment confirmed. I'm ready for the delivery.`
     : `Hola! Mi pedido #${order.orderId} ya tiene el pago confirmado. Estoy listo para la entrega.`;
 
-  // Pases: se entregan como regalo (amistad en Epic), sin acceso a la cuenta.
-  const gift = deliveryKind(order.items.map((i) => i.id)) === "gift";
+  // Pases: se entregan como regalo (amistad en Epic); Marvel Rivals: por UID. Ninguno pide acceso.
+  const kind = deliveryKind(order.items.map((i) => i.id));
+  const gift = kind === "gift";
+  const uid = kind === "uid";
   const steps = chat
     ? (gift
       ? (EN ? ["Payment proof", "Verification", "Epic friendship", "Gift"]
             : ["Comprobante", "Verificación", "Amistad en Epic", "Regalo"])
+      : uid
+      ? (EN ? ["Payment proof", "Verification", "Top-up to your UID", "Delivery"]
+            : ["Comprobante", "Verificación", "Recarga a tu UID", "Entrega"])
       : (EN ? ["Payment proof", "Verification", "Account access", "Delivery"]
             : ["Comprobante", "Verificación", "Acceso a tu cuenta", "Entrega"]))
     : (EN ? ["Payment proof received", "Payment confirmed", "Delivered"]
           : ["Comprobante recibido", "Pago confirmado", "Entregado"]);
-  const stepIcons = chat ? (gift ? [Clock, ShieldCheck, UserPlus, Gift] : [Clock, ShieldCheck, KeyRound, PackageCheck]) : [Clock, ShieldCheck, PackageCheck];
+  const stepIcons = chat
+    ? (gift ? [Clock, ShieldCheck, UserPlus, Gift] : uid ? [Clock, ShieldCheck, Gamepad2, PackageCheck] : [Clock, ShieldCheck, KeyRound, PackageCheck])
+    : [Clock, ShieldCheck, PackageCheck];
 
   return (
     <>
