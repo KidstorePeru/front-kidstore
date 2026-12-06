@@ -19,6 +19,7 @@ import { ALL_TFT_PRODUCTS } from "@/data/tft";
 import { ALL_WILDRIFT_PRODUCTS } from "@/data/wildrift";
 import { ALL_WW_PRODUCTS } from "@/data/wutheringwaves";
 import { ALL_ZZZ_PRODUCTS } from "@/data/zenlesszonezero";
+import { baseSlug, isUkraineItem } from "@/lib/paymentProof";
 
 interface Named {
   slug: string; name?: string; nameEN?: string; amount?: string; amountEN?: string;
@@ -56,16 +57,29 @@ export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Curren
     return { name: item.name, price, priceOld: Math.max(priceOld, price) };
   }
 
-  // Club de Fortnite vía Xbox: el precio depende de los meses elegidos.
+  // Club de Fortnite (página "Pases y Club"): lleva cómo se activa en el nombre.
+  if (slug === "club-turquia") {
+    const p = CATALOG.get(slug);
+    if (!p) return null;
+    return { name: `${nameOf(p, EN)} · Global`, price: p.price!, priceOld: p.priceOld ?? p.price! };
+  }
+  // Club vía Xbox: el precio depende de los meses elegidos.
   if (slug === "club-xbox") {
     const p = CATALOG.get(slug) as (Named & { monthOptions?: { months: number; label: string; labelEN: string; price: number; priceOld: number }[] }) | undefined;
     const opts = p?.monthOptions ?? [];
     const opt = opts.find((m) => m.months === item.orderData?.months) ?? opts[0];
     if (!p || !opt) return null;
     return {
-      name: `${nameOf(p, EN)} ${EN ? opt.labelEN : opt.label} (Xbox)`.replace(/\s+/g, " ").trim(),
+      name: `${nameOf(p, EN)} · ${EN ? "Via Xbox" : "Vía Xbox"} · ${EN ? opt.labelEN : opt.label}`,
       price: opt.price, priceOld: opt.priceOld,
     };
+  }
+
+  // Fortnite región Ucrania: "<slug>-ua", con el precio de esa región (si ya no lo tiene, sale del carrito).
+  if (isUkraineItem(slug)) {
+    const p = CATALOG.get(baseSlug(slug)) as (Named & { priceUA?: number }) | undefined;
+    if (!p || p.priceUA == null || !isOnSale(p, now)) return null;
+    return { name: `${nameOf(p, EN)} · ${EN ? "Ukraine region" : "Región Ucrania"}`, price: p.priceUA, priceOld: p.priceOld ?? p.priceUA };
   }
 
   // Wuthering Waves: "<slug>-cuenta" o "<slug>-uid", con precio distinto según el método.
