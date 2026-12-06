@@ -800,8 +800,9 @@ function CheckoutForm({ onOpenModal, onMethodChange, proofRequired = false }: {
           <div className="mx-5 mt-4 px-3.5 py-3 rounded-xl text-xs leading-relaxed"
             style={{ background:"rgba(245,158,11,0.08)", border:"1px solid rgba(245,158,11,0.35)", color:"var(--text-muted)" }}>
             <strong style={{ color:"var(--text)" }}>{EN ? "Buying without an account? " : "¿Compras sin cuenta? "}</strong>
-            {EN ? "We'll email you the link to track your order and chat with us, so double-check your email. "
-                : "Te enviaremos a tu correo el enlace para seguir tu pedido y chatear con nosotros: revisa que esté bien escrito. "}
+            {/* El chat solo existe en los pedidos con captura (interruptor del panel); el seguimiento, en todos. */}
+            {EN ? `We'll email you the link to track your order${proofRequired ? " and chat with us" : ""}, so double-check your email. `
+                : `Te enviaremos a tu correo el enlace para seguir tu pedido${proofRequired ? " y chatear con nosotros" : ""}: revisa que esté bien escrito. `}
             <button type="button" onClick={() => openModal("login")} className="font-bold underline underline-offset-2" style={{ color:"var(--primary)" }}>
               {EN ? "Sign in" : "Inicia sesión"}
             </button>
