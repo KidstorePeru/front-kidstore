@@ -88,7 +88,7 @@ export default function TabTemporada() {
       <div className="p-5" style={card}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.45)" }}>Ahora en la web</p>
+            <p className="text-[11px] font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.7)" }}>Ahora en la web</p>
             <p className="text-lg font-bold mt-1 text-white flex items-center gap-2">
               <Sparkles size={18} style={{ color: data?.season ? "#FB923C" : "rgba(255,255,255,0.4)" }} />
               {data ? (data.season ? `Temporada de ${NAMES[data.season] ?? data.season}` : "Diseño de siempre") : "Cargando…"}
@@ -173,7 +173,7 @@ export default function TabTemporada() {
           <ul className="space-y-1.5">
             {data.history.map((h) => (
               <li key={h.id} className="text-[12.5px] flex flex-wrap gap-x-2" style={{ color: "rgba(255,255,255,0.65)" }}>
-                <span style={{ color: "rgba(255,255,255,0.45)" }}>{fmt(h.at, { dateStyle: "medium", timeStyle: "short" })}</span>
+                <span style={{ color: "rgba(255,255,255,0.7)" }}>{fmt(h.at, { dateStyle: "medium", timeStyle: "short" })}</span>
                 <span>
                   {MODE_LABEL[h.detail.previous ?? "auto"]} → <strong className="text-white">{MODE_LABEL[h.detail.mode ?? "auto"]}</strong>
                   {h.detail.until ? ` (hasta el ${fmt(lastMinute(h.detail.until), { dateStyle: "medium", timeStyle: "short" })})` : ""}

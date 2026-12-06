@@ -24,7 +24,7 @@ export interface ChatOrder {
   currency: string;
   paymentMethod: string;
   createdAt: string;
-  items: { name: string; quantity: number }[];
+  items: { name: string; quantity: number; details?: Record<string, string> | null }[];
   formData: Record<string, string>;
   hasProof: boolean;
   chatUnread: number;
@@ -57,10 +57,10 @@ const QUICK_REPLIES: { label: string; text: string; only?: "access" | "gift" }[]
 
 const UI: Record<string, { label: string; color: string; bg: string }> = {
   verificar:  { label: "Pago por verificar", color: "#C084FC", bg: "rgba(192,132,252,0.12)" },
-  pendiente:  { label: "Pendiente",          color: "#F59E0B", bg: "rgba(245,158,11,0.10)" },
-  procesando: { label: "Pago confirmado",    color: "#60A5FA", bg: "rgba(96,165,250,0.10)" },
+  pendiente:  { label: "Esperando pago",     color: "#F59E0B", bg: "rgba(245,158,11,0.10)" },
+  procesando: { label: "Pagado · por entregar", color: "#60A5FA", bg: "rgba(96,165,250,0.10)" },
   entregado:  { label: "Entregado",          color: "#22C55E", bg: "rgba(34,197,94,0.10)" },
-  rechazado:  { label: "Rechazado",          color: "#F87171", bg: "rgba(248,113,113,0.10)" },
+  rechazado:  { label: "Pago rechazado",     color: "#F87171", bg: "rgba(248,113,113,0.10)" },
   cancelado:  { label: "Cancelado",          color: "#EF4444", bg: "rgba(239,68,68,0.10)" },
 };
 const apiToUi = (s: string) => ({
@@ -122,8 +122,8 @@ export function TabChats({ orders, focusId, onSetStatus }: {
         <div className="flex-1 overflow-y-auto">
           {chats.length === 0 && (
             <div className="p-8 text-center">
-              <MessageCircle size={24} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.2)" }} />
-              <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+              <MessageCircle size={24} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.5)" }} />
+              <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.6)" }}>
                 {filter === "activos" ? "No hay chats en curso." : "Aún no hay chats."}
               </p>
             </div>
@@ -141,10 +141,10 @@ export function TabChats({ orders, focusId, onSetStatus }: {
                 <span className="flex-1 min-w-0">
                   <span className="flex items-center gap-2">
                     <span className="text-[13px] font-bold text-white truncate">{o.customerName || "Cliente"}</span>
-                    <span className="ml-auto text-[10px] flex-shrink-0" style={{ color: "rgba(255,255,255,0.35)" }}>{ago(o.chatLastAt ?? o.createdAt)}</span>
+                    <span className="ml-auto text-[10px] flex-shrink-0" style={{ color: "rgba(255,255,255,0.6)" }}>{ago(o.chatLastAt ?? o.createdAt)}</span>
                   </span>
                   <span className="flex items-center gap-2 mt-1">
-                    <span className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.4)" }}>
+                    <span className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.7)" }}>
                       #{o.id} · {o.items.map((i) => i.name).join(", ")}
                     </span>
                     {o.chatUnread > 0 && (
@@ -168,8 +168,8 @@ export function TabChats({ orders, focusId, onSetStatus }: {
           <div className="flex-1 rounded-2xl flex items-center justify-center text-center p-8"
             style={{ background: "rgba(255,255,255,0.03)", border: "1px dashed rgba(255,255,255,0.08)" }}>
             <div>
-              <MessageCircle size={28} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.2)" }} />
-              <p className="text-[13px]" style={{ color: "rgba(255,255,255,0.4)" }}>Elige un chat de la lista.</p>
+              <MessageCircle size={28} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.5)" }} />
+              <p className="text-[13px]" style={{ color: "rgba(255,255,255,0.7)" }}>Elige un chat de la lista.</p>
             </div>
           </div>
         )}
@@ -256,6 +256,11 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   useChatScroll(listRef, [messages.length, loaded]);
 
   const status = live.status || order.status;
+  // Pedido con productos para cuentas distintas: los datos de cada uno (form_data solo trae los del primero).
+  const DETAIL_LABEL: Record<string, string> = { uid: "ID", gameName: "Usuario", server: "Servidor", link: "Enlace", platform: "Inicia con" };
+  const perItemAll = order.items.filter((i) => i.details && Object.keys(i.details).length)
+    .map((i) => `${i.name}: ${Object.entries(i.details!).filter(([k]) => DETAIL_LABEL[k]).map(([k, v]) => `${DETAIL_LABEL[k]} ${v}`).join(" · ")}`);
+  const perItem = new Set(order.items.map((i) => JSON.stringify(i.details ?? {}))).size > 1 ? perItemAll : [];
 
   // ── Envío ──
   const [text, setText] = useState("");
@@ -369,7 +374,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
                 {live.offline ? "Reconectando…" : live.online ? "En la página" : "Fuera de la página"}
               </span>
             </div>
-            <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.4)" }}>
+            <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.7)" }}>
               #{order.id} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")} · {money(order.total, order.currency)} · {order.paymentMethod}
               {order.formData?.platform ? ` · ${order.formData.platform}` : ""}
               {order.formData?.gameName ? ` · ${["access", "xbox", "gift", ""].includes(live.kind) ? "Epic ID" : live.kind === "pokemongo" ? "Entrenador" : order.items.some((i) => /robux|roblox/i.test(i.name)) ? "Usuario de Roblox" : "Nombre en el juego"}: ${order.formData.gameName}` : ""}
@@ -377,13 +382,19 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
               {order.formData?.server ? ` · Servidor: ${order.formData.server}` : ""}
               {order.formData?.link ? ` · Discord: ${order.formData.link}` : ""}
             </p>
+            {perItem.length > 1 && (
+              <ul className="mt-1 space-y-0.5 text-[12px]" style={{ color: "#FDE68A" }}>
+                <li className="font-bold">⚠️ Productos para cuentas distintas:</li>
+                {perItem.map((l, i) => <li key={i}>• {l}</li>)}
+              </ul>
+            )}
           </div>
           <Pill status={status} />
         </div>
 
         {delivering ? (
           <div className="space-y-2">
-            <p className="text-[12px] font-semibold text-white">Captura de la entrega <span className="font-normal" style={{ color: "rgba(255,255,255,0.45)" }}>— el cliente la verá en el chat junto al mensaje de entregado</span></p>
+            <p className="text-[12px] font-semibold text-white">Captura de la entrega <span className="font-normal" style={{ color: "rgba(255,255,255,0.7)" }}>— el cliente la verá en el chat junto al mensaje de entregado</span></p>
             <input ref={shotRef} type="file" accept="image/*" className="hidden"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickShot(f); }} />
             {shot ? (
@@ -432,7 +443,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
               </button>
             )}
             {(status === "entregado" || status === "cancelado") && (
-              <span className="text-[11px] flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.4)" }}>
+              <span className="text-[11px] flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.7)" }}>
                 <Check size={12} /> Pedido terminado. El acceso a la cuenta (si lo hubo) ya se borró.
               </span>
             )}
@@ -464,7 +475,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
                 {after.review ? (
                   <>⭐ Reseña: <strong style={{ color: "#F59E0B" }}>{"★".repeat(after.review.rating)}{"☆".repeat(5 - after.review.rating)}</strong>
                     {after.review.comment ? <span className="italic truncate max-w-[260px]">“{after.review.comment}”</span> : null}
-                    <span style={{ color: "rgba(255,255,255,0.4)" }}>
+                    <span style={{ color: "rgba(255,255,255,0.7)" }}>
                       · {after.review.status === "approved" ? "publicada" : after.review.status === "hidden" ? "oculta" : after.review.consent ? "por revisar (pestaña Reseñas)" : "privada (no aceptó publicarla)"}
                     </span></>
                 ) : after.received ? "📦 El cliente confirmó que lo recibió · aún sin reseña"
@@ -499,8 +510,8 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
 
       {/* Mensajes */}
       <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-4 space-y-2.5" style={{ background: "rgba(0,0,0,0.18)" }}>
-        {!loaded && <div className="h-full flex items-center justify-center"><Loader2 size={20} className="animate-spin" style={{ color: "rgba(255,255,255,0.3)" }} /></div>}
-        {loaded && messages.length === 0 && <p className="h-full flex items-center justify-center text-[12px] text-center" style={{ color: "rgba(255,255,255,0.35)" }}>Aún no hay mensajes en este pedido.</p>}
+        {!loaded && <div className="h-full flex items-center justify-center"><Loader2 size={20} className="animate-spin" style={{ color: "rgba(255,255,255,0.6)" }} /></div>}
+        {loaded && messages.length === 0 && <p className="h-full flex items-center justify-center text-[12px] text-center" style={{ color: "rgba(255,255,255,0.6)" }}>Aún no hay mensajes en este pedido.</p>}
         {messages.map((m) => (
           <AdminBubble key={m.id} m={m} dbId={order.dbId}
             seen={m.id === lastMine?.id && live.seenByCustomer >= m.id} />
@@ -642,7 +653,7 @@ function Secret({ label, value, visible, onToggle }: { label: string; value: str
   return (
     <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(0,0,0,0.25)" }}>
       <div className="min-w-0 flex-1">
-        <p className="text-[9px] uppercase tracking-wider opacity-50">{label}</p>
+        <p className="text-[10px] uppercase tracking-wider opacity-50">{label}</p>
         <p className="text-[13px] font-mono truncate">{visible ? value : "•".repeat(Math.min(12, value.length || 8))}</p>
       </div>
       {onToggle && (

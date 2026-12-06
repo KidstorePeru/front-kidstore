@@ -21,6 +21,7 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
+import ReviewBadge from "@/components/reviews/ReviewBadge";
 import {
   HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, PurchaseCrumbs, PurchaseHeader, Step, TextField,
 } from "@/components/purchase/PurchaseKit";
@@ -122,19 +123,19 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
     return true;
   }
 
-  function addToCart() {
+  function addToCart(bump = true) {
     if (!p) return;
     addItem({
       slug: p.slug, name: title, img: p.img,
       price: p.price, priceOld: p.priceOld,
       region: p.region, format: p.format, tabLabel: "Lattices",
       orderData: { user: uid.trim() },
-    });
+    }, { bump });
   }
 
   function onBuy() {
     if (!validate() || !p) return;
-    if (!isInCart(p.slug)) addToCart();
+    addToCart(false); // ya en el carrito: actualiza sus datos sin sumar otra unidad
     router.push("/checkout");
   }
 
@@ -161,7 +162,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
       <main className="pb-28 lg:pb-0" style={{ background:"var(--bg)", minHeight:"100vh" }}>
         <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
           <PurchaseCrumbs EN={EN} game="Marvel Rivals" href={`/games/${SLUG}`} label="Lattices" />
-          <PurchaseHeader
+          <PurchaseHeader rating={<ReviewBadge game="marvel-rivals" EN={EN} href="#resenas" />}
             title={EN ? "Marvel Rivals Lattices top-up" : "Recarga de Lattices de Marvel Rivals"}
             line={EN ? "Only your UID · No password · Delivery in minutes · Any region"
                      : "Solo con tu UID · Sin contraseña · Entrega en minutos · Cualquier región"} />
@@ -211,7 +212,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
               </div>
 
               <div className="order-5 empty:hidden">
-                <CustomerReviews EN={EN} />
+                <CustomerReviews EN={EN} game="marvel-rivals" gameName="Marvel Rivals" />
               </div>
             </div>
 

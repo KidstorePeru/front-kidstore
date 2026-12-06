@@ -358,11 +358,13 @@ export function PurchaseCrumbs({ EN, game, href, label }: { EN: boolean; game: s
 }
 
 // ── Título y una línea con lo más importante ─────────────────────────────────
-export function PurchaseHeader({ title, line }: { title: string; line: string }) {
+export function PurchaseHeader({ title, line, rating }: { title: string; line: string; rating?: ReactNode }) {
   return (
     <header className="mb-6">
       <h1 className="text-2xl sm:text-3xl font-extrabold" style={{ color:"var(--text)" }}>{title}</h1>
-      <p className="text-sm mt-1" style={{ color:"var(--text-muted)" }}>{line}</p>
+      <p className="text-sm mt-1 flex items-center gap-x-3 gap-y-1 flex-wrap" style={{ color:"var(--text-muted)" }}>
+        <span>{line}</span>{rating}
+      </p>
     </header>
   );
 }

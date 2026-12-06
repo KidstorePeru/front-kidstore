@@ -1,16 +1,27 @@
 "use client";
 // Panel → Reseñas: las deja el cliente en "Mi pedido" después de la entrega. Ninguna se publica
 // sola: solo las que el cliente aceptó publicar y tú apruebas aparecen en la web.
+// Cada reseña sale en la página del juego de su pedido (y en /resenas). "Destacar" la pone primero.
 import { useCallback, useEffect, useState } from "react";
-import { Eye, EyeOff, MessageCircle, RotateCcw, ShieldAlert, Star } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, MessageCircle, Pin, PinOff, RotateCcw, ShieldAlert, Star } from "lucide-react";
 import Stars from "@/components/reviews/Stars";
+import { RatingBars } from "@/components/reviews/ReviewParts";
 
 type ReviewStatus = "pending" | "approved" | "hidden";
 interface AdminReview {
   id: number; rating: number; comment: string; displayName: string; product: string | null;
   consent: boolean; status: ReviewStatus; createdAt: string; moderatedAt: string | null;
   hasImage: boolean; dbId: string; orderId: string; customerName: string; email: string;
+  games: string[]; featured: boolean;
 }
+
+/** Slug del juego → nombre (igual que back/src/lib/reviewGames.js). */
+const GAME_NAMES: Record<string, string> = {
+  fortnite: "Fortnite", "wild-rift": "Wild Rift", "marvel-rivals": "Marvel Rivals", "pokemon-go": "Pokémon GO",
+  roblox: "Roblox", "genshin-impact": "Genshin Impact", "zenless-zone-zero": "Zenless Zone Zero",
+  "honkai-star-rail": "Honkai: Star Rail", "wuthering-waves": "Wuthering Waves", "honor-of-kings": "Honor of Kings",
+  "team-fight-tactics": "Teamfight Tactics", discord: "Discord", "rocket-league": "Rocket League",
+};
 
 const card = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 16 };
 const STATUS: Record<ReviewStatus, { label: string; color: string; bg: string }> = {
@@ -29,6 +40,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
   const [busy, setBusy] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
+  const [game, setGame] = useState("todos");
 
   // El aviso se va solo a los pocos segundos.
   useEffect(() => {
@@ -65,7 +77,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
-      setList((l) => l?.map((x) => (x.id === r.id ? { ...x, status, moderatedAt: new Date().toISOString() } : x)) ?? l);
+      setList((l) => l?.map((x) => (x.id === r.id ? { ...x, status, featured: status === "approved" && x.featured, moderatedAt: new Date().toISOString() } : x)) ?? l);
       setMsg({ text: status === "approved" ? "Reseña publicada en la web." : status === "hidden" ? "Reseña oculta." : "Reseña devuelta a «Por revisar».", ok: true });
       onChanged?.();
     } catch (e) {
@@ -75,31 +87,67 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
     }
   }
 
-  const all = list ?? [];
+  async function setFeatured(r: AdminReview, featured: boolean) {
+    setBusy(r.id); setMsg(null);
+    try {
+      const res = await fetch(`/api/admin-reviews/${r.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ featured }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
+      setList((l) => l?.map((x) => (x.id === r.id ? { ...x, featured } : x)) ?? l);
+      setMsg({ text: featured ? "Destacada: sale primero en la web." : "Ya no está destacada.", ok: true });
+    } catch (e) {
+      setMsg({ text: e instanceof Error ? e.message : "No se pudo guardar.", ok: false });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const all = (list ?? []).filter((r) => game === "todos" || (game === "sin-juego" ? r.games.length === 0 : r.games.includes(game)));
   const shown = filter === "todas" ? all : all.filter((r) => r.status === filter);
   const published = all.filter((r) => r.status === "approved");
+  const dist = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } as Record<1 | 2 | 3 | 4 | 5, number>;
+  for (const r of published) dist[r.rating as 1 | 2 | 3 | 4 | 5] += 1;
+  const gamesInList = [...new Set((list ?? []).flatMap((r) => r.games))].filter((g) => GAME_NAMES[g]);
   const avg = published.length ? published.reduce((n, r) => n + r.rating, 0) / published.length : 0;
   const count = (id: "todas" | ReviewStatus) => (id === "todas" ? all.length : all.filter((r) => r.status === id).length);
 
   return (
     <div className="space-y-5">
-      <p className="text-xs" style={{ color: "rgba(255,255,255,0.45)" }}>
-        Las deja el cliente al recibir su pedido. Solo se muestran en la web las que <strong className="text-white">tú publicas</strong> y
-        que el cliente aceptó publicar.
-      </p>
+      <div className="rounded-2xl p-4 text-[13px] leading-relaxed space-y-1" style={{ ...card, color: "rgba(255,255,255,0.7)" }}>
+        <p className="font-bold text-white">¿Qué hago aquí?</p>
+        <p>1. Lee la reseña. 2. Pulsa <strong className="text-white">Publicar</strong> si es real y respetuosa (buena o mala), u <strong className="text-white">Ocultar</strong> si tiene insultos o datos personales.</p>
+        <p>Cada reseña sale en la página del juego que compró el cliente y en <a href="/resenas" target="_blank" className="underline text-white">la página de reseñas</a>.
+          <strong className="text-white"> Destacar</strong> la pone primero. Si el cliente no aceptó publicarla, solo la ves tú.</p>
+      </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.6fr)]">
         {[
           { label: "Por revisar", value: count("pending"), color: "#F59E0B" },
           { label: "Publicadas", value: published.length, color: "#22C55E" },
           { label: "Promedio publicado", value: published.length ? `${avg.toFixed(1)} ★` : "—", color: "#F59E0B" },
         ].map((s) => (
-          <div key={s.label} className="p-3.5" style={card}>
-            <p className="text-[10px] uppercase tracking-[0.12em] font-bold" style={{ color: "rgba(255,255,255,0.4)" }}>{s.label}</p>
-            <p className="text-xl font-black mt-1" style={{ color: s.color }}>{s.value}</p>
+          <div key={s.label} className="p-3 sm:p-3.5 min-w-0" style={card}>
+            <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.08em] sm:tracking-[0.12em] font-bold leading-tight" style={{ color: "rgba(255,255,255,0.55)" }}>{s.label}</p>
+            <p className="text-xl sm:text-2xl font-black mt-1" style={{ color: s.color }}>{s.value}</p>
           </div>
         ))}
+        <div className="p-3.5 col-span-3 md:col-span-1" style={card}>
+          <p className="text-[11px] uppercase tracking-[0.12em] font-bold mb-2" style={{ color: "rgba(255,255,255,0.55)" }}>Publicadas por estrellas</p>
+          <RatingBars dist={dist} total={published.length} EN={false} />
+        </div>
       </div>
+
+      <label className="flex items-center gap-2 text-[13px]" style={{ color: "rgba(255,255,255,0.7)" }}>
+        Juego:
+        <select value={game} onChange={(e) => setGame(e.target.value)}
+          className="px-3 py-1.5 rounded-lg text-[13px] text-white outline-none" style={{ ...card, borderRadius: 10 }}>
+          <option value="todos">Todos los juegos</option>
+          {gamesInList.map((g) => <option key={g} value={g}>{GAME_NAMES[g]}</option>)}
+          <option value="sin-juego">Sin juego reconocido</option>
+        </select>
+      </label>
 
       <div className="flex gap-1.5 flex-wrap">
         {FILTERS.map((f) => (
@@ -121,10 +169,10 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
       )}
 
       {list === null ? (
-        <p className="text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>Cargando…</p>
+        <p className="text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>Cargando…</p>
       ) : shown.length === 0 ? (
         <div className="p-8 text-center" style={card}>
-          <Star size={22} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.25)" }} />
+          <Star size={22} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.5)" }} />
           <p className="text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>
             {filter === "pending" ? "No hay reseñas por revisar." : "No hay reseñas aquí todavía."}
           </p>
@@ -145,12 +193,16 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <Stars value={r.rating} size={14} />
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: st.color, background: st.bg }}>{st.label}</span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ color: st.color, background: st.bg }}>{st.label}</span>
+                      {r.featured && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1" style={{ color: "#FBBF24", background: "rgba(251,191,36,0.12)" }}><Pin size={11} /> Destacada</span>}
+                      {r.games.map((g) => (
+                        <span key={g} className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ color: "#C4B5FD", background: "rgba(167,139,250,0.12)" }}>{GAME_NAMES[g] ?? g}</span>
+                      ))}
                     </div>
                     <p className="text-sm font-bold text-white mt-1">
-                      {r.displayName} <span className="font-normal text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>({r.customerName || r.email})</span>
+                      {r.displayName} <span className="font-normal text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>({r.customerName || r.email})</span>
                     </p>
-                    <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>
+                    <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.7)" }}>
                       Pedido #{r.orderId}{r.product ? ` · ${r.product}` : ""} · {fmt(r.createdAt)}
                     </p>
                   </div>
@@ -158,7 +210,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
 
                 {r.comment
                   ? <p className="text-sm whitespace-pre-wrap break-words" style={{ color: "rgba(255,255,255,0.85)" }}>“{r.comment}”</p>
-                  : <p className="text-xs italic" style={{ color: "rgba(255,255,255,0.35)" }}>Sin comentario.</p>}
+                  : <p className="text-xs italic" style={{ color: "rgba(255,255,255,0.6)" }}>Sin comentario.</p>}
 
                 {!r.consent && (
                   <p className="text-[11px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg" style={{ color: "#FBBF24", background: "rgba(251,191,36,0.08)" }}>
@@ -180,6 +232,19 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
                       style={{ background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.75)", border: "1px solid rgba(255,255,255,0.08)" }}>
                       <EyeOff size={13} /> {r.status === "approved" ? "Quitar de la web" : "Ocultar"}
                     </button>
+                  )}
+                  {r.status === "approved" && (
+                    <button disabled={busy === r.id} onClick={() => setFeatured(r, !r.featured)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
+                      style={{ background: "rgba(251,191,36,0.10)", color: "#FBBF24", border: "1px solid rgba(251,191,36,0.3)" }}>
+                      {r.featured ? <><PinOff size={13} /> Quitar destacada</> : <><Pin size={13} /> Destacar</>}
+                    </button>
+                  )}
+                  {r.status === "approved" && r.games[0] && (
+                    <a href={`/resenas?juego=${r.games[0]}`} target="_blank" rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold" style={{ color: "rgba(255,255,255,0.7)" }}>
+                      <ExternalLink size={13} /> Ver en la web
+                    </a>
                   )}
                   {r.status === "hidden" && (
                     <button disabled={busy === r.id} onClick={() => setStatus(r, "pending")}

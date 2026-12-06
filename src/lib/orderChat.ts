@@ -69,9 +69,10 @@ export function mergeMessages(prev: ChatMessage[], next: ChatMessage[]): ChatMes
   if (added.length === 0) return prev;
   const all = [...prev, ...added].sort((a, b) => a.id - b.id);
   // Si llega el aviso de pedido terminado, el servidor ya borró el acceso: se refleja al instante
-  // (los mensajes anteriores no se vuelven a pedir, así que se marca aquí).
-  const ended = added.some((m) => m.kind === "status" && m.status && CHAT_FINAL_STATUSES.includes(m.status));
-  return ended ? all.map((m) => (m.kind === "access" && m.accessAvailable ? { ...m, accessAvailable: false } : m)) : all;
+  // (los mensajes anteriores no se vuelven a pedir, así que se marca aquí). Solo los accesos enviados
+  // ANTES de ese aviso: tras un pago rechazado y luego confirmado, el acceso nuevo sigue disponible.
+  const endedAt = Math.max(0, ...added.filter((m) => m.kind === "status" && m.status && CHAT_FINAL_STATUSES.includes(m.status)).map((m) => m.id));
+  return endedAt ? all.map((m) => (m.kind === "access" && m.accessAvailable && m.id < endedAt ? { ...m, accessAvailable: false } : m)) : all;
 }
 
 export const CHAT_FINAL_STATUSES = ["delivered", "rejected", "cancelled"];

@@ -22,6 +22,7 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
+import ReviewBadge from "@/components/reviews/ReviewBadge";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
 import {
   AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, NoticeBox, OptionGrid, OrderSummary,
@@ -118,19 +119,19 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
     return true;
   }
 
-  function addToCart() {
+  function addToCart(bump = true) {
     if (!p) return;
     addItem({
       slug: p.slug, name: title, img: p.img,
       price: p.price, priceOld: p.priceOld,
       region: p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: { platform: platform ?? undefined },
-    });
+    }, { bump });
   }
 
   function onBuy() {
     if (!validate() || !p) return;
-    if (!isInCart(p.slug)) addToCart();
+    addToCart(false); // ya en el carrito: actualiza sus datos sin sumar otra unidad
     router.push("/checkout");
   }
 
@@ -162,7 +163,7 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
 
         <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
           <PurchaseCrumbs EN={EN} game="Wild Rift" href={`/games/${SLUG}`} label={sectionLabel} />
-          <PurchaseHeader
+          <PurchaseHeader rating={<ReviewBadge game="wild-rift" EN={EN} href="#resenas" />}
             title={cores ? (EN ? "Wild Rift Wild Cores top-up" : "Recarga de Wild Cores de Wild Rift")
                          : (EN ? "Wild Rift bundles" : "Paquetes de Wild Rift")}
             line={EN ? "Straight to your account · Delivery in 5–10 minutes · LAN and LAS accounts only"
@@ -233,7 +234,7 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
               </div>
 
               <div className="order-5 empty:hidden">
-                <CustomerReviews EN={EN} />
+                <CustomerReviews EN={EN} game="wild-rift" gameName="Wild Rift" />
               </div>
             </div>
 

@@ -25,6 +25,7 @@ import {
   getTabs, AccessNotice, BotList, FortniteCrumbs, FortniteHeader, FortniteTabs, GiftNotice, InfoList, PlatformChips,
 } from "@/components/game/FortnitePurchaseParts";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
+import ReviewBadge from "@/components/reviews/ReviewBadge";
 import {
   HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, TextField, type PurchaseOption,
 } from "@/components/purchase/PurchaseKit";
@@ -131,7 +132,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
     return true;
   }
 
-  function addToCart() {
+  function addToCart(bump = true) {
     if (!p || price == null || priceOld == null) return;
     addItem({
       slug: p.slug, name: title, img: p.img, price, priceOld,
@@ -139,12 +140,12 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
       orderData: gift
         ? { gameName: epicId.trim() }
         : { platform: type === "club-xbox" ? "xbox" : platform ?? undefined, months: monthOpt?.months },
-    });
+    }, { bump });
   }
 
   function onBuy() {
     if (!validate() || !p) return;
-    if (!isInCart(p.slug)) addToCart();
+    addToCart(false); // ya en el carrito: actualiza sus datos sin sumar otra unidad
     router.push("/checkout");
   }
 
@@ -194,7 +195,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
 
         <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
           <FortniteCrumbs EN={EN} label={EN ? "Passes" : "Pases"} />
-          <FortniteHeader
+          <FortniteHeader rating={<ReviewBadge game="fortnite" EN={EN} href="#resenas" />}
             title={EN ? "Fortnite passes and Crew" : "Pases y Club de Fortnite"}
             line={EN ? "Passes arrive as an in-game gift · The Crew is activated on your account · Secure payment"
                      : "Los pases llegan como regalo en el juego · El Club se activa en tu cuenta · Pago seguro"} />
@@ -336,7 +337,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
               </div>
 
               <div className="order-5 empty:hidden">
-                <CustomerReviews EN={EN} />
+                <CustomerReviews EN={EN} game="fortnite" gameName="Fortnite" />
               </div>
             </div>
 

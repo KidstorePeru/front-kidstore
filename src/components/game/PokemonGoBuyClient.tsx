@@ -21,6 +21,7 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
+import ReviewBadge from "@/components/reviews/ReviewBadge";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
 import {
   AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary,
@@ -124,19 +125,19 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
     return true;
   }
 
-  function addToCart() {
+  function addToCart(bump = true) {
     if (!p) return;
     addItem({
       slug: p.slug, name: title, img: p.img,
       price: p.price, priceOld: p.priceOld,
       region: p.region, format: p.format, tabLabel: EN ? p.tabLabelEN || p.tabLabel : p.tabLabel,
       orderData: { gameName: trainer.trim(), platform: platform ?? undefined },
-    });
+    }, { bump });
   }
 
   function onBuy() {
     if (!validate() || !p) return;
-    if (!isInCart(p.slug)) addToCart();
+    addToCart(false); // ya en el carrito: actualiza sus datos sin sumar otra unidad
     router.push("/checkout");
   }
 
@@ -168,7 +169,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
 
         <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
           <PurchaseCrumbs EN={EN} game="Pokémon GO" href={`/games/${SLUG}`} label={sectionLabel} />
-          <PurchaseHeader
+          <PurchaseHeader rating={<ReviewBadge game="pokemon-go" EN={EN} href="#resenas" />}
             title={coins ? (EN ? "Pokémon GO PokéCoins top-up" : "Recarga de Pokémonedas de Pokémon GO")
               : group === "pases" ? (EN ? "Pokémon GO passes" : "Pases de Pokémon GO")
               : (EN ? "Pokémon GO event tickets" : "Entradas de eventos de Pokémon GO")}
@@ -238,7 +239,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
               </div>
 
               <div className="order-5 empty:hidden">
-                <CustomerReviews EN={EN} />
+                <CustomerReviews EN={EN} game="pokemon-go" gameName="Pokémon GO" />
               </div>
             </div>
 

@@ -134,10 +134,16 @@ export function directMode(all: string[]): DirectMode | null {
   return all.map(modeOf).find(Boolean) ?? null;
 }
 
-/** Nombre del juego cuya cuenta pedimos (para "Acceso a tu cuenta de …"); null si es Fortnite/Epic o varios. */
+// Cuenta con la que se entra a esos juegos (no se llama como el juego).
+const LOGIN_ACCOUNT: Partial<Record<GameKey, string>> = {
+  rocketleague: "Epic Games", tft: "Riot Games", genshin: "HoYoverse", hsr: "HoYoverse", zzz: "HoYoverse",
+};
+
+/** Cuenta que pedimos (para "Acceso a tu cuenta de …"); null si es Fortnite/Epic o varios. */
 export function accessGameName(kind: string | null | undefined): string | null {
   if (kind === "xbox") return "Xbox";
-  return kind && kind in GAMES ? GAMES[kind as GameKey] : null;
+  if (!kind || !(kind in GAMES)) return null;
+  return LOGIN_ACCOUNT[kind as GameKey] ?? GAMES[kind as GameKey];
 }
 
 /** ¿Hay que pedirle el acceso a su cuenta? (no en regalos ni en recargas por UID) */

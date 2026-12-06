@@ -20,6 +20,7 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
+import ReviewBadge from "@/components/reviews/ReviewBadge";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
 import {
   AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary,
@@ -58,7 +59,8 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   }, []);
 
   const [sel, setSel] = useState<Sel>(def.defaults ?? {});
-  const [field, setField] = useState("");
+  // Un valor por campo: lo escrito para "cuenta" (nombre) no pasa al UID al cambiar de método.
+  const [fields, setFields] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
@@ -73,6 +75,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   if (hidden) return null;
 
   const plan = def.plan({ group: g.id, item: p, sel, EN, viaChat });
+  const field = plan.field ? fields[plan.field.key] ?? "" : "";
   const priceOf = (o: typeof options[number]) => def.price?.(o, sel) ?? { price: o.price, priceOld: o.priceOld };
   const chooseText = L(g.choose);
 
@@ -118,7 +121,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     return true;
   }
 
-  function addToCart() {
+  function addToCart(bump = true) {
     if (!p) return;
     const { price, priceOld } = priceOf(p);
     const cart = def.cart?.(p, sel, EN) ?? { slug: p.slug, name: title };
@@ -136,13 +139,12 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
         server: plan.chips.some((c) => c.key === "server") ? chipLabel("server") : plan.server,
         ...(plan.field ? { [plan.field.key]: field.trim() } : {}),
       },
-    });
+    }, { bump });
   }
 
   function onBuy() {
     if (!validate() || !p) return;
-    const cartSlug = def.cart?.(p, sel, EN).slug ?? p.slug;
-    if (!isInCart(cartSlug)) addToCart();
+    addToCart(false); // ya en el carrito: actualiza sus datos sin sumar otra unidad
     router.push("/checkout");
   }
 
@@ -176,7 +178,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
 
         <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
           <PurchaseCrumbs EN={EN} game={def.name} href={`/games/${def.slug}`} label={L(g.section)} />
-          <PurchaseHeader title={L(g.title)} line={L(plan.line ?? def.line)} />
+          <PurchaseHeader rating={<ReviewBadge game={def.slug} EN={EN} href="#resenas" />} title={L(g.title)} line={L(plan.line ?? def.line)} />
 
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start">
             {/* En el celular: paso 1 → paso 2 → resumen → cómo funciona */}
@@ -227,7 +229,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
               </div>
 
               <div className="order-5 empty:hidden">
-                <CustomerReviews EN={EN} />
+                <CustomerReviews EN={EN} game={def.slug} gameName={def.name} />
               </div>
             </div>
 
@@ -246,7 +248,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
                   <div ref={fieldRef} className="space-y-3 scroll-mt-40">
                     <TextField id={`${game}-${plan.field.key}`} label={L(plan.field.label)} value={field} autoComplete="off"
                       placeholder={L(plan.field.placeholder)}
-                      onChange={(v) => { setField(v); setErrors((prev) => ({ ...prev, field: false })); setNotice(null); }}
+                      onChange={(v) => { setFields((prev) => ({ ...prev, [plan.field!.key]: v })); setErrors((prev) => ({ ...prev, field: false })); setNotice(null); }}
                       error={errors.field ? L(plan.field.error) : undefined}
                       hint={plan.field.hint ? L(plan.field.hint) : undefined} />
                     {plan.field.help}

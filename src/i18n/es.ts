@@ -188,7 +188,7 @@ export const es = {
     legal:          "Legal",
     copyright:      "© 2025 KidStore. Todos los derechos reservados.",
     storeLinks:     ["Todos los juegos", "Fortnite", "Roblox", "Genshin Impact"],
-    supportLinks:   ["FAQ", "Contacto", "Cómo comprar", "Seguir mi pedido"],
+    supportLinks:   ["FAQ", "Contacto", "Cómo comprar", "Seguir mi pedido", "Reseñas de clientes"],
     legalLinks:     ["Términos y Condiciones", "Política de Privacidad", "Política de Reembolsos"],
     contact:        "Contacto",
     terms:          "Términos",

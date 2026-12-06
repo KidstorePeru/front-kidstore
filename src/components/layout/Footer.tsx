@@ -178,7 +178,7 @@ export default function Footer({ showExtras = false }: { showExtras?: boolean })
             {/* ── Support ── */}
             <div className="lg:col-span-2">
               <FooterLinkCol title={t.footer.support} links={t.footer.supportLinks}
-                hrefs={["/faq", "/contact", "/faq", "/mi-pedido"]}/>
+                hrefs={["/faq", "/contact", "/faq", "/mi-pedido", "/resenas"]}/>
             </div>
 
             {/* ── Legal ── */}

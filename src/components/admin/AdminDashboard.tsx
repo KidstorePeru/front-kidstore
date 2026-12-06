@@ -9,7 +9,7 @@ import {
   Menu, AlertCircle, Eye, EyeOff, CheckCircle, XCircle,
   RotateCcw, Copy, CheckCheck, ExternalLink,
   Phone, Mail, Calendar, Hash, Bell, BellOff, MessageCircle, Sparkles,
-  ShieldCheck, Receipt, Star,
+  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { TabChats, REJECT_REASONS } from "./AdminChat";
@@ -19,6 +19,7 @@ import { CATALOG } from "@/config/catalog";
 import { games } from "@/data";
 import TabTemporada from "@/components/admin/TabTemporada";
 import TabResenas from "@/components/admin/TabResenas";
+import AdminGuide from "@/components/admin/AdminGuide";
 import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
 import Link from "next/link";
 
@@ -28,6 +29,7 @@ import Link from "next/link";
 interface OrderItem {
   slug: string; name: string; img: string;
   price: number; quantity: number; total: string;
+  details?: Record<string, string> | null; // datos de cuenta de ese producto (UID, usuario, servidor…)
 }
 interface Order {
   dbId: string;          // PK interna del backend — clave para cambiar estado
@@ -141,13 +143,13 @@ function formLabel(k: string) { return FORM_LABELS[k] || k.replace(/([A-Z])/g, "
 // Backend: payment_review | pending | processing | delivered | rejected | cancelled.
 // "verificar" = el cliente subió la captura del pago y falta revisarla; "rechazado" = pago no
 // válido (con motivo que ve el cliente).
-const STATUS: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ReactNode; api: string }> = {
-  verificar:  { label: "Pago por verificar", color: "#C084FC", bg: "rgba(192,132,252,0.12)", border: "rgba(192,132,252,0.32)", icon: <Receipt size={12} />, api: "payment_review" },
-  pendiente:  { label: "Pendiente",  color: "#F59E0B", bg: "rgba(245,158,11,0.10)", border: "rgba(245,158,11,0.28)", icon: <Clock size={12} />,       api: "pending" },
-  procesando: { label: "Procesando", color: "#60A5FA", bg: "rgba(96,165,250,0.10)", border: "rgba(96,165,250,0.28)", icon: <RotateCcw size={12} />,   api: "processing" },
-  entregado:  { label: "Entregado",  color: "#22C55E", bg: "rgba(34,197,94,0.10)",  border: "rgba(34,197,94,0.28)",  icon: <CheckCircle size={12} />, api: "delivered" },
-  cancelado:  { label: "Cancelado",  color: "#EF4444", bg: "rgba(239,68,68,0.10)",  border: "rgba(239,68,68,0.28)",  icon: <XCircle size={12} />,     api: "cancelled" },
-  rechazado:  { label: "Rechazado",  color: "#F87171", bg: "rgba(248,113,113,0.10)", border: "rgba(248,113,113,0.30)", icon: <XCircle size={12} />,    api: "rejected" },
+const STATUS: Record<string, { label: string; help: string; color: string; bg: string; border: string; icon: React.ReactNode; api: string }> = {
+  verificar:  { label: "Pago por verificar",    help: "El cliente subió la captura de su pago: revísala y confirma o rechaza.", color: "#C084FC", bg: "rgba(192,132,252,0.12)", border: "rgba(192,132,252,0.32)", icon: <Receipt size={12} />, api: "payment_review" },
+  pendiente:  { label: "Esperando pago",        help: "Pedido por WhatsApp: el cliente aún no envía su comprobante.", color: "#F59E0B", bg: "rgba(245,158,11,0.10)", border: "rgba(245,158,11,0.28)", icon: <Clock size={12} />,       api: "pending" },
+  procesando: { label: "Pagado · por entregar", help: "El pago está confirmado: haz la entrega y márcalo Entregado.", color: "#60A5FA", bg: "rgba(96,165,250,0.10)", border: "rgba(96,165,250,0.28)", icon: <RotateCcw size={12} />,   api: "processing" },
+  entregado:  { label: "Entregado",             help: "Ya se entregó. El cliente puede confirmar y dejar su reseña.", color: "#22C55E", bg: "rgba(34,197,94,0.10)",  border: "rgba(34,197,94,0.28)",  icon: <CheckCircle size={12} />, api: "delivered" },
+  cancelado:  { label: "Cancelado",             help: "Pedido anulado.", color: "#EF4444", bg: "rgba(239,68,68,0.10)",  border: "rgba(239,68,68,0.28)",  icon: <XCircle size={12} />,     api: "cancelled" },
+  rechazado:  { label: "Pago rechazado",        help: "El pago no era válido; el cliente ve el motivo.", color: "#F87171", bg: "rgba(248,113,113,0.10)", border: "rgba(248,113,113,0.30)", icon: <XCircle size={12} />,    api: "rejected" },
 };
 const STATUS_ORDER = ["verificar", "pendiente", "procesando", "entregado", "rechazado", "cancelado"];
 /** Estados que esperan una acción tuya (resumen, contador del menú). */
@@ -157,7 +159,8 @@ const NEXT_STATUS: Record<string, string | null> = {
   verificar: "procesando", pendiente: "procesando", procesando: "entregado", entregado: null, cancelado: null, rechazado: null,
 };
 /** Texto del botón rápido (confirmar un comprobante se llama "Confirmar pago"). */
-const nextLabel = (from: string, to: string) => (from === "verificar" ? "Confirmar pago" : STATUS[to].label);
+const nextLabel = (_from: string, to: string) =>
+  to === "procesando" ? "Confirmar pago" : to === "entregado" ? "Marcar entregado" : STATUS[to].label;
 function apiToUi(s: string): string {
   return s === "pending" ? "pendiente" : s === "processing" ? "procesando"
     : s === "delivered" ? "entregado" : s === "cancelled" ? "cancelado"
@@ -178,15 +181,25 @@ function paymentInfo(m: string) { return PAYMENT[m] ?? { label: m || "—", colo
 const card = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 16 };
 const cardInner = { background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 12 };
 
-const NAV = [
-  { id: "dashboard",   icon: <LayoutDashboard size={16} />, label: "Resumen" },
-  { id: "pedidos",     icon: <ShoppingBag size={16} />,     label: "Pedidos" },
-  { id: "chats",       icon: <MessageCircle size={16} />,   label: "Chats" },
-  { id: "resenas",     icon: <Star size={16} />,            label: "Reseñas" },
-  { id: "clientes",    icon: <Users size={16} />,           label: "Clientes" },
-  { id: "visibilidad", icon: <EyeOff size={16} />,          label: "Visibilidad" },
-  { id: "temporada",   icon: <Sparkles size={16} />,        label: "Temporada" },
+// Menú agrupado; cada sección dice para qué sirve (para cualquier administrador nuevo).
+const NAV_GROUPS: { title: string; items: { id: string; icon: React.ReactNode; label: string; desc: string }[] }[] = [
+  { title: "Día a día", items: [
+    { id: "dashboard",   icon: <LayoutDashboard size={17} />, label: "Inicio",            desc: "Lo que hay que hacer ahora" },
+    { id: "chats",       icon: <MessageCircle size={17} />,   label: "Chats",             desc: "Habla con el cliente, confirma y entrega" },
+    { id: "pedidos",     icon: <ShoppingBag size={17} />,     label: "Pedidos",           desc: "Todos los pedidos y su estado" },
+    { id: "resenas",     icon: <Star size={17} />,            label: "Reseñas",           desc: "Decide qué reseñas se publican" },
+  ] },
+  { title: "Tienda", items: [
+    { id: "clientes",    icon: <Users size={17} />,           label: "Clientes",          desc: "Quién compró y quién tiene cuenta" },
+    { id: "flujo",       icon: <ToggleRight size={17} />,     label: "Cobro con captura", desc: "Qué juegos piden captura y usan chat" },
+    { id: "visibilidad", icon: <EyeOff size={17} />,          label: "Qué se muestra",    desc: "Ocultar juegos, pestañas o productos" },
+    { id: "temporada",   icon: <Sparkles size={17} />,        label: "Temporada",         desc: "Decoración de fechas especiales" },
+  ] },
+  { title: "Ayuda", items: [
+    { id: "guia",        icon: <BookOpen size={17} />,        label: "Guía rápida",       desc: "Cómo atender un pedido, paso a paso" },
+  ] },
 ];
+const NAV = NAV_GROUPS.flatMap((g) => g.items);
 
 // ══════════════════════════════════════════════════════════════
 // API
@@ -196,7 +209,7 @@ interface ApiOrder {
   id?: string | number; orderId?: string | number; userEmail?: string;
   total?: number | string; currency?: string; paymentMethod?: string; status: string;
   formData?: Record<string, string>; createdAt: string; updatedAt?: string;
-  items?: { id: string; name: string; price: number; quantity: number; image?: string }[];
+  items?: { id: string; name: string; price: number; quantity: number; image?: string; details?: Record<string, string> | null }[];
   hasProof?: boolean; statusNote?: string | null; trackUrl?: string | null;
   chatUnread?: number; chatLastAt?: string | null;
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
@@ -245,7 +258,7 @@ async function fetchOrders(): Promise<Order[]> {
         formData: fd,
         items: (o.items || []).map((i): OrderItem => ({
           slug: i.id, name: i.name, img: i.image || "",
-          price: i.price, quantity: i.quantity, total: `${i.price * i.quantity}`,
+          price: i.price, quantity: i.quantity, total: `${i.price * i.quantity}`, details: i.details ?? null,
         })),
         hasProof: !!o.hasProof,
         statusNote: o.statusNote || undefined,
@@ -313,7 +326,7 @@ function CopyBtn({ text, label }: { text: string; label?: string }) {
     <button
       onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(text).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1800); }}
       className="flex items-center gap-1 text-[10px] px-2 py-1 rounded-lg transition-all hover:opacity-70 flex-shrink-0"
-      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.42)" }}>
+      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)" }}>
       {copied ? <CheckCheck size={10} /> : <Copy size={10} />}
       {copied ? "Copiado" : (label ?? "Copiar")}
     </button>
@@ -323,7 +336,7 @@ function CopyBtn({ text, label }: { text: string; label?: string }) {
 function StatusPill({ status }: { status: string }) {
   const s = STATUS[status] ?? STATUS.pendiente;
   return (
-    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full"
+    <span title={s.help} className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
       style={{ color: s.color, background: s.bg, border: `1px solid ${s.border}` }}>
       {s.icon} {s.label}
     </span>
@@ -352,7 +365,7 @@ function WhatsAppButton({ order, compact }: { order: Order; compact?: boolean })
   ].join("\n");
   const link = waLink(order.phone, msg);
   if (!link) return (
-    <span className="text-[10px] px-2 py-1.5 rounded-lg" style={{ color: "rgba(255,255,255,0.25)", background: "rgba(255,255,255,0.03)" }}>
+    <span className="text-[10px] px-2 py-1.5 rounded-lg" style={{ color: "rgba(255,255,255,0.5)", background: "rgba(255,255,255,0.03)" }}>
       Sin teléfono
     </span>
   );
@@ -389,14 +402,17 @@ function orderSummaryText(o: Order): string {
 export default function AdminDashboard() {
   const router = useRouter();
   const { admin, loading, logoutAdmin } = useAdminAuth();
-  const [tab, setTab] = useState("dashboard");
+  const [tab, setTabState] = useState("dashboard");
+  // Filtro con el que se abre "Pedidos" desde una tarea del inicio (p. ej. "Pagado · por entregar").
+  const [ordersFilter, setOrdersFilter] = useState("todos");
+  const setTab = (t: string, filter?: string) => { setOrdersFilter(filter ?? "todos"); setTabState(t); };
   const [sidebar, setSidebar] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [lastSync, setLastSync] = useState<Date | null>(null);
   // Chat abierto desde otra pestaña ("Revisar comprobante", avisos, "Abrir chat").
   const [chatFocus, setChatFocus] = useState<string | null>(null);
-  const openChat = (dbId: string) => { setChatFocus(dbId); setTab("chats"); setSidebar(false); };
+  const openChat = (dbId: string) => { setChatFocus(dbId); setTabState("chats"); setSidebar(false); };
 
   useEffect(() => { if (!loading && !admin) router.push("/admin/login"); }, [admin, loading, router]);
 
@@ -525,6 +541,8 @@ export default function AdminDashboard() {
   const pending = orders.filter(o => NEEDS_ACTION.includes(o.status)).length;
   const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? o.chatUnread : 0), 0);
   const pendingReviews = orders.filter(o => o.reviewStatus === "pending").length;
+  const toDeliver = orders.filter(o => o.status === "procesando").length;
+  const todo = pending + toDeliver + pendingReviews + orders.filter(o => o.hasProof && o.chatUnread > 0).length;
   // Desde el chat: puede llevar la captura de la entrega y devuelve el error del servidor.
   const setStatusFromChat = async (dbId: string, ui: string, note?: string, image?: { data: string }): Promise<true | string> => {
     let result: true | string = "No se pudo cambiar el estado.";
@@ -586,7 +604,7 @@ export default function AdminDashboard() {
       )}
 
       {/* Sidebar */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-60 flex flex-col transition-transform duration-300 lg:translate-x-0 lg:static lg:z-auto ${sidebar ? "translate-x-0" : "-translate-x-full"}`}
+      <aside className={`fixed inset-y-0 left-0 z-50 w-64 flex flex-col transition-transform duration-300 lg:translate-x-0 lg:static lg:z-auto ${sidebar ? "translate-x-0" : "-translate-x-full"}`}
         style={{ background: "var(--surface)", borderRight: "1px solid rgba(255,255,255,0.06)" }}>
         <div className="flex items-center gap-3 px-5 py-4" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
           <Image src="/brand/kidstore-imagotipo.png" alt="KidStore" width={161} height={42}
@@ -601,41 +619,48 @@ export default function AdminDashboard() {
             </div>
             <div className="min-w-0">
               <p className="text-[13px] font-bold text-white truncate">{admin.name}</p>
-              <p className="text-[10px] truncate" style={{ color: "rgba(255,255,255,0.35)" }}>{admin.email}</p>
+              <p className="text-[10px] truncate" style={{ color: "rgba(255,255,255,0.6)" }}>{admin.email}</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 ml-[42px]">
             <Shield size={9} style={{ color: "var(--primary)" }} />
-            <span className="text-[9px] font-bold uppercase tracking-[0.12em]" style={{ color: "var(--primary)" }}>
+            <span className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: "var(--primary)" }}>
               {admin.role === "owner" ? "Propietario" : "Colaborador"}
             </span>
           </div>
         </div>
 
-        <nav className="flex-1 px-3 mt-2 space-y-0.5 overflow-y-auto">
-          {NAV.map(item => {
-            const active = tab === item.id;
-            return (
-              <button key={item.id} onClick={() => { setTab(item.id); setSidebar(false); }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition-all text-left"
-                style={{ background: active ? "rgba(124,104,214,0.10)" : "transparent", color: active ? "#fff" : "rgba(255,255,255,0.38)" }}>
-                <span style={{ color: active ? "var(--primary)" : "rgba(255,255,255,0.22)" }}>{item.icon}</span>
-                {item.label}
-                {item.id === "pedidos" && pending > 0 && (
-                  <span className="ml-auto text-[10px] font-black w-5 h-5 flex items-center justify-center rounded-full"
-                    style={{ background: "rgba(245,158,11,0.18)", color: "#F59E0B" }}>{pending}</span>
-                )}
-                {item.id === "chats" && unreadChats > 0 && (
-                  <span className="ml-auto text-[10px] font-black min-w-5 h-5 px-1 flex items-center justify-center rounded-full"
-                    style={{ background: "#22C55E", color: "#06210f" }}>{unreadChats}</span>
-                )}
-                {item.id === "resenas" && pendingReviews > 0 && (
-                  <span className="ml-auto text-[10px] font-black min-w-5 h-5 px-1 flex items-center justify-center rounded-full"
-                    style={{ background: "rgba(245,158,11,0.18)", color: "#F59E0B" }}>{pendingReviews}</span>
-                )}
-              </button>
-            );
-          })}
+        <nav className="flex-1 px-3 mt-2 pb-3 overflow-y-auto" aria-label="Secciones del panel">
+          {NAV_GROUPS.map(group => (
+            <div key={group.title} className="mt-3 first:mt-1">
+              <p className="px-3 mb-1 text-[11px] font-bold uppercase tracking-[0.14em]" style={{ color: "rgba(255,255,255,0.7)" }}>{group.title}</p>
+              <div className="space-y-0.5">
+                {group.items.map(item => {
+                  const active = tab === item.id;
+                  const badge = item.id === "dashboard" ? todo
+                    : item.id === "pedidos" ? pending
+                    : item.id === "chats" ? unreadChats
+                    : item.id === "resenas" ? pendingReviews : 0;
+                  return (
+                    <button key={item.id} onClick={() => { setTab(item.id); setSidebar(false); }}
+                      aria-current={active ? "page" : undefined}
+                      className="w-full flex items-start gap-3 px-3 py-2 rounded-xl text-left transition-all hover:bg-white/[0.04]"
+                      style={{ background: active ? "rgba(124,104,214,0.16)" : undefined, boxShadow: active ? "inset 3px 0 0 var(--primary)" : undefined }}>
+                      <span className="mt-0.5" style={{ color: active ? "var(--primary)" : "rgba(255,255,255,0.55)" }}>{item.icon}</span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-[14px] font-semibold" style={{ color: active ? "#fff" : "rgba(255,255,255,0.82)" }}>{item.label}</span>
+                        <span className="block text-[11px] leading-snug" style={{ color: "rgba(255,255,255,0.5)" }}>{item.desc}</span>
+                      </span>
+                      {badge > 0 && (
+                        <span className="mt-0.5 text-[11px] font-black min-w-5 h-5 px-1.5 flex items-center justify-center rounded-full"
+                          style={item.id === "chats" ? { background: "#22C55E", color: "#06210f" } : { background: "#F59E0B", color: "#1f1300" }}>{badge}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         <div className="p-3" style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
@@ -651,17 +676,16 @@ export default function AdminDashboard() {
 
       {/* Main */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header className="flex items-center justify-between px-4 lg:px-6 h-14 flex-shrink-0"
+        <header className="flex items-center justify-between px-4 lg:px-6 h-16 flex-shrink-0"
           style={{ background: "var(--surface)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
           <div className="flex items-center gap-3 min-w-0">
             <button className="lg:hidden" onClick={() => setSidebar(true)} style={{ color: "rgba(255,255,255,0.5)" }}><Menu size={20} /></button>
             <div className="min-w-0">
-              <p className="text-[14px] font-bold text-white truncate">{NAV.find(n => n.id === tab)?.label}</p>
-              {lastSync && (
-                <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>
-                  Actualizado {relativeTime(lastSync.toISOString())}
-                </p>
-              )}
+              <p className="text-[16px] font-bold text-white truncate">{NAV.find(n => n.id === tab)?.label}</p>
+              <p className="text-[12px] truncate" style={{ color: "rgba(255,255,255,0.55)" }}>
+                {NAV.find(n => n.id === tab)?.desc}
+                {lastSync && <span className="hidden md:inline"> · actualizado {relativeTime(lastSync.toISOString())}</span>}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -685,7 +709,7 @@ export default function AdminDashboard() {
             ) : null}
             <button onClick={refresh}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium transition-all hover:opacity-70"
-              style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.42)" }}>
+              style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.7)" }}>
               <RefreshCw size={12} /> Actualizar
             </button>
             <Link href="/" target="_blank"
@@ -697,13 +721,15 @@ export default function AdminDashboard() {
         </header>
 
         <main className="flex-1 overflow-auto p-4 lg:p-6" style={{ background: "var(--bg)" }}>
-          {tab === "dashboard"   && <TabDashboard orders={orders} clientes={clientes} onChangeTab={setTab} onOpenChat={openChat} onRefresh={refresh} />}
-          {tab === "pedidos"     && <TabPedidos orders={orders} onOpenChat={openChat} onRefresh={refresh} />}
+          {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} onChangeTab={setTab} onOpenChat={openChat} onRefresh={refresh} />}
+          {tab === "pedidos"     && <TabPedidos key={ordersFilter} initialStatus={ordersFilter} orders={orders} onOpenChat={openChat} onRefresh={refresh} />}
           {tab === "chats"       && <TabChats key={chatFocus ?? ""} orders={orders} focusId={chatFocus} onSetStatus={setStatusFromChat} />}
           {tab === "resenas"     && <TabResenas onOpenChat={openChat} onChanged={refresh} />}
           {tab === "clientes"    && <TabClientes clientes={clientes} orders={orders} />}
           {tab === "visibilidad" && <TabVisibilidad />}
           {tab === "temporada"   && <TabTemporada />}
+          {tab === "flujo"       && <TabFlujo />}
+          {tab === "guia"        && <AdminGuide />}
         </main>
       </div>
     </div>
@@ -713,8 +739,8 @@ export default function AdminDashboard() {
 // ══════════════════════════════════════════════════════════════
 // RESUMEN
 // ══════════════════════════════════════════════════════════════
-function TabDashboard({ orders, clientes, onChangeTab, onOpenChat, onRefresh }: {
-  orders: Order[]; clientes: Cliente[]; onChangeTab: (t: string) => void; onOpenChat: (dbId: string) => void; onRefresh: () => void;
+function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefresh }: {
+  name: string; orders: Order[]; clientes: Cliente[]; onChangeTab: (t: string, filter?: string) => void; onOpenChat: (dbId: string) => void; onRefresh: () => void;
 }) {
   // Primero los comprobantes por verificar (el cliente ya pagó), luego los pendientes.
   const pending = orders.filter(o => NEEDS_ACTION.includes(o.status))
@@ -751,48 +777,101 @@ function TabDashboard({ orders, clientes, onChangeTab, onOpenChat, onRefresh }: 
   const topProducts = [...prodMap.values()].sort((a, b) => b.units - a.units).slice(0, 6);
 
   const KPIS = [
-    { label: "Por atender", value: String(pending.length),    color: "#F59E0B", icon: <Clock size={17} />,      hint: pending.length ? "Requieren tu atención" : "Todo al día", go: "pedidos" },
-    { label: "En proceso",  value: String(processing.length), color: "#60A5FA", icon: <RotateCcw size={17} />,  hint: "Los estás atendiendo" },
+    { label: "Pedidos hoy", value: String(ordersToday.length), color: "#AA91FF", icon: <ShoppingBag size={17} />, hint: `${orders.length} en total`, go: "pedidos" },
     { label: "Entregados",  value: String(delivered.length),  color: "#22C55E", icon: <CheckCircle size={17} />, hint: "Completados con éxito" },
-    { label: "Pedidos hoy", value: String(ordersToday.length), color: "#AA91FF", icon: <ShoppingBag size={17} />, hint: `${orders.length} en total` },
+    { label: "Ingresos",    value: fmtMoney(revenue),          color: "#22C55E", icon: <Receipt size={17} />,     hint: "De pedidos entregados (cada moneda aparte)" },
+    { label: "Clientes",    value: String(clientes.length),    color: "var(--primary)", icon: <Users size={17} />, hint: `${clientes.filter(c => c.registered).length} con cuenta · ${clientes.filter(c => !c.registered).length} invitados`, go: "clientes" },
   ];
+
+  const oldest = (list: Order[]) => [...list].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())[0];
+  const toVerify = orders.filter(o => o.status === "verificar");
+  const unread = orders.filter(o => o.hasProof && o.chatUnread > 0)
+    .sort((a, b) => new Date(a.chatLastAt || a.createdAt).getTime() - new Date(b.chatLastAt || b.createdAt).getTime());
+  const waiting = orders.filter(o => o.status === "pendiente");
+  const reviews = orders.filter(o => o.reviewStatus === "pending");
+  const TASKS = [
+    { n: toVerify.length, color: STATUS.verificar.color, icon: <Receipt size={20} />, title: "Pagos por verificar",
+      help: "Revisa la captura y confirma o rechaza el pago.", cta: "Revisar el más antiguo", go: () => onOpenChat(oldest(toVerify).dbId) },
+    { n: unread.length, color: "#22C55E", icon: <MessageCircle size={20} />, title: "Chats con mensajes nuevos",
+      help: "El cliente te escribió y espera respuesta.", cta: "Responder", go: () => onOpenChat(unread[0].dbId) },
+    { n: processing.length, color: STATUS.procesando.color, icon: <Truck size={20} />, title: "Pagados, por entregar",
+      help: "Ya pagaron: haz la entrega y márcalos Entregado.", cta: "Ver cuáles", go: () => onChangeTab("pedidos", "procesando") },
+    { n: waiting.length, color: STATUS.pendiente.color, icon: <Clock size={20} />, title: "Esperando pago (WhatsApp)",
+      help: "Pedidos sin captura: escríbeles por WhatsApp.", cta: "Ver cuáles", go: () => onChangeTab("pedidos", "pendiente") },
+    { n: reviews.length, color: "#FBBF24", icon: <Star size={20} />, title: "Reseñas por revisar",
+      help: "Publícalas u ocúltalas.", cta: "Ir a reseñas", go: () => onChangeTab("resenas") },
+  ];
+  const open = TASKS.filter(t => t.n > 0);
+  const hour = Number(new Date().toLocaleString("en-US", { timeZone: "America/Lima", hour: "numeric", hour12: false }));
+  const hello = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
 
   return (
     <div className="space-y-5">
+      {/* Lo que hay que hacer ahora */}
+      <section className="rounded-2xl p-5" style={{ ...card, background: "linear-gradient(135deg, rgba(124,104,214,0.14), rgba(255,255,255,0.03))" }}>
+        <h2 className="text-xl font-black text-white">{hello}, {name.split(" ")[0]} 👋</h2>
+        <p className="text-[14px] mt-0.5" style={{ color: "rgba(255,255,255,0.7)" }}>
+          {open.length === 0 ? "No hay nada pendiente. Te avisaremos con un sonido cuando llegue algo." : "Esto es lo que hay que hacer ahora, en orden de prioridad:"}
+        </p>
+        {open.length === 0 ? (
+          <div className="mt-4 flex items-center gap-3 rounded-xl px-4 py-3" style={{ background: "rgba(34,197,94,0.10)", border: "1px solid rgba(34,197,94,0.3)" }}>
+            <PartyPopper size={22} style={{ color: "#4ADE80" }} />
+            <p className="text-[14px] font-semibold" style={{ color: "#BBF7D0" }}>Todo al día ✅</p>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {open.map(t => (
+              <button key={t.title} onClick={t.go}
+                className="group text-left rounded-xl p-4 flex gap-3 transition-all hover:-translate-y-0.5"
+                style={{ background: "rgba(0,0,0,0.25)", border: `1px solid ${t.color}55` }}>
+                <span className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: `${t.color}22`, color: t.color }}>{t.icon}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="flex items-baseline gap-2">
+                    <span className="text-2xl font-black" style={{ color: t.color }}>{t.n}</span>
+                    <span className="text-[14px] font-bold text-white">{t.title}</span>
+                  </span>
+                  <span className="block text-[12px] mt-0.5" style={{ color: "rgba(255,255,255,0.6)" }}>{t.help}</span>
+                  <span className="inline-flex items-center gap-1 mt-2 text-[12px] font-bold" style={{ color: t.color }}>
+                    {t.cta} <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Cómo avanza un pedido (leyenda de colores) */}
+      <section className="rounded-2xl px-5 py-4" style={card}>
+        <p className="text-[12px] font-bold uppercase tracking-[0.12em] mb-3" style={{ color: "rgba(255,255,255,0.55)" }}>Cómo avanza un pedido</p>
+        <ol className="flex flex-wrap items-center gap-2">
+          {["verificar", "procesando", "entregado"].map((st, i) => (
+            <li key={st} className="flex items-center gap-2">
+              {i > 0 && <ArrowRight size={14} style={{ color: "rgba(255,255,255,0.6)" }} />}
+              <span title={STATUS[st].help}><StatusPill status={st} /></span>
+            </li>
+          ))}
+          <li className="text-[12px] ml-1" style={{ color: "rgba(255,255,255,0.55)" }}>
+            Si el pago no es válido: <StatusPill status="rechazado" /> · <button onClick={() => onChangeTab("guia")} className="underline hover:text-white">Ver la guía completa</button>
+          </li>
+        </ol>
+      </section>
+
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {KPIS.map(k => (
           <button key={k.label} onClick={() => k.go && onChangeTab(k.go)}
             className={`rounded-2xl p-4 text-left ${k.go ? "cursor-pointer hover:opacity-90 transition-all" : "cursor-default"}`}
-            style={{ ...card, ...(k.go && pending.length ? { border: "1px solid rgba(245,158,11,0.28)" } : {}) }}>
+            style={card}>
             <div className="flex items-center gap-2 mb-2.5">
               <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
                 style={{ background: `${k.color}18`, color: k.color }}>{k.icon}</div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.35)" }}>{k.label}</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.6)" }}>{k.label}</p>
             </div>
-            <p className="text-2xl font-black mb-0.5" style={{ color: k.color }}>{k.value}</p>
-            <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.28)" }}>{k.hint}</p>
+            <p className="text-xl sm:text-2xl font-black mb-0.5 truncate" style={{ color: k.color }}>{k.value}</p>
+            <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.5)" }}>{k.hint}</p>
           </button>
         ))}
-      </div>
-
-      {/* Ingresos + clientes */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div className="rounded-2xl p-4" style={card}>
-          <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-1.5" style={{ color: "rgba(255,255,255,0.35)" }}>Ingresos (pedidos entregados)</p>
-          <p className="text-xl font-black" style={{ color: "#22C55E" }}>{fmtMoney(revenue)}</p>
-          <p className="text-[11px] mt-1" style={{ color: "rgba(255,255,255,0.28)" }}>Cada moneda por separado — no se convierten entre sí</p>
-        </div>
-        <div className="rounded-2xl p-4 flex items-center justify-between" style={card}>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-1.5" style={{ color: "rgba(255,255,255,0.35)" }}>Clientes</p>
-            <p className="text-xl font-black" style={{ color: "var(--primary)" }}>{clientes.length}</p>
-            <p className="text-[11px] mt-1" style={{ color: "rgba(255,255,255,0.28)" }}>
-              {clientes.filter(c => c.registered).length} registrados · {clientes.filter(c => !c.registered).length} invitados
-            </p>
-          </div>
-          <button onClick={() => onChangeTab("clientes")} className="text-[11px] font-semibold hover:opacity-70" style={{ color: "var(--primary)" }}>Ver todos →</button>
-        </div>
       </div>
 
       {/* Necesitan atención */}
@@ -800,14 +879,14 @@ function TabDashboard({ orders, clientes, onChangeTab, onOpenChat, onRefresh }: 
         <div className="px-5 py-3.5 flex items-center justify-between" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
           <p className="text-[13px] font-bold text-white flex items-center gap-2">
             {pending.length > 0 && <span className="w-2 h-2 rounded-full" style={{ background: "#F59E0B" }} />}
-            Pedidos por atender
+            Pedidos que esperan algo de ti
           </p>
           {pending.length > 0 && <button onClick={() => onChangeTab("pedidos")} className="text-[11px] font-semibold hover:opacity-70" style={{ color: "var(--primary)" }}>Ir a pedidos →</button>}
         </div>
         {pending.length === 0 ? (
           <div className="p-10 text-center">
             <CheckCircle size={26} className="mx-auto mb-2" style={{ color: "rgba(34,197,94,0.4)" }} />
-            <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.3)" }}>No hay pedidos pendientes. ¡Bien!</p>
+            <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.6)" }}>No hay pedidos pendientes. ¡Bien!</p>
           </div>
         ) : (
           <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.04)" }}>
@@ -825,13 +904,13 @@ function TabDashboard({ orders, clientes, onChangeTab, onOpenChat, onRefresh }: 
           <div className="flex gap-1.5 h-36">
             {days.map(d => (
               <div key={d.key} className="flex-1 flex flex-col justify-end items-center gap-1.5 group">
-                <span className="text-[9px] font-bold transition-opacity" style={{ color: "#AA91FF", opacity: d.count > 0 ? 1 : 0 }}>{d.count}</span>
+                <span className="text-[10px] font-bold transition-opacity" style={{ color: "#AA91FF", opacity: d.count > 0 ? 1 : 0 }}>{d.count}</span>
                 <div className="w-full rounded-md transition-all" style={{
                   height: `${Math.max((d.count / maxDay) * 100, 2)}%`,
                   minHeight: d.count > 0 ? 8 : 3,
                   background: d.count > 0 ? "var(--primary)" : "rgba(255,255,255,0.06)",
                 }} />
-                <span className="text-[9px]" style={{ color: "rgba(255,255,255,0.25)" }}>{d.label}</span>
+                <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.5)" }}>{d.label}</span>
               </div>
             ))}
           </div>
@@ -842,7 +921,7 @@ function TabDashboard({ orders, clientes, onChangeTab, onOpenChat, onRefresh }: 
             <p className="text-[13px] font-bold text-white">Productos más vendidos</p>
           </div>
           <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.03)" }}>
-            {topProducts.length === 0 && <div className="p-6 text-center text-[12px]" style={{ color: "rgba(255,255,255,0.2)" }}>Sin datos</div>}
+            {topProducts.length === 0 && <div className="p-6 text-center text-[12px]" style={{ color: "rgba(255,255,255,0.5)" }}>Sin datos</div>}
             {topProducts.map((p, i) => (
               <div key={p.name} className="flex items-center gap-3 px-5 py-2.5">
                 <span className="w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-black flex-shrink-0"
@@ -881,9 +960,9 @@ function OrderRow({ order, onOpen, onRefresh }: { order: Order; onOpen: () => vo
         <div className="flex items-center gap-2 flex-wrap mb-0.5">
           <span className="text-[13px] font-black text-white">#{order.id}</span>
           <StatusPill status={order.status} />
-          <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.3)" }}>{relativeTime(order.createdAt)}</span>
+          <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.6)" }}>{relativeTime(order.createdAt)}</span>
         </div>
-        <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.4)" }}>
+        <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.7)" }}>
           {order.customerName} · {order.items.map(i => i.name).join(", ")}
         </p>
       </div>
@@ -927,13 +1006,13 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
 
   return (
     <div>
-      <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.28)" }}>Comprobante de pago</p>
+      <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.5)" }}>Comprobante de pago</p>
       <div className="flex flex-col sm:flex-row gap-4 p-3 rounded-xl" style={{ ...cardInner, ...(reviewing ? { border: `1px solid ${STATUS.verificar.border}` } : {}) }}>
         <a href={src} target="_blank" rel="noopener noreferrer" title="Abrir en grande"
           className="relative w-full sm:w-40 h-52 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center"
           style={{ background: "rgba(255,255,255,0.05)" }}>
           {failed ? (
-            <span className="text-[11px] px-3 text-center" style={{ color: "rgba(255,255,255,0.4)" }}>No se pudo cargar la imagen</span>
+            <span className="text-[11px] px-3 text-center" style={{ color: "rgba(255,255,255,0.7)" }}>No se pudo cargar la imagen</span>
           ) : (
             // eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por el proxy del panel
             <img src={src} alt={`Comprobante del pedido #${order.id}`} className="w-full h-full object-contain"
@@ -1004,7 +1083,7 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
           </button>
 
           {order.trackUrl && (
-            <div className="flex items-center gap-2 text-[11px]" style={{ color: "rgba(255,255,255,0.35)" }}>
+            <div className="flex items-center gap-2 text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
               Página del cliente:
               <a href={order.trackUrl} target="_blank" rel="noopener noreferrer" className="underline hover:text-white">Mi pedido</a>
               <CopyBtn text={order.trackUrl} label="Copiar enlace" />
@@ -1070,7 +1149,7 @@ function ProofFlowSwitch() {
         <Receipt size={16} className="mt-0.5" style={{ color: anyOn ? STATUS.verificar.color : "rgba(255,255,255,0.35)" }} />
         <div className="flex-1 min-w-[200px]">
           <p className="text-[13px] font-bold text-white">Comprobante obligatorio + chat del pedido · por juego</p>
-          <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>
+          <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.7)" }}>
             Encendido: el pedido solo se crea si el cliente sube la captura de su pago y se atiende por el chat.
             Apagado: funciona como antes (pago y WhatsApp).
           </p>
@@ -1100,22 +1179,32 @@ function ProofFlowSwitch() {
 }
 
 // ══════════════════════════════════════════════════════════════
+// COBRO CON CAPTURA (interruptores por juego)
+// ══════════════════════════════════════════════════════════════
+function TabFlujo() {
+  return (
+    <div className="space-y-4 max-w-5xl">
+      <div className="rounded-2xl p-5 text-[13px] leading-relaxed space-y-2" style={{ ...card, color: "rgba(255,255,255,0.72)" }}>
+        <p className="text-[15px] font-bold text-white">¿Qué es esto?</p>
+        <p><b className="text-white">Encendido:</b> el cliente sube la captura de su pago al comprar, el pedido llega como <StatusPill status="verificar" /> y se atiende por el <b className="text-white">chat del pedido</b> (con botón seguro para el acceso a la cuenta).</p>
+        <p><b className="text-white">Apagado:</b> ese juego funciona como antes: el cliente paga y te escribe por WhatsApp.</p>
+        <p style={{ color: "rgba(255,255,255,0.55)" }}>El cambio se aplica al instante en la web. Los pedidos ya hechos no cambian.</p>
+      </div>
+      <ProofFlowSwitch />
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════════════════════════
 // PEDIDOS
 // ══════════════════════════════════════════════════════════════
-function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
-  orders: Order[]; focusId?: string | null; onOpenChat: (dbId: string) => void; onRefresh: () => void;
+function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: {
+  orders: Order[]; initialStatus?: string; onOpenChat: (dbId: string) => void; onRefresh: () => void;
 }) {
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("todos");
+  const [status, setStatus] = useState(initialStatus);
   const [range, setRange] = useState("todos");
-  const [expanded, setExpanded] = useState<string | null>(focusId ?? null);
-  // Viene de "Revisar comprobante" en el resumen: lleva la vista a ese pedido.
-  useEffect(() => {
-    if (!focusId) return;
-    const t = window.setTimeout(() =>
-      document.getElementById(`pedido-${focusId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
-    return () => window.clearTimeout(t);
-  }, [focusId]);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const RANGES: Record<string, number> = { hoy: 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000, todos: 0 };
@@ -1152,8 +1241,6 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
 
   return (
     <div className="space-y-4">
-      <ProofFlowSwitch />
-
       {/* Filtros de estado */}
       <div className="flex flex-wrap gap-1.5">
         {[{ id: "todos", label: "Todos" }, ...STATUS_ORDER.map(s => ({ id: s, label: STATUS[s].label }))].map(f => {
@@ -1189,7 +1276,7 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
           ))}
         </div>
         <div className="relative flex-1 min-w-[200px]">
-          <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "rgba(255,255,255,0.22)" }} />
+          <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "rgba(255,255,255,0.5)" }} />
           <input type="text" placeholder="Buscar por #, cliente, email, teléfono o producto…" value={search}
             onChange={e => setSearch(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 rounded-2xl text-[13px] outline-none text-white placeholder:text-white/20" style={card} />
@@ -1199,9 +1286,9 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
       {/* Lista */}
       {filtered.length === 0 ? (
         <div className="rounded-2xl p-14 text-center" style={card}>
-          <Package size={30} className="mx-auto mb-3" style={{ color: "rgba(255,255,255,0.1)" }} />
+          <Package size={30} className="mx-auto mb-3" style={{ color: "rgba(255,255,255,0.5)" }} />
           <p className="text-[14px] font-bold text-white mb-1">Sin pedidos</p>
-          <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.28)" }}>No hay resultados para este filtro</p>
+          <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.5)" }}>No hay resultados para este filtro</p>
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -1225,18 +1312,18 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
                       <span className="text-[14px] font-black text-white">#{order.id}</span>
                       <StatusPill status={order.status} />
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: pm.color, background: pm.bg }}>{pm.label}</span>
-                      <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.3)" }}>{relativeTime(order.createdAt)}</span>
+                      <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{relativeTime(order.createdAt)}</span>
                     </div>
                     <div className="flex items-center gap-x-3 gap-y-0.5 flex-wrap">
                       <span className="flex items-center gap-1 text-[11px] font-semibold" style={{ color: "rgba(255,255,255,0.55)" }}>
                         <Users size={10} /> {order.customerName}
                       </span>
                       {order.phone && (
-                        <span className="flex items-center gap-1 text-[11px]" style={{ color: "rgba(255,255,255,0.3)" }}>
+                        <span className="flex items-center gap-1 text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
                           <Phone size={10} /> {order.phone}
                         </span>
                       )}
-                      <span className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.28)" }}>
+                      <span className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.5)" }}>
                         {order.items.map(i => `${i.name}${i.quantity > 1 ? ` x${i.quantity}` : ""}`).join(" · ")}
                       </span>
                     </div>
@@ -1247,7 +1334,7 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
                     <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
                       <WhatsAppButton order={order} compact />
                       <div className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
-                        style={{ background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.35)" }}
+                        style={{ background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.6)" }}
                         onClick={() => setExpanded(exp ? null : order.id)}>
                         <ChevronDown size={14} className={`transition-transform ${exp ? "rotate-180" : ""}`} />
                       </div>
@@ -1261,13 +1348,13 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
 
                     {/* Contacto */}
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.28)" }}>Contacto</p>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.5)" }}>Contacto</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl" style={cardInner}>
                           <div className="flex items-center gap-2 min-w-0">
-                            <Mail size={11} style={{ color: "rgba(255,255,255,0.25)", flexShrink: 0 }} />
+                            <Mail size={11} style={{ color: "rgba(255,255,255,0.5)", flexShrink: 0 }} />
                             <div className="min-w-0">
-                              <p className="text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.25)" }}>Email</p>
+                              <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.5)" }}>Email</p>
                               <p className="text-[12px] font-semibold text-white truncate">{order.email}</p>
                             </div>
                           </div>
@@ -1275,9 +1362,9 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
                         </div>
                         <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl" style={cardInner}>
                           <div className="flex items-center gap-2 min-w-0">
-                            <Phone size={11} style={{ color: "rgba(255,255,255,0.25)", flexShrink: 0 }} />
+                            <Phone size={11} style={{ color: "rgba(255,255,255,0.5)", flexShrink: 0 }} />
                             <div className="min-w-0">
-                              <p className="text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.25)" }}>Teléfono</p>
+                              <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.5)" }}>Teléfono</p>
                               <p className="text-[12px] font-semibold text-white truncate">{order.phone || "No registrado"}</p>
                             </div>
                           </div>
@@ -1292,12 +1379,12 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
                     {/* Datos del juego */}
                     {gameData.length > 0 && (
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.28)" }}>Datos para la entrega</p>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.5)" }}>Datos para la entrega</p>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           {gameData.map(([k, v]) => (
                             <div key={k} className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl" style={cardInner}>
                               <div className="min-w-0">
-                                <p className="text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.25)" }}>{formLabel(k)}</p>
+                                <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.5)" }}>{formLabel(k)}</p>
                                 <p className="text-[12px] font-semibold text-white truncate">{String(v)}</p>
                               </div>
                               <CopyBtn text={String(v)} />
@@ -1311,7 +1398,7 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
 
                     {/* Productos */}
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.28)" }}>Productos</p>
+                      <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.5)" }}>Productos</p>
                       <div className="space-y-1.5">
                         {order.items.map((item, i) => (
                           <div key={i} className="flex items-center gap-3 px-3 py-2.5 rounded-xl" style={cardInner}>
@@ -1322,7 +1409,7 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="text-[13px] font-semibold text-white truncate">{item.name}</p>
-                              <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.3)" }}>
+                              <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
                                 {item.quantity} × {money1(item.price, order.currency)}
                               </p>
                             </div>
@@ -1334,7 +1421,7 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
                         style={{ background: "rgba(206,116,58,0.06)", border: "1px solid rgba(206,116,58,0.15)" }}>
                         <span className="text-[12px] font-bold px-2 py-0.5 rounded-full" style={{ color: pm.color, background: pm.bg }}>{pm.label}</span>
                         <div className="text-right">
-                          <p className="text-[10px] uppercase tracking-[0.08em] font-bold" style={{ color: "rgba(255,255,255,0.3)" }}>Total</p>
+                          <p className="text-[10px] uppercase tracking-[0.08em] font-bold" style={{ color: "rgba(255,255,255,0.6)" }}>Total</p>
                           <p className="text-xl font-black" style={{ color: "var(--primary)" }}>{money1(order.total, order.currency)}</p>
                         </div>
                       </div>
@@ -1343,7 +1430,7 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
                     {/* Acciones */}
                     <div>
                       <div className="flex items-center justify-between mb-3">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.28)" }}>Estado del pedido</p>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.5)" }}>Estado del pedido</p>
                         <CopyBtn text={orderSummaryText(order)} label="Copiar resumen" />
                       </div>
                       <div className="flex flex-wrap gap-2">
@@ -1368,7 +1455,7 @@ function TabPedidos({ orders, focusId, onOpenChat, onRefresh }: {
                           );
                         })}
                       </div>
-                      <p className="text-[10px] mt-2" style={{ color: "rgba(255,255,255,0.25)" }}>
+                      <p className="text-[10px] mt-2" style={{ color: "rgba(255,255,255,0.5)" }}>
                         Creado {formatDate(order.createdAt)}{order.updatedAt && order.updatedAt !== order.createdAt ? ` · actualizado ${formatDate(order.updatedAt)}` : ""}
                       </p>
                     </div>
@@ -1429,14 +1516,14 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
           <button key={s.label} onClick={() => setFilter(s.label === "Total" ? "todos" : (s.label.toLowerCase() as "registrados" | "invitados"))}
             className="px-4 py-4 rounded-2xl text-left transition-all hover:opacity-90"
             style={{ ...card, ...(((filter === "todos" && s.label === "Total") || filter === s.label.toLowerCase()) ? { border: `1px solid ${s.color}44` } : {}) }}>
-            <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.35)" }}>{s.label}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.6)" }}>{s.label}</p>
             <p className="text-xl font-black mt-1" style={{ color: s.color }}>{s.value}</p>
           </button>
         ))}
       </div>
 
       <div className="relative">
-        <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "rgba(255,255,255,0.22)" }} />
+        <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "rgba(255,255,255,0.5)" }} />
         <input type="text" placeholder="Buscar por nombre, email o teléfono…" value={search}
           onChange={e => setSearch(e.target.value)}
           className="w-full pl-10 pr-4 py-2.5 rounded-2xl text-[13px] outline-none text-white placeholder:text-white/20" style={card} />
@@ -1444,7 +1531,7 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl p-14 text-center" style={card}>
-          <Users size={30} className="mx-auto mb-3" style={{ color: "rgba(255,255,255,0.1)" }} />
+          <Users size={30} className="mx-auto mb-3" style={{ color: "rgba(255,255,255,0.5)" }} />
           <p className="text-[14px] font-bold text-white">Sin clientes</p>
         </div>
       ) : (
@@ -1463,16 +1550,16 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-[13px] font-bold text-white truncate">{c.name}</p>
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0"
                         style={c.registered
                           ? { color: "#22C55E", background: "rgba(34,197,94,0.1)" }
-                          : { color: "rgba(255,255,255,0.4)", background: "rgba(255,255,255,0.05)" }}>
+                          : { color: "rgba(255,255,255,0.7)", background: "rgba(255,255,255,0.05)" }}>
                         {c.registered ? "Registrado" : "Invitado"}
                       </span>
                     </div>
                     <div className="flex items-center gap-3 flex-wrap">
-                      <span className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.35)" }}>{c.email}</span>
-                      {c.phone && <span className="flex items-center gap-1 text-[11px]" style={{ color: "rgba(255,255,255,0.28)" }}><Phone size={9} /> {c.phone}</span>}
+                      <span className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.6)" }}>{c.email}</span>
+                      {c.phone && <span className="flex items-center gap-1 text-[11px]" style={{ color: "rgba(255,255,255,0.5)" }}><Phone size={9} /> {c.phone}</span>}
                     </div>
                   </div>
                   <div className="flex items-center gap-3 flex-shrink-0">
@@ -1480,7 +1567,7 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
                       <p className="text-[12px] font-bold" style={{ color: "var(--primary)" }}>{c.orders.length} pedido{c.orders.length !== 1 ? "s" : ""}</p>
                       {Object.keys(c.spent).length > 0 && <p className="text-[10px]" style={{ color: "#22C55E" }}>{fmtMoney(c.spent)}</p>}
                     </div>
-                    <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.35)" }}>
+                    <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.6)" }}>
                       <ChevronDown size={15} className={`transition-transform ${exp ? "rotate-180" : ""}`} />
                     </div>
                   </div>
@@ -1497,9 +1584,9 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
                       ].map(row => (
                         <div key={row.label} className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl" style={cardInner}>
                           <div className="flex items-center gap-2 min-w-0">
-                            <span style={{ color: "rgba(255,255,255,0.25)", flexShrink: 0 }}>{row.icon}</span>
+                            <span style={{ color: "rgba(255,255,255,0.5)", flexShrink: 0 }}>{row.icon}</span>
                             <div className="min-w-0">
-                              <p className="text-[9px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.25)" }}>{row.label}</p>
+                              <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.5)" }}>{row.label}</p>
                               <p className="text-[12px] font-semibold text-white truncate">{row.value}</p>
                             </div>
                           </div>
@@ -1518,14 +1605,14 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
 
                     {c.orders.length > 0 && (
                       <div>
-                        <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2" style={{ color: "rgba(255,255,255,0.28)" }}>Historial ({c.orders.length})</p>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2" style={{ color: "rgba(255,255,255,0.5)" }}>Historial ({c.orders.length})</p>
                         <div className="space-y-1.5">
                           {c.orders.map(o => (
                             <div key={o.dbId} className="flex items-center gap-3 px-3 py-2 rounded-xl" style={cardInner}>
                               <span className="text-[12px] font-bold text-white">#{o.id}</span>
                               <StatusPill status={o.status} />
-                              <span className="text-[11px] flex-1 truncate" style={{ color: "rgba(255,255,255,0.28)" }}>{o.items.map(i => i.name).join(", ")}</span>
-                              <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.25)" }}>{relativeTime(o.createdAt)}</span>
+                              <span className="text-[11px] flex-1 truncate" style={{ color: "rgba(255,255,255,0.5)" }}>{o.items.map(i => i.name).join(", ")}</span>
+                              <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.5)" }}>{relativeTime(o.createdAt)}</span>
                               <span className="text-[12px] font-black flex-shrink-0" style={{ color: "var(--primary)" }}>{money1(o.total, o.currency)}</span>
                             </div>
                           ))}
@@ -1636,7 +1723,7 @@ function TabVisibilidad() {
             <Eye size={16}/>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color:"rgba(255,255,255,0.35)" }}>Juegos visibles</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color:"rgba(255,255,255,0.6)" }}>Juegos visibles</p>
             <p className="text-xl font-black" style={{ color:"#22C55E" }}>{games.length - hiddenGames}</p>
           </div>
         </div>
@@ -1646,14 +1733,14 @@ function TabVisibilidad() {
             <EyeOff size={16}/>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color:"rgba(255,255,255,0.35)" }}>Juegos ocultos</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color:"rgba(255,255,255,0.6)" }}>Juegos ocultos</p>
             <p className="text-xl font-black" style={{ color:"var(--primary)" }}>{hiddenGames}</p>
           </div>
         </div>
       </div>
 
       <div className="rounded-2xl px-4 py-3 flex items-start gap-2.5" style={cardInner}>
-        <AlertCircle size={14} className="flex-shrink-0 mt-0.5" style={{ color:"rgba(255,255,255,0.35)" }}/>
+        <AlertCircle size={14} className="flex-shrink-0 mt-0.5" style={{ color:"rgba(255,255,255,0.6)" }}/>
         <p className="text-[12px] leading-relaxed" style={{ color:"rgba(255,255,255,0.5)" }}>
           Apagar un juego, una pestaña o un producto lo quita de la tienda al instante
           <strong className="text-white/70"> sin borrar nada</strong>: los datos y el código quedan intactos y
@@ -1692,12 +1779,12 @@ function TabVisibilidad() {
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="text-[13px] font-bold text-white truncate">{g.name}</p>
-                    <p className="text-[10px]" style={{ color:"rgba(255,255,255,0.3)" }}>
+                    <p className="text-[10px]" style={{ color:"rgba(255,255,255,0.6)" }}>
                       {g.tabs.length} pestaña{g.tabs.length === 1 ? "" : "s"} &middot; {g.products.length} producto{g.products.length === 1 ? "" : "s"}
                       {g.extras?.length ? ` · ${g.extras.length} extra${g.extras.length === 1 ? "" : "s"}` : ""}
                     </p>
                   </div>
-                  <ChevronDown size={15} style={{ color:"rgba(255,255,255,0.3)", transform: isOpen ? "rotate(180deg)" : "none", transition:"transform .15s" }}/>
+                  <ChevronDown size={15} style={{ color:"rgba(255,255,255,0.6)", transform: isOpen ? "rotate(180deg)" : "none", transition:"transform .15s" }}/>
                 </button>
                 <VisSwitch on={gVisible} busy={saving === gk}
                   onClick={() => toggle(gk, !gVisible, gVisible ? `"${g.name}" oculto.` : `"${g.name}" visible de nuevo.`)}
@@ -1731,11 +1818,11 @@ function TabVisibilidad() {
                           <button onClick={() => setOpenTab(tOpen ? null : tabOpenId)}
                             className="flex items-center gap-2 flex-1 min-w-0 text-left" disabled={tabProds.length === 0}>
                             <span className="text-[12px] font-semibold text-white/80 truncate">{tb.label}</span>
-                            <span className="text-[10px]" style={{ color:"rgba(255,255,255,0.25)" }}>
+                            <span className="text-[10px]" style={{ color:"rgba(255,255,255,0.5)" }}>
                               {tabProds.length > 0 ? `${tabProds.length} prod.` : "—"}
                             </span>
                             {tabProds.length > 0 && (
-                              <ChevronDown size={13} style={{ color:"rgba(255,255,255,0.25)", transform: tOpen ? "rotate(180deg)" : "none", transition:"transform .15s" }}/>
+                              <ChevronDown size={13} style={{ color:"rgba(255,255,255,0.5)", transform: tOpen ? "rotate(180deg)" : "none", transition:"transform .15s" }}/>
                             )}
                           </button>
                           <VisSwitch on={tVisible} busy={saving === tk}
@@ -1769,7 +1856,7 @@ function TabVisibilidad() {
       </div>
 
       {loading && (
-        <p className="text-[11px] text-center" style={{ color:"rgba(255,255,255,0.25)" }}>
+        <p className="text-[11px] text-center" style={{ color:"rgba(255,255,255,0.5)" }}>
           Sincronizando con el servidor…
         </p>
       )}

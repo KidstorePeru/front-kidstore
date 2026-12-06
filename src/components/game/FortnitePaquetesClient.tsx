@@ -23,6 +23,7 @@ import {
 } from "@/components/game/FortnitePurchaseParts";
 import NetPromo from "@/components/purchase/NetPromo";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
+import ReviewBadge from "@/components/reviews/ReviewBadge";
 import { HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step } from "@/components/purchase/PurchaseKit";
 
 const SLUG = "fortnite";
@@ -99,19 +100,19 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
     return true;
   }
 
-  function addToCart() {
+  function addToCart(bump = true) {
     if (!p) return;
     addItem({
       slug: p.slug, name: title, img: p.img,
       price: p.price, priceOld: p.priceOld,
       region: p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: { platform: platform ?? undefined },
-    });
+    }, { bump });
   }
 
   function onBuy() {
     if (!validate() || !p) return;
-    if (!isInCart(p.slug)) addToCart();
+    addToCart(false); // ya en el carrito: actualiza sus datos sin sumar otra unidad
     router.push("/checkout");
   }
 
@@ -140,7 +141,7 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
 
         <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
           <FortniteCrumbs EN={EN} label={EN ? "Bundles" : "Paquetes"} />
-          <FortniteHeader
+          <FortniteHeader rating={<ReviewBadge game="fortnite" EN={EN} href="#resenas" />}
             title={EN ? "Fortnite bundles" : "Paquetes de Fortnite"}
             line={EN ? "Straight to your account · Delivery in 5–10 minutes · Secure payment"
                      : "Directo a tu cuenta · Entrega en 5–10 minutos · Pago seguro"} />
@@ -199,7 +200,7 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
               </div>
 
               <div className="order-5 empty:hidden">
-                <CustomerReviews EN={EN} />
+                <CustomerReviews EN={EN} game="fortnite" gameName="Fortnite" />
               </div>
             </div>
 

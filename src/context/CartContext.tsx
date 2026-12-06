@@ -38,7 +38,7 @@ interface CartContextType {
   items:       CartItem[];
   totalItems:  number;
   totalPrice:  number;
-  addItem:     (item: Omit<CartItem, "quantity">) => void;
+  addItem: (item: Omit<CartItem, "quantity">, opts?: { bump?: boolean }) => void;
   removeItem:  (slug: string) => void;
   updateQty:   (slug: string, qty: number) => void;
   clearCart:   () => void;
@@ -100,14 +100,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (hydrated) saveCart(items);
   }, [items, hydrated]);
 
-  const addItem = useCallback((newItem: Omit<CartItem, "quantity">) => {
+  // bump = false ("Comprar ahora" con el producto ya en el carrito): no suma otra unidad, pero sí
+  // guarda los datos nuevos (UID, servidor…) por si el cliente los corrigió.
+  const addItem = useCallback((newItem: Omit<CartItem, "quantity">, opts?: { bump?: boolean }) => {
+    const bump = opts?.bump !== false;
     setItems(prev => {
       const existing = prev.find(i => i.slug === newItem.slug);
       if (existing) {
-        if (existing.quantity >= maxQuantity(existing)) return prev;
+        if (bump && existing.quantity >= maxQuantity(existing)) return prev;
         return prev.map(i =>
           i.slug === newItem.slug
-            ? { ...i, quantity: i.quantity + 1, orderData: newItem.orderData ?? i.orderData,
+            ? { ...i, quantity: bump ? i.quantity + 1 : i.quantity, orderData: newItem.orderData ?? i.orderData,
                 // Precio vigente al volver a añadirlo.
                 price: newItem.price, priceOld: newItem.priceOld, promoEnd: undefined }
             : i

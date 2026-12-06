@@ -157,7 +157,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
       body: JSON.stringify(body),
     });
     if (!data?.success) {
-      setError(err || (EN ? "Couldn't send. Try again." : "No se pudo enviar. Inténtalo de nuevo."));
+      setError(EN ? "Couldn't send. Try again." : (err || "No se pudo enviar. Inténtalo de nuevo."));
       setPending((p) => p.filter((x) => x.key !== key));
       return false;
     }
@@ -412,7 +412,7 @@ function DeliveredStep({ EN, base, token, state, chat, onChange, onChat, onProbl
       onChange({ ...state, received: true });
       // Confirmar la recepción cierra el chat (salvo que el equipo lo haya reabierto).
       if (chat.state !== "open" || chat.problem) onChat({ ...chat, closed: "received", state: "auto", problem: false });
-    } else setError(err || (EN ? "Couldn't save. Try again." : "No se pudo guardar. Inténtalo de nuevo."));
+    } else setError(EN ? "Couldn't save. Try again." : (err || "No se pudo guardar. Inténtalo de nuevo."));
   }
 
   // "Tengo un problema": el chat queda abierto hasta que el equipo lo resuelva.
@@ -421,7 +421,7 @@ function DeliveredStep({ EN, base, token, state, chat, onChange, onChat, onProbl
     const { data, error: err } = await api<{ success: boolean }>(`${base}/problem`, { method: "POST" });
     setBusy(false);
     if (data?.success) { onChat({ closed: null, state: "open", problem: true }); onProblem(); }
-    else setError(err || (EN ? "Couldn't save. Try again." : "No se pudo guardar. Inténtalo de nuevo."));
+    else setError(EN ? "Couldn't save. Try again." : (err || "No se pudo guardar. Inténtalo de nuevo."));
   }
 
   const wrap = (children: React.ReactNode) => (
@@ -527,7 +527,7 @@ function ReviewForm({ EN, base, token, shot, onDone, onLater }: {
     const { data, error: err } = await api<{ success: boolean }>(`${base}/review`, { method: "POST", body: JSON.stringify(body) });
     setBusy(false);
     if (data?.success) onDone({ rating, comment: body.comment, consent, status: "pending", withImage: body.includeImage });
-    else setError(err || (EN ? "Couldn't send your review. Try again." : "No se pudo enviar tu reseña. Inténtalo de nuevo."));
+    else setError(EN ? "Couldn't send your review. Try again." : (err || "No se pudo enviar tu reseña. Inténtalo de nuevo."));
   }
 
   return (
@@ -688,7 +688,7 @@ function AccessForm({ EN, base, kind, onClose }: { EN: boolean; base: string; ki
       body: JSON.stringify({ login: login.trim(), password }),
     });
     setBusy(false);
-    if (!data?.success) { setError(err || (EN ? "Couldn't send. Try again." : "No se pudo enviar. Inténtalo de nuevo.")); return; }
+    if (!data?.success) { setError(EN ? "Couldn't send. Try again." : (err || "No se pudo enviar. Inténtalo de nuevo.")); return; }
     setPassword("");
     onClose();
   }

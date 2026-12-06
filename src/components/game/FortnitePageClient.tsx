@@ -5,9 +5,8 @@
 // Pavos, paquetes y pases tienen su propia página (/games/fortnite/<pestaña>).
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronRight, Clock, Copy, Shield, Star, Zap } from "lucide-react";
+import { Check, ChevronRight, Clock, Copy, Shield, Zap } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import NetPromo from "@/components/purchase/NetPromo";
@@ -15,7 +14,7 @@ import FortniteShop from "@/components/game/fortnite-shop/FortniteShop";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useT } from "@/i18n";
-import { SeasonSky } from "@/seasons/decor";
+import ReviewBadge from "@/components/reviews/ReviewBadge";
 import { FORTNITE_OWN_PAGES, FortniteTabs, fortniteTabHref, getTabs } from "@/components/game/FortnitePurchaseParts";
 import { FORTNITE_BOTS } from "@/data/fortniteBots";
 
@@ -126,51 +125,24 @@ function FortnitePageInner({ TABS }: { TABS: { id: string; label: string }[] }) 
       <Navbar />
       <main style={{ background:"var(--bg)", minHeight:"100vh" }}>
 
-        {/* HERO — cabecera compacta: los productos se ven sin bajar */}
-        <section className="relative overflow-hidden season-game-hero h-[230px] md:h-[280px]">
-          <Image src="/games/fortnite.jpg" alt="Fortnite" fill sizes="100vw" className="object-cover object-[center_30%]" priority/>
-          <SeasonSky variant="game" />
-          <div className="absolute inset-0"
-            style={{ background:"linear-gradient(to right,rgba(0,0,0,0.88) 0%,rgba(0,0,0,0.45) 55%,rgba(0,0,0,0.1) 100%)" }}/>
-          <div className="absolute inset-0"
-            style={{ background:"linear-gradient(to top,rgba(0,0,0,0.9) 0%,transparent 60%)" }}/>
-
-          {/* Breadcrumb */}
-          <div className="absolute top-4 md:top-5 left-0 right-0 z-10">
-            <div className="max-w-[1400px] mx-auto px-6 lg:px-8">
-              <nav className="flex items-center gap-2 text-xs" style={{ color:"rgba(255,255,255,0.6)" }}>
-                <Link href="/" className="hover:text-white transition-colors">{t.checkout.home}</Link>
-                <ChevronRight size={11}/>
-                <Link href="/games" className="hover:text-white transition-colors">{t.gamePage.games}</Link>
-                <ChevronRight size={11}/>
-                <span className="text-white">Fortnite</span>
-              </nav>
-            </div>
+        {/* Sin imagen grande (dic 2026): título corto y la tienda se ve sin bajar, como en las demás páginas. */}
+        <div className="max-w-[1400px] mx-auto px-4 lg:px-8 pt-5 pb-4">
+          <nav aria-label="breadcrumb" className="flex items-center gap-1.5 text-xs mb-3" style={{ color:"var(--text-subtle)" }}>
+            <Link href="/" className="hover:underline">{t.checkout.home}</Link><ChevronRight size={12}/>
+            <Link href="/games" className="hover:underline">{t.gamePage.games}</Link><ChevronRight size={12}/>
+            <span style={{ color:"var(--text-muted)" }}>Fortnite</span>
+          </nav>
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-extrabold" style={{ color:"var(--text)" }}>Fortnite</h1>
+            <span className="flex items-center gap-1.5 text-xs" style={{ color:"var(--text-muted)" }}>
+              <Zap size={13} className="text-yellow-500"/>{EN ? "Fast delivery" : "Entrega rápida"}
+            </span>
+            <span className="flex items-center gap-1.5 text-xs" style={{ color:"var(--text-muted)" }}>
+              <Shield size={13} className="text-green-500"/>{EN ? "Secure payment" : "Pago seguro"}
+            </span>
+            <ReviewBadge game="fortnite" EN={EN} />
           </div>
-
-          {/* Hero text */}
-          <div className="absolute inset-0 z-10 flex items-end">
-            <div className="max-w-[1400px] mx-auto px-6 lg:px-8 pb-6 md:pb-8 w-full">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="badge-popular px-3 py-1 rounded-full text-xs font-bold">Battle Royale</span>
-                <span className="badge-nuevo px-3 py-1 rounded-full text-xs font-bold">Free to Play</span>
-              </div>
-              <h1 className="text-5xl md:text-6xl font-bold text-white leading-none tracking-tight mb-3">Fortnite</h1>
-              <div className="flex items-center gap-5 flex-wrap">
-                <div className="flex items-center gap-1.5">
-                  {[1,2,3,4,5].map(i=><Star key={i} size={14} fill="currentColor" className="text-yellow-400"/>)}
-                  <span className="text-white text-sm font-semibold ml-1">4.9</span>
-                </div>
-                <div className="flex items-center gap-1.5" style={{ color:"rgba(255,255,255,0.45)" }}>
-                  <Zap size={13} className="text-yellow-400"/><span className="text-xs">{EN ? "Fast delivery" : "Entrega rápida"}</span>
-                </div>
-                <div className="flex items-center gap-1.5" style={{ color:"rgba(255,255,255,0.45)" }}>
-                  <Shield size={13} className="text-green-400"/><span className="text-xs">{EN ? "Secure payment" : "Pago seguro"}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        </div>
 
         {/* Las mismas pestañas que en pavos, paquetes y pases */}
         {TABS.length > 1 && <FortniteTabs tabs={TABS} active={shownTab} keepScroll />}

@@ -39,6 +39,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const pages: MetadataRoute.Sitemap = [
     { url: url("/"),      changeFrequency: "daily",  priority: 1 },
     { url: url("/games"), changeFrequency: "daily",  priority: 0.9 },
+    { url: url("/resenas"), changeFrequency: "daily", priority: 0.7 },
     // La tienda de Fortnite cambia cada día.
     { url: url("/games/fortnite?tab=tienda"), changeFrequency: "daily", priority: 0.9 },
     { url: url("/games/wild-rift/paquetes"), changeFrequency: "weekly" as const, priority: 0.85 },

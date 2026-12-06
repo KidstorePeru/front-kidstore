@@ -190,7 +190,7 @@ export const en: Translations = {
     legal:          "Legal",
     copyright:      "© 2025 KidStore. All rights reserved.",
     storeLinks:     ["All Games", "Fortnite", "Roblox", "Genshin Impact"],
-    supportLinks:   ["FAQ", "Contact", "How to buy", "Track my order"],
+    supportLinks:   ["FAQ", "Contact", "How to buy", "Track my order", "Customer reviews"],
     legalLinks:     ["Terms & Conditions", "Privacy Policy", "Refund Policy"],
     contact:        "Contact",
     terms:          "Terms",

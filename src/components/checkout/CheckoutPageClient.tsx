@@ -153,6 +153,11 @@ const PLATFORM_LABELS: Record<string, string> = {
   apple:"Apple", lego:"LEGO", riot:"Riot", ptc:"Central de Entrenadores Pokémon",
   kuro:"Kuro Games", email:"Correo", gmail:"Gmail",
 };
+// Se guarda en español (lo lee el equipo); al cliente en inglés se le muestra traducido.
+const PLATFORM_LABELS_EN: Record<string, string> = { ptc: "Pokémon Trainer Club", email: "Email" };
+const platformLabel = (id: string, EN: boolean) => (EN && PLATFORM_LABELS_EN[id]) || PLATFORM_LABELS[id] || id;
+const SERVER_EN: Record<string, string> = { "América": "America", "Europa": "Europe", "Asia": "Asia", "SEA": "SEA", "TW/HK/MO": "TW/HK/MO" };
+const serverLabel = (v: string, EN: boolean) => (EN && SERVER_EN[v]) || v;
 
 // ── Copy button ────────────────────────────────────────────────
 function CopyBtn({ text }: { text: string }) {
@@ -214,11 +219,21 @@ function ProofUpload({ proof, onPick, busy, error, color }: {
       )}
       {error && <p className="text-[11px] font-semibold" style={{ color:"#DC2626" }}>{error}</p>}
       <p className="text-[10px] leading-relaxed" style={{ color:"var(--text-subtle)" }}>
-        {EN ? "It must show the amount, date and operation number. We verify it and then message you on WhatsApp for the delivery."
-            : "Debe verse el monto, la fecha y el número de operación. Lo verificamos y te escribimos por WhatsApp para la entrega."}
+        {EN ? "It must show the amount, date and operation number. We verify it and you follow your order and the delivery in the chat of your order page."
+            : "Debe verse el monto, la fecha y el número de operación. Lo verificamos y sigues tu pedido y la entrega en el chat de la página de tu pedido."}
       </p>
     </div>
   );
+}
+
+/** El servidor responde en español: en inglés se muestra el mismo aviso traducido. */
+function proofErrorText(msg: string, EN: boolean): string {
+  if (!EN || !msg) return msg;
+  if (/demasiado grande/i.test(msg)) return "The payment screenshot is too large (max 3 MB).";
+  if (/JPG, PNG o WEBP/i.test(msg)) return "The payment screenshot must be an image (JPG, PNG or WEBP).";
+  if (/Sube la captura/i.test(msg)) return "Upload a screenshot of your payment to confirm the order.";
+  if (/No pudimos guardar tu comprobante/i.test(msg)) return "We couldn't save your screenshot. Try again in a few minutes.";
+  return "The payment screenshot isn't valid. Try another image.";
 }
 
 function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLoading, error, proofRequired = false, proof = null, onPickProof, proofBusy = false, proofError = "" }: {
@@ -470,10 +485,10 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
     let line = `\u00B7 ${item.name} x${item.quantity} - S/ ${(item.price * item.quantity).toFixed(2)}`;
     if (od?.gameName) line += `\n   \uD83D\uDC64 ${L.ign}: ${od.gameName}`;
     if (od?.user)     line += `\n   \uD83C\uDFAE ${isShop ? L.epic : item.tabLabel === "Lattices" ? "UID" : L.account}: ${od.user}`; // Lattices: UID de Marvel Rivals
-    if (od?.platform) line += `\n   \uD83D\uDCF1 ${L.platform}: ${PLATFORM_LABELS[od.platform] ?? od.platform}`;
+    if (od?.platform) line += `\n   \uD83D\uDCF1 ${L.platform}: ${platformLabel(od.platform, lang === "EN")}`;
     if (od?.months)   line += `\n   \uD83D\uDCC5 ${L.duration}: ${od.months} ${od.months === 1 ? L.month : L.months}`;
     if (od?.uid)      line += `\n   \uD83C\uDD94 ID: ${od.uid}`;
-    if (od?.server)   line += `\n   \uD83C\uDF0E ${L.server}: ${od.server}`;
+    if (od?.server)   line += `\n   \uD83C\uDF0E ${L.server}: ${serverLabel(od.server, isEN)}`;
     if (od?.link)     line += `\n   \uD83D\uDD17 Discord: ${od.link}`;
     return line;
   }).join("\n");
@@ -535,7 +550,7 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
                     {item.name}{item.quantity > 1 ? ` x${item.quantity}` : ""}
                   </p>
                   {item.orderData?.gameName && <p className="text-[11px]" style={{ color:"var(--text-subtle)" }}>👤 {item.orderData.gameName}</p>}
-                  {item.orderData?.platform && <p className="text-[11px]" style={{ color:"var(--text-subtle)" }}>🎮 {PLATFORM_LABELS[item.orderData.platform] ?? item.orderData.platform}</p>}
+                  {item.orderData?.platform && <p className="text-[11px]" style={{ color:"var(--text-subtle)" }}>🎮 {platformLabel(item.orderData.platform, lang === "EN")}</p>}
                 </div>
                 <span className="text-sm font-bold flex-shrink-0" style={{ color: pm.colorLight }}>
                   {formatPrice(item.price * item.quantity)}
@@ -649,10 +664,10 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
                     style={{ background:"var(--surface)", border:"1px solid var(--border)" }}>
                     {od.gameName && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>👤 <strong style={{ color:"var(--text)" }}>{t.checkout.userLabel}:</strong> {od.gameName}</p>}
                     {od.user     && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>{isShopItem || isUid ? "🎮" : "📧"} <strong style={{ color:"var(--text)" }}>{isShopItem ? `${t.checkout.epicUserLabel}:` : isUid ? "UID:" : `${t.checkout.accountLabel}:`}</strong> {od.user}</p>}
-                    {od.platform && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🎮 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel}:</strong> {PLATFORM_LABELS[od.platform] ?? od.platform}</p>}
+                    {od.platform && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🎮 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel}:</strong> {platformLabel(od.platform, t.checkout.platformLabel === "Platform")}</p>}
                     {od.months   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>📅 <strong style={{ color:"var(--text)" }}>{t.checkout.durationLabel}:</strong> {od.months} {od.months === 1 ? t.checkout.month : t.checkout.months}</p>}
                     {od.uid      && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🆔 <strong style={{ color:"var(--text)" }}>ID:</strong> {od.uid}</p>}
-                    {od.server   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🌎 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel === "Platform" ? "Server" : "Servidor"}:</strong> {od.server}</p>}
+                    {od.server   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🌎 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel === "Platform" ? "Server" : "Servidor"}:</strong> {serverLabel(od.server, t.checkout.platformLabel === "Platform")}</p>}
                     {od.link     && <p className="text-[11px] break-all" style={{ color:"var(--text-muted)" }}>🔗 <strong style={{ color:"var(--text)" }}>Discord:</strong> {od.link}</p>}
                   </div>
                 )}
@@ -947,9 +962,20 @@ export default function CheckoutPageClient() {
   // pudo: en ese caso NO se vacía el carrito ni se muestra la pantalla de éxito.
   async function saveOrder(method: PaymentId, total: number, ordNum: string): Promise<{ ok: boolean; token?: string; error?: string; proofMissing?: boolean }> {
     // Works for both logged-in users and guests — backend only needs email
-    const orderItems = items.map(i => ({
-      productId: i.slug, name: i.name, price: i.price, quantity: i.quantity, image: i.img,
-    }));
+    const orderItems = items.map(i => {
+      const od = i.orderData;
+      const details: Record<string, string> = {};
+      if (od?.uid) details.uid = od.uid;
+      else if (od?.user && i.tabLabel === "Lattices") details.uid = od.user;
+      if (od?.gameName) details.gameName = od.gameName;
+      if (od?.server) details.server = od.server;
+      if (od?.link) details.link = od.link;
+      if (od?.platform) details.platform = PLATFORM_LABELS[od.platform] ?? od.platform;
+      return {
+        productId: i.slug, name: i.name, price: i.price, quantity: i.quantity, image: i.img,
+        details: Object.keys(details).length ? details : undefined,
+      };
+    });
 
     const formData: Record<string, string> = {
       name: contact.name, email: contact.email, phone: contact.phone,
@@ -987,7 +1013,8 @@ export default function CheckoutPageClient() {
         status: "pending",
         lang: lang === "EN" ? "EN" : "ES",
         formData,
-        items: orderItems.map(i => ({ id: i.productId, name: i.name, price: i.price, quantity: i.quantity, image: i.image })),
+        // Cada producto lleva sus propios datos de cuenta (un pedido puede ser para cuentas distintas).
+        items: orderItems.map(i => ({ id: i.productId, name: i.name, price: i.price, quantity: i.quantity, image: i.image, details: i.details })),
         ...(proofRequired && proof ? { proof: { data: proof.data } } : {}),
       },
     };
@@ -1050,10 +1077,10 @@ export default function CheckoutPageClient() {
       if (!saved.ok) {
         if (saved.proofMissing) {
           setForceProof(true);
-          setSaveError(saved.error ?? "");
+          setSaveError(proofErrorText(saved.error ?? "", lang === "EN"));
           return;
         }
-        setSaveError(saved.error && /comprobante|imagen|captura/i.test(saved.error) ? saved.error : lang === "EN"
+        setSaveError(saved.error && /comprobante|imagen|captura/i.test(saved.error) ? proofErrorText(saved.error, lang === "EN") : lang === "EN"
           ? "We couldn't register your order. Check your connection and press Confirm again, or message us on WhatsApp. Your cart is still saved."
           : "No pudimos registrar tu pedido. Revisa tu conexión y pulsa Confirmar de nuevo, o escríbenos por WhatsApp. Tu carrito sigue guardado.");
         return;
