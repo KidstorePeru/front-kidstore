@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
-import { type DeliveryKind, needsAccess, prepareProof } from "@/lib/paymentProof";
+import { type DeliveryKind, type DirectMode, accessGameName, needsAccess, prepareProof } from "@/lib/paymentProof";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, CHAT_MAX_TEXT, CHAT_OPEN, REVIEW_MAX_COMMENT, chatTime, isSupportOpen,
   lastId, mergeMessages, statusLine,
@@ -24,8 +24,10 @@ interface ChatResponse extends ChatDeliveryState {
   success: boolean;
   chat: ChatInfo;
   orderId: string | number;
-  /** Cómo se entrega: acceso a la cuenta de Epic, de Xbox, de Wild Rift, de ambos juegos o regalo (pases). */
+  /** Cómo se entrega: acceso a la cuenta (de Epic, Xbox o del juego), varios juegos, regalo (pases) o sin acceso ("uid"). */
   kind?: DeliveryKind;
+  /** Sin acceso: UID / ID de jugador, Robux desde el grupo, código o servidor de Discord. */
+  mode?: DirectMode | null;
   messages: ChatMessage[];
   order: ChatOrderState;
   seenByAdmin: number;
@@ -51,6 +53,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   const [chat, setChat] = useState<ChatInfo>(CHAT_OPEN);
   const [orderNo, setOrderNo] = useState("");
   const [kind, setKind] = useState<DeliveryKind>("access");
+  const [mode, setMode] = useState<DirectMode | null>(null);
   const lastRef = useRef(0);
   const sinceRef = useRef("");
   const onStateRef = useRef(onState);
@@ -89,6 +92,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
           setChat(data.chat ?? CHAT_OPEN);
           setOrderNo(String(data.orderId ?? ""));
           setKind(data.kind ?? "access");
+          setMode(data.mode ?? null);
           onStateRef.current(data.order);
           setLoaded(true);
         } else if (status === 404) {
@@ -237,7 +241,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
                 setText(EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: ");
                 requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
               }} />
-          : <NextStep EN={EN} status={status} kind={kind} accessSent={accessSent} canSendAccess={info.canSendAccess}
+          : <NextStep EN={EN} status={status} kind={kind} mode={mode} accessSent={accessSent} canSendAccess={info.canSendAccess}
               onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()} />)}
 
       <div ref={listRef} className="px-3 sm:px-4 py-4 space-y-2.5 overflow-y-auto" style={{ minHeight:200, maxHeight:"min(440px, 58vh)", background:"var(--bg)" }}>
@@ -301,8 +305,8 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
 }
 
 /** Franja fija bajo la cabecera: en qué va el pedido y la única acción que toca ahora. */
-function NextStep({ EN, status, kind, accessSent, canSendAccess, onAccess, onImage }: {
-  EN: boolean; status: string; kind: DeliveryKind; accessSent: boolean; canSendAccess: boolean; onAccess: () => void; onImage: () => void;
+function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, onAccess, onImage }: {
+  EN: boolean; status: string; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; canSendAccess: boolean; onAccess: () => void; onImage: () => void;
 }) {
   type Step = { icon: React.ReactNode; tone: string; title: string; text: string; action?: { label: string; icon: React.ReactNode; onClick: () => void }; link?: { label: string; onClick: () => void } };
   const green = "#059669";
@@ -319,19 +323,22 @@ function NextStep({ EN, status, kind, accessSent, canSendAccess, onAccess, onIma
       text: EN ? "If you haven't yet, add KIDSTORE0001 (or any bot from the \"Add Bots\" tab) as a friend in Fortnite. After 48 h of friendship (Epic's rule) we send you the gift. If you added us earlier, it's today."
                : "Si aún no lo hiciste, agrega como amigo a KIDSTORE0001 (o a cualquier bot de la pestaña «Agregar Bots») en Fortnite. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. Si ya nos tenías agregados, te llega hoy." };
   } else if (status === "processing" && kind === "uid") {
-    // Marvel Rivals: se recarga con su UID. Sin contraseña ni acceso: el cliente no tiene que hacer nada.
+    // Sin contraseña ni acceso (UID, ID de jugador, grupo de Roblox, código o servidor de Discord):
+    // el cliente no tiene que hacer nada.
     st = { icon: <Gamepad2 size={18} />, tone: "var(--primary)",
-      title: EN ? "We're loading your top-up to your UID" : "Estamos cargando tu recarga a tu UID",
-      text: EN ? "You don't need to send anything: no password or access. We'll let you know here when it's in your account."
-               : "No tienes que enviarnos nada: ni contraseña ni acceso. Te avisamos aquí cuando esté en tu cuenta." };
+      title: mode === "group" ? (EN ? "We're sending your Robux from the group" : "Estamos enviando tus Robux desde el grupo")
+        : mode === "key" ? (EN ? "We're getting your code ready" : "Estamos preparando tu código")
+        : mode === "server" ? (EN ? "We're boosting your server" : "Estamos aplicando las mejoras a tu servidor")
+        : (EN ? "We're loading your top-up to your ID" : "Estamos cargando tu recarga a tu ID"),
+      text: mode === "key"
+        ? (EN ? "You don't need to send anything. We'll leave the code right here: activate it as soon as you get it."
+              : "No tienes que enviarnos nada. Te dejamos el código aquí mismo: actívalo apenas lo recibas.")
+        : (EN ? "You don't need to send anything: no password or access. We'll let you know here when it's done."
+              : "No tienes que enviarnos nada: ni contraseña ni acceso. Te avisamos aquí cuando esté listo.") };
   } else if (status === "processing" && !accessSent) {
     st = { icon: <KeyRound size={18} />, tone: green,
-      title: kind === "xbox"
-        ? (EN ? "Your turn: send us your Xbox account access" : "Tu turno: envíanos el acceso a tu cuenta de Xbox")
-        : kind === "wildrift"
-        ? (EN ? "Your turn: send us your Wild Rift account access" : "Tu turno: envíanos el acceso a tu cuenta de Wild Rift")
-        : kind === "pokemongo"
-        ? (EN ? "Your turn: send us your Pokémon GO account access" : "Tu turno: envíanos el acceso a tu cuenta de Pokémon GO")
+      title: accessGameName(kind)
+        ? (EN ? `Your turn: send us your ${accessGameName(kind)} account access` : `Tu turno: envíanos el acceso a tu cuenta de ${accessGameName(kind)}`)
         : kind === "multi"
         ? (EN ? "Your turn: send us the access to each account" : "Tu turno: envíanos el acceso de cada cuenta")
         : (EN ? "Your turn: send us your account access" : "Tu turno: envíanos el acceso a tu cuenta"),
@@ -694,9 +701,8 @@ function AccessForm({ EN, base, kind, onClose }: { EN: boolean; base: string; ki
         <Lock size={16} className="mt-0.5 flex-shrink-0" style={{ color:"#059669" }} />
         <div className="flex-1">
           <p className="text-sm font-bold" style={{ color:"var(--text)" }}>
-            {kind === "xbox" ? (EN ? "Access to your Xbox account" : "Acceso a tu cuenta de Xbox")
-              : kind === "wildrift" ? (EN ? "Access to your Wild Rift account" : "Acceso a tu cuenta de Wild Rift")
-              : kind === "pokemongo" ? (EN ? "Access to your Pokémon GO account" : "Acceso a tu cuenta de Pokémon GO")
+            {accessGameName(kind)
+              ? (EN ? `Access to your ${accessGameName(kind)} account` : `Acceso a tu cuenta de ${accessGameName(kind)}`)
               : (EN ? "Access to your account" : "Acceso a tu cuenta")}
           </p>
           <p className="text-[11px] leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>

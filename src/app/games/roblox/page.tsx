@@ -1,10 +1,11 @@
-import RobloxPageClient from "@/components/game/RobloxPageClient";
+import GameBuyClient from "@/components/game/GameBuyClient";
 
+// Página de Roblox: primera pestaña, en una página y sin nada elegido (plantilla de compra).
 export const metadata = {
-  title: "Roblox — KidStore",
-  description: "Robux por cuenta, grupo o Game Pass. Entrega segura y al mejor precio.",
+  title: "Robux — Roblox — KidStore",
+  description: "Robux para tu cuenta de Roblox al mejor precio. Pago seguro.",
 };
 
 export default function RobloxPage() {
-  return <RobloxPageClient />;
+  return <GameBuyClient game="roblox" group="cuenta" slug={null} />;
 }

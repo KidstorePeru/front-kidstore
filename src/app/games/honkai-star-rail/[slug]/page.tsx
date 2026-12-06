@@ -1,4 +1,5 @@
-import HonkaiStarRailProductClient from "@/components/game/HonkaiStarRailProductClient";
+import { notFound } from "next/navigation";
+import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_HSR_PRODUCTS } from "@/data/honkaistarrail";
 
 interface Props {
@@ -6,21 +7,23 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return ALL_HSR_PRODUCTS.map(p => ({ slug: p.slug }));
+  return ALL_HSR_PRODUCTS.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const product = ALL_HSR_PRODUCTS.find(p => p.slug === slug);
+  const product = ALL_HSR_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
   return {
-    title: product ? `${product.name} — Honkai: Star Rail — KidStore` : "Honkai: Star Rail — KidStore",
-    description: product
-      ? `Compra ${product.name} para Honkai: Star Rail al mejor precio. Entrega en 5-10 min.`
-      : "Esquirlas Oníricas al mejor precio.",
+    title: `${product.name} — Honkai: Star Rail — KidStore`,
+    description: `Compra ${product.name} para Honkai: Star Rail al mejor precio. Todos los servidores, entrega en minutos.`,
   };
 }
 
+// Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).
 export default async function HonkaiStarRailProductPage({ params }: Props) {
   const { slug } = await params;
-  return <HonkaiStarRailProductClient slug={slug} />;
+  const product = ALL_HSR_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
+  return <GameBuyClient game="hsr" group={product.tab} slug={slug} />;
 }

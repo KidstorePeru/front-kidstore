@@ -15,7 +15,7 @@ import { useAuthModal } from "@/components/auth/AuthModal";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
 import type { ChatOrderState } from "@/lib/orderChat";
-import { deliveryKind } from "@/lib/paymentProof";
+import { deliveryKind, directMode } from "@/lib/paymentProof";
 import OrderChat from "./OrderChat";
 
 interface TrackedOrder {
@@ -293,17 +293,23 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
     ? `Hi! My order #${order.orderId} has the payment confirmed. I'm ready for the delivery.`
     : `Hola! Mi pedido #${order.orderId} ya tiene el pago confirmado. Estoy listo para la entrega.`;
 
-  // Pases: se entregan como regalo (amistad en Epic); Marvel Rivals: por UID. Ninguno pide acceso.
-  const kind = deliveryKind(order.items.map((i) => i.id));
+  // Pases: se entregan como regalo (amistad en Epic); UID, grupo de Roblox, código o servidor de Discord: sin acceso.
+  const ids = order.items.map((i) => i.id);
+  const kind = deliveryKind(ids);
   const gift = kind === "gift";
   const uid = kind === "uid";
+  const mode = directMode(ids);
+  const directStep = mode === "group" ? (EN ? "Sent from the group" : "Envío desde el grupo")
+    : mode === "key" ? (EN ? "Your code" : "Tu código")
+    : mode === "server" ? (EN ? "Server boosts" : "Mejoras al servidor")
+    : (EN ? "Top-up to your ID" : "Recarga a tu ID");
   const steps = chat
     ? (gift
       ? (EN ? ["Payment proof", "Verification", "Epic friendship", "Gift"]
             : ["Comprobante", "Verificación", "Amistad en Epic", "Regalo"])
       : uid
-      ? (EN ? ["Payment proof", "Verification", "Top-up to your UID", "Delivery"]
-            : ["Comprobante", "Verificación", "Recarga a tu UID", "Entrega"])
+      ? (EN ? ["Payment proof", "Verification", directStep, "Delivery"]
+            : ["Comprobante", "Verificación", directStep, "Entrega"])
       : (EN ? ["Payment proof", "Verification", "Account access", "Delivery"]
             : ["Comprobante", "Verificación", "Acceso a tu cuenta", "Entrega"]))
     : (EN ? ["Payment proof received", "Payment confirmed", "Delivered"]

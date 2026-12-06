@@ -1,4 +1,5 @@
-import WutheringWavesProductClient from "@/components/game/WutheringWavesProductClient";
+import { notFound } from "next/navigation";
+import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_WW_PRODUCTS } from "@/data/wutheringwaves";
 
 interface Props {
@@ -6,21 +7,23 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return ALL_WW_PRODUCTS.map(p => ({ slug: p.slug }));
+  return ALL_WW_PRODUCTS.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const product = ALL_WW_PRODUCTS.find(p => p.slug === slug);
+  const product = ALL_WW_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
   return {
-    title: product ? `${product.name} — Wuthering Waves — KidStore` : "Wuthering Waves — KidStore",
-    description: product
-      ? `Compra ${product.name} para Wuthering Waves al mejor precio. Vía UID o Cuenta.`
-      : "Lunita para Wuthering Waves al mejor precio.",
+    title: `${product.name} — Wuthering Waves — KidStore`,
+    description: `Compra ${product.name} para Wuthering Waves al mejor precio. Por cuenta o solo con tu UID, entrega en minutos.`,
   };
 }
 
+// Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).
 export default async function WutheringWavesProductPage({ params }: Props) {
   const { slug } = await params;
-  return <WutheringWavesProductClient slug={slug} />;
+  const product = ALL_WW_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
+  return <GameBuyClient game="wuwa" group={product.tab} slug={slug} />;
 }

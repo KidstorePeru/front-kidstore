@@ -1,4 +1,5 @@
-import RocketLeagueProductClient from "@/components/game/RocketLeagueProductClient";
+import { notFound } from "next/navigation";
+import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "@/data/rocketleague";
 
 interface Props {
@@ -12,14 +13,17 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const product = ALL_ROCKET_LEAGUE_PRODUCTS.find((p) => p.slug === slug);
-  const name = product?.name ?? product?.amount ?? "Producto";
+  if (!product) notFound();
   return {
-    title: `${name} — Rocket League — KidStore`,
-    description: `Compra ${name} al mejor precio. Entrega rápida y pago seguro.`,
+    title: `${product.name} — Rocket League — KidStore`,
+    description: `Compra ${product.name} para Rocket League al mejor precio (región Turquía). Entrega en minutos.`,
   };
 }
 
+// Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).
 export default async function RocketLeagueProductPage({ params }: Props) {
   const { slug } = await params;
-  return <RocketLeagueProductClient slug={slug} />;
+  const product = ALL_ROCKET_LEAGUE_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
+  return <GameBuyClient game="rocketleague" group={product.tab} slug={slug} />;
 }

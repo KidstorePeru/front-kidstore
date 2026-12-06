@@ -26,7 +26,7 @@ export interface RobloxProduct {
   deliveryTimeEN?:string;
 }
 
-const IMG      = "/roblox/robux.png";
+const IMG      = "/roblox/robux-v2.webp";
 const DT_ES    = "10 min – 7 horas";
 const DT_EN    = "10 min – 7 hours";
 const PLUS_DT_ES = "Activación en 10 min – 2 horas";

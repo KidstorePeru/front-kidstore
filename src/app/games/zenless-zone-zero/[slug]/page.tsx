@@ -1,4 +1,5 @@
-import ZenlessZoneZeroProductClient from "@/components/game/ZenlessZoneZeroProductClient";
+import { notFound } from "next/navigation";
+import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_ZZZ_PRODUCTS } from "@/data/zenlesszonezero";
 
 interface Props {
@@ -6,21 +7,23 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return ALL_ZZZ_PRODUCTS.map(p => ({ slug: p.slug }));
+  return ALL_ZZZ_PRODUCTS.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const product = ALL_ZZZ_PRODUCTS.find(p => p.slug === slug);
+  const product = ALL_ZZZ_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
   return {
-    title: product ? `${product.name} — Zenless Zone Zero — KidStore` : "Zenless Zone Zero — KidStore",
-    description: product
-      ? `Compra ${product.name} para Zenless Zone Zero al mejor precio. Entrega en 5-10 min.`
-      : "Fotogramas para Zenless Zone Zero al mejor precio.",
+    title: `${product.name} — Zenless Zone Zero — KidStore`,
+    description: `Compra ${product.name} para Zenless Zone Zero al mejor precio. Servidor América, entrega en minutos.`,
   };
 }
 
+// Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).
 export default async function ZenlessZoneZeroProductPage({ params }: Props) {
   const { slug } = await params;
-  return <ZenlessZoneZeroProductClient slug={slug} />;
+  const product = ALL_ZZZ_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
+  return <GameBuyClient game="zzz" group={product.tab} slug={slug} />;
 }

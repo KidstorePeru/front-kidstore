@@ -1,0 +1,643 @@
+"use client";
+// Cómo se compra cada juego con la página genérica (GameBuyClient): pestañas, qué se le pregunta al
+// cliente (paso 2 y el campo del resumen), avisos, filas del resumen y textos de "Cómo funciona".
+// Los textos van en pares [español, inglés]. Para un juego nuevo: añadir su entrada aquí, su ruta en
+// app/games/<juego> y su grupo en lib/paymentProof (front y back) si va con comprobante + chat.
+import { useState, type ReactNode } from "react";
+import Image from "next/image";
+import { ChevronDown, Globe2, ShieldCheck } from "lucide-react";
+import { InfoList, NoticeBox } from "@/components/purchase/PurchaseKit";
+import { ALL_PLATFORMS as EPIC_PLATFORMS } from "./FortnitePurchaseParts";
+import type { GameKey } from "@/lib/paymentProof";
+import { CRISTALES, BENDICION } from "@/data/genshinimpact";
+import { ESQUIRLAS, PASES as HSR_PASES } from "@/data/honkaistarrail";
+import { FOTOGRAMAS, PASES as ZZZ_PASES } from "@/data/zenlesszonezero";
+import { LUNITA, PASES as WW_PASES, type WWProduct } from "@/data/wutheringwaves";
+import { TOKENS } from "@/data/honorofkings";
+import { TFT_COINS } from "@/data/tft";
+import { CREDITOS } from "@/data/rocketleague";
+import { VIA_CUENTA, ROBLOX_PLUS, VIA_GRUPO, GRUPOS, plusTierBenefits } from "@/data/roblox";
+import { NITRO, MEJORAS } from "@/data/discord";
+
+type L2 = readonly [string, string];
+export type Sel = Record<string, string | undefined>;
+
+/** Producto como lo usa la página (cada juego lo arma desde sus datos). */
+export interface BuyItem {
+  slug: string; name: string; nameEN?: string; img: string;
+  price: number; priceOld: number; badge?: string;
+  region: string; format: string; tabLabel: string; tabLabelEN?: string;
+  /** "Recibes" en el resumen (cantidad con bono). */
+  gets?: L2;
+  /** Wuthering Waves: precio por UID. */
+  alt?: { price: number; priceOld: number };
+  /** Tiempo de entrega propio. */
+  delivery?: L2;
+  /** Qué incluye (Roblox Plus). */
+  bullets?: { es: string[]; en: string[] };
+  /** Discord: se entrega con un código (prueba de Nitro). */
+  key?: boolean;
+  backupCodes?: boolean;
+}
+interface Chip {
+  key: string; label: L2; error: L2; notice: L2;
+  options: { id: string; label: string | L2; wide?: boolean; icon?: boolean }[];
+}
+interface Field {
+  key: "gameName" | "uid" | "link"; label: L2; placeholder: L2; hint?: L2; error: L2;
+  help?: ReactNode; valid?: (v: string) => boolean;
+}
+export interface Plan {
+  chips: Chip[];
+  /** Cuenta para el aviso de acceso (null: no se entra a su cuenta). */
+  access?: string | null;
+  notices?: ReactNode;
+  field?: Field;
+  rows: { label: string; value: string }[];
+  /** Servidor fijo (se guarda en el pedido aunque no se pregunte). */
+  server?: string;
+  step2?: L2;
+  line?: L2;
+  how: { steps: { title: string; text: string }[]; faqs: { q: string; a: ReactNode }[] };
+}
+interface Group { id: string; tab: L2; items: BuyItem[]; section: L2; title: L2; step1: L2; choose: L2 }
+interface Ctx { group: string; item: BuyItem | null; sel: Sel; EN: boolean; viaChat: boolean }
+export interface GameDef {
+  slug: string; name: string; flow: GameKey; line: L2; groups: Group[];
+  defaults?: Sel;
+  plan: (c: Ctx) => Plan;
+  price?: (item: BuyItem, sel: Sel) => { price: number; priceOld: number } | undefined;
+  cart?: (item: BuyItem, sel: Sel, EN: boolean) => { slug: string; name: string };
+}
+
+/** Enlace de cada pestaña: la primera es la página del juego. */
+export const groupHref = (def: GameDef, id: string) => (id === def.groups[0].id ? `/games/${def.slug}` : `/games/${def.slug}/${id}`);
+
+// ── Piezas comunes ────────────────────────────────────────────────────────────
+const T = (EN: boolean, t: L2) => (EN ? t[1] : t[0]);
+const PAY: L2 = ["paga con Yape, Plin, transferencia, PayPal o Binance Pay", "pay with Yape, Plin, bank transfer, PayPal or Binance Pay"];
+const MINUTES: L2 = ["En minutos", "In minutes"];
+const row = (EN: boolean, label: L2, value: string | L2) => ({ label: T(EN, label), value: typeof value === "string" ? value : T(EN, value) });
+const DELIVERY: L2 = ["Entrega", "Delivery"];
+const REGION: L2 = ["Región", "Region"];
+const SERVER: L2 = ["Servidor", "Server"];
+
+const base = (p: { slug: string; name: string; nameEN?: string; img: string; price: number; priceOld: number; badge?: string;
+  region: string; format: string; tabLabel: string; tabLabelEN?: string; amount?: string; amountEN?: string }): BuyItem => ({
+  slug: p.slug, name: p.name, nameEN: p.nameEN, img: p.img, price: p.price, priceOld: p.priceOld, badge: p.badge,
+  region: p.region, format: p.format, tabLabel: p.tabLabel, tabLabelEN: p.tabLabelEN,
+  gets: p.amount ? [p.amount, p.amountEN || p.amount] : undefined,
+});
+
+const serverChip = (servers: L2[], label: L2 = ["¿En qué servidor está tu cuenta?", "Which server is your account on?"]): Chip => ({
+  key: "server", label,
+  error: ["Elige tu servidor", "Choose your server"],
+  notice: ["Elige el servidor de tu cuenta (paso 2).", "Choose your account server (step 2)."],
+  options: servers.map((s) => ({ id: s[1].toLowerCase().replace(/[^a-z]/g, ""), label: s })),
+});
+const loginChip = (game: string, options: Chip["options"]): Chip => ({
+  key: "platform",
+  label: [`¿Con qué inicias sesión en ${game}?`, `How do you sign in to ${game}?`],
+  error: ["Elige una opción", "Choose one option"],
+  notice: [`Dinos con qué inicias sesión en ${game} (paso 2).`, `Tell us how you sign in to ${game} (step 2).`],
+  options,
+});
+const nameField = (label: L2, placeholder: L2): Field => ({
+  key: "gameName", label, placeholder,
+  hint: ["Para comprobar que entramos a la cuenta correcta.", "So we can check it's the right account."],
+  error: [`Escribe ${label[0].replace(/^Tu /, "tu ")}`, `Enter ${label[1].replace(/^Your /, "your ")}`],
+});
+const serverRow = (EN: boolean, chip: Chip, sel: Sel) => {
+  const o = chip.options.find((x) => x.id === sel.server);
+  return o ? [row(EN, SERVER, o.label as L2)] : [];
+};
+
+/** Ayuda plegable (pasos + imagen opcional), como "¿Dónde encuentro mi UID?" de Marvel Rivals. */
+function Help({ title, steps, img }: { title: string; steps: string[]; img?: { src: string; w: number; h: number; alt: string } }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-xl overflow-hidden" style={{ border:"1px solid var(--border)" }}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold"
+        style={{ background:"var(--bg)", color:"var(--text)" }}>
+        {title}
+        <ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} style={{ color:"var(--text-subtle)" }} />
+      </button>
+      {open && (
+        <div className="px-4 pb-4 pt-1 space-y-3" style={{ background:"var(--bg)" }}>
+          <ol className="space-y-1.5 text-sm list-decimal pl-5" style={{ color:"var(--text-muted)" }}>
+            {steps.map((s) => <li key={s}>{s}</li>)}
+          </ol>
+          {img && (
+            <div className="rounded-lg overflow-hidden" style={{ border:"1px solid var(--border)" }}>
+              <Image src={img.src} alt={img.alt} width={img.w} height={img.h} sizes="(max-width: 1024px) 100vw, 640px" className="w-full h-auto" />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "Cómo funciona" cuando entramos a su cuenta (el acceso se envía después de pagar). */
+function accessHow(EN: boolean, viaChat: boolean, o: {
+  what: L2; ask: L2; done: L2; account: L2; faqs?: { q: L2; a: L2 }[]; doneText?: L2;
+}) {
+  return {
+    steps: [
+      { title: T(EN, ["Eliges y pagas", "Choose and pay"]),
+        text: EN ? `Pick ${o.what[1]}${o.ask[1]}, and ${PAY[1]}${viaChat ? ", then upload the screenshot" : ""}.`
+                 : `Elige ${o.what[0]}${o.ask[0]}, y ${PAY[0]}${viaChat ? "; luego subes la captura" : ""}.` },
+      viaChat
+        ? { title: T(EN, ["Nos envías el acceso", "Send us the access"]),
+            text: T(EN, ["Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro.",
+                         "Upload your payment screenshot and, in your order chat, send us your account access with the secure button."]) }
+        : { title: T(EN, ["Te escribimos", "We message you"]),
+            text: T(EN, ["Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación.",
+                         "We contact you on WhatsApp to access your account safely and ask for the verification code if needed."]) },
+      { title: T(EN, o.done), text: T(EN, o.doneText ?? ["Llega a tu cuenta en pocos minutos.", "It arrives in your account within minutes."]) },
+    ],
+    faqs: [
+      { q: T(EN, ["¿Qué necesitan de mi cuenta?", "What do you need from my account?"]), a: T(EN, o.account) },
+      { q: T(EN, ["¿Por qué me pedirán un código?", "Why will you ask me for a code?"]),
+        a: EN ? `Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the delivery.`
+              : `Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos la entrega.` },
+      ...(o.faqs ?? []).map((f) => ({ q: T(EN, f.q), a: T(EN, f.a) })),
+    ],
+  };
+}
+
+/** "Cómo funciona" cuando NO entramos a su cuenta (UID, usuario, código o servidor). */
+function directHow(EN: boolean, viaChat: boolean, o: { what: L2; ask: L2; work: L2; done: L2; doneText: L2; faqs?: { q: L2; a: L2 }[] }) {
+  return {
+    steps: [
+      { title: T(EN, ["Eliges y pagas", "Choose and pay"]),
+        text: EN ? `Pick ${o.what[1]}${o.ask[1]}, and ${PAY[1]}${viaChat ? ", then upload the screenshot" : ""}.`
+                 : `Elige ${o.what[0]}${o.ask[0]}, y ${PAY[0]}${viaChat ? "; luego subes la captura" : ""}.` },
+      viaChat
+        ? { title: T(EN, ["Verificamos tu pago", "We check your payment"]), text: T(EN, o.work) }
+        : { title: T(EN, ["Te escribimos", "We message you"]),
+            text: T(EN, ["Te contactamos por WhatsApp para confirmar tu pedido. No necesitamos tu contraseña.",
+                         "We contact you on WhatsApp to confirm your order. We don't need your password."]) },
+      { title: T(EN, o.done), text: T(EN, o.doneText) },
+    ],
+    faqs: [
+      { q: T(EN, ["¿Necesitan mi contraseña?", "Do you need my password?"]),
+        a: T(EN, ["No. Para esta compra no entramos a tu cuenta.", "No. We don't sign in to your account for this purchase."]) },
+      ...(o.faqs ?? []).map((f) => ({ q: T(EN, f.q), a: T(EN, f.a) })),
+    ],
+  };
+}
+
+const FIRST_DOUBLE = (what: L2): { q: L2; a: L2 } => ({
+  q: ["¿Qué es el doble de la primera recarga?", "What is the first top-up bonus?"],
+  a: [`La primera vez que compras cada cantidad recibes el doble de ${what[0]} (por ejemplo, 60 + 60). Si ya la compraste antes, recibes la cantidad normal.`,
+      `The first time you buy each amount you get double ${what[1]} (for example, 60 + 60). If you bought it before, you get the regular amount.`],
+});
+
+// ── HoYoverse (Genshin, Honkai: Star Rail, Zenless Zone Zero) ────────────────
+function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; name: L2; namePh: L2; currency: L2; done: L2; passDone: L2 }) {
+  return ({ group, sel, EN, viaChat }: Ctx, firstGroup: string): Plan => {
+    const chip = o.servers ? serverChip(o.servers) : null;
+    const coins = group === firstGroup;
+    return {
+      chips: chip ? [chip] : [],
+      access: "HoYoverse",
+      notices: o.fixedServer ? (
+        <NoticeBox color="#D97706" icon={<Globe2 size={17} />} title={T(EN, [`Solo servidor ${o.fixedServer[0]}`, `${o.fixedServer[1]} server only`])}>
+          {T(EN, [`Esta recarga es para cuentas del servidor ${o.fixedServer[0]}.`, `This top-up is for accounts on the ${o.fixedServer[1]} server.`])}
+        </NoticeBox>
+      ) : undefined,
+      field: nameField(o.name, o.namePh),
+      server: o.fixedServer?.[0],
+      rows: [
+        ...(chip ? serverRow(EN, chip, sel) : o.fixedServer ? [row(EN, SERVER, o.fixedServer)] : []),
+        row(EN, DELIVERY, MINUTES),
+      ],
+      how: accessHow(EN, viaChat, {
+        what: coins ? ["la cantidad", "the amount"] : ["el pase", "the pass"],
+        ask: [`, dinos ${o.servers ? "tu servidor y " : ""}${o.name[0].replace(/^Tu /, "tu ")}`, `, tell us ${o.servers ? "your server and " : ""}${o.name[1].replace(/^Your /, "your ")}`],
+        done: coins ? o.done : o.passDone,
+        account: [`${o.servers ? "El servidor de tu cuenta y t" : "T"}u ${o.name[0].replace(/^Tu /, "")}. El acceso a tu cuenta de HoYoverse nos lo envías después de pagar.`,
+                  `${o.servers ? "Your account server and y" : "Y"}our ${o.name[1].replace(/^Your /, "")}. You send us your HoYoverse account access after paying.`],
+        faqs: coins ? [FIRST_DOUBLE(o.currency)] : [],
+      }),
+    };
+  };
+}
+
+const genshinPlan = hoyoPlan({
+  game: "Genshin Impact",
+  servers: [["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["HK/MO/TW", "HK/MO/TW"]],
+  name: ["Tu nombre de viajero", "Your traveler name"], namePh: ["Tu nombre en Genshin Impact", "Your name in Genshin Impact"],
+  currency: ["Cristales", "Crystals"],
+  done: ["Recibes tus Cristales", "Get your Crystals"], passDone: ["Recibes tu Bendición", "Get your Blessing"],
+});
+const hsrPlan = hoyoPlan({
+  game: "Honkai: Star Rail",
+  servers: [["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["HK, MO, TW", "HK, MO, TW"]],
+  name: ["Tu nombre de Trailblazer", "Your Trailblazer name"], namePh: ["Tu nombre en Honkai: Star Rail", "Your name in Honkai: Star Rail"],
+  currency: ["Esquirlas", "Shards"],
+  done: ["Recibes tus Esquirlas", "Get your Shards"], passDone: ["Recibes tu pase", "Get your pass"],
+});
+const zzzPlan = hoyoPlan({
+  game: "Zenless Zone Zero", servers: null, fixedServer: ["América", "America"],
+  name: ["Tu nombre en el juego", "Your in-game name"], namePh: ["Tu nick en Zenless Zone Zero", "Your nick in Zenless Zone Zero"],
+  currency: ["Fotogramas", "Monochrome"],
+  done: ["Recibes tus Fotogramas", "Get your Monochrome"], passDone: ["Recibes tu membresía", "Get your membership"],
+});
+
+// ── Wuthering Waves: por cuenta o solo por UID (precio distinto) ─────────────
+const WW_METHOD: Chip = {
+  key: "method",
+  label: ["¿Cómo hacemos la recarga?", "How should we top up?"],
+  error: ["Elige una opción", "Choose one option"],
+  notice: ["Elige cómo hacemos la recarga (paso 2).", "Choose how we top up (step 2)."],
+  options: [
+    { id: "cuenta", label: ["Con acceso a tu cuenta", "With account access"], wide: true },
+    { id: "uid", label: ["Solo con tu UID (sin contraseña)", "UID only (no password)"], wide: true },
+  ],
+};
+const WW_LOGIN = loginChip("Wuthering Waves", [
+  { id: "kuro", label: "Kuro" }, { id: "email", label: ["Correo", "Email"] },
+  { id: "facebook", label: "Facebook", icon: true }, { id: "gmail", label: "Gmail" },
+]);
+const WW_SERVER = serverChip([["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["SEA", "SEA"]]);
+const wwItem = (p: WWProduct): BuyItem => ({
+  ...base({ ...p, price: p.priceCuenta, priceOld: p.priceOldCuenta }),
+  alt: { price: p.priceUID, priceOld: p.priceOldUID },
+});
+
+// ── Roblox ────────────────────────────────────────────────────────────────────
+const ROBLOX_DELIVERY = (p: { deliveryTime?: string; deliveryTimeEN?: string }): L2 | undefined =>
+  p.deliveryTime ? [p.deliveryTime, p.deliveryTimeEN || p.deliveryTime] : undefined;
+
+// ── Juegos ────────────────────────────────────────────────────────────────────
+export const GAME_DEFS = {
+  genshin: {
+    slug: "genshin-impact", name: "Genshin Impact", flow: "genshin",
+    line: ["Directo a tu cuenta · Entrega en minutos · Todos los servidores", "Straight to your account · Delivery in minutes · All servers"],
+    groups: [
+      { id: "cristales", tab: ["💎 Cristales de Génesis", "💎 Genesis Crystals"], items: CRISTALES.map(base),
+        section: ["Cristales de Génesis", "Genesis Crystals"],
+        title: ["Recarga de Cristales de Génesis de Genshin Impact", "Genshin Impact Genesis Crystals top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      { id: "bendicion", tab: ["🌙 Bendición Welkin", "🌙 Welkin Blessing"], items: BENDICION.map(base),
+        section: ["Bendición Welkin", "Welkin Blessing"],
+        title: ["Bendición de la Luna Welkin de Genshin Impact", "Genshin Impact Blessing of the Welkin Moon"],
+        step1: ["Elige la bendición", "Choose the blessing"], choose: ["Elige la bendición", "Choose the blessing"] },
+    ],
+    plan: (c) => genshinPlan(c, "cristales"),
+  },
+  hsr: {
+    slug: "honkai-star-rail", name: "Honkai: Star Rail", flow: "hsr",
+    line: ["Directo a tu cuenta · Entrega en minutos · Todos los servidores", "Straight to your account · Delivery in minutes · All servers"],
+    groups: [
+      { id: "esquirla", tab: ["💎 Esquirla Onírica", "💎 Oneiric Shard"], items: ESQUIRLAS.map(base),
+        section: ["Esquirlas Oníricas", "Oneiric Shards"],
+        title: ["Recarga de Esquirlas Oníricas de Honkai: Star Rail", "Honkai: Star Rail Oneiric Shards top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      { id: "pases", tab: ["🚂 Pase del Expreso", "🚂 Express Supply Pass"], items: HSR_PASES.map(base),
+        section: ["Pase del Expreso", "Express Supply Pass"],
+        title: ["Pase de Suministros del Expreso de Honkai: Star Rail", "Honkai: Star Rail Express Supply Pass"],
+        step1: ["Elige el pase", "Choose the pass"], choose: ["Elige el pase", "Choose the pass"] },
+    ],
+    plan: (c) => hsrPlan(c, "esquirla"),
+  },
+  zzz: {
+    slug: "zenless-zone-zero", name: "Zenless Zone Zero", flow: "zzz",
+    line: ["Directo a tu cuenta · Entrega en minutos · Servidor América", "Straight to your account · Delivery in minutes · America server"],
+    groups: [
+      { id: "fotogramas", tab: ["📷 Fotogramas", "📷 Monochrome"], items: FOTOGRAMAS.map(base),
+        section: ["Fotogramas", "Monochrome"],
+        title: ["Recarga de Fotogramas de Zenless Zone Zero", "Zenless Zone Zero Monochrome top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      { id: "pases", tab: ["🎫 Inter-Knot Membership", "🎫 Inter-Knot Membership"], items: ZZZ_PASES.map(base),
+        section: ["Inter-Knot Membership", "Inter-Knot Membership"],
+        title: ["Inter-Knot Membership de Zenless Zone Zero", "Zenless Zone Zero Inter-Knot Membership"],
+        step1: ["Elige la membresía", "Choose the membership"], choose: ["Elige la membresía", "Choose the membership"] },
+    ],
+    plan: (c) => zzzPlan(c, "fotogramas"),
+  },
+  wuwa: {
+    slug: "wuthering-waves", name: "Wuthering Waves", flow: "wuwa",
+    line: ["Por cuenta o solo con tu UID · Entrega en minutos · Todos los servidores", "With your account or just your UID · Delivery in minutes · All servers"],
+    defaults: { method: "cuenta" },
+    groups: [
+      { id: "lunita", tab: ["🌙 Lunita", "🌙 Lunite"], items: LUNITA.map(wwItem),
+        section: ["Lunita", "Lunite"],
+        title: ["Recarga de Lunita de Wuthering Waves", "Wuthering Waves Lunite top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      { id: "pases", tab: ["📅 Suscripción Mensual", "📅 Monthly Pass"], items: WW_PASES.map(wwItem),
+        section: ["Suscripción Mensual", "Monthly Subscription"],
+        title: ["Suscripción Mensual de Wuthering Waves", "Wuthering Waves Monthly Subscription"],
+        step1: ["Elige la suscripción", "Choose the subscription"], choose: ["Elige la suscripción", "Choose the subscription"] },
+    ],
+    price: (p, sel) => (sel.method === "uid" ? p.alt : undefined),
+    cart: (p, sel, EN) => ({
+      slug: `${p.slug}-${sel.method === "uid" ? "uid" : "cuenta"}`,
+      name: `${EN ? p.nameEN || p.name : p.name} (${sel.method === "uid" ? (EN ? "Via UID" : "Vía UID") : (EN ? "Via Account" : "Vía Cuenta")})`,
+    }),
+    plan: ({ group, sel, EN, viaChat }) => {
+      const uid = sel.method === "uid";
+      const coins = group === "lunita";
+      const what: L2 = coins ? ["la cantidad", "the amount"] : ["la suscripción", "the subscription"];
+      const done: L2 = coins ? ["Recibes tu Lunita", "Get your Lunite"] : ["Recibes tu suscripción", "Get your subscription"];
+      const method = WW_METHOD.options.find((o) => o.id === sel.method);
+      const faqs = [
+        { q: ["¿Por cuenta o por UID?", "Account or UID?"] as L2,
+          a: ["Por cuenta entramos a tu cuenta (el acceso nos lo envías después de pagar) y cuesta un poco menos. Por UID no necesitamos tu contraseña: solo tu UID y servidor.",
+              "With account access we sign in to your account (you send us the access after paying) and it costs a bit less. With your UID we don't need your password: just your UID and server."] as L2 },
+        ...(coins ? [FIRST_DOUBLE(["Lunita", "Lunite"])] : []),
+      ];
+      return {
+        chips: uid ? [WW_METHOD, WW_SERVER] : [WW_METHOD, WW_LOGIN],
+        access: uid ? null : "Wuthering Waves",
+        notices: uid ? (
+          <NoticeBox color="#059669" icon={<ShieldCheck size={17} />} title={T(EN, ["Sin contraseña", "No password"])}>
+            {T(EN, ["Solo necesitamos tu UID (lo escribes en el resumen) y tu servidor.", "We only need your UID (enter it in the summary) and your server."])}
+          </NoticeBox>
+        ) : undefined,
+        field: uid ? {
+          key: "uid", label: ["Tu UID de Wuthering Waves", "Your Wuthering Waves UID"], placeholder: ["Ej: 200123456", "e.g. 200123456"],
+          hint: ["Lo ves en tu perfil (ícono de tu avatar).", "You'll find it in your profile (avatar icon)."],
+          error: ["Escribe tu UID", "Enter your UID"],
+          help: <Help title={T(EN, ["¿Dónde encuentro mi UID?", "Where do I find my UID?"])}
+            steps={EN ? ["Open Wuthering Waves on your device.", "Tap your profile icon on the main screen.", "Your UID appears below your Resonator name."]
+                      : ["Abre Wuthering Waves en tu dispositivo.", "Toca el ícono de tu perfil en la pantalla principal.", "Tu UID aparece debajo de tu nombre de Resonador."]} />,
+        } : nameField(["Tu nombre en el juego", "Your in-game name"], ["Tu nombre en Wuthering Waves", "Your name in Wuthering Waves"]),
+        rows: [
+          ...(method ? [row(EN, ["Método", "Method"], method.label as L2)] : []),
+          ...(uid ? serverRow(EN, WW_SERVER, sel) : []),
+          row(EN, DELIVERY, MINUTES),
+        ],
+        how: uid
+          ? directHow(EN, viaChat, { what, ask: [", tu servidor y tu UID", ", your server and your UID"],
+              work: ["Revisamos la captura y cargamos tu recarga con tu UID. No necesitas darnos tu contraseña.", "We check the screenshot and top up with your UID. You don't need to give us your password."],
+              done, doneText: ["Llega a tu cuenta en pocos minutos.", "It arrives in your account within minutes."], faqs })
+          : accessHow(EN, viaChat, { what, ask: [", dinos con qué inicias sesión y tu nombre en el juego", ", tell us how you sign in and your in-game name"], done,
+              account: ["Con qué inicias sesión (Kuro, correo, Facebook o Gmail) y tu nombre en el juego. El acceso nos lo envías después de pagar.",
+                        "How you sign in (Kuro, email, Facebook or Gmail) and your in-game name. You send us the access after paying."], faqs }),
+      };
+    },
+  },
+  hok: {
+    slug: "honor-of-kings", name: "Honor of Kings", flow: "hok",
+    line: ["Con tu ID de jugador · Sin contraseña · Entrega en minutos", "With your Player ID · No password · Delivery in minutes"],
+    groups: [
+      { id: "tokens", tab: ["🪙 Tokens", "🪙 Tokens"],
+        items: TOKENS.map((p) => ({ ...base(p), gets: p.bonus
+          ? [`${p.tokens.toLocaleString("es-PE")} + ${p.bonus} de regalo`, `${p.tokens.toLocaleString("en-US")} + ${p.bonus} bonus`] as L2
+          : undefined })),
+        section: ["Tokens", "Tokens"],
+        title: ["Recarga de Tokens de Honor of Kings", "Honor of Kings Tokens top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+    ],
+    plan: ({ EN, viaChat }) => ({
+      chips: [],
+      access: null,
+      field: {
+        key: "uid", label: ["Tu ID de jugador", "Your Player ID"], placeholder: ["Ej: 123456789", "e.g. 123456789"],
+        hint: ["Sin contraseña: solo necesitamos tu ID.", "No password: we only need your ID."],
+        error: ["Escribe tu ID de jugador", "Enter your Player ID"],
+        help: <Help title={T(EN, ["¿Dónde encuentro mi ID?", "Where do I find my ID?"])}
+          steps={EN ? ["Open Honor of Kings and go to your profile.", "Tap your avatar or username.", "Your Player ID is the number shown below your name."]
+                    : ["Abre Honor of Kings y ve a tu perfil.", "Toca tu avatar o tu nombre de usuario.", "Tu ID de jugador es el número que aparece debajo de tu nombre."]}
+          img={{ src: "/honor-of-kings/mi-player-id.png", w: 1080, h: 871, alt: T(EN, ["Dónde encontrar tu ID de jugador", "Where to find your Player ID"]) }} />,
+      },
+      rows: [row(EN, REGION, "Global"), row(EN, DELIVERY, MINUTES)],
+      how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu ID de jugador", " and enter your Player ID"],
+        work: ["Revisamos la captura y cargamos tus Tokens con tu ID de jugador.", "We check the screenshot and load your Tokens with your Player ID."],
+        done: ["Recibes tus Tokens", "Get your Tokens"], doneText: ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."],
+        faqs: [{ q: ["¿Qué son los Tokens de regalo?", "What are the bonus Tokens?"],
+          a: ["Desde 800 Tokens, la recarga trae Tokens extra de regalo (por ejemplo, 800 + 30).", "From 800 Tokens up, the top-up comes with extra bonus Tokens (for example, 800 + 30)."] }] }),
+    }),
+  },
+  tft: {
+    slug: "team-fight-tactics", name: "Teamfight Tactics", flow: "tft",
+    line: ["Directo a tu cuenta de Riot · Entrega en minutos · Cualquier región", "Straight to your Riot account · Delivery in minutes · Any region"],
+    groups: [
+      { id: "coins", tab: ["🪙 TFT Coins", "🪙 TFT Coins"],
+        items: TFT_COINS.map((p) => ({ ...base(p), gets: /^\+0\b/.test(p.bonus) ? undefined : [p.subtitle, p.subtitleEN] as L2 })),
+        section: ["TFT Coins", "TFT Coins"],
+        title: ["Recarga de TFT Coins de Teamfight Tactics", "Teamfight Tactics TFT Coins top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+    ],
+    plan: ({ EN, viaChat }) => ({
+      chips: [loginChip("Teamfight Tactics", [
+        { id: "riot", label: "Riot", icon: true }, { id: "facebook", label: "Facebook", icon: true },
+        { id: "xbox", label: "Xbox", icon: true }, { id: "playstation", label: "PlayStation", icon: true },
+      ])],
+      access: "Riot Games",
+      rows: [row(EN, REGION, "Global"), row(EN, DELIVERY, MINUTES)],
+      how: accessHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [", dinos con qué inicias sesión", ", tell us how you sign in"],
+        done: ["Recibes tus TFT Coins", "Get your TFT Coins"],
+        account: ["Solo con qué inicias sesión (Riot, Facebook, Xbox o PlayStation). El acceso nos lo envías después de pagar.",
+                  "Just how you sign in (Riot, Facebook, Xbox or PlayStation). You send us the access after paying."] }),
+    }),
+  },
+  rocketleague: {
+    slug: "rocket-league", name: "Rocket League", flow: "rocketleague",
+    line: ["Precios de la región Turquía · Entrega en minutos", "Turkey region prices · Delivery in minutes"],
+    groups: [
+      { id: "creditos", tab: ["Créditos", "Credits"], items: CREDITOS.map((p) => ({ ...base(p), gets: undefined })),
+        section: ["Créditos", "Credits"],
+        title: ["Recarga de Créditos de Rocket League", "Rocket League Credits top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+    ],
+    plan: ({ EN, viaChat }) => ({
+      chips: [loginChip("Epic Games", EPIC_PLATFORMS.map((pl) => ({ ...pl, icon: true })))],
+      access: "Epic Games",
+      notices: (
+        <>
+          <NoticeBox color="#D97706" icon={<Globe2 size={17} />} title={T(EN, ["Tu cuenta debe estar en la región Turquía", "Your account must be in the Turkey region"])}>
+            {T(EN, ["Estos precios son exclusivos para cuentas configuradas en la región TRY (lira turca). Revisa la imagen de referencia antes de comprar.",
+                    "These prices are exclusive to accounts set to the TRY region (Turkish lira). Check the reference image before buying."])}
+          </NoticeBox>
+          <div className="mt-3">
+            <TurkeyReference EN={EN} />
+          </div>
+        </>
+      ),
+      rows: [row(EN, REGION, ["Turquía", "Turkey"]), row(EN, DELIVERY, MINUTES)],
+      how: accessHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [", dinos con qué inicias sesión en Epic Games", ", tell us how you sign in to Epic Games"],
+        done: ["Recibes tus Créditos", "Get your Credits"],
+        account: ["Con qué inicias sesión en Epic Games. Tu cuenta debe estar en la región Turquía. El acceso nos lo envías después de pagar.",
+                  "How you sign in to Epic Games. Your account must be in the Turkey region. You send us the access after paying."] }),
+    }),
+  },
+  roblox: {
+    slug: "roblox", name: "Roblox", flow: "roblox",
+    line: ["Robux y Roblox Plus · Pago seguro", "Robux and Roblox Plus · Secure payment"],
+    groups: [
+      { id: "cuenta", tab: ["👤 Vía Cuenta", "👤 Via Account"],
+        items: VIA_CUENTA.map((p) => ({ ...base(p), delivery: ROBLOX_DELIVERY(p) })),
+        section: ["Robux vía cuenta", "Robux via account"],
+        title: ["Robux para tu cuenta de Roblox", "Robux for your Roblox account"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      { id: "plus", tab: ["✨ Roblox Plus", "✨ Roblox Plus"],
+        items: ROBLOX_PLUS.map((p) => ({ ...base(p), delivery: ROBLOX_DELIVERY(p),
+          bullets: { es: plusTierBenefits(p.plusTier ?? 0, "es"), en: plusTierBenefits(p.plusTier ?? 0, "en") } })),
+        section: ["Roblox Plus", "Roblox Plus"],
+        title: ["Roblox Plus para tu cuenta", "Roblox Plus for your account"],
+        step1: ["Elige el plan", "Choose the plan"], choose: ["Elige un plan", "Choose a plan"] },
+      { id: "grupo", tab: ["👥 Vía Grupo", "👥 Via Group"],
+        items: VIA_GRUPO.map((p) => ({ ...base(p), delivery: ROBLOX_DELIVERY(p) })),
+        section: ["Robux vía grupo", "Robux via group"],
+        title: ["Robux vía grupo (sin contraseña)", "Robux via group (no password)"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+    ],
+    plan: ({ group, item, EN, viaChat }) => {
+      const userField: Field = {
+        key: "gameName", label: ["Tu usuario de Roblox", "Your Roblox username"], placeholder: ["TuUsuarioDeRoblox", "YourRobloxUsername"],
+        hint: group === "grupo" ? ["Sin contraseña: solo tu nombre de usuario.", "No password: just your username."]
+                                : ["Para comprobar que entramos a la cuenta correcta.", "So we can check it's the right account."],
+        error: ["Escribe tu usuario de Roblox", "Enter your Roblox username"],
+      };
+      const deliveryRow = row(EN, DELIVERY, item?.delivery ?? (group === "grupo" ? ["Inmediata (cumpliendo 14 días)", "Immediate (with 14 days met)"] : ["10 min – 7 horas", "10 min – 7 hours"]));
+      if (group === "grupo") {
+        return {
+          chips: [], access: null, step2: ["Requisito", "Requirement"],
+          notices: <RobloxGroups EN={EN} />,
+          field: userField,
+          rows: [deliveryRow],
+          how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu usuario de Roblox", " and enter your Roblox username"],
+            work: ["Revisamos la captura y te enviamos los Robux desde el grupo. No necesitas darnos tu contraseña.", "We check the screenshot and send the Robux from the group. You don't need to give us your password."],
+            done: ["Recibes tus Robux", "Get your Robux"], doneText: ["Te llegan desde el grupo a tu cuenta.", "They arrive from the group to your account."],
+            faqs: [{ q: ["¿Por qué 14 días en el grupo?", "Why 14 days in the group?"],
+              a: ["Roblox solo permite enviar Robux de un grupo a quien lleva al menos 14 días dentro. Únete hoy y compra cuando se cumplan.",
+                  "Roblox only lets a group send Robux to members who've been in it for at least 14 days. Join today and buy once they're up."] }] }),
+        };
+      }
+      const plus = group === "plus";
+      return {
+        chips: [], access: "Roblox",
+        notices: plus && item?.bullets ? (
+          <div className="mt-5"><InfoList title={T(EN, ["Qué incluye", "What's included"])} items={EN ? item.bullets.en : item.bullets.es} /></div>
+        ) : undefined,
+        field: userField,
+        rows: [deliveryRow],
+        how: accessHow(EN, viaChat, { what: plus ? ["el plan", "the plan"] : ["la cantidad", "the amount"],
+          ask: [" y escribe tu usuario de Roblox", " and enter your Roblox username"],
+          done: plus ? ["Se activa tu Roblox Plus", "Your Roblox Plus is activated"] : ["Recibes tus Robux", "Get your Robux"],
+          doneText: plus ? ["Lo activamos en tu cuenta.", "We activate it on your account."] : ["Llegan a tu cuenta.", "They arrive in your account."],
+          account: ["Tu usuario de Roblox. El acceso a tu cuenta nos lo envías después de pagar.", "Your Roblox username. You send us your account access after paying."] }),
+      };
+    },
+  },
+  discord: {
+    slug: "discord", name: "Discord", flow: "discord",
+    line: ["Nitro y mejoras de servidor · Entrega de 1 a 12 horas", "Nitro and server boosts · Delivery in 1 to 12 hours"],
+    groups: [
+      { id: "nitro", tab: ["💎 Nitro", "💎 Nitro"],
+        items: NITRO.map((p) => ({ ...base(p), key: p.deliveryMethod === "key", backupCodes: !!p.needsBackupCodes,
+          delivery: p.deliveryTime ? [p.deliveryTime, p.deliveryTimeEN || p.deliveryTime] as L2 : undefined })),
+        section: ["Discord Nitro", "Discord Nitro"],
+        title: ["Discord Nitro", "Discord Nitro"],
+        step1: ["Elige tu Nitro", "Choose your Nitro"], choose: ["Elige un Nitro", "Choose a Nitro"] },
+      { id: "mejoras", tab: ["🚀 Mejoras", "🚀 Boosts"],
+        items: MEJORAS.map((p) => ({ ...base(p), delivery: p.deliveryTime ? [p.deliveryTime, p.deliveryTimeEN || p.deliveryTime] as L2 : undefined })),
+        section: ["Mejoras de servidor", "Server Boosts"],
+        title: ["Mejoras para tu servidor de Discord", "Boosts for your Discord server"],
+        step1: ["Elige las mejoras", "Choose the boosts"], choose: ["Elige una opción", "Choose an option"] },
+    ],
+    plan: ({ group, item, EN, viaChat }) => {
+      const deliveryRow = row(EN, DELIVERY, item?.delivery ?? ["1h - 12h", "1h - 12h"]);
+      if (group === "mejoras") {
+        return {
+          chips: [], access: null, step2: ["Tu servidor", "Your server"],
+          notices: (
+            <div className="mt-1">
+              <InfoList title={T(EN, ["Antes de comprar", "Before you buy"])} items={EN
+                ? ["We need your server's permanent invite link.", "No expiry, captcha, questions or entry limits.", "The anti-raid filter must be turned off."]
+                : ["Necesitamos el enlace de invitación permanente de tu servidor.", "Sin caducidad, captcha, preguntas ni límites de entrada.", "El filtro anti-raid debe estar desactivado."]} />
+            </div>
+          ),
+          field: {
+            key: "link", label: ["Enlace de invitación de tu servidor", "Your server invite link"],
+            placeholder: ["https://discord.gg/tu-servidor", "https://discord.gg/your-server"],
+            hint: ["Permanente: sin caducidad ni límite de usos.", "Permanent: no expiry or use limit."],
+            error: ["Pega el enlace de invitación (discord.gg/…)", "Paste the invite link (discord.gg/…)"],
+            valid: (v) => /discord(\.gg|(app)?\.com\/invite)\/\S+/i.test(v.trim()),
+          },
+          rows: [deliveryRow],
+          how: directHow(EN, viaChat, { what: ["las mejoras", "the boosts"], ask: [" y pega el enlace de tu servidor", " and paste your server link"],
+            work: ["Revisamos la captura y aplicamos las mejoras a tu servidor. No necesitas darnos tu contraseña.", "We check the screenshot and apply the boosts to your server. You don't need to give us your password."],
+            done: ["Tu servidor mejorado", "Your server, boosted"], doneText: ["Las mejoras se aplican en 1 a 12 horas.", "The boosts are applied within 1 to 12 hours."] }),
+        };
+      }
+      if (item?.key) {
+        return {
+          chips: [], access: null, step2: ["Antes de comprar", "Before you buy"],
+          notices: (
+            <div className="mt-1">
+              <InfoList tone="warn" title={T(EN, ["Versión de prueba", "Trial version"])} items={EN
+                ? ["Only for new accounts that are at least one month old. Check your account's age before buying.", "The code is valid for 24 hours: activate it as soon as you get it.", "We send you the code; we don't need your password."]
+                : ["Solo para cuentas nuevas con al menos un mes de antigüedad. Revisa la antigüedad de tu cuenta antes de comprar.", "El código vale 24 horas: actívalo apenas lo recibas.", "Te enviamos el código; no necesitamos tu contraseña."]} />
+            </div>
+          ),
+          rows: [deliveryRow],
+          how: directHow(EN, viaChat, { what: ["tu Nitro", "your Nitro"], ask: ["", ""],
+            work: ["Revisamos la captura y te dejamos el código en el chat de tu pedido.", "We check the screenshot and leave the code in your order chat."],
+            done: ["Activas tu código", "Activate your code"], doneText: ["Vale 24 horas desde que te lo enviamos.", "It's valid for 24 hours from when we send it."] }),
+        };
+      }
+      return {
+        chips: [], access: "Discord",
+        notices: item?.backupCodes ? (
+          <div className="mt-5"><InfoList title={T(EN, ["Ten a mano", "Have at hand"])} items={EN
+            ? ["If your account has two-step verification, we'll ask you for a backup code."]
+            : ["Si tu cuenta tiene verificación en dos pasos, te pediremos un código de respaldo."]} /></div>
+        ) : undefined,
+        field: nameField(["Tu usuario de Discord", "Your Discord username"], ["Tu nombre de usuario", "Your username"]),
+        rows: [deliveryRow],
+        how: accessHow(EN, viaChat, { what: ["tu Nitro", "your Nitro"], ask: [" y escribe tu usuario de Discord", " and enter your Discord username"],
+          done: ["Se activa tu Nitro", "Your Nitro is activated"], doneText: ["Lo activamos en tu cuenta en 1 a 12 horas.", "We activate it on your account within 1 to 12 hours."],
+          account: ["Tu usuario de Discord. El acceso a tu cuenta nos lo envías después de pagar.", "Your Discord username. You send us your account access after paying."] }),
+      };
+    },
+  },
+} satisfies Record<string, GameDef>;
+
+export type BuyGameId = keyof typeof GAME_DEFS;
+
+// ── Avisos con contenido propio ──────────────────────────────────────────────
+function RobloxGroups({ EN }: { EN: boolean }) {
+  return (
+    <div className="space-y-3">
+      <InfoList tone="warn" title={T(EN, ["Requisito obligatorio: léelo antes de comprar", "Mandatory requirement: read before buying"])} items={EN
+        ? ["You must have been in the group for at least 14 days.", "Otherwise Roblox won't let us send you the Robux."]
+        : ["Debes llevar mínimo 14 días dentro del grupo.", "Si no, Roblox no nos deja enviarte los Robux."]} />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {Object.values(GRUPOS).map((g, i) => (
+          <a key={g.name} href={g.url} target="_blank" rel="noopener noreferrer"
+            className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold hover:border-[var(--primary)] transition-colors"
+            style={{ background:"var(--bg)", border:"1px solid var(--border)", color:"var(--text)" }}>
+            <span>{T(EN, ["Grupo", "Group"])} {i + 1} · {g.name}</span>
+            <span className="text-xs" style={{ color:"var(--primary)" }}>{T(EN, ["Unirse ↗", "Join ↗"])}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TurkeyReference({ EN }: { EN: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-xl overflow-hidden" style={{ border:"1px solid var(--border)" }}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold"
+        style={{ background:"var(--bg)", color:"var(--text)" }}>
+        {T(EN, ["Ver imagen de referencia", "View reference image"])}
+        <ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} style={{ color:"var(--text-subtle)" }} />
+      </button>
+      {open && (
+        <div className="px-4 pb-4 pt-1 space-y-2" style={{ background:"var(--bg)" }}>
+          <Image src="/rocket-league/referencia-1.png" alt={T(EN, ["Referencia 1", "Reference 1"])} width={1472} height={942} sizes="(max-width: 1024px) 100vw, 640px" className="w-full h-auto rounded-lg" />
+          <Image src="/rocket-league/referencia-2.png" alt={T(EN, ["Referencia 2", "Reference 2"])} width={1472} height={828} sizes="(max-width: 1024px) 100vw, 640px" className="w-full h-auto rounded-lg" />
+        </div>
+      )}
+    </div>
+  );
+}

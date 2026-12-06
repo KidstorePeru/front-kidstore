@@ -1,4 +1,6 @@
 "use client";
+// YA NO SE MUESTRA (dic 2026): la página usa GameBuyClient. Se conserva solo por la calculadora de Game Pass (pestaña oculta "roblox:tab:gamepass"),
+// que está oculta: si se vuelve a vender, pasarla a la plantilla de compra y borrar este archivo.
 
 import { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";

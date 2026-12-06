@@ -1,4 +1,6 @@
 "use client";
+// YA NO SE MUESTRA (dic 2026): la página usa GameBuyClient. Se conserva solo por los créditos a granel (sección oculta "rocket-league:bulk-credits"),
+// que está oculta: si se vuelve a vender, pasarla a la plantilla de compra y borrar este archivo.
 
 import { useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";

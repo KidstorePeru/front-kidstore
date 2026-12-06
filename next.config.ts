@@ -33,6 +33,13 @@ const nextConfig: NextConfig = {
       ...["pases", "entradas"].map((tab) => (
         { source: "/games/pokemon-go", destination: `/games/pokemon-go/${tab}`, permanent: false,
           has: [{ type: "query", key: "tab", value: tab }] } as { source: string; destination: string; permanent: boolean })),
+      // Resto de juegos con la plantilla de compra (dic 2026): cada pestaña es una página propia.
+      ...([
+        ["genshin-impact", "bendicion"], ["honkai-star-rail", "pases"], ["zenless-zone-zero", "pases"],
+        ["wuthering-waves", "pases"], ["roblox", "plus"], ["roblox", "grupo"], ["discord", "mejoras"],
+      ] as const).map(([game, tab]) => (
+        { source: `/games/${game}`, destination: `/games/${game}/${tab}`, permanent: false,
+          has: [{ type: "query", key: "tab", value: tab }] } as { source: string; destination: string; permanent: boolean })),
     ]);
   },
   images: {

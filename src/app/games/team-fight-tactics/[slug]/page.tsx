@@ -1,4 +1,5 @@
-import TFTProductClient from "@/components/game/TFTProductClient";
+import { notFound } from "next/navigation";
+import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_TFT_PRODUCTS } from "@/data/tft";
 
 interface Props {
@@ -6,23 +7,23 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return ALL_TFT_PRODUCTS.map(p => ({ slug: p.slug }));
+  return ALL_TFT_PRODUCTS.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const product = ALL_TFT_PRODUCTS.find(p => p.slug === slug);
+  const product = ALL_TFT_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
   return {
-    title: product
-      ? `${product.name} — Teamfight Tactics — KidStore`
-      : "Teamfight Tactics — KidStore",
-    description: product
-      ? `Compra ${product.name} para Teamfight Tactics al mejor precio. Servicio Global. Entrega en 5-10 minutos.`
-      : "TFT Coins al mejor precio.",
+    title: `${product.name} — Teamfight Tactics — KidStore`,
+    description: `Compra ${product.name} para Teamfight Tactics al mejor precio. Entrega en minutos.`,
   };
 }
 
-export default async function TFTProductPage({ params }: Props) {
+// Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).
+export default async function TeamfightTacticsProductPage({ params }: Props) {
   const { slug } = await params;
-  return <TFTProductClient slug={slug} />;
+  const product = ALL_TFT_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
+  return <GameBuyClient game="tft" group={product.tab} slug={slug} />;
 }

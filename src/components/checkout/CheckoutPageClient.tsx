@@ -151,6 +151,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   epic:"Epic Games", xbox:"Xbox", facebook:"Facebook",
   google:"Google", playstation:"PlayStation", steam:"Steam",
   apple:"Apple", lego:"LEGO", riot:"Riot", ptc:"Central de Entrenadores Pokémon",
+  kuro:"Kuro Games", email:"Correo", gmail:"Gmail",
 };
 
 // ── Copy button ────────────────────────────────────────────────
@@ -454,12 +455,12 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
   const L = isEN ? {
     title: "NEW ORDER - KIDSTORE", order: "Order No.", client: "Customer", email: "Email",
     phone: "Phone", products: "Products", epic: "Epic Games username", account: "Account",
-    ign: "In-game name", platform: "Platform", duration: "Duration",
+    ign: "In-game name", platform: "Platform", duration: "Duration", server: "Server",
     month: "month", months: "months", method: "Payment method", total: "Total", date: "Date",
   } : {
     title: "NUEVO PEDIDO - KIDSTORE", order: "Pedido N\u00B0", client: "Cliente", email: "Email",
     phone: "Tel\u00E9fono", products: "Productos", epic: "Usuario Epic Games", account: "Cuenta",
-    ign: "Nombre en el juego", platform: "Plataforma", duration: "Duraci\u00F3n",
+    ign: "Nombre en el juego", platform: "Plataforma", duration: "Duraci\u00F3n", server: "Servidor",
     month: "mes", months: "meses", method: "M\u00E9todo de pago", total: "Total", date: "Fecha",
   };
 
@@ -471,6 +472,9 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
     if (od?.user)     line += `\n   \uD83C\uDFAE ${isShop ? L.epic : item.tabLabel === "Lattices" ? "UID" : L.account}: ${od.user}`; // Lattices: UID de Marvel Rivals
     if (od?.platform) line += `\n   \uD83D\uDCF1 ${L.platform}: ${PLATFORM_LABELS[od.platform] ?? od.platform}`;
     if (od?.months)   line += `\n   \uD83D\uDCC5 ${L.duration}: ${od.months} ${od.months === 1 ? L.month : L.months}`;
+    if (od?.uid)      line += `\n   \uD83C\uDD94 ID: ${od.uid}`;
+    if (od?.server)   line += `\n   \uD83C\uDF0E ${L.server}: ${od.server}`;
+    if (od?.link)     line += `\n   \uD83D\uDD17 Discord: ${od.link}`;
     return line;
   }).join("\n");
 
@@ -647,6 +651,9 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
                     {od.user     && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>{isShopItem || isUid ? "🎮" : "📧"} <strong style={{ color:"var(--text)" }}>{isShopItem ? `${t.checkout.epicUserLabel}:` : isUid ? "UID:" : `${t.checkout.accountLabel}:`}</strong> {od.user}</p>}
                     {od.platform && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🎮 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel}:</strong> {PLATFORM_LABELS[od.platform] ?? od.platform}</p>}
                     {od.months   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>📅 <strong style={{ color:"var(--text)" }}>{t.checkout.durationLabel}:</strong> {od.months} {od.months === 1 ? t.checkout.month : t.checkout.months}</p>}
+                    {od.uid      && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🆔 <strong style={{ color:"var(--text)" }}>ID:</strong> {od.uid}</p>}
+                    {od.server   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🌎 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel === "Platform" ? "Server" : "Servidor"}:</strong> {od.server}</p>}
+                    {od.link     && <p className="text-[11px] break-all" style={{ color:"var(--text-muted)" }}>🔗 <strong style={{ color:"var(--text)" }}>Discord:</strong> {od.link}</p>}
                   </div>
                 )}
               </div>
@@ -959,6 +966,9 @@ export default function CheckoutPageClient() {
         else if (!isShop && !formData.gameAccount) formData.gameAccount = od.user;
       }
       if (od?.gameName && !formData.gameName)  formData.gameName = od.gameName;
+      if (od?.uid && !formData.uid)            formData.uid = od.uid;
+      if (od?.server && !formData.server)      formData.server = od.server;
+      if (od?.link && !formData.link)          formData.link = od.link;
       // Se guarda el nombre ("Central de Entrenadores Pokémon", "Epic Games"…), no el código interno: así se lee en el panel y los correos.
       if (od?.platform && !formData.platform)  formData.platform = PLATFORM_LABELS[od.platform] ?? od.platform;
     }

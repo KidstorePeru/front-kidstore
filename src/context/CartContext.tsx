@@ -27,6 +27,9 @@ export interface OrderData {
   gameName?:   string;   // nombre en el juego / Epic ID
   platform?:   string;   // medio de acceso (epic, xbox, etc.)
   months?:     number;   // meses (solo club-xbox)
+  uid?:        string;   // UID / ID de jugador (recargas sin acceso a la cuenta)
+  server?:     string;   // servidor de la cuenta (América, Europa…)
+  link?:       string;   // enlace de invitación del servidor de Discord (mejoras)
 }
 // NOTA DE SEGURIDAD: nunca se recogen contraseñas de cuentas de juego en la web.
 // El acceso a la cuenta se coordina con el cliente por WhatsApp tras la compra.

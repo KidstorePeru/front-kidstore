@@ -372,8 +372,10 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.4)" }}>
               #{order.id} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")} · {money(order.total, order.currency)} · {order.paymentMethod}
               {order.formData?.platform ? ` · ${order.formData.platform}` : ""}
-              {order.formData?.gameName ? ` · ${["access", "xbox", "gift", ""].includes(live.kind) ? "Epic ID" : live.kind === "pokemongo" ? "Entrenador" : "Nombre en el juego"}: ${order.formData.gameName}` : ""}
-              {order.formData?.uid ? ` · UID: ${order.formData.uid}` : ""}
+              {order.formData?.gameName ? ` · ${["access", "xbox", "gift", ""].includes(live.kind) ? "Epic ID" : live.kind === "pokemongo" ? "Entrenador" : order.items.some((i) => /robux|roblox/i.test(i.name)) ? "Usuario de Roblox" : "Nombre en el juego"}: ${order.formData.gameName}` : ""}
+              {order.formData?.uid ? ` · ID: ${order.formData.uid}` : ""}
+              {order.formData?.server ? ` · Servidor: ${order.formData.server}` : ""}
+              {order.formData?.link ? ` · Discord: ${order.formData.link}` : ""}
             </p>
           </div>
           <Pill status={status} />

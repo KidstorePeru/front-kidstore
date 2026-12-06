@@ -1,4 +1,5 @@
-import RobloxProductClient from "@/components/game/RobloxProductClient";
+import { notFound } from "next/navigation";
+import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_ROBLOX_PRODUCTS } from "@/data/roblox";
 
 interface Props {
@@ -6,21 +7,23 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return ALL_ROBLOX_PRODUCTS.map(p => ({ slug: p.slug }));
+  return ALL_ROBLOX_PRODUCTS.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const product = ALL_ROBLOX_PRODUCTS.find(p => p.slug === slug);
+  const product = ALL_ROBLOX_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
   return {
-    title: product ? `${product.name} — Roblox — KidStore` : "Roblox — KidStore",
-    description: product
-      ? `Compra ${product.name} para Roblox al mejor precio.`
-      : "Robux al mejor precio.",
+    title: `${product.name} — Roblox — KidStore`,
+    description: `Compra ${product.name} para Roblox al mejor precio. Pago seguro.`,
   };
 }
 
+// Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).
 export default async function RobloxProductPage({ params }: Props) {
   const { slug } = await params;
-  return <RobloxProductClient slug={slug} />;
+  const product = ALL_ROBLOX_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
+  return <GameBuyClient game="roblox" group={product.tab} slug={slug} />;
 }

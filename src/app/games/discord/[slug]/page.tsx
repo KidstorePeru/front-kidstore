@@ -1,4 +1,5 @@
-import DiscordProductClient from "@/components/game/DiscordProductClient";
+import { notFound } from "next/navigation";
+import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_DISCORD_PRODUCTS } from "@/data/discord";
 
 interface Props {
@@ -6,23 +7,23 @@ interface Props {
 }
 
 export async function generateStaticParams() {
-  return ALL_DISCORD_PRODUCTS.map(p => ({ slug: p.slug }));
+  return ALL_DISCORD_PRODUCTS.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const product = ALL_DISCORD_PRODUCTS.find(p => p.slug === slug);
+  const product = ALL_DISCORD_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
   return {
-    title: product
-      ? `${product.name} — Discord — KidStore`
-      : "Discord — KidStore",
-    description: product
-      ? `Compra ${product.name} al mejor precio. Servicio Global. Entrega en ${product.deliveryTime ?? "1h - 12h"}.`
-      : "Discord Nitro y mejoras al mejor precio.",
+    title: `${product.name} — Discord — KidStore`,
+    description: `Compra ${product.name} al mejor precio. Entrega de 1 a 12 horas y pago seguro.`,
   };
 }
 
+// Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).
 export default async function DiscordProductPage({ params }: Props) {
   const { slug } = await params;
-  return <DiscordProductClient slug={slug} />;
+  const product = ALL_DISCORD_PRODUCTS.find((p) => p.slug === slug);
+  if (!product) notFound();
+  return <GameBuyClient game="discord" group={product.tab} slug={slug} />;
 }

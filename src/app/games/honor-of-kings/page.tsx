@@ -1,10 +1,11 @@
-import HonorOfKingsPageClient from "@/components/game/HonorOfKingsPageClient";
+import GameBuyClient from "@/components/game/GameBuyClient";
 
+// Página de Honor of Kings: primera pestaña, en una página y sin nada elegido (plantilla de compra).
 export const metadata = {
-  title: "Honor of Kings — KidStore",
-  description: "Tokens de Honor of Kings con recarga por Player ID. Entrega rápida.",
+  title: "Tokens — Honor of Kings — KidStore",
+  description: "Recarga Tokens de Honor of Kings con tu ID de jugador, sin contraseña. Entrega en minutos y pago seguro.",
 };
 
-export default function HonorOfKingsPage() {
-  return <HonorOfKingsPageClient />;
+export default function HonorofKingsPage() {
+  return <GameBuyClient game="hok" group="tokens" slug={null} />;
 }

@@ -1016,10 +1016,9 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
   );
 }
 
-// Interruptores: comprobante obligatorio + chat del pedido, uno por grupo de productos
-// (site_config "flow:comprobante", "flow:comprobante:paquetes", "flow:comprobante:pases" de Fortnite
-// "flow:comprobante:wildrift" para todo Wild Rift, "flow:comprobante:marvelrivals" para los Lattices
-// y "flow:comprobante:pokemongo" para todo Pokémon GO).
+// Interruptores: comprobante obligatorio + chat del pedido. Fortnite, uno por grupo (site_config
+// "flow:comprobante", "flow:comprobante:paquetes", "flow:comprobante:pases"); el resto, uno por juego
+// ("flow:comprobante:<juego>", ver GAMES en lib/paymentProof.ts). Uno nuevo nace apagado.
 const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.pavos,    label: "Pavos",               what: "pavos" },
   { key: PROOF_FLOW_KEYS.paquetes, label: "Paquetes",            what: "paquetes" },
@@ -1027,6 +1026,15 @@ const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.wildrift, label: "Wild Rift",           what: "los Wild Cores y paquetes de Wild Rift" },
   { key: PROOF_FLOW_KEYS.marvelrivals, label: "Marvel Rivals",   what: "los Lattices de Marvel Rivals" },
   { key: PROOF_FLOW_KEYS.pokemongo, label: "Pokémon GO",         what: "las Pokémonedas, pases y entradas de Pokémon GO" },
+  { key: PROOF_FLOW_KEYS.genshin,  label: "Genshin Impact",      what: "los Cristales de Génesis y la Bendición Welkin" },
+  { key: PROOF_FLOW_KEYS.hsr,      label: "Honkai: Star Rail",   what: "las Esquirlas Oníricas y el Pase del Expreso" },
+  { key: PROOF_FLOW_KEYS.zzz,      label: "Zenless Zone Zero",   what: "los Fotogramas y la Inter-Knot Membership" },
+  { key: PROOF_FLOW_KEYS.wuwa,     label: "Wuthering Waves",     what: "la Lunita y la Suscripción Mensual (por cuenta o por UID)" },
+  { key: PROOF_FLOW_KEYS.hok,      label: "Honor of Kings",      what: "los Tokens de Honor of Kings (por ID de jugador)" },
+  { key: PROOF_FLOW_KEYS.tft,      label: "Teamfight Tactics",   what: "las TFT Coins" },
+  { key: PROOF_FLOW_KEYS.rocketleague, label: "Rocket League",   what: "los Créditos de Rocket League" },
+  { key: PROOF_FLOW_KEYS.roblox,   label: "Roblox",              what: "los Robux (por cuenta y por grupo) y Roblox Plus" },
+  { key: PROOF_FLOW_KEYS.discord,  label: "Discord",             what: "Discord Nitro y las mejoras de servidor" },
 ];
 
 function ProofFlowSwitch() {
@@ -1061,7 +1069,7 @@ function ProofFlowSwitch() {
       <div className="flex items-start gap-3">
         <Receipt size={16} className="mt-0.5" style={{ color: anyOn ? STATUS.verificar.color : "rgba(255,255,255,0.35)" }} />
         <div className="flex-1 min-w-[200px]">
-          <p className="text-[13px] font-bold text-white">Comprobante obligatorio + chat del pedido · Fortnite, Wild Rift, Marvel Rivals y Pokémon GO</p>
+          <p className="text-[13px] font-bold text-white">Comprobante obligatorio + chat del pedido · por juego</p>
           <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.4)" }}>
             Encendido: el pedido solo se crea si el cliente sube la captura de su pago y se atiende por el chat.
             Apagado: funciona como antes (pago y WhatsApp).
