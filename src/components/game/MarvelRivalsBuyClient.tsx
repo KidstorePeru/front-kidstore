@@ -3,11 +3,11 @@
 //   /games/marvel-rivals          → Lattices, nada elegido.
 //   /games/marvel-rivals/<slug>   → esa cantidad ya elegida.
 // Al elegir, la dirección cambia a la de esa opción sin recargar.
-// Se entrega por UID: solo pedimos el UID y el nombre de usuario (nunca el acceso a la cuenta).
+// Se entrega por UID: solo pedimos el UID (nunca el acceso a la cuenta). Va en el resumen del pedido.
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ShieldCheck } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { LATTICES } from "@/data/marvelrivals";
@@ -18,7 +18,7 @@ import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import {
-  HowItWorks, MobileBuyBar, NoticeBox, OptionGrid, OrderSummary, PurchaseCrumbs, PurchaseHeader, Step, TextField,
+  HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, PurchaseCrumbs, PurchaseHeader, Step, TextField,
 } from "@/components/purchase/PurchaseKit";
 
 const SLUG = "marvel-rivals";
@@ -75,12 +75,11 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   useEffect(() => { if (hidden) router.replace("/games"); }, [hidden, router]);
 
   const [uid, setUid] = useState("");
-  const [nick, setNick] = useState("");
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const optionRef = useRef<HTMLElement>(null);
-  const detailsRef = useRef<HTMLElement>(null);
+  const uidRef = useRef<HTMLDivElement>(null);
 
   const title = p ? (EN ? p.nameEN || p.name : p.name) : "";
   useEffect(() => {
@@ -101,16 +100,16 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
     const e: Record<string, boolean> = {};
     if (!p) e.option = true;
     if (!uid.trim()) e.uid = true;
-    if (!nick.trim()) e.nick = true;
     setErrors(e);
     if (e.option) {
       setNotice(EN ? "Choose an amount in step 1." : "Elige una cantidad en el paso 1.");
       optionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       return false;
     }
-    if (e.uid || e.nick) {
-      setNotice(EN ? "Enter your UID and username (step 2)." : "Escribe tu UID y tu nombre de usuario (paso 2).");
-      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (e.uid) {
+      setNotice(EN ? "Enter your Marvel Rivals UID." : "Escribe tu UID de Marvel Rivals.");
+      uidRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      uidRef.current?.querySelector("input")?.focus({ preventScroll: true });
       return false;
     }
     setNotice(null);
@@ -123,7 +122,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
       slug: p.slug, name: title, img: p.img,
       price: p.price, priceOld: p.priceOld,
       region: p.region, format: p.format, tabLabel: "Lattices",
-      orderData: { user: uid.trim(), gameName: nick.trim() },
+      orderData: { user: uid.trim() },
     });
   }
 
@@ -162,7 +161,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
                      : "Solo con tu UID · Sin contraseña · Entrega en minutos · Cualquier región"} />
 
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start">
-            {/* En el celular: paso 1 → paso 2 → resumen → cómo funciona */}
+            {/* En el celular: paso 1 → resumen (con el UID) → cómo funciona */}
             <div className="contents lg:flex lg:flex-col lg:gap-6">
               <div className="order-1">
                 <Step ref={optionRef} n={1} title={EN ? "Choose the amount" : "Elige la cantidad"}>
@@ -177,28 +176,6 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
                     }))}
                   />
                   {errors.option && <p className="text-xs mt-2" style={{ color:"#DC2626" }}>{chooseText}</p>}
-                </Step>
-              </div>
-
-              <div className="order-2">
-                <Step ref={detailsRef} n={2} title={EN ? "Your player details" : "Tus datos de jugador"}>
-                  <div className="space-y-4">
-                    <TextField id="mr-uid" label="UID" value={uid} autoComplete="off"
-                      placeholder={EN ? "E.g. 123456789" : "Ej: 123456789"}
-                      onChange={(v) => { setUid(v); setErrors((prev) => ({ ...prev, uid: false })); setNotice(null); }}
-                      error={errors.uid ? (EN ? "Enter your UID" : "Escribe tu UID") : undefined}
-                      hint={EN ? "Check it carefully: Lattices go to this UID." : "Revísalo bien: los Lattices se cargan a este UID."} />
-                    <TextField id="mr-nick" label={EN ? "Username" : "Nombre de usuario"} value={nick} autoComplete="off"
-                      placeholder={EN ? "Your name in Marvel Rivals" : "Tu nombre en Marvel Rivals"}
-                      onChange={(v) => { setNick(v); setErrors((prev) => ({ ...prev, nick: false })); setNotice(null); }}
-                      error={errors.nick ? (EN ? "Enter your username" : "Escribe tu nombre de usuario") : undefined} />
-                    <UidHelp EN={EN} />
-                  </div>
-                  <NoticeBox color="#059669" icon={<ShieldCheck size={17} />}
-                    title={EN ? "We don't need your password" : "No necesitamos tu contraseña"}>
-                    {EN ? "We load the Lattices with your UID only. Never share your password or verification codes."
-                        : "Cargamos los Lattices solo con tu UID. Nunca compartas tu contraseña ni códigos de verificación."}
-                  </NoticeBox>
                 </Step>
               </div>
 
@@ -238,7 +215,16 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
                 price={p?.price ?? null} priceOld={p?.priceOld ?? null}
                 inCart={!!p && isInCart(p.slug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
-              />
+              >
+                <div ref={uidRef} className="space-y-3 scroll-mt-40">
+                  <TextField id="mr-uid" label={EN ? "Your Marvel Rivals UID" : "Tu UID de Marvel Rivals"} value={uid} autoComplete="off"
+                    placeholder={EN ? "E.g. 123456789" : "Ej: 123456789"}
+                    onChange={(v) => { setUid(v); setErrors((prev) => ({ ...prev, uid: false })); setNotice(null); }}
+                    error={errors.uid ? (EN ? "Enter your UID" : "Escribe tu UID") : undefined}
+                    hint={EN ? "Check it carefully: Lattices go to this UID." : "Revísalo bien: los Lattices se cargan a este UID."} />
+                  <UidHelp EN={EN} />
+                </div>
+              </OrderSummary>
             </div>
           </div>
         </div>
