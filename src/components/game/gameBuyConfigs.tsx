@@ -450,20 +450,17 @@ export const GAME_DEFS = {
       access: "Epic Games",
       notices: (
         <>
-          <NoticeBox color="#D97706" icon={<Globe2 size={17} />} title={T(EN, ["Tu cuenta debe estar en la región Turquía", "Your account must be in the Turkey region"])}>
-            {T(EN, ["Estos precios son exclusivos para cuentas configuradas en la región TRY (lira turca). Revisa la imagen de referencia antes de comprar.",
-                    "These prices are exclusive to accounts set to the TRY region (Turkish lira). Check the reference image before buying."])}
+          <NoticeBox color="#D97706" icon={<Globe2 size={17} />} title={T(EN, ["Región Turquía: el mejor precio", "Turkey region: the best price"])}>
+            {T(EN, ["Estos precios vienen de la tienda de la región Turquía (TRY). Nuestro equipo se encarga del cambio de región en tu cuenta: tú no tienes que hacer nada.",
+                    "These prices come from the Turkey store region (TRY). Our team handles the region change on your account: you don’t need to do anything."])}
           </NoticeBox>
-          <div className="mt-3">
-            <TurkeyReference EN={EN} />
-          </div>
         </>
       ),
       rows: [row(EN, REGION, ["Turquía", "Turkey"]), row(EN, DELIVERY, MINUTES)],
       how: accessHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [", dinos con qué inicias sesión en Epic Games", ", tell us how you sign in to Epic Games"],
         done: ["Recibes tus Créditos", "Get your Credits"],
-        account: ["Con qué inicias sesión en Epic Games. Tu cuenta debe estar en la región Turquía. El acceso nos lo envías después de pagar.",
-                  "How you sign in to Epic Games. Your account must be in the Turkey region. You send us the access after paying."] }),
+        account: ["Con qué inicias sesión en Epic Games. Nosotros nos encargamos del cambio de región. El acceso nos lo envías después de pagar.",
+                  "How you sign in to Epic Games. We take care of the region change. You send us the access after paying."] }),
     }),
   },
   roblox: {
@@ -622,22 +619,3 @@ function RobloxGroups({ EN }: { EN: boolean }) {
   );
 }
 
-function TurkeyReference({ EN }: { EN: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="rounded-xl overflow-hidden" style={{ border:"1px solid var(--border)" }}>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold"
-        style={{ background:"var(--bg)", color:"var(--text)" }}>
-        {T(EN, ["Ver imagen de referencia", "View reference image"])}
-        <ChevronDown size={16} className={`transition-transform ${open ? "rotate-180" : ""}`} style={{ color:"var(--text-subtle)" }} />
-      </button>
-      {open && (
-        <div className="px-4 pb-4 pt-1 space-y-2" style={{ background:"var(--bg)" }}>
-          <Image src="/rocket-league/referencia-1.png" alt={T(EN, ["Referencia 1", "Reference 1"])} width={1472} height={942} sizes="(max-width: 1024px) 100vw, 640px" className="w-full h-auto rounded-lg" />
-          <Image src="/rocket-league/referencia-2.png" alt={T(EN, ["Referencia 2", "Reference 2"])} width={1472} height={828} sizes="(max-width: 1024px) 100vw, 640px" className="w-full h-auto rounded-lg" />
-        </div>
-      )}
-    </div>
-  );
-}
