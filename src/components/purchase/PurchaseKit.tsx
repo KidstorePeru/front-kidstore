@@ -17,6 +17,7 @@ import Link from "next/link";
 import { Check, ChevronDown, ChevronRight, Heart, Lock, MessageCircle, Shield, ShoppingCart, Zap } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
 import { deliveryKind, needsAccess } from "@/lib/paymentProof";
+import OffHoursNotice from "@/components/ui/OffHoursNotice";
 
 export const BADGE_CLASS: Record<string, string> = {
   "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo",
@@ -233,6 +234,8 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
             <span className="text-3xl font-extrabold leading-none" style={{ color: price == null ? "var(--text-subtle)" : "var(--text)" }}>{price == null ? "—" : formatPrice(price)}</span>
           </span>
         </div>
+
+        <OffHoursNotice variant="compact" />
 
         {notice && (
           <p role="alert" className="text-xs font-semibold rounded-lg px-3 py-2"

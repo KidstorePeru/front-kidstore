@@ -12,10 +12,12 @@ import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
 import { type DeliveryKind, type DirectMode, accessGameName, needsAccess, prepareProof } from "@/lib/paymentProof";
 import {
-  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderReview, CHAT_MAX_TEXT, CHAT_OPEN, REVIEW_MAX_COMMENT, chatTime, isSupportOpen,
+  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderReview, CHAT_MAX_TEXT, CHAT_OPEN, REVIEW_MAX_COMMENT, chatTime,
   lastId, mergeMessages, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
+import { useServiceHours } from "@/lib/useServiceHours";
+import { openingLabel } from "@/lib/serviceHours";
 import Stars from "@/components/reviews/Stars";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
@@ -203,7 +205,8 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   const accessSent = messages.some((m) => m.kind === "access" && m.accessAvailable);
   const lastCustomer = [...messages].reverse().find((m) => m.from === "customer");
   const status = info.status;
-  const open = isSupportOpen();
+  const hours = useServiceHours();
+  const open = hours?.open ?? true;
 
   // La página muestra el avance (paso "Acceso enviado") con lo que sabe el chat.
   const onAccessRef = useRef(onAccessSent);
@@ -226,7 +229,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
             {offline ? (EN ? "Reconnecting…" : "Reconectando…")
               : chat.closed ? (EN ? "Chat closed · you can still read it" : "Chat cerrado · puedes seguir leyéndolo")
               : open ? (EN ? "Online · we usually reply in a few minutes" : "En línea · solemos responder en minutos")
-              : (EN ? "Closed now · open 9:00 AM – 12:00 AM (Peru)" : "Fuera de horario · atendemos de 9:00 a. m. a 12:00 a. m.")}
+              : hours ? (EN ? `Closed now · we're back ${openingLabel(hours.next, true)}` : `Fuera de horario · volvemos ${openingLabel(hours.next, false)}`) : ""}
           </p>
         </div>
       </header>

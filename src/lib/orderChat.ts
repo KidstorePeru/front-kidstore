@@ -1,3 +1,4 @@
+import { isOpenAt } from "./serviceHours";
 // Chat del pedido (dic 2026): tipos y textos compartidos entre la página "Mi pedido" y el panel.
 // Los mensajes nuevos llegan con "long polling": la consulta espera en el servidor hasta 25 s
 // y responde en cuanto alguien escribe o cambia el estado del pedido.
@@ -103,7 +104,7 @@ export const chatTime = (iso: string, EN = false) =>
 
 export const CHAT_MAX_TEXT = 1000;
 
-/** Horario de atención: 9:00 a. m. – 12:00 a. m., hora de Perú (UTC-5, sin horario de verano). */
+/** ¿Estamos atendiendo? Horario en lib/serviceHours.ts (Lun–Vie 9–23 h, Sáb–Dom 14–23 h, hora de Perú). */
 export function isSupportOpen(date = new Date()) {
-  return (date.getUTCHours() + 24 - 5) % 24 >= 9;
+  return isOpenAt(date.getTime());
 }

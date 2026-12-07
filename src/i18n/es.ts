@@ -195,7 +195,7 @@ export const es = {
     privacy:        "Privacidad",
     followUs:       "Síguenos",
     hours:          "Horario de atención",
-    hoursValue:     "Lun – Dom: 9:00 AM – 12:00 AM (GMT-5, Perú)",
+    hoursValue:     "Lun–Vie: 9:00 a. m. – 11:00 p. m. · Sáb–Dom: 2:00 p. m. – 11:00 p. m. (hora de Perú)",
     paymentMethods: "Métodos de pago",
   },
 

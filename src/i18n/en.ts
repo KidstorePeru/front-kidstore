@@ -197,7 +197,7 @@ export const en: Translations = {
     privacy:        "Privacy",
     followUs:       "Follow us",
     hours:          "Business hours",
-    hoursValue:     "Mon – Sun: 9:00 AM – 12:00 AM (GMT-5, Peru)",
+    hoursValue:     "Mon–Fri: 9:00 AM – 11:00 PM · Sat–Sun: 2:00 PM – 11:00 PM (Peru time)",
     paymentMethods: "Payment methods",
   },
 

@@ -18,6 +18,7 @@ import type { ChatOrderState } from "@/lib/orderChat";
 import { deliveryKind, directMode } from "@/lib/paymentProof";
 import OrderChat from "./OrderChat";
 import OrderPushOptIn from "./OrderPushOptIn";
+import OffHoursNotice from "@/components/ui/OffHoursNotice";
 
 interface TrackedOrder {
   orderId: number;
@@ -402,6 +403,8 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
                 );
               })}
             </ol>
+
+            {s !== "delivered" && <OffHoursNotice variant="order" className={chat ? "mt-4" : "mb-5"} />}
 
             {!chat && <div className="rounded-xl p-4" style={{ background:"var(--bg)", border:"1px solid var(--border)" }}>
               {s === "payment_review" && (

@@ -239,8 +239,8 @@ export default function FaqPage() {
         ? "What are your business hours?"
         : "\u00bfEn qu\u00e9 horario atienden?",
       a: isEN
-        ? "Our support team is available Monday to Sunday from 9:00 AM to 12:00 AM (Peru time, GMT-5).\n\nIf you already placed an order, message us in your order chat (\u201cTrack my order\u201d). For anything else, you can contact us via WhatsApp, Discord, Instagram, Facebook or TikTok. WhatsApp usually has the fastest response time."
-        : "Nuestro equipo de soporte est\u00e1 disponible de lunes a domingo de 9:00 AM a 12:00 AM (hora Per\u00fa, GMT-5).\n\nSi ya hiciste un pedido, escr\u00edbenos por el chat de \u00abMi pedido\u00bb. Para cualquier otra consulta, puedes contactarnos por WhatsApp, Discord, Instagram, Facebook o TikTok. WhatsApp suele tener el tiempo de respuesta m\u00e1s r\u00e1pido.",
+        ? "Monday to Friday from 9:00 AM to 11:00 PM, and Saturday and Sunday from 2:00 PM to 11:00 PM (Peru time, GMT-5).\n\nYou can order at any time: orders placed outside these hours are saved and handled when we open, and delivery times start counting from then (sometimes we get to them earlier, but we can\u2019t promise it).\n\nIf you already placed an order, message us in your order chat (\u201cTrack my order\u201d). For anything else, you can contact us via WhatsApp, Discord, Instagram, Facebook or TikTok. WhatsApp usually has the fastest response time."
+        : "De lunes a viernes de 9:00 a. m. a 11:00 p. m., y s\u00e1bados y domingos de 2:00 p. m. a 11:00 p. m. (hora de Per\u00fa, GMT-5).\n\nPuedes comprar a cualquier hora: los pedidos hechos fuera de este horario quedan registrados y los atendemos al abrir, y el tiempo de entrega cuenta desde ese momento (a veces los atendemos antes, pero no podemos prometerlo).\n\nSi ya hiciste un pedido, escr\u00edbenos por el chat de \u00abMi pedido\u00bb. Para cualquier otra consulta, puedes contactarnos por WhatsApp, Discord, Instagram, Facebook o TikTok. WhatsApp suele tener el tiempo de respuesta m\u00e1s r\u00e1pido.",
     },
   ];
 

@@ -21,6 +21,7 @@ import { useT } from "@/i18n";
 import { whatsappLink } from "@/config/site";
 import { api } from "@/lib/api";
 import { SeasonSky } from "@/seasons/decor";
+import OffHoursNotice from "@/components/ui/OffHoursNotice";
 
 // ── Payment data ───────────────────────────────────────────────
 const PAYMENT_INFO = {
@@ -411,6 +412,7 @@ function PaymentModal({ paymentId, total, onConfirm, onClose, loading: confirmLo
 
         <div className="flex-shrink-0 p-4 space-y-2"
           style={{ borderTop:`1px solid ${info.borderColor}`, background:"var(--card)" }}>
+          <OffHoursNotice variant="compact" />
           {error && (
             <div className="flex gap-2 px-3 py-2.5 rounded-xl text-[11px] leading-relaxed"
               style={{ background:"rgba(239,68,68,0.08)", border:"1px solid rgba(239,68,68,0.3)", color:"#EF4444" }}>
@@ -1202,6 +1204,9 @@ export default function CheckoutPageClient() {
               </nav>
             </div>
           </div>
+
+          {/* Fuera de horario: se avisa ANTES de pagar desde cuándo se atiende el pedido. */}
+          <OffHoursNotice variant="checkout" className="mb-6" />
 
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-start">
             <CheckoutForm proofRequired={proofRequired} onMethodChange={setSelectedMethod} onOpenModal={(m, c) => {
