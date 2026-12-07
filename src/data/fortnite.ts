@@ -40,8 +40,9 @@ export interface FortniteProduct {
   availableUntil?: number;
 }
 
-/** Tienda diaria: precio base de cada 100 pavos en soles (dic 2026). Lo usan la tienda y el carrito. */
-export const PEN_PER_100_VBUCKS = 1.70;
+/** Tienda diaria (regalos): S/1.30 cada 100 pavos. Precio fijo por decisión del dueño: NO cambia
+ *  cuando suben o bajan los pavos. Lo usan la tienda y el carrito. */
+export const PEN_PER_100_VBUCKS = 1.30;
 
 export const PAVOS: FortniteProduct[] = [
   { id:"vt1", amount:"800 V-Bucks",    amountEN:"800 V-Bucks",  priceOld:26.32, price:22.90, priceUA:20.90, badge:"",           img:"/fortnite/pavos-800-v2.webp",   description:"Ideal para comprar 1 outfit básico o varios gestos en la tienda.",       descriptionEN:"Ideal for buying 1 basic outfit or several emotes in the store.",     slug:"pavos-800",   format:"Digital", region:"Global", needsTurkey:false, tab:"pavos", tabLabel:"Recarga de Pavos", tabLabelEN:"V-Bucks Recharge", productType:"pavos" },
