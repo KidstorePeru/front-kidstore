@@ -17,7 +17,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
@@ -40,7 +40,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
 
   const vis = useGameVisibility(def.slug);
   const { overrides } = useVisibility();
-  const viaChat = overrides[PROOF_FLOW_KEYS[def.flow]] === true; // pedido con captura + chat en la web
+  const viaChat = flowOn(overrides, PROOF_FLOW_KEYS[def.flow]); // pedido con captura + chat en la web
   const TABS = vis.filterTabs(def.groups.map((g) => ({ id: g.id, label: L(g.tab) })))
     .map((t) => ({ ...t, href: groupHref(def, t.id) }));
   const g = def.groups.find((x) => x.id === group) ?? def.groups[0];

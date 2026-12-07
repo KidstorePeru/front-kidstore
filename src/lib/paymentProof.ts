@@ -1,8 +1,10 @@
 // Pedidos con comprobante de pago (dic 2026).
 // Con el interruptor del panel encendido, los pedidos de esos productos solo se crean si el
 // cliente sube la captura de su pago, y se siguen por el chat del pedido. Fortnite tiene un
-// interruptor por grupo (pavos, paquetes y pases + Club); el resto de juegos, uno por juego
-// (`flow:comprobante:<juego>`).
+// interruptor por grupo (pavos, paquetes, pases + Club y regalos de la tienda); el resto de juegos,
+// uno por juego (`flow:comprobante:<juego>`).
+// Desde el 2026-12-07 TODOS los pedidos se completan en la web: un interruptor que no existe en la
+// base de datos cuenta como ENCENDIDO. Solo va por WhatsApp lo que se apague a propósito en el panel.
 // El servidor lo vuelve a comprobar (back: lib/paymentProof.js, mismo criterio: añadir ahí también
 // cada grupo o producto nuevo).
 
@@ -28,6 +30,7 @@ export const PROOF_FLOW_KEYS = {
   pavos: PROOF_FLOW_KEY,
   paquetes: "flow:comprobante:paquetes",
   pases: "flow:comprobante:pases",
+  tienda: "flow:comprobante:tienda", // regalos de la tienda diaria de Fortnite
   ...(Object.fromEntries(Object.keys(GAMES).map((g) => [g, `flow:comprobante:${g}`])) as Record<GameKey, string>),
 };
 
@@ -49,6 +52,8 @@ const GROUPS: GroupDef[] = [
   { id: "paquetes", test: /^(pack-[a-z0-9-]+|[a-z0-9-]+-pack)$/ },
   { id: "club", test: /^club-(turquia|xbox)$/ },
   { id: "pases", list: FN_PASES },
+  // Regalos de la tienda diaria: el carrito guarda el código de oferta de Epic ("v2:/<hex>").
+  { id: "fntienda", test: /^v2:\/[0-9a-f]+$/i },
   { id: "wrcores", game: "wildrift", test: /^wild-cores-\d+$/ },
   { id: "wrpaquetes", game: "wildrift", list: WR_BUNDLES },
   { id: "mrlattices", game: "marvelrivals", test: /^lattices-\d+$/, mode: "uid" },
@@ -105,23 +110,31 @@ export function proofFlowKeyFor(slug: string): string | null {
   const g = groupOf(slug);
   if (!g) return null;
   if (g.game) return PROOF_FLOW_KEYS[g.game];
-  return g.id === "club" ? PROOF_FLOW_KEYS.pases : PROOF_FLOW_KEYS[g.id as ProofFlowGroup];
+  if (g.id === "club") return PROOF_FLOW_KEYS.pases;
+  if (g.id === "fntienda") return PROOF_FLOW_KEYS.tienda;
+  return PROOF_FLOW_KEYS[g.id as ProofFlowGroup];
 }
+
+/** ¿Ese interruptor está encendido? Si no existe en la base de datos, SÍ (todo se completa en la web). */
+export const flowOn = (overrides: Record<string, boolean>, key: string) => overrides[key] !== false;
 
 export const itemNeedsProof = (slug: string) => proofFlowKeyFor(slug) !== null;
 
 /** ¿Este producto va por comprobante + chat ahora mismo? */
 export function proofFlowOnFor(slug: string, overrides: Record<string, boolean>): boolean {
   const key = proofFlowKeyFor(slug);
-  return !!key && overrides[key] === true;
+  return !!key && flowOn(overrides, key);
 }
 
 export function cartNeedsProof(slugs: string[], overrides: Record<string, boolean>): boolean {
   return slugs.some((s) => proofFlowOnFor(s, overrides));
 }
 
+/** Grupos que se entregan como regalo dentro de Fortnite (amistad de 48 h con un bot, sin contraseña). */
+const GIFT_GROUPS = ["pases", "fntienda"];
+
 /**
- * Cómo se entrega: regalo (pases de Fortnite), cuenta de Xbox (Club vía Xbox), acceso a la cuenta de Epic
+ * Cómo se entrega: regalo (pases y tienda de Fortnite), cuenta de Xbox (Club vía Xbox), acceso a la cuenta de Epic
  * (resto de Fortnite), la cuenta de UN juego (su clave: "wildrift", "genshin"…), varios juegos con acceso
  * ("multi") o sin acceso ("uid": UID, ID de jugador, grupo de Roblox, código o servidor de Discord).
  * Lo que va sin acceso no cambia cómo se entrega lo demás.
@@ -130,7 +143,7 @@ export type DeliveryKind = "access" | "xbox" | "gift" | "multi" | "uid" | GameKe
 export function deliveryKind(all: string[]): DeliveryKind {
   const slugs = all.filter((s) => !modeOf(s));
   if (all.length && !slugs.length) return "uid";
-  if (slugs.length && slugs.every((s) => productGroup(s) === "pases")) return "gift";
+  if (slugs.length && slugs.every((s) => GIFT_GROUPS.includes(productGroup(s) ?? ""))) return "gift";
   const games = new Set(slugs.map((s) => gameOf(s) ?? "fortnite"));
   if (games.size > 1) return "multi";
   const [g] = games;

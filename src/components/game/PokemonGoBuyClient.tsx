@@ -18,7 +18,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
@@ -50,7 +50,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
 
   const vis = useGameVisibility(SLUG);
   const { overrides } = useVisibility();
-  const viaChat = overrides[PROOF_FLOW_KEYS.pokemongo] === true; // acceso por el chat del pedido (no WhatsApp)
+  const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.pokemongo); // acceso por el chat del pedido (no WhatsApp)
   const TABS = vis.filterTabs([
     { id:"coins" as const,    label: EN ? "🪙 PokéCoins" : "🪙 Pokémonedas" },
     { id:"pases" as const,    label: EN ? "🎟️ Passes" : "🎟️ Pases" },

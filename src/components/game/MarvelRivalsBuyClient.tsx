@@ -18,7 +18,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
@@ -72,7 +72,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
 
   const vis = useGameVisibility(SLUG);
   const { overrides } = useVisibility();
-  const viaChat = overrides[PROOF_FLOW_KEYS.marvelrivals] === true; // pedido con captura + chat en la web
+  const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.marvelrivals); // pedido con captura + chat en la web
   const options = vis.filterProducts(LATTICES);
   const [selected, setSelected] = useState<string | null>(slug);
   const p = options.find((o) => o.slug === selected) ?? null;

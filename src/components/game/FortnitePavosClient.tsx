@@ -15,7 +15,7 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEY, uaSlug } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEY, flowOn, uaSlug } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import {
@@ -39,7 +39,7 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
 
   const vis = useGameVisibility(SLUG);
   const { overrides } = useVisibility();
-  const viaChat = overrides[PROOF_FLOW_KEY] === true; // acceso por el chat del pedido (no WhatsApp)
+  const viaChat = flowOn(overrides, PROOF_FLOW_KEY); // acceso por el chat del pedido (no WhatsApp)
   const TABS = getTabs(lang, vis.tabVisible);
   const allOptions = vis.filterProducts(PAVOS);
   // Región de la cuenta: Global (cualquier cuenta) o Ucrania (solo cuentas con esa región, más barato).

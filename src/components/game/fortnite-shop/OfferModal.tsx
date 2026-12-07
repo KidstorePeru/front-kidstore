@@ -11,10 +11,13 @@ import { formatCountdown, useNow } from "./hooks";
 import type { Offer } from "./model";
 import type { ShopText } from "./i18n";
 import { whatsappLink } from "@/config/site";
+import { useVisibility } from "@/context/VisibilityContext";
+import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { netUrl } from "@/components/purchase/NetPromo";
 
 // Detalle de la oferta (imágenes, tipo, rareza, precio, tiempo restante, objetos incluidos,
-// estilos) + el flujo de compra de KidStore: usuario de Epic → carrito / comprar ahora / WhatsApp.
+// estilos) + el flujo de compra de KidStore: usuario de Epic → carrito / comprar ahora (y WhatsApp solo si el
+// cobro con captura de la tienda está apagado en el panel: encendido, todo se completa en la web).
 // En escritorio el detalle se desplaza y la compra queda fija abajo, siempre a la vista.
 export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: ShopText; onClose: () => void }) {
   const [imageIndex, setImageIndex] = useState(0);
@@ -27,6 +30,8 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
   const dialogRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const { addItem, isInCart } = useCart();
+  const { overrides } = useVisibility();
+  const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.tienda); // pedido con captura + chat en la web
   const { vbucksToSoles, vbucksToPen, currencySymbol, referentialNote } = useFortniteExchangeRate();
 
   useEffect(() => {
@@ -320,10 +325,12 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
                   <BoltIcon />
                   {t.buyNow}
                 </button>
-                <a className="fns-buy__btn fns-buy__btn--wa" href={waHref} target="_blank" rel="noopener noreferrer">
-                  <ChatIcon />
-                  {t.whatsapp}
-                </a>
+                {!viaChat && (
+                  <a className="fns-buy__btn fns-buy__btn--wa" href={waHref} target="_blank" rel="noopener noreferrer">
+                    <ChatIcon />
+                    {t.whatsapp}
+                  </a>
+                )}
               </div>
               {/* La web automática entrega este regalo sola, 24/7 y sin contraseña */}
               <a className="fns-buy__net" href={netUrl("/store", "fortnite-tienda-objeto")} target="_blank" rel="noopener">

@@ -18,7 +18,7 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import {
@@ -44,7 +44,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
 
   const vis = useGameVisibility(SLUG);
   const { overrides } = useVisibility();
-  const viaChat = overrides[PROOF_FLOW_KEYS.pases] === true; // acceso por el chat del pedido (no WhatsApp)
+  const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.pases); // acceso por el chat del pedido (no WhatsApp)
   const TABS = getTabs(lang, vis.tabVisible);
   const onSale = (o: FortniteProduct) => isOnSale(o, clock);
   const passes = vis.filterProducts(BATTLE_PASSES).filter(onSale);

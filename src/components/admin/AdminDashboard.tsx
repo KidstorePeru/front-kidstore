@@ -22,7 +22,7 @@ import TabResenas from "@/components/admin/TabResenas";
 import AdminGuide from "@/components/admin/AdminGuide";
 import { useAdminPush, AdminPushButton, AdminPushBanner, AdminPushHelp } from "@/components/admin/AdminPush";
 import { onPushOpen } from "@/lib/push";
-import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import Link from "next/link";
 
 // ══════════════════════════════════════════════════════════════
@@ -1109,11 +1109,13 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
 
 // Interruptores: comprobante obligatorio + chat del pedido. Fortnite, uno por grupo (site_config
 // "flow:comprobante", "flow:comprobante:paquetes", "flow:comprobante:pases"); el resto, uno por juego
-// ("flow:comprobante:<juego>", ver GAMES en lib/paymentProof.ts). Uno nuevo nace apagado.
+// ("flow:comprobante:<juego>", ver GAMES en lib/paymentProof.ts). Si no existe en la base de datos cuenta como
+// ENCENDIDO (desde 2026-12-07 todos los pedidos se completan en la web): solo se apaga a propósito.
 const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.pavos,    label: "Pavos",               what: "pavos" },
   { key: PROOF_FLOW_KEYS.paquetes, label: "Paquetes",            what: "paquetes" },
   { key: PROOF_FLOW_KEYS.pases,    label: "Pases y Club",        what: "pases y el Club de Fortnite" },
+  { key: PROOF_FLOW_KEYS.tienda,   label: "Regalos de la tienda", what: "los regalos de la tienda diaria de Fortnite" },
   { key: PROOF_FLOW_KEYS.wildrift, label: "Wild Rift",           what: "los Wild Cores y paquetes de Wild Rift" },
   { key: PROOF_FLOW_KEYS.marvelrivals, label: "Marvel Rivals",   what: "los Lattices de Marvel Rivals" },
   { key: PROOF_FLOW_KEYS.pokemongo, label: "Pokémon GO",         what: "las Pokémonedas, pases y entradas de Pokémon GO" },
@@ -1132,10 +1134,10 @@ function ProofFlowSwitch() {
   const { overrides, setOverride, refresh } = useVisibility();
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const anyOn = PROOF_SWITCHES.some((sw) => overrides[sw.key] === true);
+  const anyOn = PROOF_SWITCHES.some((sw) => flowOn(overrides, sw.key));
 
   async function toggle(sw: (typeof PROOF_SWITCHES)[number]) {
-    const next = overrides[sw.key] !== true;
+    const next = !flowOn(overrides, sw.key);
     if (next === false && !window.confirm(`¿Apagar el comprobante obligatorio para ${sw.what}? Volverán al flujo anterior (pagan y te escriben por WhatsApp).`)) return;
     setSaving(sw.key); setError("");
     setOverride(sw.key, next);
@@ -1170,7 +1172,7 @@ function ProofFlowSwitch() {
       </div>
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
         {PROOF_SWITCHES.map((sw) => {
-          const on = overrides[sw.key] === true;
+          const on = flowOn(overrides, sw.key);
           return (
             <button key={sw.key} onClick={() => toggle(sw)} disabled={saving !== null} role="switch" aria-checked={on}
               className="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left disabled:opacity-50"

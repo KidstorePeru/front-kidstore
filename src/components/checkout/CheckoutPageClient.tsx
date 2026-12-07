@@ -978,6 +978,7 @@ export default function CheckoutPageClient() {
       const details: Record<string, string> = {};
       if (od?.uid) details.uid = od.uid;
       else if (od?.user && i.tabLabel === "Lattices") details.uid = od.user;
+      if (od?.user && i.tabLabel === "Tienda") details.gameName = od.user; // regalo: usuario de Epic Games
       if (od?.gameName) details.gameName = od.gameName;
       if (od?.server) details.server = od.server;
       if (od?.link) details.link = od.link;

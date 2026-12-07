@@ -19,7 +19,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEYS } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
@@ -57,7 +57,7 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
 
   const vis = useGameVisibility(SLUG);
   const { overrides } = useVisibility();
-  const viaChat = overrides[PROOF_FLOW_KEYS.wildrift] === true; // acceso por el chat del pedido (no WhatsApp)
+  const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.wildrift); // acceso por el chat del pedido (no WhatsApp)
   const TABS = vis.filterTabs([
     { id:"cores" as const,   label:"💎 Wild Cores" },
     { id:"bundles" as const, label: EN ? "📦 Bundles" : "📦 Paquetes" },

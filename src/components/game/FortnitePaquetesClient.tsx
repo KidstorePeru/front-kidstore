@@ -15,7 +15,7 @@ import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEYS, uaSlug } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, flowOn, uaSlug } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import {
@@ -41,7 +41,7 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
 
   const vis = useGameVisibility(SLUG);
   const { overrides } = useVisibility();
-  const viaChat = overrides[PROOF_FLOW_KEYS.paquetes] === true; // acceso por el chat del pedido (no WhatsApp)
+  const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.paquetes); // acceso por el chat del pedido (no WhatsApp)
   const TABS = getTabs(lang, vis.tabVisible);
   // Solo los que se venden ahora (los retirados por fecha desaparecen a su hora).
   const allOptions = vis.filterProducts(PAQUETES).filter((o) => isOnSale(o, clock));
