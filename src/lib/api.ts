@@ -23,6 +23,14 @@ export function setToken(token: string | null) {
   }
 }
 
+const pageIsEN = () => typeof document !== "undefined" && document.documentElement.lang === "en";
+const offline = () => pageIsEN()
+  ? "No connection. Check your internet and try again."
+  : "Sin conexión. Revisa tu internet e inténtalo de nuevo.";
+const serverDown = (status: number) => pageIsEN()
+  ? `The server didn't respond (error ${status}). Try again in a moment.`
+  : `El servidor no respondió (error ${status}). Inténtalo de nuevo en un momento.`;
+
 export async function api<T = unknown>(
   path: string,
   options: RequestInit = {},
@@ -42,11 +50,12 @@ export async function api<T = unknown>(
     const json = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      return { data: null, error: json.error ?? json.message ?? `Error ${res.status}`, status: res.status };
+      return { data: null, error: json.error ?? json.message ?? serverDown(res.status), status: res.status };
     }
 
     return { data: json as T, error: null, status: res.status };
-  } catch (err) {
-    return { data: null, error: err instanceof Error ? err.message : "Network error", status: 0 };
+  } catch {
+    // Sin conexión ("Failed to fetch", "Load failed"…): mensaje claro en el idioma de la página.
+    return { data: null, error: offline(), status: 0 };
   }
 }

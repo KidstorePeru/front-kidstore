@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_HSR_PRODUCTS } from "@/data/honkaistarrail";
+import { productMetadata } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -14,10 +15,8 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const product = ALL_HSR_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
-  return {
-    title: `${product.name} — Honkai: Star Rail — KidStore`,
-    description: `Compra ${product.name} para Honkai: Star Rail al mejor precio. Todos los servidores, entrega en minutos.`,
-  };
+  // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
+  return productMetadata("honkai-star-rail", product.tab, `${product.name} — Honkai: Star Rail — KidStore`, `Compra ${product.name} para Honkai: Star Rail al mejor precio. Todos los servidores, entrega en minutos.`);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

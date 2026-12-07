@@ -36,6 +36,13 @@ interface TrackedOrder {
 
 const POLL_MS = 15_000;
 
+/** Nombre del método de pago como lo ve el cliente [ES, EN]. */
+const METHOD_LABEL: Record<string, [string, string]> = {
+  yape: ["Yape", "Yape"], plin: ["Plin", "Plin"],
+  transferencia: ["Transferencia bancaria", "Bank transfer"],
+  paypal: ["PayPal", "PayPal"], binance: ["Binance Pay", "Binance Pay"],
+};
+
 export default function OrderTrackClient() {
   const params = useSearchParams();
   const token = params.get("c") ?? "";
@@ -454,10 +461,16 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
         </ul>
         <div className="mt-4 pt-4 flex items-center justify-between" style={{ borderTop:"1px solid var(--border)" }}>
           <span className="text-sm" style={{ color:"var(--text-muted)" }}>
-            Total · <span className="capitalize">{order.paymentMethod}</span>
+            Total · {METHOD_LABEL[order.paymentMethod]?.[EN ? 1 : 0] ?? <span className="capitalize">{order.paymentMethod}</span>}
           </span>
           <span className="text-xl font-extrabold" style={{ color:"var(--text)" }}>{money(order.total, order.currency)}</span>
         </div>
+        {order.currency === "USD" && (
+          <p className="mt-2 text-xs" style={{ color:"var(--text-subtle)" }}>
+            {EN ? "Item prices in soles; the total is what you paid in dollars (includes the payment method fee)."
+                : "Precios de los productos en soles; el total es lo que pagaste en dólares (incluye la comisión del método de pago)."}
+          </p>
+        )}
       </Box>
 
       {chat ? (

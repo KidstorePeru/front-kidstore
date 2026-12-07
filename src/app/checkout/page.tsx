@@ -1,8 +1,9 @@
 import CheckoutPageClient from "@/components/checkout/CheckoutPageClient";
 
 export const metadata = {
-  title: "Checkout — KidStore",
-  description: "Complete your purchase securely. Fast digital delivery.",
+  title: "Finalizar compra — KidStore",
+  description: "Completa tu compra de forma segura. Entrega digital rápida.",
+  robots: { index: false, follow: false },
 };
 
 export default function CheckoutPage() {

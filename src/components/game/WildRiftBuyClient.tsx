@@ -249,6 +249,7 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
                 price={p?.price ?? null} priceOld={p?.priceOld ?? null}
                 inCart={!!p && isInCart(p.slug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
+                accessSlugs={p ? [p.slug] : options.map((o) => o.slug)}
               />
             </div>
           </div>

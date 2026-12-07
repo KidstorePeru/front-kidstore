@@ -108,7 +108,7 @@ function WishCard({ item, onRemove, onAddCart, inCart }: {
               color:"var(--primary)",
             }}>
             <ShoppingCart size={13}/>
-            {added ? t.product.added : inCart ? t.product.inCart : t.wishlist.toCart}
+            {added ? (lang === "EN" ? "Opening…" : "Abriendo…") : inCart ? t.product.inCart : t.product.buyNow}
           </button>
           <Link href={`/games/${item.gameSlug}/${item.slug}`}
             className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold text-[var(--on-primary)] transition-all hover:scale-[1.02]"
@@ -123,7 +123,7 @@ function WishCard({ item, onRemove, onAddCart, inCart }: {
 
 export default function WishlistPage() {
   const { items, removeItem, clearAll } = useWishlist();
-  const { addItem, isInCart } = useCart();
+  const { isInCart } = useCart();
   const t = useT();
   const router = useRouter();
 
@@ -131,17 +131,10 @@ export default function WishlistPage() {
     ? t.wishlist.noSaved
     : `${items.length} ${items.length === 1 ? t.wishlist.savedItem : t.wishlist.savedItems}`;
 
+  // Cada producto necesita sus datos (UID, plataforma, Epic ID, servidor…) que se piden en su
+  // página: desde la lista se va a esa página en vez de añadirlo incompleto al carrito.
   function handleAddToCart(item: WishlistItem) {
-    addItem({
-      slug:     cartSlugForWish(item.slug),
-      name:     item.name,
-      img:      item.img,
-      price:    item.price,
-      priceOld: item.priceOld,
-      region:   item.region,
-      format:   item.format,
-      tabLabel: item.tabLabel,
-    });
+    router.push(`/games/${item.gameSlug}/${item.slug}`);
   }
 
   return (

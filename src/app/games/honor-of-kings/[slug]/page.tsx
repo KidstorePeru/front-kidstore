@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_HOK_PRODUCTS } from "@/data/honorofkings";
+import { productMetadata } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -14,10 +15,8 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const product = ALL_HOK_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
-  return {
-    title: `${product.name} — Honor of Kings — KidStore`,
-    description: `Compra ${product.name} para Honor of Kings con tu ID de jugador, sin contraseña. Entrega en minutos.`,
-  };
+  // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
+  return productMetadata("honor-of-kings", product.tab, `${product.name} — Honor of Kings — KidStore`, `Compra ${product.name} para Honor of Kings con tu ID de jugador, sin contraseña. Entrega en minutos.`);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

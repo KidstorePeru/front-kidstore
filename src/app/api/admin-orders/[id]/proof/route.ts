@@ -27,7 +27,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       return Response.json({ success: false, error: json.error ?? "No se pudo cargar el comprobante." }, { status: res.ok ? 502 : res.status });
     }
     return new Response(await res.arrayBuffer(), {
-      headers: { "Content-Type": type, "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" },
+      headers: { "Content-Type": type, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
     });
   } catch {
     return Response.json({ success: false, error: "No se pudo conectar con el servidor." }, { status: 502 });

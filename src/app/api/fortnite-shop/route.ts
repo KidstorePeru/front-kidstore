@@ -230,7 +230,7 @@ export async function GET(request: Request) {
         ...(await withSpanishNames(lang, cached.body)),
         _stale: true,
         _staleAt: new Date(cached.ts).toISOString(),
-        _staleReason: reason,
+        // (el motivo del fallo del proveedor queda solo en el registro del servidor)
       },
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -238,7 +238,7 @@ export async function GET(request: Request) {
 
   log(lang, `sin copia guardada que entregar (${reason})`);
   return NextResponse.json(
-    { error: "Fortnite API unavailable", detail: reason },
+    { error: "Fortnite API unavailable" },
     { status: 502 },
   );
 }

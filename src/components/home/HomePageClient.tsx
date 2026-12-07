@@ -180,7 +180,7 @@ function HowToBuy({ EN }: { EN: boolean }) {
       text: EN ? "We let you know at every step until it's delivered." : "Te avisamos en cada paso hasta la entrega." },
   ];
   return (
-    <section className="py-8 season-section">
+    <section id="como-comprar" className="py-8 season-section scroll-mt-32">
       <h2 className="section-title mb-5">{EN ? "How to buy" : "Cómo comprar"}</h2>
       <ol className="grid gap-3 md:grid-cols-3">
         {steps.map((s, i) => (

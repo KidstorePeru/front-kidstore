@@ -72,6 +72,7 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
       format: `${offer.price.formattedFinal} V-Bucks`,
       tabLabel: "Tienda",
       orderData: { user: epicUser.trim() },
+      ...(offer.outDate && Number.isFinite(Date.parse(offer.outDate)) ? { expiresAt: Date.parse(offer.outDate) } : {}),
     });
   }
 

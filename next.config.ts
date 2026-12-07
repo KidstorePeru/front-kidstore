@@ -1,6 +1,25 @@
 import type { NextConfig } from "next";
 
+// Cabeceras de seguridad para todas las páginas (dic 2026): sin incrustar la web en otros sitios
+// (clickjacking), HTTPS obligatorio, sin adivinar tipos de archivo y sin mandar la URL completa a
+// otros sitios. /mi-pedido lleva en la URL el código del pedido: ahí no se manda a nadie.
+const SECURITY_HEADERS = [
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      { source: "/mi-pedido", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+    ];
+  },
   // Permite acceder al dev server desde otros dispositivos de la red local
   // (móvil, otra PC) sin el warning de "Cross origin request".
   allowedDevOrigins: ["192.168.1.11", "192.168.1.*"],
@@ -43,22 +62,12 @@ const nextConfig: NextConfig = {
     ]);
   },
   images: {
+    // Solo imágenes de la tienda de Fortnite (el optimizador no procesa imágenes de otros sitios).
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "placehold.co",
-      },
-      {
-        protocol: "https",
-        hostname: "**.cloudinary.com",
-      },
-      {
-        protocol: "https",
-        hostname: "**.githubusercontent.com",
-      },
-      {
-        protocol: "https",
         hostname: "fortnite-api.com",
+        pathname: "/images/**",
       },
       {
         // Portadas de las pistas de improvisación (cdn.fortnite-api.com) que llegan al carrito/checkout.

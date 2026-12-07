@@ -31,6 +31,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(ADMIN_SESSION_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- se lee al montar (no hay localStorage en el servidor)
       if (saved) setAdmin(JSON.parse(saved));
     } catch {}
     setLoading(false);

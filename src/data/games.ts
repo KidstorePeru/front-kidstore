@@ -87,7 +87,7 @@ export const games: Game[] = [
     image: "/games/marvel-rivals.jpg", banner: "/games/marvel-rivals.jpg",
     category: "shooter", tags: ["Shooter", "Nuevo"],
     popular: true, featured: true,
-    offer: { label: "Oferta", labelEN: "Deal", description: "Descuento especial esta semana", descriptionEN: "Special discount this week" },
+    offer: { label: "Oferta", labelEN: "Deal", description: "Lattices con descuento", descriptionEN: "Discounted Lattices" },
     products: summarize(ALL_MARVEL_RIVALS_PRODUCTS),
   },
   {
@@ -102,7 +102,7 @@ export const games: Game[] = [
     image: "/games/roblox.jpg", banner: "/games/roblox.jpg",
     category: "otros", tags: ["Popular"],
     popular: true,
-    offer: { label: "Oferta", labelEN: "Deal", description: "Descuento en paquetes grandes", descriptionEN: "Discount on large packages" },
+    offer: { label: "Oferta", labelEN: "Deal", description: "Hasta -30 % en Robux", descriptionEN: "Up to 30% off Robux" },
     products: summarize(ALL_ROBLOX_PRODUCTS),
   },
   {

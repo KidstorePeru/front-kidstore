@@ -39,7 +39,7 @@ export default function RefundsPage() {
               {isEN ? "Refund Policy" : "Pol\u00edtica de Reembolsos"}
             </h1>
             <p className="text-sm text-white/50">
-              {isEN ? "Last updated: March 30, 2026" : "\u00daltima actualizaci\u00f3n: 30 de marzo de 2026"}
+              {isEN ? "Last updated: December 7, 2026" : "\u00daltima actualizaci\u00f3n: 7 de diciembre de 2026"}
             </p>
           </div>
         </div>
@@ -174,8 +174,8 @@ export default function RefundsPage() {
             <Section icon={<Bell size={18}/>} title={isEN ? "7. Notifications" : "7. Notificaciones"}>
               <P>
                 {isEN
-                  ? <>You will receive an <strong>email notification</strong> when your payment is approved and another when your order is delivered.</>
-                  : <>Recibir&aacute;s una <strong>notificaci&oacute;n por correo</strong> cuando tu pago sea aprobado y otra cuando tu pedido sea entregado.</>}
+                  ? <>You will receive an <strong>email notification</strong> when your payment is approved and another when your order is delivered. You can also follow your order and talk to our team in its chat on <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&ldquo;Track my order&rdquo;</Link>.</>
+                  : <>Recibir&aacute;s una <strong>notificaci&oacute;n por correo</strong> cuando tu pago sea aprobado y otra cuando tu pedido sea entregado. Tambi&eacute;n puedes seguir tu pedido y hablar con nuestro equipo en su chat de <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&laquo;Mi pedido&raquo;</Link>.</>}
               </P>
             </Section>
 
@@ -183,8 +183,8 @@ export default function RefundsPage() {
             <Section icon={<MessageCircle size={18}/>} title={isEN ? "8. How to request a refund" : "8. C\u00f3mo solicitar un reembolso"}>
               <P>
                 {isEN
-                  ? <><Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>Contact us</Link> through our support channels and include:</>
-                  : <><Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>Cont&aacute;ctanos</Link> por nuestros canales de soporte e incluye:</>}
+                  ? <>Write to us first in your <strong>order chat</strong> on <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&ldquo;Track my order&rdquo;</Link>: our team already has your order details there. If you can&rsquo;t open it, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>contact us</Link> through our support channels and include:</>
+                  : <>Escr&iacute;benos primero por el <strong>chat de tu pedido</strong> en <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&laquo;Mi pedido&raquo;</Link>: ah&iacute; nuestro equipo ya tiene los datos de tu pedido. Si no puedes abrirlo, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>cont&aacute;ctanos</Link> por nuestros canales de soporte e incluye:</>}
               </P>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-4">
                 {(isEN

@@ -46,9 +46,10 @@ export default function ShopHeader({
           <Slanted text={t.shopEyebrow(new Intl.NumberFormat(t.locale).format(itemCount))} />
         </p>
       )}
-      <h1 className="fns-header__title">
+      {/* h2: el h1 de la página es "Fortnite" (FortnitePageClient); mismo estilo por la clase. */}
+      <h2 className="fns-header__title">
         <Slanted text={t.shopTitle} />
-      </h1>
+      </h2>
 
       <div className="fns-header__meta">
         <span suppressHydrationWarning>{date.charAt(0).toUpperCase() + date.slice(1)}</span>

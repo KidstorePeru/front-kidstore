@@ -22,7 +22,7 @@ export const es = {
   trust: {
     instantDelivery:  "Entrega rápida",
     securePayment:    "Pago seguro",
-    support:          "Soporte 24/7",
+    support:          "Soporte todos los días",
     gamesAvailable:   (n: number) => `${n} juegos disponibles`,
     guarantee:        "Garantía de devolución",
     supportDesc:      "Disponible por WhatsApp y Messenger",
@@ -52,7 +52,7 @@ export const es = {
     offer:           "Oferta",
     popular:         "Popular",
     securePayment:   "Pago seguro",
-    support:         "Soporte 24/7",
+    support:         "Soporte todos los días",
     deliveryTime:    "Entrega en 5-10 minutos.",
     guarantee:       "100% garantizado. Si no se puede entregar, te devolvemos el dinero.",
     supportDesc:     "Soporte disponible por WhatsApp o Messenger.",
@@ -64,7 +64,7 @@ export const es = {
     instant:           "Inmediato",
     immediateDelivery: "Entrega inmediata",
     secure100:         "100% seguro",
-    support247:        "Soporte 24/7",
+    support247:        "Soporte todos los días",
     from:              "Desde",
     fastDelivery:      "Entrega rápida",
   },
@@ -151,7 +151,7 @@ export const es = {
     descYape:         "Paga con Yape y contáctanos por WhatsApp o Messenger.",
     descPlin:         "Paga con Plin y contáctanos por WhatsApp o Messenger.",
     descTransfer:     "Paga con BCP, Interbank y BBVA. Adjunta el comprobante por WhatsApp.",
-    descPaypal:       "Paga con PayPal. Comisión aproximada del 8.3% sobre el total.",
+    descPaypal:       "Paga con PayPal. Se suma un recargo por pago en dólares más la comisión de PayPal (5.4% + US$0.30): en total, aprox. 13–18 % según el monto.",
     descBinance:      "Paga con Binance Pay. Comisión del 3% sobre el total en USD.",
     userLabel:        "Usuario",
     accountLabel:     "Cuenta",
@@ -182,11 +182,11 @@ export const es = {
 
   // ── Footer ────────────────────────────────────────────
   footer: {
-    tagline:        "Tu marketplace de confianza para recargas, monedas y tarjetas de videojuegos.",
+    tagline:        "Tu tienda de confianza para recargas de videojuegos.",
     store:          "Tienda",
     support:        "Soporte",
     legal:          "Legal",
-    copyright:      "© 2025 KidStore. Todos los derechos reservados.",
+    copyright:      "KidStore. Todos los derechos reservados.", // el © y el año los pone el Footer
     storeLinks:     ["Todos los juegos", "Fortnite", "Roblox", "Genshin Impact"],
     supportLinks:   ["FAQ", "Contacto", "Cómo comprar", "Seguir mi pedido", "Reseñas de clientes"],
     legalLinks:     ["Términos y Condiciones", "Política de Privacidad", "Política de Reembolsos"],
@@ -211,11 +211,11 @@ export const es = {
     loginBtn: "Iniciar sesión",
     createAccount: "Crear una cuenta",
     backToShop: "Volver a la tienda",
-    invalidCredentials: "Correo o contraseña incorrectos.",
+    invalidCredentials: "Usuario/correo o contraseña incorrectos.",
     createAccountTitle: "Crear cuenta",
     registerSubtitle: "Únete a KidStore y compra al mejor precio.",
     username: "Nombre de usuario",
-    usernameMin: "— mínimo 3 caracteres",
+    usernameMin: "— 3 a 32 caracteres: letras, números o _ (sin espacios)",
     passwordMin: "— mínimo 8 caracteres",
     confirmPassword: "Confirmar contraseña",
     passwordMismatch: "— las contraseñas no coinciden",
@@ -231,8 +231,8 @@ export const es = {
     strengthGood: "Buena",
     strengthStrong: "Fuerte",
     forgotTitle: "Recuperar contraseña",
-    forgotDesc: "Ingresa tu correo y te enviaremos un enlace para restablecer tu contraseña.",
-    sendResetLink: "Enviar enlace",
+    forgotDesc: "Ingresa tu correo y te enviaremos un código de 6 dígitos para restablecer tu contraseña.",
+    sendResetLink: "Enviar código",
     backToLogin: "Volver al inicio de sesión",
     forgotError: "No encontramos una cuenta con ese correo.",
     logout: "Cerrar sesión",
@@ -600,7 +600,7 @@ export const es = {
 
   // ── Search ───────────────────────────────────────────────────
   search: {
-    placeholder: "Buscar juego, recarga, gift card...",
+    placeholder: "Buscar juego o recarga...",
     all:         "Todo",
     noResults:   "No se encontraron juegos",
     results:     "resultados",

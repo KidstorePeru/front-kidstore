@@ -88,13 +88,21 @@ function Pill({ status }: { status: string }) {
 // ══════════════════════════════════════════════════════════════
 // Pestaña "Chats"
 // ══════════════════════════════════════════════════════════════
-export function TabChats({ orders, focusId, onSetStatus }: {
+export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
   orders: ChatOrder[];
   focusId?: string | null;
+  /** Cambia en cada "abrir este chat" (aviso, botón): así se abre aunque la pestaña ya esté montada. */
+  focusSeq?: number;
   onSetStatus: (dbId: string, ui: string, note?: string, image?: { data: string }) => Promise<true | string>;
 }) {
   const [filter, setFilter] = useState<"activos" | "todos">("activos");
   const [selected, setSelected] = useState<string | null>(focusId ?? null);
+  // Nueva petición de abrir un chat: se selecciona (si es el mismo, no se toca y no se pierde lo escrito).
+  const [seenSeq, setSeenSeq] = useState(focusSeq);
+  if (focusSeq !== seenSeq) {
+    setSeenSeq(focusSeq);
+    if (focusId) setSelected(focusId);
+  }
 
   const chats = useMemo(() => orders
     .filter((o) => o.hasProof && (filter === "todos" || ACTIVE.includes(o.status) || o.chatUnread > 0 || o.dbId === selected
@@ -106,7 +114,8 @@ export function TabChats({ orders, focusId, onSetStatus }: {
   const current = orders.find((o) => o.dbId === selected) ?? null;
 
   return (
-    <div className="grid lg:grid-cols-[300px_minmax(0,1fr)] gap-4 min-w-0" style={{ height: "calc(100vh - 7.5rem)" }}>
+    // 100dvh: en el celular no queda tapado por la barra del navegador (100vh es más alto que lo visible).
+    <div className="grid lg:grid-cols-[300px_minmax(0,1fr)] gap-4 min-w-0 h-[calc(100vh-7.5rem)] supports-[height:100dvh]:h-[calc(100dvh-7.5rem)]">
       {/* Lista */}
       <div className={`${current ? "hidden lg:flex" : "flex"} flex-col min-h-0 rounded-2xl overflow-hidden`}
         style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
@@ -114,7 +123,7 @@ export function TabChats({ orders, focusId, onSetStatus }: {
           {(["activos", "todos"] as const).map((f) => (
             <button key={f} onClick={() => setFilter(f)}
               className="flex-1 py-1.5 rounded-lg text-[12px] font-semibold"
-              style={{ background: filter === f ? "rgba(124,104,214,0.16)" : "transparent", color: filter === f ? "#fff" : "rgba(255,255,255,0.45)" }}>
+              style={{ background: filter === f ? "rgba(124,104,214,0.16)" : "transparent", color: filter === f ? "#fff" : "rgba(255,255,255,0.6)" }}>
               {f === "activos" ? "En curso" : "Todos"}
             </button>
           ))}
@@ -223,7 +232,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
         let data: AdminChatResponse | null = null;
         try {
           const res = await fetch(`${base}?${qs}`, { signal: ctrl.signal, cache: "no-store" });
-          if (res.status === 401) { window.location.href = "/admin/login"; return; }
+          if (res.status === 401) { window.location.replace("/admin/login"); return; }
           data = await res.json().catch(() => null);
         } catch { /* sin conexión o cortado a propósito */ }
         if (!alive) return;
@@ -501,7 +510,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             </div>
             <div className="flex gap-2">
               <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="O escribe el motivo…"
-                className="flex-1 min-w-0 px-3 py-2 rounded-xl text-[13px] outline-none text-white placeholder:text-white/25"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl text-base sm:text-[13px] outline-none text-white placeholder:text-white/25"
                 style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }} />
               <button disabled={busy || !reason.trim()} onClick={() => setStatus("rechazado", reason.trim())}
                 className="px-3 py-2 rounded-xl text-[12px] font-bold disabled:opacity-40" style={{ background: "#DC2626", color: "#fff" }}>
@@ -548,7 +557,9 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }}
               placeholder={chat.closed && status === "entregado" ? "Chat cerrado: el cliente lo lee, pero no puede responder (reábrelo si necesitas respuesta)" : "Escribe al cliente… (Enter envía, Shift+Enter salto de línea)"}
-              className="flex-1 min-w-0 resize-none rounded-xl px-3 py-2.5 text-[13px] outline-none text-white placeholder:text-white/25 max-h-32"
+              aria-label="Mensaje para el cliente"
+              // 16px en el celular: con menos, el iPhone hace zoom al escribir.
+              className="flex-1 min-w-0 resize-none rounded-xl px-3 py-2.5 text-base sm:text-[13px] outline-none text-white placeholder:text-white/25 max-h-32"
               style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", fieldSizing: "content" } as React.CSSProperties} />
             <button onClick={sendText} disabled={!text.trim() || sending} title="Enviar"
               className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center disabled:opacity-40"
@@ -623,6 +634,8 @@ function AccessCard({ m, dbId }: { m: ChatMessage; dbId: string }) {
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.access) setError(json?.error || "No se pudo abrir.");
       else setData(json.access);
+    } catch {
+      setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
     } finally {
       setLoading(false);
     }

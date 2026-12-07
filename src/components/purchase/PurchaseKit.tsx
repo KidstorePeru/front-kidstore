@@ -16,6 +16,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronRight, Heart, Lock, MessageCircle, Shield, ShoppingCart, Zap } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
+import { deliveryKind, needsAccess } from "@/lib/paymentProof";
 
 export const BADGE_CLASS: Record<string, string> = {
   "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo",
@@ -174,13 +175,18 @@ export function ChoiceChips({ label, options, value, onChange, error }: {
 // ── Resumen y botones ────────────────────────────────────────────────────────
 // Sin nada elegido (price = null): muestra "Elige…" y los botones llevan a elegir.
 // `children`: datos que se piden junto al pedido (p. ej. el Epic ID de los pases).
-export function OrderSummary({ img, title, rows, price, priceOld, inCart, added, wished, onBuy, onAdd, onWish, notice, children }: {
+// `accessSlugs`: slugs del carrito de lo elegido (o de todas las opciones si no hay nada elegido).
+// Con ellos se sabe si la entrega va sin acceso a la cuenta (regalo, UID, grupo, código, enlace):
+// "Sin contraseña"; si no, "Acceso cifrado" (el acceso se envía con el botón seguro del chat).
+export function OrderSummary({ img, title, rows, price, priceOld, inCart, added, wished, onBuy, onAdd, onWish, notice, accessSlugs, children }: {
   img?: string; title: string; rows: { label: string; value: string }[];
   price: number | null; priceOld: number | null; inCart: boolean; added: boolean; wished: boolean;
-  onBuy: () => void; onAdd: () => void; onWish: () => void; notice?: string | null; children?: ReactNode;
+  onBuy: () => void; onAdd: () => void; onWish: () => void; notice?: string | null;
+  accessSlugs?: string[]; children?: ReactNode;
 }) {
   const { formatPrice, lang } = usePreferences();
   const EN = lang === "EN";
+  const noAccess = !!accessSlugs?.length && !needsAccess(deliveryKind(accessSlugs));
   const saving = price != null && priceOld != null && priceOld > price ? priceOld - price : 0;
   return (
     <aside className="rounded-2xl overflow-hidden" style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
@@ -247,7 +253,9 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
 
         <ul className="pt-2 grid grid-cols-3 gap-2 text-[11px] text-center" style={{ color:"var(--text-muted)" }}>
           <li className="flex flex-col items-center gap-1"><Shield size={16} style={{ color:"#059669" }} />{EN ? "Secure payment" : "Pago seguro"}</li>
-          <li className="flex flex-col items-center gap-1"><Lock size={16} style={{ color:"var(--primary)" }} />{EN ? "No password" : "Sin contraseña"}</li>
+          <li className="flex flex-col items-center gap-1"><Lock size={16} style={{ color:"var(--primary)" }} />
+            {noAccess ? (EN ? "No password" : "Sin contraseña") : (EN ? "Encrypted access" : "Acceso cifrado")}
+          </li>
           <li className="flex flex-col items-center gap-1"><MessageCircle size={16} style={{ color:"#25D366" }} />{EN ? "WhatsApp help" : "Ayuda por WhatsApp"}</li>
         </ul>
       </div>

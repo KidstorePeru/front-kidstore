@@ -226,6 +226,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
                 price={p?.price ?? null} priceOld={p?.priceOld ?? null}
                 inCart={!!p && isInCart(p.slug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
+                accessSlugs={p ? [p.slug] : options.map((o) => o.slug)}
               >
                 <div ref={uidRef} className="space-y-3 scroll-mt-40">
                   <TextField id="mr-uid" label={EN ? "Your Marvel Rivals UID" : "Tu UID de Marvel Rivals"} value={uid} autoComplete="off"

@@ -5,11 +5,14 @@ import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useVisibility } from "@/context/VisibilityContext";
+import { gameKey } from "@/config/visibility";
+import { games } from "@/data";
 import {
   HelpCircle, ChevronDown, MessageCircle, ArrowRight,
   Clock, CreditCard, Gamepad2, Coins, ShoppingCart,
   UserCheck, Package, RefreshCw, Headphones,
-  Zap, Shield, Search,
+  Zap, Shield, Search, PackageSearch,
 } from "lucide-react";
 import { SeasonSky } from "@/seasons/decor";
 
@@ -19,6 +22,26 @@ interface FaqItem {
   a: string;
   category: string;
 }
+
+/* Qué vendemos de cada juego. La lista de la FAQ muestra solo los juegos visibles en la tienda.
+   Rocket League no está (oculto en producción): si vuelve a venderse, añadir aquí su línea. */
+const GAME_LINES: { slug: string; es: string; en: string }[] = [
+  { slug: "fortnite",           es: "Fortnite (Pavos, paquetes, pases, Club y regalos de la tienda)", en: "Fortnite (V-Bucks, bundles, passes, Crew and Item Shop gifts)" },
+  { slug: "roblox",             es: "Roblox (Robux, Roblox Plus)",                            en: "Roblox (Robux, Roblox Plus)" },
+  { slug: "genshin-impact",     es: "Genshin Impact (Cristales Génesis, Welkin)",             en: "Genshin Impact (Genesis Crystals, Welkin)" },
+  { slug: "honkai-star-rail",   es: "Honkai: Star Rail (Esquirlas Oníricas, Pase del Expreso)", en: "Honkai: Star Rail (Oneiric Shards, Express Supply Pass)" },
+  { slug: "zenless-zone-zero",  es: "Zenless Zone Zero (Fotogramas, Inter-Knot Membership)",   en: "Zenless Zone Zero (Monochrome, Inter-Knot Membership)" },
+  { slug: "wuthering-waves",    es: "Wuthering Waves (Lunita, Suscripción Mensual)",          en: "Wuthering Waves (Lunite, Monthly Subscription)" },
+  { slug: "marvel-rivals",      es: "Marvel Rivals (Lattices)",                               en: "Marvel Rivals (Lattices)" },
+  { slug: "wild-rift",          es: "Wild Rift (Wild Cores, paquetes)",                       en: "Wild Rift (Wild Cores, bundles)" },
+  { slug: "pokemon-go",         es: "Pokémon GO (Pokémonedas, pases, entradas)",              en: "Pokémon GO (PokéCoins, passes, tickets)" },
+  { slug: "honor-of-kings",     es: "Honor of Kings (Tokens)",                                en: "Honor of Kings (Tokens)" },
+  { slug: "team-fight-tactics", es: "Teamfight Tactics (TFT Coins)",                          en: "Teamfight Tactics (TFT Coins)" },
+  { slug: "discord",            es: "Discord (Nitro, mejoras de servidor)",                   en: "Discord (Nitro, Server Boosts)" },
+];
+
+/** Yape, Plin, BCP, Interbank, BBVA, PayPal y Binance Pay. */
+const PAYMENT_METHODS = 7;
 
 /* ── Accordion Item ── */
 function FaqAccordion({ item }: { item: FaqItem }) {
@@ -73,9 +96,10 @@ function FaqAccordion({ item }: { item: FaqItem }) {
         </div>
       </button>
 
-      {/* Answer */}
-      <div className="transition-all duration-400 overflow-hidden"
-        style={{ maxHeight: open ? "600px" : "0px", opacity: open ? 1 : 0 }}>
+      {/* Answer: filas de grid 0fr → 1fr (sin altura máxima, así no se corta en el celular) */}
+      <div className="grid transition-all duration-300"
+        style={{ gridTemplateRows: open ? "1fr" : "0fr", opacity: open ? 1 : 0 }}>
+        <div className="overflow-hidden min-h-0">
         <div className="px-6 pb-6 pt-0">
           <div className="ml-14 rounded-xl p-5 relative overflow-hidden"
             style={{
@@ -89,6 +113,7 @@ function FaqAccordion({ item }: { item: FaqItem }) {
               {item.a}
             </p>
           </div>
+        </div>
         </div>
       </div>
     </div>
@@ -110,6 +135,12 @@ export default function FaqPage() {
     { id: "security", label: isEN ? "Security"   : "Seguridad", icon: <Shield size={13}/> },
   ];
 
+  // Juegos que se ven en la tienda (los ocultos desde el panel no aparecen ni cuentan).
+  const { isVisible } = useVisibility();
+  const visibleGames = games.filter((g) => isVisible(gameKey(g.slug)));
+  const shownLines = GAME_LINES.filter((l) => visibleGames.some((g) => g.slug === l.slug));
+  const gameLines = shownLines.map((l) => `\u2022 ${isEN ? l.en : l.es}`).join("\n");
+
   const faqs: FaqItem[] = [
     {
       icon: <Gamepad2 size={17}/>,
@@ -118,8 +149,8 @@ export default function FaqPage() {
         ? "What games and products do you sell?"
         : "\u00bfQu\u00e9 juegos y productos venden?",
       a: isEN
-        ? "We sell in-game currency recharges and digital products for 13 games and platforms:\n\n\u2022 Fortnite (V-Bucks, Packs, Battle Pass, Club)\n\u2022 Roblox (Robux)\n\u2022 Genshin Impact (Genesis Crystals, Welkin)\n\u2022 Honkai Star Rail (Oneiric Shards)\n\u2022 Zenless Zone Zero (Monochrome)\n\u2022 Wuthering Waves (Lunite)\n\u2022 Marvel Rivals (Lattice)\n\u2022 Wild Rift (Wild Cores)\n\u2022 Pokemon GO (Pok\u00e9Coins)\n\u2022 Honor of Kings (Tokens)\n\u2022 Teamfight Tactics (TFT Coins)\n\u2022 Discord (Nitro, Server Boosts)\n\u2022 Rocket League (Credits)"
-        : "Vendemos recargas de monedas in-game y productos digitales para 13 juegos y plataformas:\n\n\u2022 Fortnite (V-Bucks, Packs, Pase de Batalla, Club)\n\u2022 Roblox (Robux)\n\u2022 Genshin Impact (Cristales G\u00e9nesis, Welkin)\n\u2022 Honkai Star Rail (Esquirlas On\u00edricas)\n\u2022 Zenless Zone Zero (Monochrome)\n\u2022 Wuthering Waves (Lunita)\n\u2022 Marvel Rivals (Lattice)\n\u2022 Wild Rift (Wild Cores)\n\u2022 Pokemon GO (Pok\u00e9Monedas)\n\u2022 Honor of Kings (Tokens)\n\u2022 Teamfight Tactics (TFT Coins)\n\u2022 Discord (Nitro, Server Boosts)\n\u2022 Rocket League (Cr\u00e9ditos)",
+        ? `We sell in-game currency top-ups and digital products for ${shownLines.length} games and platforms:\n\n${gameLines}`
+        : `Vendemos recargas de monedas in-game y productos digitales para ${shownLines.length} juegos y plataformas:\n\n${gameLines}`,
     },
     {
       icon: <Clock size={17}/>,
@@ -128,8 +159,8 @@ export default function FaqPage() {
         ? "How long does delivery take after paying?"
         : "\u00bfCu\u00e1nto tarda la entrega despu\u00e9s de pagar?",
       a: isEN
-        ? "Once we verify your payment, delivery usually takes between 5 minutes and 2 hours depending on the product and availability. Some products like Discord Nitro may take up to 12 hours.\n\nWe\u2019ll notify you by email when your payment is approved and when your order is delivered."
-        : "Una vez que verificamos tu pago, la entrega suele tomar entre 5 minutos y 2 horas seg\u00fan el producto y la disponibilidad. Algunos productos como Discord Nitro pueden tardar hasta 12 horas.\n\nTe notificaremos por correo electr\u00f3nico cuando tu pago sea aprobado y cuando tu pedido sea entregado.",
+        ? "Once we verify your payment, delivery takes between 5 minutes and 12 hours depending on the product (most arrive in minutes; Robux via account up to 7 h; Discord up to 12 h; Fortnite passes and shop gifts once you\u2019ve been friends with our bot for 48 h).\n\nWe let you know by email and in your order chat (\u201cTrack my order\u201d)."
+        : "Una vez que verificamos tu pago, la entrega toma entre 5 minutos y 12 horas seg\u00fan el producto (la mayor\u00eda en minutos; Robux por cuenta hasta 7 h; Discord hasta 12 h; pases y regalos de Fortnite al cumplir 48 h de amistad con el bot).\n\nTe avisamos por correo y en el chat de \u00abMi pedido\u00bb.",
     },
     {
       icon: <UserCheck size={17}/>,
@@ -138,8 +169,8 @@ export default function FaqPage() {
         ? "What information do I need to place an order?"
         : "\u00bfQu\u00e9 informaci\u00f3n necesito para hacer un pedido?",
       a: isEN
-        ? "It depends on the game:\n\n\u2022 Fortnite: Your Epic Display Name and the \u201cReceive Gifts\u201d option enabled\n\u2022 Genshin / Honkai / ZZZ / Wuthering Waves: Your HoYoverse account username or email and your server\n\u2022 Roblox: Your Roblox username\n\u2022 Marvel Rivals / Honor of Kings / Pokemon GO: Your UID or Player ID\n\u2022 Wild Rift: How you sign in (Riot, Google, Facebook\u2026); account access is arranged on WhatsApp after payment\n\u2022 TFT / Rocket League: Your in-game name and access method\n\u2022 Discord: Your Discord email\n\nWe never ask for your password on the website. For products that need account access, we coordinate it with you privately on WhatsApp after payment. Each product page explains exactly what data is needed."
-        : "Depende del juego:\n\n\u2022 Fortnite: Tu Epic Display Name y la opci\u00f3n \u201cRecibir regalos\u201d activada\n\u2022 Genshin / Honkai / ZZZ / Wuthering Waves: El usuario o correo de tu cuenta HoYoverse y tu servidor\n\u2022 Roblox: Tu nombre de usuario de Roblox\n\u2022 Marvel Rivals / Honor of Kings / Pokemon GO: Tu UID o Player ID\n\u2022 Wild Rift: Con qu\u00e9 inicias sesi\u00f3n (Riot, Google, Facebook\u2026); el acceso se coordina por WhatsApp tras el pago\n\u2022 TFT / Rocket League: Tu nombre en el juego y el medio de acceso\n\u2022 Discord: Tu correo de Discord\n\nNunca pedimos tu contrase\u00f1a en la web. Para los productos que necesitan acceso a la cuenta, lo coordinamos contigo en privado por WhatsApp tras el pago. Cada p\u00e1gina de producto explica exactamente qu\u00e9 datos se necesitan.",
+        ? "It depends on the product:\n\n\u2022 Fortnite passes and Item Shop gifts: your Epic name and adding one of our bots (Epic requires 48 h of friendship before gifting)\n\u2022 Fortnite V-Bucks, bundles and Crew: access to your Epic account, sent with the secure button\n\u2022 Genshin / Honkai: Star Rail / ZZZ: your HoYoverse account access (secure button), your in-game name and your server\n\u2022 Wuthering Waves: your Kuro account access (secure button), or just your UID and server\n\u2022 Roblox: your Roblox username (Robux via account and Roblox Plus also need account access; Robux via group don\u2019t)\n\u2022 Marvel Rivals / Honor of Kings: just your UID or Player ID\n\u2022 Pok\u00e9mon GO: how you sign in and your account access (secure button)\n\u2022 Wild Rift / TFT: how you sign in to the game and your account access (secure button)\n\u2022 Discord: Nitro needs your account access (secure button); server boosts only need your server\u2019s invite link\n\nNever write your password in messages or forms: account access is sent only with the secure \ud83d\udd12 button in your order chat. Each product page explains exactly what data is needed."
+        : "Depende del producto:\n\n\u2022 Pases y regalos de la tienda de Fortnite: tu nombre de Epic y agregar a uno de nuestros bots (Epic exige 48 h de amistad para regalar)\n\u2022 Pavos, paquetes y Club de Fortnite: el acceso a tu cuenta de Epic, con el bot\u00f3n seguro\n\u2022 Genshin / Honkai: Star Rail / ZZZ: el acceso a tu cuenta de HoYoverse (bot\u00f3n seguro), tu nombre en el juego y tu servidor\n\u2022 Wuthering Waves: el acceso a tu cuenta de Kuro (bot\u00f3n seguro), o solo tu UID y servidor\n\u2022 Roblox: tu usuario de Roblox (los Robux por cuenta y Roblox Plus tambi\u00e9n necesitan el acceso a tu cuenta; los Robux v\u00eda grupo no)\n\u2022 Marvel Rivals / Honor of Kings: solo tu UID o ID de jugador\n\u2022 Pok\u00e9mon GO: con qu\u00e9 inicias sesi\u00f3n y el acceso a tu cuenta (bot\u00f3n seguro)\n\u2022 Wild Rift / TFT: con qu\u00e9 inicias sesi\u00f3n en el juego y el acceso a tu cuenta (bot\u00f3n seguro)\n\u2022 Discord: Nitro necesita el acceso a tu cuenta (bot\u00f3n seguro); las mejoras de servidor, solo el enlace de invitaci\u00f3n de tu servidor\n\nNunca escribas tu contrase\u00f1a en mensajes ni formularios: el acceso a tu cuenta se env\u00eda solo con el bot\u00f3n seguro \ud83d\udd12 del chat de \u00abMi pedido\u00bb. Cada p\u00e1gina de producto explica exactamente qu\u00e9 datos se necesitan.",
     },
     {
       icon: <CreditCard size={17}/>,
@@ -148,8 +179,8 @@ export default function FaqPage() {
         ? "What payment methods do you accept?"
         : "\u00bfQu\u00e9 m\u00e9todos de pago aceptan?",
       a: isEN
-        ? "We accept the following payment methods:\n\n\u2022 Peru: Yape, Plin\n\u2022 Bank transfer: BCP, Interbank, BBVA\n\u2022 International: PayPal, Binance Pay\n\nAll payments are verified manually by our team. Once approved, we process your order immediately."
-        : "Aceptamos los siguientes m\u00e9todos de pago:\n\n\u2022 Per\u00fa: Yape, Plin\n\u2022 Transferencia bancaria: BCP, Interbank, BBVA\n\u2022 Internacional: PayPal, Binance Pay\n\nTodos los pagos son verificados manualmente por nuestro equipo. Una vez aprobados, procesamos tu pedido de inmediato.",
+        ? "We accept the following payment methods:\n\n\u2022 Peru: Yape, Plin\n\u2022 Bank transfer: BCP, Interbank, BBVA\n\u2022 International: PayPal, Binance Pay\n\nAfter paying, you upload your payment screenshot on the website and our team verifies it manually. Once approved, we process your order right away."
+        : "Aceptamos los siguientes m\u00e9todos de pago:\n\n\u2022 Per\u00fa: Yape, Plin\n\u2022 Transferencia bancaria: BCP, Interbank, BBVA\n\u2022 Internacional: PayPal, Binance Pay\n\nDespu\u00e9s de pagar, subes la captura del pago en la web y nuestro equipo la verifica manualmente. Una vez aprobada, procesamos tu pedido de inmediato.",
     },
     {
       icon: <ShoppingCart size={17}/>,
@@ -158,8 +189,18 @@ export default function FaqPage() {
         ? "How does the purchase process work?"
         : "\u00bfC\u00f3mo funciona el proceso de compra?",
       a: isEN
-        ? "1. Select the game and the product you want\n2. Fill in the required data for delivery (account, UID, etc.)\n3. Choose your payment method and complete the payment\n4. Send your payment receipt on WhatsApp (the button appears when you confirm the order)\n5. Our team verifies the payment and processes the delivery\n6. You receive the product in your game account"
-        : "1. Selecciona el juego y el producto que deseas\n2. Completa los datos requeridos para la entrega (cuenta, UID, etc.)\n3. Elige tu m\u00e9todo de pago y realiza el pago\n4. Env\u00eda tu comprobante de pago por WhatsApp (el bot\u00f3n aparece al confirmar el pedido)\n5. Nuestro equipo verifica el pago y procesa la entrega\n6. Recibes el producto en tu cuenta del juego",
+        ? "1. Choose the game and the product, and fill in the details the page asks for (UID, username, server\u2026)\n2. Choose your payment method and pay\n3. Upload your payment screenshot on the website when you finish the purchase\n4. Follow your order on \u201cTrack my order\u201d: you see its status and have a chat with our team (if we need access to your account, you send it there with the secure \ud83d\udd12 button)\n5. You receive your product, and we let you know by email and in the chat"
+        : "1. Elige el juego y el producto, y completa los datos que pide la p\u00e1gina (UID, usuario, servidor\u2026)\n2. Elige tu m\u00e9todo de pago y paga\n3. Sube la captura del pago en la web al finalizar la compra\n4. Sigue tu pedido en \u00abMi pedido\u00bb: ves su estado y tienes un chat con nuestro equipo (si necesitamos acceso a tu cuenta, lo env\u00edas ah\u00ed con el bot\u00f3n seguro \ud83d\udd12)\n5. Recibes tu producto y te avisamos por correo y en el chat",
+    },
+    {
+      icon: <PackageSearch size={17}/>,
+      category: "delivery",
+      q: isEN
+        ? "How do I track my order and send the access?"
+        : "\u00bfC\u00f3mo sigo mi pedido y env\u00edo el acceso?",
+      a: isEN
+        ? "When you finish your purchase (after uploading the payment screenshot), your order opens on \u201cTrack my order\u201d. There you see its status at all times and have a chat with our team. We also email you the link and, if you turn on notifications, we let you know about every update.\n\nIf your product needs access to your account, send it only with the secure \ud83d\udd12 button in that chat: it\u2019s encrypted, only our team sees it and it\u2019s deleted when the order ends (within 24 h at most). If you get a verification code, send it in the same chat. Never write your password in a message or a form."
+        : "Al terminar tu compra (despu\u00e9s de subir la captura del pago) se abre tu pedido en \u00abMi pedido\u00bb. Ah\u00ed ves su estado en todo momento y tienes un chat con nuestro equipo. Tambi\u00e9n te enviamos el enlace por correo y, si activas las notificaciones, te avisamos de cada cambio.\n\nSi tu producto necesita acceso a tu cuenta, env\u00edalo solo con el bot\u00f3n seguro \ud83d\udd12 de ese chat: va cifrado, solo lo ve nuestro equipo y se borra al terminar el pedido (como m\u00e1ximo en 24 h). Si te llega un c\u00f3digo de verificaci\u00f3n, m\u00e1ndalo por el mismo chat. Nunca escribas tu contrase\u00f1a en un mensaje ni en un formulario.",
     },
     {
       icon: <Shield size={17}/>,
@@ -168,8 +209,8 @@ export default function FaqPage() {
         ? "Is it safe to share my account data?"
         : "\u00bfEs seguro compartir mis datos de cuenta?",
       a: isEN
-        ? "Yes. We never ask for your password on the website. For products that need account access (Genshin, Roblox, Discord, etc.), we coordinate that access with you privately on WhatsApp after payment, and only for the time needed to complete the delivery. We never change passwords, make unauthorized purchases, or share your information with third parties.\n\nFor games that use UID/Player ID (Marvel Rivals, Honor of Kings, Pokemon GO), we don\u2019t need account access at all."
-        : "S\u00ed. Nunca pedimos tu contrase\u00f1a en la web. Para los productos que necesitan acceso a la cuenta (Genshin, Roblox, Discord, etc.), coordinamos ese acceso contigo en privado por WhatsApp tras el pago, y solo por el tiempo necesario para completar la entrega. Nunca cambiamos contrase\u00f1as, hacemos compras no autorizadas ni compartimos tu informaci\u00f3n con terceros.\n\nPara juegos que usan UID/Player ID (Marvel Rivals, Honor of Kings, Pokemon GO), no necesitamos acceso a la cuenta.",
+        ? "Yes. Never write your password in messages or forms. If your product needs access to your account, you send it only with the secure \ud83d\udd12 button in your order chat (\u201cTrack my order\u201d): it\u2019s encrypted, only our team sees it and it\u2019s deleted when the order ends (within 24 h at most). We use it only to complete the delivery: we never change passwords, make unauthorized purchases or share your information with third parties.\n\nWe don\u2019t need access to your account for: Marvel Rivals and Honor of Kings (UID or Player ID), Wuthering Waves via UID, Robux via group, Discord server boosts (invite link), and Fortnite passes and Item Shop gifts (sent as a gift from one of our bots)."
+        : "S\u00ed. Nunca escribas tu contrase\u00f1a en mensajes ni formularios. Si tu producto necesita acceso a tu cuenta, nos lo env\u00edas solo con el bot\u00f3n seguro \ud83d\udd12 del chat de \u00abMi pedido\u00bb: va cifrado, solo lo ve nuestro equipo y se borra al terminar el pedido (como m\u00e1ximo en 24 h). Lo usamos solo para completar la entrega: nunca cambiamos contrase\u00f1as, hacemos compras no autorizadas ni compartimos tu informaci\u00f3n con terceros.\n\nNo necesitamos acceso a tu cuenta para: Marvel Rivals y Honor of Kings (UID o ID de jugador), Wuthering Waves v\u00eda UID, Robux v\u00eda grupo, mejoras de servidor de Discord (enlace de invitaci\u00f3n) y los pases y regalos de la tienda de Fortnite (se env\u00edan como regalo desde uno de nuestros bots).",
     },
     {
       icon: <RefreshCw size={17}/>,
@@ -178,8 +219,8 @@ export default function FaqPage() {
         ? "Can I request a refund?"
         : "\u00bfPuedo pedir un reembolso?",
       a: isEN
-        ? "Due to the digital nature of the products, all purchases are final once delivered. However, if there\u2019s a problem attributable to KidStore (non-delivery, wrong product, duplicate charge), we\u2019ll resolve it with a retry, exchange, or store credit.\n\nIf your payment hasn\u2019t been approved yet, you can request a cancellation. See our Refund Policy for full details."
-        : "Debido a la naturaleza digital de los productos, todas las compras son finales una vez entregadas. Sin embargo, si hay un problema atribuible a KidStore (no entrega, producto equivocado, cobro duplicado), lo resolveremos con un reintento, cambio o cr\u00e9dito en la tienda.\n\nSi tu pago a\u00fan no ha sido aprobado, puedes solicitar la cancelaci\u00f3n. Consulta nuestra Pol\u00edtica de Reembolsos para m\u00e1s detalles.",
+        ? "Due to the digital nature of the products, all purchases are final once delivered. However, if there\u2019s a problem attributable to KidStore (non-delivery, wrong product, duplicate charge), we\u2019ll resolve it with a retry, exchange, or store credit.\n\nIf you have a problem with an order, message us first in your order chat (\u201cTrack my order\u201d). If your payment hasn\u2019t been approved yet, you can request a cancellation. See our Refund Policy for full details."
+        : "Debido a la naturaleza digital de los productos, todas las compras son finales una vez entregadas. Sin embargo, si hay un problema atribuible a KidStore (no entrega, producto equivocado, cobro duplicado), lo resolveremos con un reintento, cambio o cr\u00e9dito en la tienda.\n\nSi tienes un problema con un pedido, escr\u00edbenos primero por el chat de \u00abMi pedido\u00bb. Si tu pago a\u00fan no ha sido aprobado, puedes solicitar la cancelaci\u00f3n. Consulta nuestra Pol\u00edtica de Reembolsos para m\u00e1s detalles.",
     },
     {
       icon: <Coins size={17}/>,
@@ -188,8 +229,8 @@ export default function FaqPage() {
         ? "Are the prices in Peruvian Soles (PEN)?"
         : "\u00bfLos precios est\u00e1n en Soles peruanos (PEN)?",
       a: isEN
-        ? "Yes, all base prices are in Peruvian Soles (S/). However, you can switch the display currency to USD using the currency selector in the navbar. The conversion is done automatically using the daily exchange rate.\n\nPayPal and Binance payments are calculated in USD/EUR with a small service fee."
-        : "S\u00ed, todos los precios base est\u00e1n en Soles peruanos (S/). Sin embargo, puedes cambiar la moneda de visualizaci\u00f3n a USD usando el selector de moneda en la barra de navegaci\u00f3n. La conversi\u00f3n se realiza autom\u00e1ticamente usando el tipo de cambio diario.\n\nLos pagos por PayPal y Binance se calculan en USD/EUR con una peque\u00f1a comisi\u00f3n de servicio.",
+        ? "Yes, all base prices are in Peruvian Soles (S/). You can also see them in US dollars (USD) with the currency selector in the navbar; the conversion uses the daily exchange rate.\n\nPayPal and Binance Pay payments are charged in USD: PayPal adds a surcharge for paying in dollars plus its fee (5.4% + US$0.30), and Binance Pay a 3% fee. You\u2019ll see the exact amount in the summary before paying."
+        : "S\u00ed, todos los precios base est\u00e1n en Soles peruanos (S/). Tambi\u00e9n puedes verlos en d\u00f3lares (USD) con el selector de moneda de la barra de navegaci\u00f3n; la conversi\u00f3n usa el tipo de cambio del d\u00eda.\n\nLos pagos con PayPal y Binance Pay se cobran en USD: PayPal suma un recargo por pago en d\u00f3lares m\u00e1s su comisi\u00f3n (5.4% + US$0.30) y Binance Pay, una comisi\u00f3n del 3%. El monto exacto lo ves en el resumen antes de pagar.",
     },
     {
       icon: <Headphones size={17}/>,
@@ -198,10 +239,21 @@ export default function FaqPage() {
         ? "What are your business hours?"
         : "\u00bfEn qu\u00e9 horario atienden?",
       a: isEN
-        ? "Our support team is available Monday to Sunday from 9:00 AM to 12:00 AM (Peru time, GMT-5).\n\nYou can contact us via WhatsApp, Discord, Instagram, Facebook or TikTok. WhatsApp usually has the fastest response time."
-        : "Nuestro equipo de soporte est\u00e1 disponible de lunes a domingo de 9:00 AM a 12:00 AM (hora Per\u00fa, GMT-5).\n\nPuedes contactarnos por WhatsApp, Discord, Instagram, Facebook o TikTok. WhatsApp suele tener el tiempo de respuesta m\u00e1s r\u00e1pido.",
+        ? "Our support team is available Monday to Sunday from 9:00 AM to 12:00 AM (Peru time, GMT-5).\n\nIf you already placed an order, message us in your order chat (\u201cTrack my order\u201d). For anything else, you can contact us via WhatsApp, Discord, Instagram, Facebook or TikTok. WhatsApp usually has the fastest response time."
+        : "Nuestro equipo de soporte est\u00e1 disponible de lunes a domingo de 9:00 AM a 12:00 AM (hora Per\u00fa, GMT-5).\n\nSi ya hiciste un pedido, escr\u00edbenos por el chat de \u00abMi pedido\u00bb. Para cualquier otra consulta, puedes contactarnos por WhatsApp, Discord, Instagram, Facebook o TikTok. WhatsApp suele tener el tiempo de respuesta m\u00e1s r\u00e1pido.",
     },
   ];
+
+  // Datos estructurados FAQPage: las mismas preguntas y respuestas que se ven en la página.
+  const faqJsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.q,
+      acceptedAnswer: { "@type": "Answer", text: f.a },
+    })),
+  }).replace(/</g, "\\u003c");
 
   const filtered = faqs.filter(f => {
     const matchCat = filter === "all" || f.category === filter;
@@ -213,6 +265,7 @@ export default function FaqPage() {
     <>
       <Navbar/>
       <main style={{ background: "var(--bg)", minHeight: "100vh" }}>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqJsonLd }} />
 
         {/* ═══ Hero ═══ */}
         <div className="relative overflow-hidden season-band"
@@ -244,7 +297,8 @@ export default function FaqPage() {
             <div className="max-w-lg mx-auto relative">
               <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40"/>
               <input
-                type="text"
+                type="search"
+                aria-label={isEN ? "Search questions" : "Buscar preguntas"}
                 placeholder={isEN ? "Search questions..." : "Buscar preguntas..."}
                 value={search}
                 onChange={e => setSearch(e.target.value)}
@@ -256,9 +310,9 @@ export default function FaqPage() {
             {/* Stats */}
             <div className="flex items-center justify-center gap-8 mt-8">
               {[
-                { icon: <Zap size={14}/>,      val: "9",      label: isEN ? "answers" : "respuestas" },
-                { icon: <Gamepad2 size={14}/>,  val: "12",     label: isEN ? "games"   : "juegos" },
-                { icon: <CreditCard size={14}/>,val: "8",      label: isEN ? "payment methods" : "m\u00e9todos de pago" },
+                { icon: <Zap size={14}/>,       val: String(faqs.length),         label: isEN ? "answers" : "respuestas" },
+                { icon: <Gamepad2 size={14}/>,  val: String(visibleGames.length), label: isEN ? "games"   : "juegos" },
+                { icon: <CreditCard size={14}/>,val: String(PAYMENT_METHODS),     label: isEN ? "payment methods" : "métodos de pago" },
               ].map(s => (
                 <div key={s.label} className="flex items-center gap-2">
                   <span className="text-white/50">{s.icon}</span>

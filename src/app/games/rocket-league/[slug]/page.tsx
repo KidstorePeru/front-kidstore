@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import GameBuyClient from "@/components/game/GameBuyClient";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "@/data/rocketleague";
+import { productMetadata } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -14,10 +15,8 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const product = ALL_ROCKET_LEAGUE_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
-  return {
-    title: `${product.name} — Rocket League — KidStore`,
-    description: `Compra ${product.name} para Rocket League al mejor precio (región Turquía). Entrega en minutos.`,
-  };
+  // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
+  return productMetadata("rocket-league", product.tab, `${product.name} — Rocket League — KidStore`, `Compra ${product.name} para Rocket League al mejor precio (región Turquía). Entrega en minutos.`);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

@@ -21,12 +21,15 @@ const KEYWORDS: Record<string, string> = {
   "rocket-league":      "creditos credits",
 };
 
+/** Sin separador de miles: "10.000" y "10,000" se buscan igual que "10000". */
+const plainNumbers = (s: string) => s.replace(/(\d)[.,](?=\d{3}(?!\d))/g, "$1");
+
 /** ¿El juego coincide con la búsqueda? Busca en el nombre, sus productos y palabras clave. */
 export function gameMatches(game: Game, query: string): boolean {
-  const q = normalizeText(query);
+  const q = plainNumbers(normalizeText(query));
   if (!q) return true;
-  const haystack = normalizeText(
+  const haystack = plainNumbers(normalizeText(
     [game.name, game.slug.replace(/-/g, " "), KEYWORDS[game.slug] ?? "", ...game.products.flatMap((p) => [p.name, p.nameEN ?? ""])].join(" "),
-  );
+  ));
   return q.split(/\s+/).every((word) => haystack.includes(word));
 }

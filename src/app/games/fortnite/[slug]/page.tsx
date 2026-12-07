@@ -3,6 +3,7 @@ import FortnitePavosClient from "@/components/game/FortnitePavosClient";
 import FortnitePaquetesClient from "@/components/game/FortnitePaquetesClient";
 import FortnitePasesClient from "@/components/game/FortnitePasesClient";
 import { ALL_FORTNITE_PRODUCTS } from "@/data/fortnite";
+import { productMetadata } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -16,11 +17,11 @@ export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
   const product = ALL_FORTNITE_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
-  const name = product.name ?? product.amount;
-  return {
-    title: `${name} — Fortnite — KidStore`,
-    description: `Compra ${name} al mejor precio. Entrega rápida y pago seguro.`,
-  };
+  // Los dos Club de Fortnite se llaman igual: el título dice cuál es.
+  const CLUB_SUFFIX: Record<string, string> = { "club-turquia": " (Global)", "club-xbox": " (vía Xbox)" };
+  const name = `${product.name ?? product.amount}${CLUB_SUFFIX[product.slug] ?? ""}`;
+  // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
+  return productMetadata("fortnite", product.tab, `${name} — Fortnite — KidStore`, `Compra ${name} al mejor precio. Entrega rápida y pago seguro.`);
 }
 
 export default async function FortniteProductPage({ params }: Props) {

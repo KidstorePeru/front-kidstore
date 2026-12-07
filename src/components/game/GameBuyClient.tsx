@@ -243,6 +243,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
                 price={cur?.price ?? null} priceOld={cur?.priceOld ?? null}
                 inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
+                accessSlugs={cartSlug ? [cartSlug] : options.map((o) => def.cart?.(o, sel, EN).slug ?? o.slug)}
               >
                 {plan.field && (
                   <div ref={fieldRef} className="space-y-3 scroll-mt-40">

@@ -36,7 +36,7 @@ export default function TermsPage() {
               {isEN ? "Terms & Conditions" : "T\u00e9rminos y Condiciones"}
             </h1>
             <p className="text-sm text-white/50">
-              {isEN ? "Last updated: October 12, 2026" : "\u00daltima actualizaci\u00f3n: 12 de octubre de 2026"}
+              {isEN ? "Last updated: December 7, 2026" : "\u00daltima actualizaci\u00f3n: 7 de diciembre de 2026"}
             </p>
           </div>
         </div>
@@ -62,8 +62,8 @@ export default function TermsPage() {
             {/* 1 */}
             <Section icon={<Gamepad2 size={18}/>} title={isEN ? "1. What we offer" : "1. Qu\u00e9 ofrecemos"}>
               <P isEN={isEN}
-                en={<>KidStore is a <strong>digital marketplace</strong> specializing in in-game currency recharges and digital products for multiple games: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pokemon GO, Honor of Kings, Teamfight Tactics, Rocket League</strong> and <strong>Discord Nitro</strong>.</>}
-                es={<>KidStore es un <strong>marketplace digital</strong> especializado en recargas de monedas in-game y productos digitales para m&uacute;ltiples juegos: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pokemon GO, Honor of Kings, Teamfight Tactics, Rocket League</strong> y <strong>Discord Nitro</strong>.</>}/>
+                en={<>KidStore is a <strong>digital store</strong> specializing in in-game currency top-ups and digital products for multiple games: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pokemon GO, Honor of Kings, Teamfight Tactics</strong> and <strong>Discord</strong>.</>}
+                es={<>KidStore es una <strong>tienda digital</strong> especializada en recargas de monedas in-game y productos digitales para m&uacute;ltiples juegos: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pokemon GO, Honor of Kings, Teamfight Tactics</strong> y <strong>Discord</strong>.</>}/>
             </Section>
 
             {/* 2 */}
@@ -77,15 +77,15 @@ export default function TermsPage() {
             <Section icon={<UserCheck size={18}/>} title={isEN ? "3. Customer requirements" : "3. Requisitos del cliente"}>
               <Bullets isEN={isEN}
                 en={[
-                  <>Provide the <strong>correct account data</strong> required for each game (username, UID or account email). We never ask for your password on the website: if a product needs account access, we coordinate it privately on WhatsApp</>,
+                  <>Provide the <strong>correct account data</strong> required for each game (username, UID, server, etc.). Never write your password in messages or forms: if a product needs account access, you send it only with the <strong>secure button</strong> in your order chat (&ldquo;Track my order&rdquo;). It&rsquo;s encrypted, only our team sees it and it&rsquo;s deleted when the order ends (within 24 h at most)</>,
                   <>Have your account <strong>in good standing</strong> and eligible to receive products</>,
-                  <>Meet any <strong>game-specific requirements</strong> (e.g., gifting enabled in Fortnite, active 2FA)</>,
+                  <>Meet any <strong>game-specific requirements</strong> (e.g., for Fortnite gifts: &ldquo;Receive gifts&rdquo; enabled and 48 h of friendship with our bot)</>,
                   <>Respond to our team if <strong>additional information</strong> is needed for delivery</>,
                 ]}
                 es={[
-                  <>Proporcionar los <strong>datos de cuenta correctos</strong> seg&uacute;n cada juego (usuario, UID o correo de la cuenta). Nunca pedimos tu contrase&ntilde;a en la web: si un producto necesita acceso a la cuenta, lo coordinamos en privado por WhatsApp</>,
+                  <>Proporcionar los <strong>datos de cuenta correctos</strong> seg&uacute;n cada juego (usuario, UID, servidor, etc.). Nunca escribas tu contrase&ntilde;a en mensajes ni formularios: si un producto necesita acceso a la cuenta, nos lo env&iacute;as solo con el <strong>bot&oacute;n seguro</strong> del chat de &laquo;Mi pedido&raquo;. Va cifrado, solo lo ve nuestro equipo y se borra al terminar el pedido (como m&aacute;ximo en 24 h)</>,
                   <>Tener tu cuenta <strong>en buen estado</strong> y habilitada para recibir productos</>,
-                  <>Cumplir los <strong>requisitos espec&iacute;ficos</strong> de cada juego (ej: gifting activado en Fortnite, 2FA activo)</>,
+                  <>Cumplir los <strong>requisitos espec&iacute;ficos</strong> de cada juego (ej.: para los regalos de Fortnite, la opci&oacute;n &laquo;Recibir regalos&raquo; activada y 48 h de amistad con nuestro bot)</>,
                   <>Responder a nuestro equipo si se necesita <strong>informaci&oacute;n adicional</strong> para la entrega</>,
                 ]}/>
             </Section>
@@ -93,8 +93,8 @@ export default function TermsPage() {
             {/* 4 */}
             <Section icon={<CreditCard size={18}/>} title={isEN ? "4. Payment methods" : "4. M\u00e9todos de pago"}>
               <P isEN={isEN}
-                en={<>All payments are <strong>verified manually</strong> by our team before processing your order:</>}
-                es={<>Todos los pagos son <strong>verificados manualmente</strong> por nuestro equipo antes de procesar tu pedido:</>}/>
+                en={<>After paying, you upload your payment screenshot on the website. Our team <strong>verifies every payment manually</strong> before processing your order:</>}
+                es={<>Despu&eacute;s de pagar, subes la captura del pago en la web. Nuestro equipo <strong>verifica cada pago manualmente</strong> antes de procesar tu pedido:</>}/>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
                 {[
                   { label: isEN ? "Peru" : "Per\u00fa", methods: "Yape, Plin" },
@@ -114,7 +114,7 @@ export default function TermsPage() {
             <Section icon={<Package size={18}/>} title={isEN ? "5. Available products" : "5. Productos disponibles"}>
               <P isEN={isEN}
                 en={<>We sell <strong>in-game currencies</strong> (V-Bucks, Robux, Genesis Crystals, Wild Cores, Lattice, Pok&eacute;Coins, Tokens, TFT Coins, etc.), <strong>battle passes</strong>, <strong>subscriptions</strong> (Fortnite Club, Welkin Moon, Discord Nitro) and <strong>server boosts</strong>. Each <Link href="/games" className="font-semibold underline" style={{ color: "var(--primary)" }}>game page</Link> shows the full product catalog.</>}
-                es={<>Vendemos <strong>monedas in-game</strong> (V-Bucks, Robux, Cristales G&eacute;nesis, Wild Cores, Lattice, Pok&eacute;Monedas, Tokens, TFT Coins, etc.), <strong>pases de batalla</strong>, <strong>suscripciones</strong> (Club Fortnite, Welkin Moon, Discord Nitro) y <strong>server boosts</strong>. Cada <Link href="/games" className="font-semibold underline" style={{ color: "var(--primary)" }}>p&aacute;gina de juego</Link> muestra el cat&aacute;logo completo.</>}/>
+                es={<>Vendemos <strong>monedas in-game</strong> (V-Bucks, Robux, Cristales G&eacute;nesis, Wild Cores, Lattice, Pok&eacute;Monedas, Tokens, TFT Coins, etc.), <strong>pases de batalla</strong>, <strong>suscripciones</strong> (Club Fortnite, Welkin Moon, Discord Nitro) y <strong>mejoras de servidor</strong> de Discord. Cada <Link href="/games" className="font-semibold underline" style={{ color: "var(--primary)" }}>p&aacute;gina de juego</Link> muestra el cat&aacute;logo completo.</>}/>
             </Section>
 
             {/* 6 */}
@@ -122,18 +122,18 @@ export default function TermsPage() {
               <Bullets isEN={isEN} numbered
                 en={[
                   "Select the game and product you want to buy",
-                  "Fill in the required account data for delivery",
-                  "Choose your preferred payment method",
-                  "Complete the payment and send the receipt",
-                  "Our team verifies the payment and processes the order",
+                  "Fill in the data the page asks for (UID, username, server…)",
+                  "Choose your payment method and pay",
+                  "Upload your payment screenshot on the website when you finish the purchase",
+                  "Follow your order on “Track my order”: status and a chat with our team (if we need account access, you send it there with the secure button)",
                   "You receive the product in your game account",
                 ]}
                 es={[
                   "Selecciona el juego y el producto que deseas comprar",
-                  "Completa los datos de cuenta requeridos para la entrega",
-                  "Elige tu m\u00e9todo de pago preferido",
-                  "Realiza el pago y env\u00eda el comprobante",
-                  "Nuestro equipo verifica el pago y procesa el pedido",
+                  "Completa los datos que pide la p\u00e1gina (UID, usuario, servidor\u2026)",
+                  "Elige tu m\u00e9todo de pago y paga",
+                  "Sube la captura del pago en la web al finalizar la compra",
+                  "Sigue tu pedido en \u00abMi pedido\u00bb: estado y chat con nuestro equipo (si necesitamos acceso a tu cuenta, lo env\u00edas ah\u00ed con el bot\u00f3n seguro)",
                   "Recibes el producto en tu cuenta del juego",
                 ]}/>
             </Section>
@@ -141,8 +141,8 @@ export default function TermsPage() {
             {/* 7 */}
             <Section icon={<Mail size={18}/>} title={isEN ? "7. Notifications" : "7. Notificaciones"}>
               <P isEN={isEN}
-                en={<>You will receive <strong>email notifications</strong> when your payment is approved and when your order is delivered. You can also track the status of your orders from your <Link href="/profile?tab=pedidos" className="font-semibold underline" style={{ color: "var(--primary)" }}>profile</Link>.</>}
-                es={<>Recibir&aacute;s <strong>notificaciones por correo</strong> cuando tu pago sea aprobado y cuando tu pedido sea entregado. Tambi&eacute;n puedes seguir el estado de tus pedidos desde tu <Link href="/profile?tab=pedidos" className="font-semibold underline" style={{ color: "var(--primary)" }}>perfil</Link>.</>}/>
+                en={<>You will receive <strong>email notifications</strong> when your payment is approved and when your order is delivered. Each order has its own page, <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&ldquo;Track my order&rdquo;</Link>, with its status and a <strong>chat with our team</strong>; if you turn on notifications, we also let you know about every update. With an account, you&rsquo;ll find all your orders in your <Link href="/profile?tab=pedidos" className="font-semibold underline" style={{ color: "var(--primary)" }}>profile</Link>. If you have a question or a problem with an order, message us first in that chat.</>}
+                es={<>Recibir&aacute;s <strong>notificaciones por correo</strong> cuando tu pago sea aprobado y cuando tu pedido sea entregado. Cada pedido tiene su p&aacute;gina, <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&laquo;Mi pedido&raquo;</Link>, con su estado y un <strong>chat con nuestro equipo</strong>; si activas las notificaciones, tambi&eacute;n te avisamos de cada cambio. Con cuenta, encuentras todos tus pedidos en tu <Link href="/profile?tab=pedidos" className="font-semibold underline" style={{ color: "var(--primary)" }}>perfil</Link>. Si tienes una duda o un problema con un pedido, escr&iacute;benos primero por ese chat.</>}/>
             </Section>
 
             {/* 8 */}
@@ -162,8 +162,8 @@ export default function TermsPage() {
             {/* 10 */}
             <Section icon={<Mail size={18}/>} title={isEN ? "10. Contact" : "10. Contacto"}>
               <P isEN={isEN}
-                en={<>For inquiries, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>contact us</Link> through our support channels: <strong>WhatsApp, Discord, Instagram, Facebook</strong> or <strong>TikTok</strong>.</>}
-                es={<>Para consultas, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>cont&aacute;ctanos</Link> por nuestros canales de soporte: <strong>WhatsApp, Discord, Instagram, Facebook</strong> o <strong>TikTok</strong>.</>}/>
+                en={<>If you already placed an order, message us in its chat on <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&ldquo;Track my order&rdquo;</Link>. For other inquiries, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>contact us</Link> through our support channels: <strong>WhatsApp, Discord, Instagram, Facebook</strong> or <strong>TikTok</strong>, or by email at <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a>.</>}
+                es={<>Si ya hiciste un pedido, escr&iacute;benos por su chat en <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&laquo;Mi pedido&raquo;</Link>. Para otras consultas, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>cont&aacute;ctanos</Link> por nuestros canales de soporte: <strong>WhatsApp, Discord, Instagram, Facebook</strong> o <strong>TikTok</strong>, o por correo a <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a>.</>}/>
             </Section>
 
           </div>

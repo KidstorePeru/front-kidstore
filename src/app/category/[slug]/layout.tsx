@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { categories } from "@/data/categories";
+import { pageMetadata } from "@/lib/seo";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -10,10 +11,11 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   const { slug } = await params;
   const cat = categories.find((c) => c.slug === slug);
   if (!cat) return { title: "Categoría — KidStore" };
-  return {
+  return pageMetadata({
     title: `${cat.name} — KidStore`,
-    description: `Recargas de juegos ${cat.name} al mejor precio en Perú. Entrega rápida y pago seguro.`,
-  };
+    description: `${cat.name}: recargas al mejor precio en Perú. Entrega rápida y pago seguro.`,
+    path: `/category/${cat.slug}`,
+  });
 }
 
 export function generateStaticParams() {

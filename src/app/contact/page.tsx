@@ -4,10 +4,10 @@ import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
-import { SOCIAL, whatsappLink } from "@/config/site";
+import { CONTACT_EMAIL, SOCIAL, whatsappLink } from "@/config/site";
 import {
   MessageCircle, Clock, HelpCircle, ArrowRight,
-  ChevronRight,
+  ChevronRight, PackageSearch, Mail,
 } from "lucide-react";
 import { SeasonSky } from "@/seasons/decor";
 
@@ -85,6 +85,45 @@ export default function ContactPage() {
                   : "Lunes \u2013 Domingo \u00b7 9:00 AM \u2013 12:00 AM (hora Per\u00fa)"}
               </span>
             </div>
+          </div>
+
+          {/* ── Pedido hecho: el chat de «Mi pedido» · correo ── */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-12">
+            <Link href="/mi-pedido"
+              className="group rounded-2xl p-5 flex items-center gap-4 transition-all duration-200 hover:-translate-y-1"
+              style={{ background: "color-mix(in srgb, var(--primary) 7%, var(--card))", border: "1px solid color-mix(in srgb, var(--primary) 35%, var(--border))" }}>
+              <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110"
+                style={{ background: "var(--primary)", color: "var(--on-primary)" }}>
+                <PackageSearch size={22}/>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold mb-0.5" style={{ color: "var(--text)" }}>
+                  {isEN ? "Already placed an order?" : "\u00bfYa hiciste un pedido?"}
+                </p>
+                <p className="text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+                  {isEN
+                    ? "Message us in your order chat (\u201cTrack my order\u201d): we already have all your order details there."
+                    : "Escr\u00edbenos en el chat de \u00abMi pedido\u00bb: ah\u00ed ya tenemos todos los datos de tu pedido."}
+                </p>
+              </div>
+              <ArrowRight size={16} className="flex-shrink-0" style={{ color: "var(--primary)" }}/>
+            </Link>
+
+            <a href={`mailto:${CONTACT_EMAIL}`}
+              className="group rounded-2xl p-5 flex items-center gap-4 transition-all duration-200 hover:-translate-y-1"
+              style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
+              <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform group-hover:scale-110"
+                style={{ background: "rgba(124,104,214,0.1)", border: "1px solid rgba(124,104,214,0.15)", color: "var(--primary)" }}>
+                <Mail size={20}/>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold mb-0.5" style={{ color: "var(--text)" }}>{isEN ? "Email" : "Correo"}</p>
+                <p className="text-xs truncate" style={{ color: "var(--text-subtle)" }}>{CONTACT_EMAIL}</p>
+              </div>
+              <ChevronRight size={16}
+                className="flex-shrink-0 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200"
+                style={{ color: "var(--text-subtle)" }}/>
+            </a>
           </div>
 
           {/* ── Support channels ── */}

@@ -54,7 +54,9 @@ export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Curren
   const { slug } = item;
 
   // Tienda diaria de Fortnite: el precio sale de sus pavos (guardados en "format", p. ej. "1,500 V-Bucks").
+  // Si el objeto ya salió de la tienda (rota a las 00:00 UTC), no se puede regalar: sale del carrito.
   if (item.tabLabel === "Tienda") {
+    if (item.expiresAt && now >= item.expiresAt) return null;
     const vbucks = Number((item.format.match(/([\d.,]+)\s*V-Bucks/i)?.[1] ?? "").replace(/[.,]/g, ""));
     if (!vbucks) return { name: item.name, price: item.price, priceOld: item.priceOld };
     const price = round2((vbucks / 100) * PEN_PER_100_VBUCKS);

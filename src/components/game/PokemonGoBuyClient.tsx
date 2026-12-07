@@ -254,6 +254,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
                 price={p?.price ?? null} priceOld={p?.priceOld ?? null}
                 inCart={!!p && isInCart(p.slug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
+                accessSlugs={p ? [p.slug] : options.map((o) => o.slug)}
               >
                 <div ref={trainerRef} className="scroll-mt-40">
                   <TextField id="pgo-trainer" label={EN ? "Your trainer name" : "Tu nombre de entrenador"} value={trainer} autoComplete="off"

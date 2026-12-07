@@ -47,9 +47,26 @@ export default function TabTemporada() {
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load() espera al servidor antes de tocar el estado
   useEffect(() => { void load(); }, [load]);
 
   async function choose(mode: Mode) {
+    // Encendida / Apagada valen hasta el FIN de la próxima temporada: en diciembre, "Encendida" dejaría
+    // Halloween puesto casi un año y "Apagada" se saltaría el próximo Halloween entero. Se pregunta antes.
+    if (mode !== "auto" && data?.mode !== mode) {
+      const t = data?.target;
+      // eslint-disable-next-line react-hooks/purity -- es un clic (no el render)
+      const startsIn = t ? Date.parse(t.start) - Date.now() : NaN;
+      const tName = t ? NAMES[t.id] ?? t.id : "la temporada";
+      const ask = !t
+        ? (mode === "on" ? "¿Encender la temporada ahora? No se pudo saber sus fechas: se verá en la web hasta que termine la próxima temporada." : null)
+        : startsIn > 30 * 86400_000
+          ? mode === "on"
+            ? `${tName} empieza recién el ${fmt(t.start, { dateStyle: "long" })}.\n\nSi la enciendes ahora, la web se verá con ${tName} desde hoy hasta el ${fmt(lastMinute(t.end))}. ¿Seguro?`
+            : `${tName} empieza el ${fmt(t.start, { dateStyle: "long" })}.\n\nSi la apagas ahora, ese ${tName} no se verá en la web (hasta el ${fmt(lastMinute(t.end))}). ¿Seguro?`
+          : null;
+      if (ask && !window.confirm(ask)) return;
+    }
     setSaving(mode);
     setMsg(null);
     try {

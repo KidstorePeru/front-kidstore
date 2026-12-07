@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import {
@@ -23,6 +23,7 @@ import AdminGuide from "@/components/admin/AdminGuide";
 import { useAdminPush, AdminPushButton, AdminPushBanner, AdminPushHelp } from "@/components/admin/AdminPush";
 import { onPushOpen } from "@/lib/push";
 import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
+import { checkOrderPrices } from "@/components/admin/priceCheck";
 import Link from "next/link";
 
 // ══════════════════════════════════════════════════════════════
@@ -98,6 +99,26 @@ function relativeTime(iso: string): string {
   return formatDate(iso).split(",")[0];
 }
 
+/** Día (AAAA-MM-DD) en hora de Lima: "hoy" y el gráfico no dependen de la zona del navegador ni de UTC. */
+function limaDay(d: string | number | Date): string {
+  const t = new Date(d);
+  return isNaN(t.getTime()) ? "" : t.toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+}
+
+/** Imagen de un producto del pedido: la manda el navegador del cliente al comprar, así que solo se
+ *  muestra si es de la propia web ("/…") o de fortnite-api.com (tienda de Fortnite). Si no, null. */
+function safeItemImg(src?: string | null): string | null {
+  if (!src || /[\s\\\u0000-\u001f]/.test(src)) return null; // sin espacios, "\" ni caracteres de control
+  if (src.startsWith("/")) return src.startsWith("//") ? null : src;
+  try {
+    const u = new URL(src);
+    const host = u.hostname.toLowerCase();
+    if (u.protocol === "https:" && !u.username && !u.password && !u.port
+      && (host === "fortnite-api.com" || host.endsWith(".fortnite-api.com"))) return u.href;
+  } catch { /* no es una URL */ }
+  return null;
+}
+
 /** Dinero agrupado por moneda: los pedidos vienen en PEN y USD (EUR solo en pedidos antiguos) y no se
  *  pueden sumar entre sí. */
 type Money = Record<string, number>;
@@ -156,6 +177,17 @@ const STATUS: Record<string, { label: string; help: string; color: string; bg: s
 const STATUS_ORDER = ["verificar", "pendiente", "procesando", "entregado", "rechazado", "cancelado"];
 /** Estados que esperan una acción tuya (resumen, contador del menú). */
 const NEEDS_ACTION = ["verificar", "pendiente"];
+/** "Esperando pago" (WhatsApp) con más de 48 h: casi siempre quedó abandonado. Sigue en la lista de
+ *  Pedidos, pero ya no cuenta como tarea pendiente. */
+const STALE_PENDING_MS = 48 * 3600_000;
+const isStalePending = (o: { status: string; createdAt: string }, now: number) =>
+  o.status === "pendiente" && now - new Date(o.createdAt).getTime() > STALE_PENDING_MS;
+const needsAction = (o: { status: string; createdAt: string }, now: number) =>
+  NEEDS_ACTION.includes(o.status) && !isStalePending(o, now);
+/** Pagados de verdad (para lo gastado por cliente y los más vendidos). */
+const isPaid = (o: { status: string }) => o.status === "procesando" || o.status === "entregado";
+/** Orden de los pasos: ir a un número menor es "volver atrás" (se pide confirmación). */
+const STEP: Record<string, number> = { pendiente: 0, verificar: 0, rechazado: 0, procesando: 1, entregado: 2, cancelado: 3 };
 /** Siguiente paso lógico del flujo (para el botón rápido). */
 const NEXT_STATUS: Record<string, string | null> = {
   verificar: "procesando", pendiente: "procesando", procesando: "entregado", entregado: null, cancelado: null, rechazado: null,
@@ -219,18 +251,21 @@ interface ApiOrder {
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
-async function fetchOrders(): Promise<Order[]> {
+/** Pedidos del panel; null si el servidor falló (NO es lo mismo que "no hay pedidos"). */
+async function fetchOrders(): Promise<Order[] | null> {
   try {
     const res = await fetch(`/api/admin-orders`, { cache: "no-store" });
     // Cookie de sesión ausente o caducada -> de vuelta al login.
     if (res.status === 401 && typeof window !== "undefined") {
       try { localStorage.removeItem("kidstore_admin_session"); } catch {}
-      window.location.href = "/admin/login";
-      return [];
+      window.location.replace("/admin/login");
+      return null;
     }
-    const json = await res.json();
-    const raw = json.orders ?? json.data ?? [];
-    if (!Array.isArray(raw)) return [];
+    const json = await res.json().catch(() => null);
+    // Si el backend falla, el proxy responde 502 { success: false, orders: [] }: se descarta.
+    if (!res.ok || !json || json.success === false) return null;
+    const raw = json.orders ?? json.data;
+    if (!Array.isArray(raw)) return null;
 
     // Defensa: deduplicar por número de pedido + email (por si quedan filas
     // duplicadas antiguas). Se conserva la más reciente.
@@ -258,10 +293,13 @@ async function fetchOrders(): Promise<Order[]> {
         total: typeof o.total === "number" ? o.total : parseFloat(o.total ?? "") || 0,
         currency: (o.currency || "PEN").toUpperCase(),
         formData: fd,
-        items: (o.items || []).map((i): OrderItem => ({
-          slug: i.id, name: i.name, img: i.image || "",
-          price: i.price, quantity: i.quantity, total: `${i.price * i.quantity}`, details: i.details ?? null,
-        })),
+        items: (o.items || []).map((i): OrderItem => {
+          const price = Number(i.price) || 0, quantity = Number(i.quantity) || 0;
+          return {
+            slug: String(i.id ?? ""), name: i.name, img: i.image || "",
+            price, quantity, total: `${price * quantity}`, details: i.details ?? null,
+          };
+        }),
         hasProof: !!o.hasProof,
         statusNote: o.statusNote || undefined,
         trackUrl: o.trackUrl || undefined,
@@ -272,17 +310,21 @@ async function fetchOrders(): Promise<Order[]> {
         chatState: o.chatState ?? null,
       };
     });
-  } catch { return []; }
+  } catch { return null; }
 }
 
-async function fetchClientes(orders: Order[]): Promise<Cliente[]> {
-  let registered: ApiUser[] = [];
+/** Usuarios registrados; null si el servidor falló (se conservan los de la última carga buena). */
+async function fetchUsers(): Promise<ApiUser[] | null> {
   try {
     const res = await fetch(`/api/admin-users`, { cache: "no-store" });
-    const json = await res.json();
-    registered = Array.isArray(json.users) ? json.users : [];
-  } catch { /* sin endpoint / caído → solo invitados */ }
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json || json.success === false || !Array.isArray(json.users)) return null;
+    return json.users as ApiUser[];
+  } catch { return null; }
+}
 
+/** Clientes = registrados + quienes compraron como invitados. */
+function buildClientes(registered: ApiUser[], orders: Order[]): Cliente[] {
   const map = new Map<string, Cliente>();
   for (const u of registered) {
     const email = (u.email || "").toLowerCase();
@@ -300,23 +342,50 @@ async function fetchClientes(orders: Order[]): Promise<Cliente[]> {
         email: o.email, name: o.customerName, phone: o.phone,
         createdAt: o.createdAt, registered: false,
       });
-    } else if (!ex.phone && o.phone) {
-      ex.phone = o.phone;
+    } else {
+      if (!ex.phone && o.phone) ex.phone = o.phone;
+      // Invitado: su fecha es la del PRIMER pedido (los pedidos llegan del más nuevo al más antiguo).
+      if (!ex.registered && new Date(o.createdAt).getTime() < new Date(ex.createdAt).getTime()) ex.createdAt = o.createdAt;
     }
   }
   return Array.from(map.values());
 }
 
-async function pushStatus(dbId: string, uiStatus: string, note?: string) {
+/** Cambia el estado de un pedido. Devuelve true o el error del servidor (para mostrarlo). */
+async function pushStatus(dbId: string, uiStatus: string, note?: string, image?: { data: string }): Promise<true | string> {
   const api = STATUS[uiStatus]?.api ?? uiStatus;
   try {
     const res = await fetch(`/api/admin-orders/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: Number(dbId), status: api, ...(note ? { note } : {}) }),
+      body: JSON.stringify({ id: Number(dbId), status: api, ...(note ? { note } : {}), ...(image ? { image } : {}) }),
     });
-    return res.ok;
-  } catch { return false; }
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.success !== false) return true;
+    return typeof json?.error === "string" && json.error ? json.error : `No se pudo cambiar el estado (error ${res.status}).`;
+  } catch {
+    return "No se pudo conectar con el servidor. Inténtalo de nuevo.";
+  }
+}
+
+/** Pregunta antes de un cambio de estado delicado (un toque no basta). null = el admin se arrepintió.
+ *  Al cancelar se puede escribir un motivo (opcional) que el cliente ve en el correo y en el chat. */
+function askStatusChange(o: Order, to: string): { note?: string } | null {
+  if (to === "cancelado") {
+    const r = window.prompt(`¿Cancelar el pedido #${o.id}? Al cliente le llega un aviso de que se canceló.\n\nMotivo (opcional, el cliente lo verá):`, "");
+    if (r === null) return null;
+    return { note: r.trim().slice(0, 300) || undefined };
+  }
+  if (to === "entregado") {
+    return window.confirm(`¿Marcar el pedido #${o.id} como Entregado?\n\nAl cliente le llega un aviso de que ya lo tiene.`) ? {} : null;
+  }
+  if ((STEP[to] ?? 0) < (STEP[o.status] ?? 0)) {
+    return window.confirm(`¿Regresar el pedido #${o.id} de «${STATUS[o.status]?.label ?? o.status}» a «${STATUS[to]?.label ?? to}»?\n\nLos pedidos normalmente solo avanzan: hazlo solo para corregir un error.`) ? {} : null;
+  }
+  if (to === "procesando") {
+    return window.confirm(`¿Confirmar el pago del pedido #${o.id} (${money1(o.total, o.currency)} por ${paymentInfo(o.paymentMethod).label})?\n\nHazlo solo si ya viste el dinero en tu cuenta.`) ? {} : null;
+  }
+  return {};
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -390,7 +459,7 @@ function orderSummaryText(o: Order): string {
     `Email: ${o.email}`,
     o.phone ? `Teléfono: ${o.phone}` : null,
     "",
-    ...o.items.map(i => `• ${i.name} x${i.quantity} — ${money1(i.price * i.quantity, o.currency)}`),
+    ...o.items.map(i => `• ${i.name} x${i.quantity} — ${money1(i.price * i.quantity, "PEN")}`), // precios en soles
     "",
     `Total: ${money1(o.total, o.currency)} (${paymentInfo(o.paymentMethod).label})`,
     ...Object.entries(o.formData).filter(([k]) => !["name","phone","email"].includes(k)).map(([k, v]) => `${formLabel(k)}: ${v}`),
@@ -399,8 +468,8 @@ function orderSummaryText(o: Order): string {
 }
 
 /** Lo que falta por hacer (el número del Inicio y de la pestaña del navegador). */
-function countTodo(orders: Order[]) {
-  return orders.filter(o => NEEDS_ACTION.includes(o.status)).length
+function countTodo(orders: Order[], now: number) {
+  return orders.filter(o => needsAction(o, now)).length
     + orders.filter(o => o.status === "procesando").length
     + orders.filter(o => o.reviewStatus === "pending").length
     + orders.filter(o => o.hasProof && o.chatUnread > 0).length;
@@ -420,9 +489,17 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [lastSync, setLastSync] = useState<Date | null>(null);
-  // Chat abierto desde otra pestaña ("Revisar comprobante", avisos, "Abrir chat").
-  const [chatFocus, setChatFocus] = useState<string | null>(null);
-  const openChat = (dbId: string) => { setChatFocus(dbId); setTabState("chats"); setSidebar(false); };
+  // Última carga fallida (servidor caído): se conservan los datos anteriores y se muestra un aviso.
+  const [syncError, setSyncError] = useState(false);
+  // Hora de referencia para "hoy", los pedidos viejos, etc. (se actualiza con cada intento de carga).
+  const [now, setNow] = useState(() => Date.now());
+  // Chat abierto desde otra pestaña ("Revisar comprobante", avisos, "Abrir chat"). `seq` cambia en cada
+  // apertura: así un aviso abre su chat aunque la pestaña Chats ya esté montada o sea el mismo chat.
+  const [chatFocus, setChatFocus] = useState<{ id: string; seq: number } | null>(null);
+  const openChat = (dbId: string) => {
+    setChatFocus((f) => ({ id: dbId, seq: (f?.seq ?? 0) + 1 }));
+    setTabState("chats"); setSidebar(false);
+  };
 
   // Avisos push: /admin?chat=<id> abre ese chat; /admin?tab=<pestaña> abre la pestaña.
   useEffect(() => {
@@ -430,7 +507,10 @@ export default function AdminDashboard() {
       const q = new URL(url, window.location.origin).searchParams;
       const chat = q.get("chat");
       const t = q.get("tab");
-      if (chat && /^\d{1,12}$/.test(chat)) { setChatFocus(chat); setTabState("chats"); setSidebar(false); }
+      if (chat && /^\d{1,12}$/.test(chat)) {
+        setChatFocus((f) => ({ id: chat, seq: (f?.seq ?? 0) + 1 }));
+        setTabState("chats"); setSidebar(false);
+      }
       else if (t && NAV.some((n) => n.id === t)) { setOrdersFilter("todos"); setTabState(t); setSidebar(false); }
     };
     if (window.location.search) {
@@ -442,36 +522,53 @@ export default function AdminDashboard() {
 
   useEffect(() => { if (!loading && !admin) router.push("/admin/login"); }, [admin, loading, router]);
 
+  // Carga de pedidos y clientes. Si el servidor falla se CONSERVA lo último bueno (una lista vacía
+  // haría creer que todo está al día, cerraría el chat abierto y luego avisaría "Nuevo pedido" de todos).
+  const usersRef = useRef<ApiUser[]>([]);
+  const reqSeq = useRef(0);      // nº de la última carga pedida
+  const appliedSeq = useRef(0);  // nº de la última carga aplicada (una respuesta más vieja se descarta)
   const refresh = useCallback(async () => {
+    const my = ++reqSeq.current;
     const ords = await fetchOrders();
-    const clis = await fetchClientes(ords);
+    const users = ords ? await fetchUsers() : null;
+    if (my < appliedSeq.current) return;
+    appliedSeq.current = my;
+    setNow(Date.now());
+    if (!ords) { setSyncError(true); return; }
+    if (users) usersRef.current = users;
     setOrders(ords);
-    setClientes(clis);
+    setClientes(buildClientes(usersRef.current, ords));
     setLastSync(new Date());
+    setSyncError(false);
   }, []);
 
-  // Primera carga y refresco automático cada 10 s.
+  // Primera carga y refresco automático cada 10 s (sin amontonar peticiones si el servidor va lento).
   useEffect(() => {
-    let alive = true;
+    let running = false;
     const tick = async () => {
-      const ords = await fetchOrders();
-      const clis = await fetchClientes(ords);
-      if (!alive) return;
-      setOrders(ords);
-      setClientes(clis);
-      setLastSync(new Date());
+      if (running) return;
+      running = true;
+      try { await refresh(); } finally { running = false; }
     };
     tick();
     const iv = setInterval(tick, 10000);
-    return () => { alive = false; clearInterval(iv); };
-  }, []);
+    return () => clearInterval(iv);
+  }, [refresh]);
 
   // ── Notificaciones ───────────────────────────────────────────
   const audioRef = useRef<AudioContext | null>(null);
   const knownIds = useRef<Set<string>>(new Set());
+  const newestKnown = useRef(0); // fecha del pedido más reciente que ya conocíamos
   const firstLoad = useRef(true);
   const [toast, setToast] = useState<Order | null>(null);
   const [chatToast, setChatToast] = useState<Order | null>(null);
+  // Temporizadores de los avisos: uno nuevo reemplaza al anterior (si no, el viejo cerraría el nuevo).
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chatToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    if (chatToastTimer.current) clearTimeout(chatToastTimer.current);
+  }, []);
   const knownUnread = useRef<Map<string, number> | null>(null);
   const push = useAdminPush();
   // Con los avisos push activos en este dispositivo, el aviso del sistema lo muestra /sw.js (sin duplicar).
@@ -514,14 +611,21 @@ export default function AdminDashboard() {
   }
 
   useEffect(() => {
-    if (!lastSync) return; // aún sin la primera respuesta
-    if (firstLoad.current) {
+    if (!lastSync) return; // aún sin la primera respuesta buena
+    const ts = (o: Order) => new Date(o.createdAt).getTime() || 0;
+    const remember = () => {
       orders.forEach(o => knownIds.current.add(o.dbId));
+      newestKnown.current = orders.reduce((m, o) => Math.max(m, ts(o)), newestKnown.current);
+    };
+    if (firstLoad.current) {
+      remember();
       firstLoad.current = false;
       return;
     }
-    const fresh = orders.filter(o => !knownIds.current.has(o.dbId));
-    orders.forEach(o => knownIds.current.add(o.dbId));
+    // Nuevo = no lo conocíamos Y es más reciente que lo último conocido (margen de 5 min para pedidos
+    // que entran casi a la vez). Así una carga rara o tras un corte no avisa de pedidos viejos.
+    const fresh = orders.filter(o => !knownIds.current.has(o.dbId) && ts(o) > newestKnown.current - 5 * 60_000);
+    remember();
     if (fresh.length === 0) return;
 
     const latest = [...fresh].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
@@ -533,7 +637,8 @@ export default function AdminDashboard() {
       });
     }
     setToast(latest);
-    setTimeout(() => setToast(null), 25000);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 25000);
   }, [orders, lastSync]);
 
   // Mensajes nuevos de clientes en el chat (sonido + aviso). Un pedido recién llegado ya avisa arriba.
@@ -550,14 +655,15 @@ export default function AdminDashboard() {
       new Notification(`💬 Mensaje nuevo · pedido #${o.id}`, { body: o.customerName, icon: "/brand/kidstore-isotipo.png" });
     }
     setChatToast(o);
-    setTimeout(() => setChatToast(null), 20000);
+    if (chatToastTimer.current) clearTimeout(chatToastTimer.current);
+    chatToastTimer.current = setTimeout(() => setChatToast(null), 20000);
   }, [orders, lastSync]);
 
   // Pestaña del navegador: "(3) Panel — KidStore" mientras haya cosas por hacer.
   useEffect(() => {
-    const n = countTodo(orders);
+    const n = countTodo(orders, now);
     document.title = n > 0 ? `(${n}) Panel — KidStore` : "Panel — KidStore";
-  }, [orders]);
+  }, [orders, now]);
 
   if (loading || !admin) return (
     <div data-theme="dark" className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg)" }}>
@@ -566,29 +672,20 @@ export default function AdminDashboard() {
     </div>
   );
 
-  const pending = orders.filter(o => NEEDS_ACTION.includes(o.status)).length;
+  const pending = orders.filter(o => needsAction(o, now)).length;
   const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? o.chatUnread : 0), 0);
   const pendingReviews = orders.filter(o => o.reviewStatus === "pending").length;
-  const todo = countTodo(orders);
+  const todo = countTodo(orders, now);
   // Desde el chat: puede llevar la captura de la entrega y devuelve el error del servidor.
   const setStatusFromChat = async (dbId: string, ui: string, note?: string, image?: { data: string }): Promise<true | string> => {
-    let result: true | string = "No se pudo cambiar el estado.";
-    try {
-      const res = await fetch(`/api/admin-orders/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: Number(dbId), status: STATUS[ui]?.api ?? ui, ...(note ? { note } : {}), ...(image ? { image } : {}) }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (res.ok) result = true;
-      else if (json?.error) result = json.error;
-    } catch { /* sin conexión */ }
+    const result = await pushStatus(dbId, ui, note, image);
     await refresh();
     return result;
   };
+  const syncAgo = lastSync ? relativeTime(lastSync.toISOString()) : "";
 
   return (
-    <div data-theme="dark" className="h-screen flex overflow-hidden" style={{ background: "var(--bg)", color: "var(--text)" }}>
+    <div data-theme="dark" className="h-screen supports-[height:100dvh]:h-dvh flex overflow-hidden" style={{ background: "var(--bg)", color: "var(--text)" }}>
 
       {/* Toast */}
       {toast && (
@@ -706,7 +803,7 @@ export default function AdminDashboard() {
         <header className="flex items-center justify-between px-4 lg:px-6 h-16 flex-shrink-0"
           style={{ background: "var(--surface)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
           <div className="flex items-center gap-3 min-w-0">
-            <button className="lg:hidden" onClick={() => setSidebar(true)} style={{ color: "rgba(255,255,255,0.5)" }}><Menu size={20} /></button>
+            <button className="lg:hidden" onClick={() => setSidebar(true)} aria-label="Abrir menú" style={{ color: "rgba(255,255,255,0.5)" }}><Menu size={20} /></button>
             <div className="min-w-0">
               <p className="text-[16px] font-bold text-white truncate">{NAV.find(n => n.id === tab)?.label}</p>
               <p className="text-[12px] truncate" style={{ color: "rgba(255,255,255,0.55)" }}>
@@ -731,10 +828,20 @@ export default function AdminDashboard() {
         </header>
 
         <main className="flex-1 overflow-auto p-4 lg:p-6" style={{ background: "var(--bg)" }}>
+          {syncError && (
+            <div role="status" className="mb-4 flex items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold"
+              style={{ background: "rgba(239,68,68,0.10)", border: "1px solid rgba(239,68,68,0.3)", color: "#FCA5A5" }}>
+              <AlertCircle size={15} className="flex-shrink-0" />
+              <span>
+                Sin conexión con el servidor · {lastSync ? `datos de ${syncAgo === "ahora mismo" ? "hace un momento" : syncAgo}` : "aún sin datos"}.
+                <span className="font-normal" style={{ color: "rgba(255,255,255,0.6)" }}> Reintentando solo…</span>
+              </span>
+            </div>
+          )}
           {tab === "dashboard"   && <AdminPushBanner push={push} />}
-          {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} onChangeTab={setTab} onOpenChat={openChat} onRefresh={refresh} />}
+          {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} now={now} synced={!!lastSync} onChangeTab={setTab} onOpenChat={openChat} onRefresh={refresh} />}
           {tab === "pedidos"     && <TabPedidos key={ordersFilter} initialStatus={ordersFilter} orders={orders} onOpenChat={openChat} onRefresh={refresh} />}
-          {tab === "chats"       && <TabChats key={chatFocus ?? ""} orders={orders} focusId={chatFocus} onSetStatus={setStatusFromChat} />}
+          {tab === "chats"       && <TabChats orders={orders} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} />}
           {tab === "resenas"     && <TabResenas onOpenChat={openChat} onChanged={refresh} />}
           {tab === "clientes"    && <TabClientes clientes={clientes} orders={orders} />}
           {tab === "visibilidad" && <TabVisibilidad />}
@@ -751,37 +858,35 @@ export default function AdminDashboard() {
 // ══════════════════════════════════════════════════════════════
 // RESUMEN
 // ══════════════════════════════════════════════════════════════
-function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefresh }: {
-  name: string; orders: Order[]; clientes: Cliente[]; onChangeTab: (t: string, filter?: string) => void; onOpenChat: (dbId: string) => void; onRefresh: () => void;
+function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpenChat, onRefresh }: {
+  name: string; orders: Order[]; clientes: Cliente[]; now: number; synced: boolean;
+  onChangeTab: (t: string, filter?: string) => void; onOpenChat: (dbId: string) => void; onRefresh: () => void;
 }) {
   // Primero los comprobantes por verificar (el cliente ya pagó), luego los pendientes.
-  const pending = orders.filter(o => NEEDS_ACTION.includes(o.status))
+  const pending = orders.filter(o => needsAction(o, now))
     .sort((a, b) => NEEDS_ACTION.indexOf(a.status) - NEEDS_ACTION.indexOf(b.status));
   const processing = orders.filter(o => o.status === "procesando");
   const delivered = orders.filter(o => o.status === "entregado");
 
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const ordersToday = orders.filter(o => (o.createdAt || "").slice(0, 10) === todayKey);
+  // Días en hora de Lima (no en UTC: a las 7 p. m. de Lima ya sería "mañana").
+  const perDay = new Map<string, number>();
+  for (const o of orders) { const k = limaDay(o.createdAt); perDay.set(k, (perDay.get(k) ?? 0) + 1); }
+  const ordersToday = perDay.get(limaDay(now)) ?? 0;
 
   // Ingresos entregados (por moneda — no se suman entre sí)
   const revenue = sumMoney(delivered);
 
-  // Últimos 14 días — nº de pedidos por día (agnóstico de moneda)
+  // Últimos 14 días — nº de pedidos por día (agnóstico de moneda). Lima no cambia de hora: 24 h = 1 día.
   const days: { key: string; label: string; count: number }[] = [];
   for (let i = 13; i >= 0; i--) {
-    const d = new Date(); d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    days.push({
-      key,
-      label: String(d.getDate()),
-      count: orders.filter(o => (o.createdAt || "").slice(0, 10) === key).length,
-    });
+    const key = limaDay(now - i * 86400000);
+    days.push({ key, label: String(Number(key.slice(8))), count: perDay.get(key) ?? 0 });
   }
   const maxDay = Math.max(...days.map(d => d.count), 1);
 
-  // Top productos por unidades
+  // Top productos por unidades (solo pedidos pagados: sin cancelados, rechazados ni sin pagar)
   const prodMap = new Map<string, { name: string; units: number }>();
-  for (const o of orders) for (const it of o.items) {
+  for (const o of orders.filter(isPaid)) for (const it of o.items) {
     const e = prodMap.get(it.name) || { name: it.name, units: 0 };
     e.units += it.quantity;
     prodMap.set(it.name, e);
@@ -789,7 +894,7 @@ function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefre
   const topProducts = [...prodMap.values()].sort((a, b) => b.units - a.units).slice(0, 6);
 
   const KPIS = [
-    { label: "Pedidos hoy", value: String(ordersToday.length), color: "#AA91FF", icon: <ShoppingBag size={17} />, hint: `${orders.length} en total`, go: "pedidos" },
+    { label: "Pedidos hoy", value: String(ordersToday), color: "#AA91FF", icon: <ShoppingBag size={17} />, hint: `${orders.length} en total`, go: "pedidos" },
     { label: "Entregados",  value: String(delivered.length),  color: "#22C55E", icon: <CheckCircle size={17} />, hint: "Completados con éxito" },
     { label: "Ingresos",    value: fmtMoney(revenue),          color: "#22C55E", icon: <Receipt size={17} />,     hint: "De pedidos entregados (cada moneda aparte)" },
     { label: "Clientes",    value: String(clientes.length),    color: "var(--primary)", icon: <Users size={17} />, hint: `${clientes.filter(c => c.registered).length} con cuenta · ${clientes.filter(c => !c.registered).length} invitados`, go: "clientes" },
@@ -799,7 +904,7 @@ function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefre
   const toVerify = orders.filter(o => o.status === "verificar");
   const unread = orders.filter(o => o.hasProof && o.chatUnread > 0)
     .sort((a, b) => new Date(a.chatLastAt || a.createdAt).getTime() - new Date(b.chatLastAt || b.createdAt).getTime());
-  const waiting = orders.filter(o => o.status === "pendiente");
+  const waiting = orders.filter(o => o.status === "pendiente" && !isStalePending(o, now));
   const reviews = orders.filter(o => o.reviewStatus === "pending");
   const TASKS = [
     { n: toVerify.length, color: STATUS.verificar.color, icon: <Receipt size={20} />, title: "Pagos por verificar",
@@ -809,7 +914,7 @@ function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefre
     { n: processing.length, color: STATUS.procesando.color, icon: <Truck size={20} />, title: "Pagados, por entregar",
       help: "Ya pagaron: haz la entrega y márcalos Entregado.", cta: "Ver cuáles", go: () => onChangeTab("pedidos", "procesando") },
     { n: waiting.length, color: STATUS.pendiente.color, icon: <Clock size={20} />, title: "Esperando pago (WhatsApp)",
-      help: "Pedidos sin captura: escríbeles por WhatsApp.", cta: "Ver cuáles", go: () => onChangeTab("pedidos", "pendiente") },
+      help: "Pedidos sin captura de las últimas 48 h: escríbeles por WhatsApp.", cta: "Ver cuáles", go: () => onChangeTab("pedidos", "pendiente") },
     { n: reviews.length, color: "#FBBF24", icon: <Star size={20} />, title: "Reseñas por revisar",
       help: "Retenidas por posibles insultos o datos personales: publícalas u ocúltalas.", cta: "Ir a reseñas", go: () => onChangeTab("resenas") },
   ];
@@ -823,9 +928,9 @@ function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefre
       <section className="rounded-2xl p-5" style={{ ...card, background: "linear-gradient(135deg, rgba(124,104,214,0.14), rgba(255,255,255,0.03))" }}>
         <h2 className="text-xl font-black text-white">{hello}, {name.split(" ")[0]} 👋</h2>
         <p className="text-[14px] mt-0.5" style={{ color: "rgba(255,255,255,0.7)" }}>
-          {open.length === 0 ? "No hay nada pendiente. Te avisaremos con un sonido cuando llegue algo." : "Esto es lo que hay que hacer ahora, en orden de prioridad:"}
+          {!synced ? "Cargando los pedidos…" : open.length === 0 ? "No hay nada pendiente. Te avisaremos con un sonido cuando llegue algo." : "Esto es lo que hay que hacer ahora, en orden de prioridad:"}
         </p>
-        {open.length === 0 ? (
+        {!synced ? null : open.length === 0 ? (
           <div className="mt-4 flex items-center gap-3 rounded-xl px-4 py-3" style={{ background: "rgba(34,197,94,0.10)", border: "1px solid rgba(34,197,94,0.3)" }}>
             <PartyPopper size={22} style={{ color: "#4ADE80" }} />
             <p className="text-[14px] font-semibold" style={{ color: "#BBF7D0" }}>Todo al día ✅</p>
@@ -880,7 +985,8 @@ function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefre
                 style={{ background: `${k.color}18`, color: k.color }}>{k.icon}</div>
               <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.6)" }}>{k.label}</p>
             </div>
-            <p className="text-xl sm:text-2xl font-black mb-0.5 truncate" style={{ color: k.color }}>{k.value}</p>
+            {/* Sin truncate: "S/ … · $ …" (Ingresos) baja de línea en vez de cortar los dólares */}
+            <p className="text-xl sm:text-2xl font-black mb-0.5 leading-tight break-words" style={{ color: k.color }}>{k.value}</p>
             <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.5)" }}>{k.hint}</p>
           </button>
         ))}
@@ -931,6 +1037,7 @@ function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefre
         <div className="rounded-2xl overflow-hidden" style={card}>
           <div className="px-5 py-3.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
             <p className="text-[13px] font-bold text-white">Productos más vendidos</p>
+            <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.5)" }}>Solo pedidos pagados o entregados</p>
           </div>
           <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.03)" }}>
             {topProducts.length === 0 && <div className="p-6 text-center text-[12px]" style={{ color: "rgba(255,255,255,0.5)" }}>Sin datos</div>}
@@ -954,16 +1061,21 @@ function TabDashboard({ name, orders, clientes, onChangeTab, onOpenChat, onRefre
 // ══════════════════════════════════════════════════════════════
 function OrderRow({ order, onOpen, onRefresh }: { order: Order; onOpen: () => void; onRefresh: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const next = NEXT_STATUS[order.status];
-  // Un pago con comprobante no se confirma a ciegas: primero se abre para ver la captura.
-  const review = order.status === "verificar";
+  // Un pago con comprobante no se confirma a ciegas: primero se abre para ver la captura. Y un pedido
+  // con chat se atiende siempre desde el chat (mensajes automáticos, captura de la entrega).
+  const review = order.status === "verificar" || order.hasProof;
 
   async function advance() {
     if (!next) return;
-    setBusy(true);
-    await pushStatus(order.dbId, next);
+    const ok = askStatusChange(order, next);
+    if (!ok) return;
+    setBusy(true); setError("");
+    const r = await pushStatus(order.dbId, next, ok.note);
     await onRefresh();
     setBusy(false);
+    if (r !== true) setError(r);
   }
 
   return (
@@ -984,7 +1096,7 @@ function OrderRow({ order, onOpen, onRefresh }: { order: Order; onOpen: () => vo
         <button onClick={onOpen}
           className="flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg transition-all hover:opacity-80"
           style={{ background: STATUS.verificar.bg, border: `1px solid ${STATUS.verificar.border}`, color: STATUS.verificar.color }}>
-          <Receipt size={12} /> Revisar comprobante
+          {order.status === "verificar" ? <><Receipt size={12} /> Revisar comprobante</> : <><MessageCircle size={12} /> Abrir chat</>}
         </button>
       ) : next && (
         <button onClick={advance} disabled={busy}
@@ -993,6 +1105,7 @@ function OrderRow({ order, onOpen, onRefresh }: { order: Order; onOpen: () => vo
           {busy ? "..." : <>{STATUS[next].icon} {nextLabel(order.status, next)}</>}
         </button>
       )}
+      {error && <p role="alert" className="w-full text-[11px]" style={{ color: "#F87171" }}>⚠ {error}</p>}
     </div>
   );
 }
@@ -1005,15 +1118,17 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [failed, setFailed] = useState(false);
+  const [error, setError] = useState("");
   const src = `/api/admin-orders/${order.dbId}/proof`;
   const reviewing = order.status === "verificar";
 
   async function set(ui: string, note?: string) {
-    setBusy(true);
-    const ok = await pushStatus(order.dbId, ui, note);
+    setBusy(true); setError("");
+    const r = await pushStatus(order.dbId, ui, note);
     await onRefresh();
     setBusy(false);
-    if (ok) { setRejecting(false); setReason(""); }
+    if (r === true) { setRejecting(false); setReason(""); }
+    else setError(r);
   }
 
   return (
@@ -1077,7 +1192,7 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
               </div>
               <input value={reason} onChange={e => setReason(e.target.value)} maxLength={300}
                 placeholder="O escribe el motivo…"
-                className="w-full px-3 py-2.5 rounded-xl text-[13px] outline-none text-white placeholder:text-white/25" style={card} />
+                className="w-full px-3 py-2.5 rounded-xl text-base sm:text-[13px] outline-none text-white placeholder:text-white/25" style={card} />
               <div className="flex gap-2">
                 <button onClick={() => set("rechazado", reason.trim())} disabled={busy || !reason.trim()}
                   className="px-4 py-2 rounded-xl text-[12px] font-bold disabled:opacity-40"
@@ -1087,6 +1202,7 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
               </div>
             </div>
           )}
+          {error && <p role="alert" className="text-[12px]" style={{ color: "#F87171" }}>⚠ {error}</p>}
 
           <button onClick={onOpenChat}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all hover:brightness-110"
@@ -1200,7 +1316,7 @@ function TabFlujo() {
     <div className="space-y-4 max-w-5xl">
       <div className="rounded-2xl p-5 text-[13px] leading-relaxed space-y-2" style={{ ...card, color: "rgba(255,255,255,0.72)" }}>
         <p className="text-[15px] font-bold text-white">¿Qué es esto?</p>
-        <p><b className="text-white">Encendido:</b> el cliente sube la captura de su pago al comprar, el pedido llega como <StatusPill status="verificar" /> y se atiende por el <b className="text-white">chat del pedido</b> (con botón seguro para el acceso a la cuenta).</p>
+        <p><b className="text-white">Encendido:</b> el cliente sube la captura de su pago al comprar, el pedido llega como <StatusPill status="verificar" /> y se atiende por el <b className="text-white">chat del pedido</b>. Si el producto necesita entrar a la cuenta del cliente, él envía el acceso con el botón seguro del chat; los regalos y las recargas por UID o código no lo necesitan.</p>
         <p><b className="text-white">Apagado:</b> ese juego funciona como antes: el cliente paga y te escribe por WhatsApp.</p>
         <p style={{ color: "rgba(255,255,255,0.55)" }}>El cambio se aplica al instante en la web. Los pedidos ya hechos no cambian.</p>
       </div>
@@ -1220,17 +1336,25 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
   const [range, setRange] = useState("todos");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [errorOf, setErrorOf] = useState<{ dbId: string; text: string } | null>(null);
 
-  const RANGES: Record<string, number> = { hoy: 86400000, "7d": 7 * 86400000, "30d": 30 * 86400000, todos: 0 };
+  // "Hoy" = día calendario de Lima; 7 y 30 días = últimas 24 h × N.
+  const RANGES: Record<string, number> = { "7d": 7 * 86400000, "30d": 30 * 86400000, todos: 0 };
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const iv = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(iv);
   }, []);
+  const today = limaDay(now);
+
+  // Precios de cada pedido comparados con el catálogo de hoy (los pedidos llegan por una API pública).
+  const priceChecks = useMemo(() => new Map(orders.map(o =>
+    [o.dbId, checkOrderPrices(o.items, o.total, o.currency, o.createdAt)] as const)), [orders]);
 
   const filtered = orders
     .filter(o => {
       if (status !== "todos" && o.status !== status) return false;
+      if (range === "hoy" && limaDay(o.createdAt) !== today) return false;
       if (RANGES[range] && now - new Date(o.createdAt).getTime() > RANGES[range]) return false;
       if (search) {
         const q = search.toLowerCase();
@@ -1246,11 +1370,14 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
   const counts: Record<string, number> = { todos: orders.length };
   orders.forEach(o => { counts[o.status] = (counts[o.status] ?? 0) + 1; });
 
-  async function setStatusOf(dbId: string, ui: string) {
-    setBusy(dbId);
-    await pushStatus(dbId, ui);
+  async function setStatusOf(order: Order, ui: string) {
+    const ok = askStatusChange(order, ui);
+    if (!ok) return;
+    setBusy(order.dbId); setErrorOf(null);
+    const r = await pushStatus(order.dbId, ui, ok.note);
     await onRefresh();
     setBusy(null);
+    if (r !== true) setErrorOf({ dbId: order.dbId, text: r });
   }
 
   return (
@@ -1266,7 +1393,7 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
               style={{
                 background: active ? (sc?.bg ?? "rgba(124,104,214,0.12)") : "rgba(255,255,255,0.03)",
                 border: `1px solid ${active ? (sc?.border ?? "rgba(124,104,214,0.3)") : "rgba(255,255,255,0.06)"}`,
-                color: active ? (sc?.color ?? "var(--primary)") : "rgba(255,255,255,0.35)",
+                color: active ? (sc?.color ?? "var(--primary)") : "rgba(255,255,255,0.6)",
               }}>
               {active && sc?.icon}
               {f.label}
@@ -1285,15 +1412,15 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
               style={{
                 background: range === r.id ? "rgba(124,104,214,0.12)" : "rgba(255,255,255,0.03)",
                 border: `1px solid ${range === r.id ? "rgba(124,104,214,0.3)" : "rgba(255,255,255,0.06)"}`,
-                color: range === r.id ? "var(--primary)" : "rgba(255,255,255,0.35)",
+                color: range === r.id ? "var(--primary)" : "rgba(255,255,255,0.6)",
               }}>{r.label}</button>
           ))}
         </div>
         <div className="relative flex-1 min-w-[200px]">
           <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "rgba(255,255,255,0.5)" }} />
           <input type="text" placeholder="Buscar por #, cliente, email, teléfono o producto…" value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl text-[13px] outline-none text-white placeholder:text-white/20" style={card} />
+            onChange={e => setSearch(e.target.value)} aria-label="Buscar pedidos"
+            className="w-full pl-10 pr-4 py-2.5 rounded-2xl text-base sm:text-[13px] outline-none text-white placeholder:text-white/20" style={card} />
         </div>
       </div>
 
@@ -1312,13 +1439,19 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
             const pm = paymentInfo(order.paymentMethod);
             const next = NEXT_STATUS[order.status];
             const gameData = Object.entries(order.formData).filter(([k, v]) => !["name","phone","email"].includes(k) && v);
+            const pc = priceChecks.get(order.dbId);
+            const priceFlags = (pc?.flagged ?? 0) + (pc?.totalMismatch ? 1 : 0);
+            const stale = isStalePending(order, now);
+            const toggle = () => setExpanded(exp ? null : order.id);
 
             return (
               <div key={order.dbId} id={`pedido-${order.id}`} className="rounded-2xl overflow-hidden transition-all scroll-mt-20"
                 style={{ ...card, ...(exp ? { border: `1px solid ${sc.border}` } : {}) }}>
 
-                {/* Cabecera */}
-                <div className="px-4 lg:px-5 py-4 flex items-start gap-3 cursor-pointer" onClick={() => setExpanded(exp ? null : order.id)}>
+                {/* Cabecera (se abre con clic, Enter o Espacio) */}
+                <div className="px-4 lg:px-5 py-4 flex items-start gap-3 cursor-pointer rounded-2xl" onClick={toggle}
+                  role="button" tabIndex={0} aria-expanded={exp} aria-label={`Pedido #${order.id} de ${order.customerName}: ${exp ? "ocultar" : "ver"} detalle`}
+                  onKeyDown={e => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggle(); } }}>
                   <div className="w-1 self-stretch rounded-full flex-shrink-0" style={{ background: sc.color, opacity: 0.75, minHeight: 40 }} />
 
                   <div className="flex-1 min-w-0">
@@ -1327,6 +1460,18 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                       <StatusPill status={order.status} />
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: pm.color, background: pm.bg }}>{pm.label}</span>
                       <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{relativeTime(order.createdAt)}</span>
+                      {priceFlags > 0 && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" title="Ábrelo para ver qué precio no coincide"
+                          style={{ color: "#FCA5A5", background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)" }}>
+                          ⚠ {priceFlags === 1 ? "Precio a revisar" : `${priceFlags} precios a revisar`}
+                        </span>
+                      )}
+                      {stale && (
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" title="Ya no cuenta como pendiente en Inicio"
+                          style={{ color: "rgba(255,255,255,0.7)", background: "rgba(255,255,255,0.06)" }}>
+                          Más de 48 h sin pagar · probablemente abandonado
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-x-3 gap-y-0.5 flex-wrap">
                       <span className="flex items-center gap-1 text-[11px] font-semibold" style={{ color: "rgba(255,255,255,0.55)" }}>
@@ -1347,9 +1492,10 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                     <p className="text-[16px] font-black" style={{ color: "var(--primary)" }}>{money1(order.total, order.currency)}</p>
                     <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
                       <WhatsAppButton order={order} compact />
-                      <div className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer"
+                      {/* Solo para el ratón: con teclado se abre desde la cabecera (role="button") */}
+                      <div className="w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer" aria-hidden="true"
                         style={{ background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.6)" }}
-                        onClick={() => setExpanded(exp ? null : order.id)}>
+                        onClick={toggle}>
                         <ChevronDown size={14} className={`transition-transform ${exp ? "rotate-180" : ""}`} />
                       </div>
                     </div>
@@ -1414,29 +1560,56 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.5)" }}>Productos</p>
                       <div className="space-y-1.5">
-                        {order.items.map((item, i) => (
-                          <div key={i} className="flex items-center gap-3 px-3 py-2.5 rounded-xl" style={cardInner}>
-                            <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0" style={{ background: "rgba(255,255,255,0.05)" }}>
-                              {/* eslint-disable-next-line @next/next/no-img-element -- miniaturas de cualquier origen (catálogo o tienda de Fortnite) */}
-                              {item.img && <img src={item.img} alt={item.name} className="w-full h-full object-contain p-1"
-                                onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />}
+                        {order.items.map((item, i) => {
+                          const img = safeItemImg(item.img);
+                          const catalog = pc?.catalog[i] ?? null;
+                          return (
+                            <div key={i} className="flex items-center gap-3 px-3 py-2.5 rounded-xl" style={cardInner}>
+                              <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center" style={{ background: "rgba(255,255,255,0.05)" }}>
+                                {img ? (
+                                  // eslint-disable-next-line @next/next/no-img-element -- miniaturas de la web o de fortnite-api.com (ver safeItemImg)
+                                  <img src={img} alt={item.name} className="w-full h-full object-contain p-1" referrerPolicy="no-referrer"
+                                    onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
+                                ) : <Package size={15} style={{ color: "rgba(255,255,255,0.35)" }} />}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-[13px] font-semibold text-white truncate">{item.name}</p>
+                                {/* Los precios de los productos siempre se guardan en soles (también en pedidos en dólares). */}
+                                <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
+                                  {item.quantity} × {money1(item.price, "PEN")}
+                                </p>
+                                {catalog != null && (
+                                  <p className="mt-1 inline-block text-[11px] font-bold px-2 py-0.5 rounded-md"
+                                    style={{ color: "#FCA5A5", background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)" }}>
+                                    ⚠ Precio distinto al catálogo (hoy {money1(catalog, "PEN")})
+                                  </p>
+                                )}
+                              </div>
+                              <p className="text-[13px] font-black flex-shrink-0" style={{ color: "var(--primary)" }}>{money1(item.price * item.quantity, "PEN")}</p>
                             </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-[13px] font-semibold text-white truncate">{item.name}</p>
-                              <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
-                                {item.quantity} × {money1(item.price, order.currency)}
-                              </p>
-                            </div>
-                            <p className="text-[13px] font-black flex-shrink-0" style={{ color: "var(--primary)" }}>{money1(item.price * item.quantity, order.currency)}</p>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
+                      {pc?.totalMismatch && (
+                        <p className="mt-2 text-[12px] font-bold px-3 py-2 rounded-xl"
+                          style={{ color: "#FCA5A5", background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.35)" }}>
+                          ⚠ El total no cuadra con los productos (suman {money1(order.items.reduce((a, it) => a + it.price * it.quantity, 0), "PEN")}). Revisa cuánto te llegó antes de confirmar.
+                        </p>
+                      )}
+                      {priceFlags > 0 && (
+                        <p className="mt-1.5 text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>
+                          El pedido se crea desde el navegador del cliente: un precio distinto puede ser un cambio de precio posterior o un intento de pagar menos.
+                        </p>
+                      )}
                       <div className="flex items-center justify-between px-4 py-3 mt-2 rounded-xl"
                         style={{ background: "rgba(206,116,58,0.06)", border: "1px solid rgba(206,116,58,0.15)" }}>
                         <span className="text-[12px] font-bold px-2 py-0.5 rounded-full" style={{ color: pm.color, background: pm.bg }}>{pm.label}</span>
                         <div className="text-right">
                           <p className="text-[10px] uppercase tracking-[0.08em] font-bold" style={{ color: "rgba(255,255,255,0.6)" }}>Total</p>
                           <p className="text-xl font-black" style={{ color: "var(--primary)" }}>{money1(order.total, order.currency)}</p>
+                          {order.currency === "USD" && (
+                            <p className="text-[10px]" style={{ color: "rgba(255,255,255,0.5)" }}>Incluye la conversión y la comisión de {pm.label}</p>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1448,17 +1621,22 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                         <CopyBtn text={orderSummaryText(order)} label="Copiar resumen" />
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {STATUS_ORDER.filter(key => order.status === key || !["verificar", "rechazado"].includes(key)).map(key => {
+                        {/* "Pago por verificar" y "Pago rechazado" son solo de pedidos con captura (se usan desde
+                            el chat). Y un pedido con captura no vuelve a "Esperando pago" ni se marca Entregado
+                            aquí: la entrega se hace en el chat (mensaje automático y captura de la entrega). */}
+                        {STATUS_ORDER.filter(key => order.status === key || (!["verificar", "rechazado"].includes(key)
+                          && !(order.hasProof && ["pendiente", "entregado"].includes(key)))).map(key => {
                           const s = STATUS[key];
                           const active = order.status === key;
                           const loading = busy === order.dbId;
                           return (
-                            <button key={key} disabled={active || loading} onClick={() => setStatusOf(order.dbId, key)}
+                            <button key={key} disabled={active || loading} onClick={() => setStatusOf(order, key)}
+                              aria-pressed={active}
                               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] font-bold transition-all hover:opacity-80 disabled:cursor-default"
                               style={{
                                 background: active ? s.bg : "rgba(255,255,255,0.03)",
                                 border: `1px solid ${active ? s.border : "rgba(255,255,255,0.06)"}`,
-                                color: active ? s.color : "rgba(255,255,255,0.35)",
+                                color: active ? s.color : "rgba(255,255,255,0.6)",
                                 opacity: active ? 1 : loading ? 0.4 : 1,
                                 ...(next === key && !active ? { boxShadow: `0 0 0 1px ${s.border}` } : {}),
                               }}>
@@ -1468,7 +1646,22 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                             </button>
                           );
                         })}
+                        {order.hasProof && (
+                          <button onClick={() => onOpenChat(order.dbId)}
+                            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12px] font-bold transition-all hover:brightness-110"
+                            style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)", color: "#4ADE80" }}>
+                            <MessageCircle size={13} /> Abrir chat
+                          </button>
+                        )}
                       </div>
+                      {order.hasProof && order.status === "procesando" && (
+                        <p className="text-[11px] mt-2" style={{ color: "rgba(255,255,255,0.6)" }}>
+                          Para entregarlo abre el chat y pulsa <b className="text-white">Marcar entregado</b> (así el cliente recibe el aviso y la captura de la entrega).
+                        </p>
+                      )}
+                      {errorOf?.dbId === order.dbId && (
+                        <p role="alert" className="text-[12px] mt-2" style={{ color: "#F87171" }}>⚠ {errorOf.text}</p>
+                      )}
                       <p className="text-[10px] mt-2" style={{ color: "rgba(255,255,255,0.5)" }}>
                         Creado {formatDate(order.createdAt)}{order.updatedAt && order.updatedAt !== order.createdAt ? ` · actualizado ${formatDate(order.updatedAt)}` : ""}
                       </p>
@@ -1501,7 +1694,8 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
 
   const enriched = clientes.map(c => {
     const os = (ordersByEmail.get(c.email) || []).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    return { ...c, orders: os, spent: sumMoney(os), lastOrder: os[0]?.createdAt };
+    // Gastado = solo pedidos pagados (sin cancelados, rechazados ni sin pagar); cada moneda aparte.
+    return { ...c, orders: os, spent: sumMoney(os.filter(isPaid)), lastOrder: os[0]?.createdAt };
   }).sort((a, b) => {
     const ta = a.lastOrder ? new Date(a.lastOrder).getTime() : new Date(a.createdAt).getTime();
     const tb = b.lastOrder ? new Date(b.lastOrder).getTime() : new Date(b.createdAt).getTime();
@@ -1539,8 +1733,8 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
       <div className="relative">
         <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: "rgba(255,255,255,0.5)" }} />
         <input type="text" placeholder="Buscar por nombre, email o teléfono…" value={search}
-          onChange={e => setSearch(e.target.value)}
-          className="w-full pl-10 pr-4 py-2.5 rounded-2xl text-[13px] outline-none text-white placeholder:text-white/20" style={card} />
+          onChange={e => setSearch(e.target.value)} aria-label="Buscar clientes"
+          className="w-full pl-10 pr-4 py-2.5 rounded-2xl text-base sm:text-[13px] outline-none text-white placeholder:text-white/20" style={card} />
       </div>
 
       {filtered.length === 0 ? (
@@ -1554,9 +1748,12 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
             const exp = expanded === c.email;
             const waMsg = `¡Hola ${c.name}! 👋 Te escribo de KidStore.`;
             const wa = waLink(c.phone, waMsg);
+            const toggle = () => setExpanded(exp ? null : c.email);
             return (
               <div key={c.email} className="rounded-2xl overflow-hidden" style={{ ...card, ...(exp ? { border: "1px solid rgba(124,104,214,0.25)" } : {}) }}>
-                <div className="px-5 py-3.5 flex items-center gap-3 cursor-pointer" onClick={() => setExpanded(exp ? null : c.email)}>
+                <div className="px-5 py-3.5 flex items-center gap-3 cursor-pointer rounded-2xl" onClick={toggle}
+                  role="button" tabIndex={0} aria-expanded={exp}
+                  onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } }}>
                   <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[13px] font-black text-[var(--on-primary)] flex-shrink-0"
                     style={{ background: "var(--primary)" }}>
                     {c.name[0]?.toUpperCase() ?? "?"}
@@ -1579,7 +1776,7 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
                   <div className="flex items-center gap-3 flex-shrink-0">
                     <div className="text-right hidden sm:block">
                       <p className="text-[12px] font-bold" style={{ color: "var(--primary)" }}>{c.orders.length} pedido{c.orders.length !== 1 ? "s" : ""}</p>
-                      {Object.keys(c.spent).length > 0 && <p className="text-[10px]" style={{ color: "#22C55E" }}>{fmtMoney(c.spent)}</p>}
+                      {Object.keys(c.spent).length > 0 && <p className="text-[10px]" title="Pedidos pagados o entregados" style={{ color: "#22C55E" }}>{fmtMoney(c.spent)}</p>}
                     </div>
                     <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.6)" }}>
                       <ChevronDown size={15} className={`transition-transform ${exp ? "rotate-180" : ""}`} />

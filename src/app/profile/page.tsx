@@ -13,8 +13,6 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useAuth, type User } from "@/context/AuthContext";
 import { useWishlist, type WishlistItem } from "@/context/WishlistContext";
-import { useCart } from "@/context/CartContext";
-import { cartSlugForWish } from "@/lib/cartRefresh";
 import { usePreferences } from "@/context/PreferencesContext";
 import { api } from "@/lib/api";
 import { SeasonSky } from "@/seasons/decor";
@@ -29,7 +27,6 @@ function ProfilePageInner() {
   const searchParams = useSearchParams();
   const { user, loading, logout, updateProfile } = useAuth();
   const { items: wishItems, removeItem: removeWish } = useWishlist();
-  const { addItem: addToCart } = useCart();
   const { formatPrice, lang } = usePreferences();
 
   // La pestaña activa vive en la URL (?tab=pedidos): los enlaces del menú y el botón "atrás" funcionan.
@@ -116,7 +113,6 @@ function ProfilePageInner() {
                 <TabWishlist
                   items={wishItems}
                   removeWish={removeWish}
-                  addToCart={addToCart}
                   formatPrice={formatPrice}
                 />
               )}
@@ -177,9 +173,25 @@ function TabPerfil({ user, updateProfile, loading }: { user: User; updateProfile
       return;
     }
     setAvatarErr("");
-    const reader = new FileReader();
-    reader.onload = ev => setAvatar(ev.target?.result as string);
-    reader.readAsDataURL(file);
+    // Se reduce a 256 px (JPEG): pesa unos KB en vez de MB y cabe en el almacenamiento del navegador.
+    const url = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
+        setAvatar(canvas.toDataURL("image/jpeg", 0.85));
+      }
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setAvatarErr(lang === "ES" ? "No se pudo leer la imagen. Prueba con una JPG o PNG." : "Could not read the image. Try a JPG or PNG.");
+    };
+    img.src = url;
   }
 
   async function handleSaveAvatar() {
@@ -262,8 +274,8 @@ function TabPerfil({ user, updateProfile, loading }: { user: User; updateProfile
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange}/>
               <p className="text-xs leading-relaxed" style={{ color:"var(--text-muted)" }}>
                 {lang === "ES"
-                  ? <>Configura tu avatar. Se mostrará en todo KidStore como identificación visual. El tamaño no debe exceder los <strong style={{ color:"var(--text)" }}>2 MB</strong>.</>
-                  : <>Set up your avatar. It will be displayed across KidStore as your visual identity. Size must not exceed <strong style={{ color:"var(--text)" }}>2 MB</strong>.</>
+                  ? <>Elige tu foto de perfil. Se guarda solo en este dispositivo. Máximo <strong style={{ color:"var(--text)" }}>2 MB</strong>.</>
+                  : <>Choose your profile photo. It&apos;s saved on this device only. Max <strong style={{ color:"var(--text)" }}>2 MB</strong>.</>
                 }
               </p>
               {avatarErr && <p className="text-xs mt-1.5 font-semibold" style={{ color:"#EF4444" }}>{avatarErr}</p>}
@@ -564,8 +576,8 @@ function TabSeguridad({ user, updateProfile }: { user: User; updateProfile: Upda
         <Phone size={14} style={{ color:"var(--primary)", flexShrink:0 }}/>
         <p className="text-xs" style={{ color:"var(--text-muted)" }}>
           {ES
-            ? <>Tu teléfono está en <strong style={{ color:"var(--text)" }}>Perfil → Datos de compra</strong>. Se usa para coordinar la entrega por WhatsApp.</>
-            : <>Your phone lives in <strong style={{ color:"var(--text)" }}>Profile → Purchase details</strong>. It&apos;s used to coordinate delivery via WhatsApp.</>}
+            ? <>Tu teléfono está en <strong style={{ color:"var(--text)" }}>Perfil → Datos de compra</strong>. Solo lo usamos si necesitamos contactarte por un pedido; la entrega se coordina en el chat de tu pedido.</>
+            : <>Your phone lives in <strong style={{ color:"var(--text)" }}>Profile → Purchase details</strong>. We only use it if we need to reach you about an order; delivery is coordinated in your order chat.</>}
         </p>
       </div>
 
@@ -932,23 +944,19 @@ function TabPedidos() {
 // ══════════════════════════════════════════════════
 // TAB WISHLIST — conectada al WishlistContext real
 // ══════════════════════════════════════════════════
-function TabWishlist({ items, removeWish, addToCart, formatPrice }: {
+function TabWishlist({ items, removeWish, formatPrice }: {
   items: WishlistItem[];
   removeWish: (slug: string) => void;
-  addToCart: ReturnType<typeof useCart>["addItem"];
   formatPrice: (pen: number) => string;
 }) {
   const { lang } = usePreferences();
+  const router = useRouter();
   const [added, setAdded] = useState<string[]>([]);
 
+  // Los datos de la compra (UID, plataforma, Epic ID…) se piden en la página del producto.
   function handleAddToCart(item: WishlistItem) {
-    addToCart({
-      slug: cartSlugForWish(item.slug), name: item.name, img: item.img,
-      price: item.price, priceOld: item.priceOld,
-      region: item.region, format: item.format, tabLabel: item.tabLabel,
-    });
     setAdded(prev => [...prev, item.slug]);
-    setTimeout(() => setAdded(prev => prev.filter(s => s !== item.slug)), 2000);
+    router.push(`/games/${item.gameSlug}/${item.slug}`);
   }
 
   return (
@@ -1028,7 +1036,7 @@ function TabWishlist({ items, removeWish, addToCart, formatPrice }: {
                       color: isAdded ? "#22C55E" : "var(--text-muted)",
                     }}>
                     {isAdded ? <Check size={12}/> : <ShoppingCart size={12}/>}
-                    {isAdded ? (lang === "ES" ? "¡Añadido!" : "Added!") : (lang === "ES" ? "Al carrito" : "Add to cart")}
+                    {isAdded ? (lang === "ES" ? "Abriendo…" : "Opening…") : (lang === "ES" ? "Comprar" : "Buy")}
                   </button>
                   <button
                     onClick={() => removeWish(item.slug)}

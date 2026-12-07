@@ -202,7 +202,9 @@ export default function Navbar() {
 
             <button
               onClick={() => setTheme(isDark ? "light" : "dark")}
-              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={isDark
+                ? (lang === "ES" ? "Cambiar a modo claro" : "Switch to light mode")
+                : (lang === "ES" ? "Cambiar a modo oscuro" : "Switch to dark mode")}
               className="w-8 h-8 flex items-center justify-center rounded-lg transition-all hover:scale-105"
               style={{
                 background: "var(--card)",
@@ -326,6 +328,7 @@ export default function Navbar() {
             {/* Wishlist */}
             <Link
               href="/wishlist"
+              aria-label={lang === "ES" ? "Lista de deseos" : "Wishlist"}
               className="relative w-8 h-8 flex items-center justify-center rounded-lg transition-all hover:scale-105"
               style={{ color: "var(--text-subtle)" }}
             >
@@ -343,7 +346,7 @@ export default function Navbar() {
             {/* Carrito */}
             <button
               onClick={() => setCartOpen(true)}
-              aria-label="Shopping cart"
+              aria-label={lang === "ES" ? "Carrito de compras" : "Shopping cart"}
               className="relative w-8 h-8 flex items-center justify-center rounded-lg transition-all hover:scale-105"
               style={{ color: "var(--text-subtle)" }}
             >
@@ -360,7 +363,7 @@ export default function Navbar() {
           <div className="md:hidden col-start-3 flex items-center gap-1.5">
             <Link
               href="/wishlist"
-              aria-label="Wishlist"
+              aria-label={lang === "ES" ? "Lista de deseos" : "Wishlist"}
               className="relative w-9 h-9 flex items-center justify-center rounded-lg"
               style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--text-subtle)" }}
             >
@@ -376,7 +379,7 @@ export default function Navbar() {
             </Link>
             <button
               onClick={() => setCartOpen(true)}
-              aria-label="Shopping cart"
+              aria-label={lang === "ES" ? "Carrito de compras" : "Shopping cart"}
               className="relative w-9 h-9 flex items-center justify-center rounded-lg"
               style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--text-subtle)" }}
             >
@@ -391,7 +394,9 @@ export default function Navbar() {
               className="w-9 h-9 flex items-center justify-center rounded-lg"
               style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--text-muted)" }}
               onClick={() => setMenuOpen(!menuOpen)}
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-label={menuOpen
+                ? (lang === "ES" ? "Cerrar menú" : "Close menu")
+                : (lang === "ES" ? "Abrir menú" : "Open menu")}
               aria-expanded={menuOpen}
             >
               {menuOpen ? <X size={20} /> : <Menu size={20} />}

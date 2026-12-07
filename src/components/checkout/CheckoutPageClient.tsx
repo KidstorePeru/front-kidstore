@@ -12,7 +12,8 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { cartNeedsProof, prepareProof, trackPath, type PreparedProof } from "@/lib/paymentProof";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import { useCart, maxQuantity } from "@/context/CartContext";
+import { useCart, maxQuantity, lineKey } from "@/context/CartContext";
+import { hiddenInStore } from "@/lib/cartVisibility";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useAuthModal } from "@/components/auth/AuthModal";
 import { useAuth } from "@/context/AuthContext";
@@ -68,7 +69,7 @@ const PAYMENT_INFO = {
       { bank: "BBVA",      logo: "/pagos/bbva.png",       number: "00110814021322 6768" },
     ],
     name: "Freddy Aystin Rodriguez Uricay",
-    instructions: "Envía el comprobante con el N° de operación por WhatsApp o Instagram.",
+    instructions: "Transfiere a cualquiera de estas cuentas y adjunta el comprobante al finalizar.",
   },
   paypal: {
     id: "paypal",
@@ -512,7 +513,7 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
     `\uD83D\uDED2 ${L.products}:`,
     productoLines,
     "",
-    `\uD83D\uDCB3 ${L.method}: ${pm.label}`,
+    `\uD83D\uDCB3 ${L.method}: ${"labelEN" in pm && lang === "EN" ? pm.labelEN : pm.label}`,
     `\uD83D\uDCB0 ${L.total}: ${displayTotal}`,
     "",
     `\uD83D\uDCC5 ${L.date}: ${fecha}`,
@@ -548,7 +549,7 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
           <p className="text-xs font-bold mb-3" style={{ color:"var(--text)" }}>{t.checkout.products}:</p>
           <div className="space-y-3">
             {items.map(item => (
-              <div key={item.slug} className="flex items-center gap-3">
+              <div key={lineKey(item)} className="flex items-center gap-3">
                 <div className="relative w-12 h-12 rounded-xl overflow-hidden flex-shrink-0"
                   style={{ background:"linear-gradient(135deg,rgba(124,104,214,0.15),rgba(22,16,32,0.5))" }}>
                   <Image src={item.img} alt={item.name} fill sizes="80px" className="object-contain p-1"/>
@@ -589,11 +590,20 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
 
 // ── Order Summary ──────────────────────────────────────────────
 function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
-  const { formatPrice, rates } = usePreferences();
+  const { formatPrice, rates, lang } = usePreferences();
   const t = useT();
   const { items, totalPrice, totalItems, updateQty, removeItem } = useCart();
   const breakdown = calcBreakdown(totalPrice, selectedMethod, rates);
   const hasFee    = breakdown.fee > 0;
+  // PayPal: diferencia entre el subtotal en dólares (con recargo) y el carrito convertido.
+  const usdSurcharge = selectedMethod === "paypal" ? breakdown.subtotal - totalPrice * (rates["USD"] ?? 0.269) : 0;
+  const { overrides } = useVisibility();
+  // Reloj para el aviso «No disponible» de los regalos de la tienda que ya salieron (se revisa cada 30 s).
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   if (items.length === 0) return (
     <div className="rounded-2xl p-8 text-center space-y-4"
@@ -625,7 +635,7 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
             const isShopItem = item.tabLabel === "Tienda";
             const isUid = item.tabLabel === "Lattices"; // Marvel Rivals: se entrega por UID
             return (
-              <div key={item.slug} className="p-4 space-y-2">
+              <div key={lineKey(item)} className="p-4 space-y-2">
                 <div className="flex gap-3">
                   <div className="relative w-14 h-14 rounded-xl overflow-hidden flex-shrink-0"
                     style={{ background:"linear-gradient(135deg,rgba(124,104,214,0.15),rgba(22,16,32,0.5))" }}>
@@ -633,13 +643,18 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold truncate" style={{ color:"var(--text)" }}>{item.name}</p>
+                    {(hiddenInStore(item, overrides) || (item.expiresAt != null && now >= item.expiresAt)) && (
+                      <p className="text-[11px] font-semibold" style={{ color:"#EF4444" }}>
+                        {lang === "EN" ? "Not available — remove it to continue" : "No disponible: quítalo para continuar"}
+                      </p>
+                    )}
                     <div className="flex items-baseline gap-2 mt-1">
                       <span className="text-sm font-bold" style={{ color:"var(--primary)" }}>
                         {formatPrice(item.price * item.quantity)}
                       </span>
                       {disc > 0 && (
                         <span className="text-[10px] line-through" style={{ color:"var(--text-subtle)" }}>
-                          {formatPrice(item.priceOld)}
+                          {formatPrice(item.priceOld * item.quantity)}
                         </span>
                       )}
                     </div>
@@ -647,13 +662,13 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <button onClick={() => updateQty(item.slug, item.quantity - 1)}
+                    <button onClick={() => updateQty(lineKey(item), item.quantity - 1)}
                       className="w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:opacity-70"
                       style={{ background:"var(--surface)", border:"1px solid var(--border)", color:"var(--text-muted)" }}>
                       {item.quantity === 1 ? <Trash2 size={12}/> : <Minus size={12}/>}
                     </button>
                     <span className="text-xs font-bold w-5 text-center" style={{ color:"var(--text)" }}>{item.quantity}</span>
-                    <button onClick={() => updateQty(item.slug, item.quantity + 1)}
+                    <button onClick={() => updateQty(lineKey(item), item.quantity + 1)}
                       disabled={item.quantity >= maxQuantity(item)}
                       title={item.quantity >= maxQuantity(item) ? t.cart.maxOne : undefined}
                       className="w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
@@ -661,7 +676,7 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
                       <Plus size={12}/>
                     </button>
                   </div>
-                  <button onClick={() => removeItem(item.slug)}
+                  <button onClick={() => removeItem(lineKey(item))}
                     className="flex items-center gap-1 text-[11px] font-medium transition-all hover:opacity-70"
                     style={{ color:"var(--text-subtle)", background:"none", border:"none", cursor:"pointer" }}>
                     <Trash2 size={11}/> {t.checkout.remove}
@@ -696,6 +711,13 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
         {hasFee && (
           selectedMethod === "paypal" ? (
             <>
+              {/* Recargo por pagar en dólares con PayPal: ya estaba en el total; ahora se ve en su línea. */}
+              {usdSurcharge > 0.005 && (
+                <div className="flex justify-between text-xs" style={{ color:"#009CDE" }}>
+                  <span>{lang === "EN" ? "USD payment surcharge" : "Recargo por pago en dólares"}</span>
+                  <span>+ $ {usdSurcharge.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-xs" style={{ color:"#009CDE" }}>
                 <span>{t.checkout.feePaypal}</span><span>+ $ {breakdown.feePercent.toFixed(2)}</span>
               </div>
@@ -766,6 +788,13 @@ function CheckoutForm({ onOpenModal, onMethodChange, proofRequired = false }: {
     setErrors(e);
     return Object.keys(e).length === 0;
   }
+  // Por qué falla cada campo (vacío o mal escrito).
+  const fieldError = (key: string, val: string) => {
+    if (!val.trim()) return t.checkout.required;
+    if (key === "email") return lang === "EN" ? "check it (e.g. name@gmail.com)" : "revísalo (ej. nombre@gmail.com)";
+    if (key === "phone") return lang === "EN" ? "at least 6 digits" : "mínimo 6 dígitos";
+    return t.checkout.required;
+  };
 
   const { currency, lang } = usePreferences();
 
@@ -826,7 +855,7 @@ function CheckoutForm({ onOpenModal, onMethodChange, proofRequired = false }: {
             <div key={f.key}>
               <label className="text-[11px] font-semibold uppercase tracking-wider mb-1.5 block"
                 style={{ color: f.err ? "#EF4444" : "var(--text-subtle)" }}>
-                {f.label}{f.err && <span className="normal-case font-normal"> — {t.checkout.required}</span>}
+                {f.label}{f.err && <span className="normal-case font-normal"> — {fieldError(f.key, f.val)}</span>}
               </label>
               <input
                 type={f.type} placeholder={f.ph} value={f.val}
@@ -968,6 +997,8 @@ export default function CheckoutPageClient() {
   const [saveError, setSaveError] = useState("");
   // Una clave por número de pedido: los reintentos del mismo pedido reutilizan la misma.
   const checkoutKeyRef = useRef<{ ordNum: string; key: string } | null>(null);
+  // Método + monto para el que se subió la captura: si cambian, la captura ya no sirve.
+  const proofForRef = useRef("");
 
   // Guarda el pedido en el backend (que además envía los correos). Devuelve false si no se
   // pudo: en ese caso NO se vacía el carrito ni se muestra la pantalla de éxito.
@@ -1077,6 +1108,22 @@ export default function CheckoutPageClient() {
     // Candado anti-doble-envío: un doble clic / doble evento no debe generar
     // dos pedidos (el ref bloquea aunque el re-render aún no haya aplicado).
     if (confirmingRef.current) return;
+    // Algo que se ocultó desde el panel (p. ej. sin stock) no se puede comprar.
+    const hidden = items.find(i => hiddenInStore(i, overrides));
+    if (hidden) {
+      setSaveError(lang === "EN"
+        ? `"${hidden.name}" is not available right now. Remove it from your cart to continue.`
+        : `«${hidden.name}» no está disponible por ahora. Quítalo del carrito para continuar.`);
+      return;
+    }
+    // Un regalo de la tienda que ya salió de la tienda de Fortnite no se puede regalar.
+    const gone = items.find(i => i.expiresAt && Date.now() >= i.expiresAt);
+    if (gone) {
+      setSaveError(lang === "EN"
+        ? `"${gone.name}" already left the Fortnite shop. Remove it from your cart to continue.`
+        : `«${gone.name}» ya salió de la tienda de Fortnite. Quítalo del carrito para continuar.`);
+      return;
+    }
     confirmingRef.current = true;
     setConfirming(true);
     const finalTotal  = calcFinalPrice(totalPrice, paidWith, rates);
@@ -1095,7 +1142,10 @@ export default function CheckoutPageClient() {
           setSaveError(proofErrorText(saved.error ?? "", lang === "EN"));
           return;
         }
-        setSaveError(saved.error && /comprobante|imagen|captura/i.test(saved.error) ? proofErrorText(saved.error, lang === "EN") : lang === "EN"
+        // Error que explica el servidor (4xx): se muestra tal cual; sin respuesta, el de conexión.
+        setSaveError(saved.error && /comprobante|imagen|captura/i.test(saved.error) ? proofErrorText(saved.error, lang === "EN")
+          : saved.error ? saved.error
+          : lang === "EN"
           ? "We couldn't register your order. Check your connection and press Confirm again, or message us on WhatsApp. Your cart is still saved."
           : "No pudimos registrar tu pedido. Revisa tu conexión y pulsa Confirmar de nuevo, o escríbenos por WhatsApp. Tu carrito sigue guardado.");
         return;
@@ -1155,6 +1205,8 @@ export default function CheckoutPageClient() {
 
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8 items-start">
             <CheckoutForm proofRequired={proofRequired} onMethodChange={setSelectedMethod} onOpenModal={(m, c) => {
+              const proofFor = `${m}|${calcFinalPrice(totalPrice, m, rates).toFixed(2)}`;
+              if (proofForRef.current !== proofFor) { setProof(null); setProofError(""); proofForRef.current = proofFor; }
               setPaidWith(m);
               setContact(c);
               setOrderNumber(genOrderNumber());

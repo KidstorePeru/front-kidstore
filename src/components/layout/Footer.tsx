@@ -6,6 +6,8 @@ import { useT } from "@/i18n";
 import { games } from "@/data";
 import { CONTACT_EMAIL, SOCIAL, WHATSAPP_DISPLAY, whatsappLink } from "@/config/site";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useVisibility } from "@/context/VisibilityContext";
+import { gameKey } from "@/config/visibility";
 import {
   Zap, Shield, Clock, Mail, MessageCircle, MapPin,
   Gamepad2, CreditCard, ArrowRight,
@@ -67,6 +69,9 @@ function FooterLinkCol({ title, links, hrefs }: { title: string; links: string[]
 export default function Footer({ showExtras = false }: { showExtras?: boolean }) {
   const t = useT();
   const { lang } = usePreferences();
+  const { isVisible } = useVisibility();
+  // Solo los juegos que se ven en la tienda (los ocultos desde el panel no cuentan).
+  const gameCount = games.filter((g) => isVisible(gameKey(g.slug))).length;
 
   return (
     <footer>
@@ -102,8 +107,8 @@ export default function Footer({ showExtras = false }: { showExtras?: boolean })
           {[
             { icon: <Zap size={14}/>,    label: lang === "ES" ? "Entrega rápida" : "Fast delivery" },
             { icon: <Shield size={14}/>, label: lang === "ES" ? "Pago 100% seguro"    : "100% secure payment" },
-            { icon: <Clock size={14}/>,  label: lang === "ES" ? "Soporte 24/7"        : "24/7 Support" },
-            { icon: <Gamepad2 size={14}/>, label: lang === "ES" ? `${games.length} juegos` : `${games.length} games` },
+            { icon: <Clock size={14}/>,  label: lang === "ES" ? "Soporte todos los días" : "Support every day" },
+            { icon: <Gamepad2 size={14}/>, label: lang === "ES" ? `${gameCount} juegos` : `${gameCount} games` },
           ].map((item) => (
             <div key={item.label} className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-lg flex items-center justify-center"
@@ -178,7 +183,7 @@ export default function Footer({ showExtras = false }: { showExtras?: boolean })
             {/* ── Support ── */}
             <div className="lg:col-span-2">
               <FooterLinkCol title={t.footer.support} links={t.footer.supportLinks}
-                hrefs={["/faq", "/contact", "/faq", "/mi-pedido", "/resenas"]}/>
+                hrefs={["/faq", "/contact", "/#como-comprar", "/mi-pedido", "/resenas"]}/>
             </div>
 
             {/* ── Legal ── */}
@@ -228,8 +233,8 @@ export default function Footer({ showExtras = false }: { showExtras?: boolean })
           {/* ── Bottom bar ── */}
           <div className="mt-10 pt-6 flex flex-col md:flex-row items-center justify-between gap-4"
             style={{ borderTop: "1px solid var(--border)" }}>
-            <p className="text-xs" style={{ color: "var(--text-subtle)" }}>
-              {t.footer.copyright}
+            <p className="text-xs" style={{ color: "var(--text-subtle)" }} suppressHydrationWarning>
+              © {new Date().getFullYear()} {t.footer.copyright}
             </p>
             <div className="flex items-center gap-6 text-xs" style={{ color: "var(--text-subtle)" }}>
               <Link href="/terms" className="transition-colors hover:opacity-80"

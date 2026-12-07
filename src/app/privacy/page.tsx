@@ -41,6 +41,9 @@ export default function PrivacyPage() {
             <p className="text-sm text-white/60 max-w-md mx-auto">
               {isEN ? "Your privacy is important to us" : "Tu privacidad es importante para nosotros"}
             </p>
+            <p className="text-sm text-white/50 mt-2">
+              {isEN ? "Last updated: December 7, 2026" : "Última actualización: 7 de diciembre de 2026"}
+            </p>
           </div>
         </div>
 
@@ -52,8 +55,8 @@ export default function PrivacyPage() {
             style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
             <p className="text-sm leading-[1.8]" style={{ color: "var(--text-muted)" }}>
               {isEN
-                ? <><strong style={{ color: "var(--text)" }}>KidStore</strong> is committed to the security of our users&apos; data. We handle your information responsibly and transparently.</>
-                : <><strong style={{ color: "var(--text)" }}>KidStore</strong> est&aacute; comprometido con la seguridad de los datos de nuestros usuarios. Manejamos tu informaci&oacute;n de forma responsable y transparente.</>}
+                ? <><strong style={{ color: "var(--text)" }}>KidStore</strong> is committed to the security of our users&apos; data. We handle your information responsibly and transparently, in line with Peru&apos;s Personal Data Protection Law (<strong>Ley N.° 29733</strong>) and its regulations.</>
+                : <><strong style={{ color: "var(--text)" }}>KidStore</strong> est&aacute; comprometido con la seguridad de los datos de nuestros usuarios. Manejamos tu informaci&oacute;n de forma responsable y transparente, conforme a la Ley de Protecci&oacute;n de Datos Personales del Per&uacute; (<strong>Ley N.&deg; 29733</strong>) y su reglamento.</>}
             </p>
           </div>
 
@@ -71,23 +74,45 @@ export default function PrivacyPage() {
 
             <Section icon={<Database size={18}/>} title={isEN ? "Information we collect" : "Informaci\u00f3n que recopilamos"}>
               <Bullets items={isEN
-                ? [<><strong>Game account data</strong> (username, UID or account email — only for delivery; we never ask for your password on the website)</>, <><strong>Email address</strong></>, <><strong>Purchase and recharge history</strong></>, <><strong>Payment method used</strong> (we do not store card or bank data)</>]
-                : [<><strong>Datos de cuenta de juego</strong> (usuario, UID o correo de la cuenta &mdash; solo para la entrega; nunca te pedimos tu contrase&ntilde;a en la web)</>, <><strong>Direcci&oacute;n de correo electr&oacute;nico</strong></>, <><strong>Historial de compras y recargas</strong></>, <><strong>M&eacute;todo de pago utilizado</strong> (no almacenamos datos de tarjetas ni bancarios)</>]
+                ? [
+                    <><strong>Checkout details</strong>: your name, email and phone / WhatsApp</>,
+                    <><strong>Game account data</strong> needed for delivery (username, UID, server or how you sign in)</>,
+                    <><strong>Your payment screenshot</strong>, which you upload when you finish the purchase</>,
+                    <><strong>Messages and images in your order chat</strong></>,
+                    <><strong>Account access</strong> sent with the secure button (only for products that need it): stored encrypted, only our team sees it and it&apos;s deleted when the order ends (within 24 h at most)</>,
+                    <><strong>Notification subscriptions</strong>, if you turn on notifications in your browser</>,
+                    <><strong>Reviews you publish</strong>: short name, product, comment and, optionally, an image</>,
+                    <>If you create an account: <strong>username, email and password</strong> (stored encrypted)</>,
+                    <><strong>Purchase and recharge history</strong></>,
+                    <><strong>Payment method used</strong> (we do not store card or bank data)</>,
+                  ]
+                : [
+                    <><strong>Datos del pedido</strong>: tu nombre, correo y tel&eacute;fono / WhatsApp</>,
+                    <><strong>Datos de tu cuenta de juego</strong> necesarios para la entrega (usuario, UID, servidor o con qu&eacute; inicias sesi&oacute;n)</>,
+                    <><strong>La captura de tu pago</strong>, que subes al finalizar la compra</>,
+                    <><strong>Los mensajes e im&aacute;genes del chat de tu pedido</strong></>,
+                    <><strong>El acceso a tu cuenta</strong> que env&iacute;as con el bot&oacute;n seguro (solo en los productos que lo necesitan): se guarda cifrado, solo lo ve nuestro equipo y se borra al terminar el pedido (como m&aacute;ximo en 24 h)</>,
+                    <><strong>Suscripciones a notificaciones</strong>, si activas los avisos en tu navegador</>,
+                    <><strong>Las rese&ntilde;as que publicas</strong>: nombre corto, producto, comentario y, si quieres, una imagen</>,
+                    <>Si creas una cuenta: <strong>usuario, correo y contrase&ntilde;a</strong> (guardada cifrada)</>,
+                    <><strong>Historial de compras y recargas</strong></>,
+                    <><strong>M&eacute;todo de pago utilizado</strong> (no almacenamos datos de tarjetas ni bancarios)</>,
+                  ]
               }/>
             </Section>
 
             <Section icon={<Eye size={18}/>} title={isEN ? "How we use your information" : "C\u00f3mo usamos tu informaci\u00f3n"}>
               <Bullets items={isEN
-                ? ["Process and complete your orders", "Maintain a transaction record", <>Send <strong>email notifications</strong> about payment approvals and deliveries</>, "Improve our products and services"]
-                : ["Procesar y completar tus pedidos", "Mantener un registro de transacciones", <>Enviar <strong>notificaciones por correo</strong> sobre aprobaci&oacute;n de pagos y entregas</>, "Mejorar nuestros productos y servicios"]
+                ? ["Verify your payment, and process and complete your orders", "Answer you in your order chat", "Maintain a transaction record", <>Send <strong>email notifications</strong> about payment approvals and deliveries and, if you turn them on, <strong>browser notifications</strong> about your order</>, "Publish your review on the website, if you choose to publish it", "Improve our products and services"]
+                : ["Verificar tu pago, y procesar y completar tus pedidos", "Atenderte por el chat de tu pedido", "Mantener un registro de transacciones", <>Enviar <strong>notificaciones por correo</strong> sobre aprobaci&oacute;n de pagos y entregas y, si las activas, <strong>notificaciones del navegador</strong> sobre tu pedido</>, "Publicar tu reseña en la web, si eliges publicarla", "Mejorar nuestros productos y servicios"]
               }/>
             </Section>
 
             <Section icon={<CreditCard size={18}/>} title={isEN ? "Payment data" : "Datos de pago"}>
               <P>
                 {isEN
-                  ? <>All payments (<strong>Yape, Plin, BCP, Interbank, BBVA, PayPal, Binance Pay</strong>) are verified manually by our team. We only record the <strong>payment reference and amount</strong>. KidStore <strong>never stores</strong> sensitive bank data, card numbers or wallet addresses.</>
-                  : <>Todos los pagos (<strong>Yape, Plin, BCP, Interbank, BBVA, PayPal, Binance Pay</strong>) son verificados manualmente por nuestro equipo. Solo registramos la <strong>referencia y monto del pago</strong>. KidStore <strong>nunca almacena</strong> datos bancarios sensibles, n&uacute;meros de tarjeta ni direcciones de billetera.</>}
+                  ? <>All payments (<strong>Yape, Plin, BCP, Interbank, BBVA, PayPal, Binance Pay</strong>) are verified manually by our team. We keep the <strong>payment screenshot you upload</strong>, the amount and the method used, to verify the payment and keep the transaction record. KidStore <strong>never stores</strong> sensitive bank data, card numbers or wallet addresses.</>
+                  : <>Todos los pagos (<strong>Yape, Plin, BCP, Interbank, BBVA, PayPal, Binance Pay</strong>) son verificados manualmente por nuestro equipo. Guardamos la <strong>captura del pago que subes</strong>, el monto y el m&eacute;todo usado, para verificar el pago y mantener el registro de la transacci&oacute;n. KidStore <strong>nunca almacena</strong> datos bancarios sensibles, n&uacute;meros de tarjeta ni direcciones de billetera.</>}
               </P>
               <div className="mt-3 rounded-xl p-4" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
                 <p className="text-xs leading-relaxed" style={{ color: "var(--text-subtle)" }}>
@@ -101,8 +126,8 @@ export default function PrivacyPage() {
             <Section icon={<Lock size={18}/>} title={isEN ? "Security" : "Seguridad"}>
               <P>
                 {isEN
-                  ? <>KidStore uses <strong>up-to-date security systems</strong>. Your password is stored <strong>encrypted</strong> and never shared. We access game accounts <strong>only for the time needed</strong> to complete deliveries.</>
-                  : <>KidStore utiliza <strong>sistemas de seguridad actualizados</strong>. Tu contrase&ntilde;a se almacena de forma <strong>cifrada</strong> y nunca se comparte. Accedemos a las cuentas de juego <strong>solo el tiempo necesario</strong> para completar las entregas.</>}
+                  ? <>KidStore uses <strong>up-to-date security systems</strong>. Your KidStore password is stored <strong>encrypted</strong> and never shared. Never write your game password in messages or forms: account access is sent only with the <strong>secure button</strong> in your order chat; it&apos;s stored encrypted, only our team sees it and it&apos;s <strong>deleted when the order ends</strong> (within 24 h at most). We access game accounts <strong>only for the time needed</strong> to complete deliveries.</>
+                  : <>KidStore utiliza <strong>sistemas de seguridad actualizados</strong>. Tu contrase&ntilde;a de KidStore se almacena de forma <strong>cifrada</strong> y nunca se comparte. Nunca escribas la contrase&ntilde;a de tu juego en mensajes ni formularios: el acceso a tu cuenta se env&iacute;a solo con el <strong>bot&oacute;n seguro</strong> del chat de tu pedido; se guarda cifrado, solo lo ve nuestro equipo y <strong>se borra al terminar el pedido</strong> (como m&aacute;ximo en 24 h). Accedemos a las cuentas de juego <strong>solo el tiempo necesario</strong> para completar las entregas.</>}
               </P>
             </Section>
 
@@ -116,16 +141,16 @@ export default function PrivacyPage() {
 
             <Section icon={<UserCheck size={18}/>} title={isEN ? "Your rights" : "Tus derechos"}>
               <Bullets items={isEN
-                ? [<>You can request <strong>access, correction or deletion</strong> of your data</>, <>We do <strong>not sell or transfer</strong> your information to third parties</>]
-                : [<>Puedes solicitar <strong>acceso, correcci&oacute;n o eliminaci&oacute;n</strong> de tus datos</>, <><strong>No vendemos ni cedemos</strong> tu informaci&oacute;n a terceros</>]
+                ? [<>Under Ley N.° 29733 you have the <strong>ARCO rights</strong>: access, rectification, cancellation (deletion) and objection regarding your data. To exercise them, write to <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a></>, <>We do <strong>not sell or transfer</strong> your information to third parties</>]
+                : [<>Seg&uacute;n la Ley N.&deg; 29733 tienes los <strong>derechos ARCO</strong>: acceso, rectificaci&oacute;n, cancelaci&oacute;n y oposici&oacute;n sobre tus datos. Para ejercerlos, escr&iacute;benos a <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a></>, <><strong>No vendemos ni cedemos</strong> tu informaci&oacute;n a terceros</>]
               }/>
             </Section>
 
             <Section icon={<Mail size={18}/>} title={isEN ? "Contact" : "Contacto"}>
               <P>
                 {isEN
-                  ? <>For privacy inquiries, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>contact us</Link> through our support channels.</>
-                  : <>Para consultas sobre privacidad, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>cont&aacute;ctanos</Link> a trav&eacute;s de nuestros canales de soporte.</>}
+                  ? <>For privacy inquiries, write to <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a> or <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>contact us</Link> through our support channels.</>
+                  : <>Para consultas sobre privacidad, escr&iacute;benos a <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a> o <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>cont&aacute;ctanos</Link> a trav&eacute;s de nuestros canales de soporte.</>}
               </P>
             </Section>
 

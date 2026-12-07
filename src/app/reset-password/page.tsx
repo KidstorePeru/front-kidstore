@@ -15,6 +15,7 @@ export default function ResetPasswordPage() {
   const isEN = lang === "EN";
 
   const [email, setEmail]             = useState("");
+  const [expired, setExpired]         = useState(false);
   const [password, setPassword]       = useState("");
   const [confirm, setConfirm]         = useState("");
   const [showPass, setShowPass]       = useState(false);
@@ -26,6 +27,7 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     const savedEmail = sessionStorage.getItem("kidstore_reset_email");
     if (savedEmail) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage solo existe en el navegador
       setEmail(savedEmail);
     } else {
       // No verified email — redirect back
@@ -48,11 +50,19 @@ export default function ResetPasswordPage() {
 
     setLoading(true);
     try {
-      const { error: apiError } = await api("/auth/reset-password", {
+      const { error: apiError, status } = await api("/auth/reset-password", {
         method: "POST",
-        body: JSON.stringify({ email, newPassword: password }),
+        body: JSON.stringify({ email, newPassword: password, verifyToken: sessionStorage.getItem("kidstore_reset_token") ?? "", lang }),
       });
 
+      if (status === 403) {
+        // El código caducó (15 min) o ya se usó: hay que pedir otro.
+        sessionStorage.removeItem("kidstore_reset_email");
+        sessionStorage.removeItem("kidstore_reset_token");
+        setExpired(true);
+        setLoading(false);
+        return;
+      }
       if (apiError) {
         setError(apiError);
         setLoading(false);
@@ -60,6 +70,7 @@ export default function ResetPasswordPage() {
       }
 
       sessionStorage.removeItem("kidstore_reset_email");
+      sessionStorage.removeItem("kidstore_reset_token");
       setSuccess(true);
       setTimeout(() => router.push("/login"), 3000);
     } catch {
@@ -96,7 +107,26 @@ export default function ResetPasswordPage() {
           <Link href="/"><Image src="/brand/kidstore-imagotipo.png" alt="KidStore" width={161} height={42} className="h-[42px] w-auto"/></Link>
         </div>
 
-        {success ? (
+        {expired ? (
+          <div className="rounded-2xl p-8 text-center"
+            style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", backdropFilter: "blur(16px)" }}>
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5"
+              style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.25)" }}>
+              <AlertCircle size={32} style={{ color: "#F59E0B" }}/>
+            </div>
+            <h1 className="text-xl font-bold text-white mb-2">
+              {isEN ? "Your code expired" : "El código caducó"}
+            </h1>
+            <p className="text-sm text-white/50 mb-6">
+              {isEN ? "For your security the code lasts 15 minutes. Request a new one to continue." : "Por seguridad, el código dura 15 minutos. Pide uno nuevo para continuar."}
+            </p>
+            <Link href="/forgot-password"
+              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-[var(--on-primary)]"
+              style={{ background: "var(--primary)" }}>
+              {isEN ? "Request a new code" : "Pedir un código nuevo"} <ArrowRight size={15}/>
+            </Link>
+          </div>
+        ) : success ? (
           <div className="rounded-2xl p-8 text-center"
             style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", backdropFilter: "blur(16px)" }}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-5"

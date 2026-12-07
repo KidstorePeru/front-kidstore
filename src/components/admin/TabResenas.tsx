@@ -37,7 +37,7 @@ const STATUS: Record<ReviewStatus, { label: string; color: string; bg: string }>
   private:  { label: "Privada",     color: "#93C5FD", bg: "rgba(147,197,253,0.10)" },
 };
 const FILTERS: { id: "todas" | ReviewStatus; label: string }[] = [
-  { id: "pending", label: "Por revisar" }, { id: "approved", label: "Publicadas" }, { id: "hidden", label: "Quitadas" },
+  { id: "pending", label: "Por revisar" }, { id: "approved", label: "Publicadas" }, { id: "hidden", label: "Ocultas" },
   { id: "private", label: "Privadas" }, { id: "todas", label: "Todas" },
 ];
 const fmt = (iso: string) => new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", dateStyle: "medium", timeStyle: "short" });
@@ -89,7 +89,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
       const next = (json.status as ReviewStatus) || status;
       setList((l) => l?.map((x) => (x.id === r.id ? { ...x, status: next, featured: next === "approved" && x.featured, moderatedAt: new Date().toISOString() } : x)) ?? l);
-      setMsg({ text: next === "approved" ? "Reseña publicada en la web." : next === "hidden" ? "Reseña quitada de la web." : next === "private" ? "Reseña devuelta (privada: el cliente no aceptó publicarla)." : "Reseña devuelta a «Por revisar».", ok: true });
+      setMsg({ text: next === "approved" ? "Reseña publicada en la web." : next === "hidden" ? "Reseña oculta: ya no sale en la web." : next === "private" ? "Reseña devuelta (privada: el cliente no aceptó publicarla)." : "Reseña devuelta a «Por revisar».", ok: true });
       onChanged?.();
     } catch (e) {
       setMsg({ text: e instanceof Error ? e.message : "No se pudo guardar.", ok: false });
@@ -154,7 +154,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
       <label className="flex items-center gap-2 text-[13px]" style={{ color: "rgba(255,255,255,0.7)" }}>
         Juego:
         <select value={game} onChange={(e) => setGame(e.target.value)}
-          className="px-3 py-1.5 rounded-lg text-[13px] text-white outline-none" style={{ ...card, borderRadius: 10 }}>
+          className="px-3 py-1.5 rounded-lg text-base sm:text-[13px] text-white outline-none" style={{ ...card, borderRadius: 10 }}>
           <option value="todos">Todos los juegos</option>
           {gamesInList.map((g) => <option key={g} value={g}>{GAME_NAMES[g]}</option>)}
           <option value="sin-juego">Sin juego reconocido</option>

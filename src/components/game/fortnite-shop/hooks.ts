@@ -45,7 +45,6 @@ export function useShopData(apiLang: string) {
     const hit = cache.get(apiLang);
     if (!force && hit && Date.now() - hit.ts < CACHE_TTL_MS) {
       // Sincroniza con la caché del módulo al cambiar de idioma (sistema externo al estado).
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setState({ status: "ready", entries: hit.entries, date: hit.date, namesEs: hit.namesEs, stale: false, error: null });
       return undefined;
     }

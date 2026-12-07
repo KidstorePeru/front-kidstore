@@ -270,10 +270,11 @@ function AuthModal({
     ev.preventDefault();
     setForgotErr("");
     try {
-      await verifyCode(forgotEmail.trim(), forgotCode.trim());
-      // La página de nueva contraseña usa este correo; el backend exige que el código se haya
-      // verificado hace menos de 15 minutos.
+      const { verifyToken } = await verifyCode(forgotEmail.trim(), forgotCode.trim());
+      // La página de nueva contraseña usa este correo y el token secreto que prueba que esta
+      // pestaña superó el código (vale 15 minutos y una sola vez).
       sessionStorage.setItem("kidstore_reset_email", forgotEmail.trim());
+      sessionStorage.setItem("kidstore_reset_token", verifyToken);
       onClose();
       router.push("/reset-password");
     } catch {
@@ -324,6 +325,8 @@ function AuthModal({
   return (
     <div
       ref={overlayRef}
+      role="dialog" aria-modal="true"
+      aria-label={view === "register" ? (isEN ? "Create account" : "Crear cuenta") : view === "forgot" ? (isEN ? "Reset password" : "Restablecer contraseña") : (isEN ? "Sign in" : "Iniciar sesión")}
       className="fixed inset-0 z-[999] flex items-center justify-center p-4"
       style={{ background:"rgba(0,0,0,0.72)", backdropFilter:"blur(14px)", WebkitBackdropFilter:"blur(14px)" }}
       onClick={e => { if (e.target === overlayRef.current) onClose(); }}
@@ -445,6 +448,8 @@ function AuthModal({
                       {t.auth.emailOrUsername}
                     </label>
                     <input type="text" placeholder={isEN ? "your@email.com or Username" : "tu@correo.com o TuUsuario"}
+                      autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                      aria-label={t.auth.emailOrUsername}
                       value={identifier} onChange={e => { setIdentifier(e.target.value); setLoginErrs(p => ({...p, id:false})); }}
                       className="w-full px-4 py-3 rounded-xl text-sm"
                       style={inp(loginErrs.id)}
@@ -466,6 +471,7 @@ function AuthModal({
                     </div>
                     <div className="relative">
                       <input type={showLogin ? "text" : "password"} placeholder="••••••••"
+                        autoComplete="current-password" aria-label={t.auth.password}
                         value={loginPass} onChange={e => { setLoginPass(e.target.value); setLoginErrs(p => ({...p, pass:false})); }}
                         className="w-full px-4 py-3 pr-11 rounded-xl text-sm"
                         style={inp(loginErrs.pass)}
@@ -530,7 +536,8 @@ function AuthModal({
                         {t.auth.verifyEmailDesc} <strong style={{ color:"var(--text)" }}>{regEmail}</strong>
                       </p>
                     </div>
-                    <input type="text" inputMode="numeric" maxLength={6} placeholder="000000" value={regCode}
+                    <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={regCode}
+                      aria-label={isEN ? "6-digit code" : "Código de 6 dígitos"}
                       onChange={e => { setRegCode(e.target.value.replace(/\D/g, "")); setRegErr(""); }}
                       className="w-full px-4 py-4 rounded-xl text-2xl font-black text-center tracking-[0.4em] outline-none"
                       style={{ background:"var(--surface)", border:"1.5px solid var(--border)", color:"var(--text)" }}/>
@@ -568,6 +575,8 @@ function AuthModal({
                         : regErrs.username && <span className="normal-case font-normal ml-1 opacity-70">{t.auth.usernameMin}</span>}
                     </label>
                     <input type="text" placeholder={isEN ? "YourUsername" : "TuNombreDeUsuario"}
+                      autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={32}
+                      aria-label={isEN ? "Username" : "Usuario"}
                       value={username} onChange={e => { setUsername(e.target.value); setRegErrs(p => ({...p, username:false})); setRegTaken(p => ({...p, username:false})); setRegErr(""); }}
                       className="w-full px-4 py-3 rounded-xl text-sm"
                       style={inp(regErrs.username || regTaken.username)}
@@ -581,6 +590,7 @@ function AuthModal({
                       {t.auth.fullName} <span className="normal-case font-normal opacity-70">— {t.auth.optional}</span>
                     </label>
                     <input type="text" placeholder={t.auth.fullNamePlaceholder}
+                      autoComplete="name" aria-label={t.auth.fullName}
                       value={regFullName} onChange={e => setRegFullName(e.target.value)}
                       className="w-full px-4 py-3 rounded-xl text-sm" style={inp(false)}
                       onFocus={e => (e.currentTarget.style.borderColor = "var(--primary)")}
@@ -597,6 +607,7 @@ function AuthModal({
                         : regErrs.email && <span className="normal-case font-normal ml-1 opacity-70">{t.auth.required}</span>}
                     </label>
                     <input type="email" placeholder={isEN ? "your@email.com" : "tu@correo.com"}
+                      autoComplete="email" autoCapitalize="none" spellCheck={false} aria-label={t.auth.email}
                       value={regEmail} onChange={e => { setRegEmail(e.target.value); setRegErrs(p => ({...p, email:false})); setRegTaken(p => ({...p, email:false})); setRegErr(""); }}
                       className="w-full px-4 py-3 rounded-xl text-sm"
                       style={inp(regErrs.email || regTaken.email)}
@@ -613,6 +624,7 @@ function AuthModal({
                     </label>
                     <div className="relative">
                       <input type={showReg ? "text" : "password"} placeholder="••••••••"
+                        autoComplete="new-password" aria-label={t.auth.password}
                         value={regPass} onChange={e => { setRegPass(e.target.value); setRegErrs(p => ({...p, password:false})); }}
                         className="w-full px-4 py-3 pr-11 rounded-xl text-sm"
                         style={inp(regErrs.password)}
@@ -645,6 +657,7 @@ function AuthModal({
                       {regErrs.confirm && <span className="normal-case font-normal ml-1 opacity-70">{t.auth.passwordMismatch}</span>}
                     </label>
                     <input type={showReg ? "text" : "password"} placeholder="••••••••"
+                      autoComplete="new-password" aria-label={isEN ? "Confirm password" : "Confirmar contraseña"}
                       value={regConfirm} onChange={e => { setRegConfirm(e.target.value); setRegErrs(p => ({...p, confirm:false})); }}
                       className="w-full px-4 py-3 rounded-xl text-sm"
                       style={inp(regErrs.confirm)}
@@ -706,7 +719,8 @@ function AuthModal({
                       </div>
                     )}
 
-                    <input type="text" maxLength={6} placeholder="000000" value={forgotCode}
+                    <input type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" value={forgotCode}
+                      aria-label={isEN ? "6-digit code" : "Código de 6 dígitos"}
                       onChange={e => { setForgotCode(e.target.value.replace(/\D/g, "")); setForgotErr(""); }}
                       className="w-full px-4 py-4 rounded-xl text-2xl font-black text-center tracking-[0.4em] outline-none"
                       style={{ background:"var(--surface)", border:"1.5px solid var(--border)", borderRadius:12, color:"var(--text)", outline:"none" }}/>
@@ -749,6 +763,7 @@ function AuthModal({
                           {forgotInvalid && <span className="normal-case font-normal ml-1 opacity-70">{t.auth.required}</span>}
                         </label>
                         <input type="email" placeholder={isEN ? "your@email.com" : "tu@correo.com"}
+                          autoComplete="email" autoCapitalize="none" spellCheck={false} aria-label={t.auth.email}
                           value={forgotEmail} onChange={e => { setForgotEmail(e.target.value); setForgotInvalid(false); }}
                           className="w-full px-4 py-3 rounded-xl text-sm"
                           style={inp(forgotInvalid)}
