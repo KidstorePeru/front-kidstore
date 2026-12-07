@@ -1,0 +1,146 @@
+// Datos de un pedido en el panel (dic 2026): cómo se llama cada dato según el juego, el método de
+// pago y el resumen en texto. Lo usan el chat del pedido (AdminChat) y la pestaña Pedidos.
+import { gameOf, productGroup } from "@/lib/paymentProof";
+
+export interface InfoItem {
+  slug?: string;
+  name: string;
+  price?: number;
+  quantity: number;
+  details?: Record<string, string> | null;
+}
+export interface InfoOrder {
+  id: string;
+  customerName: string;
+  email?: string;
+  phone?: string;
+  total: number;
+  currency: string;
+  paymentMethod: string;
+  createdAt: string;
+  items: InfoItem[];
+  formData: Record<string, string>;
+}
+
+const PAYMENT_LABELS: Record<string, string> = {
+  yape: "Yape", plin: "Plin", transferencia: "Transferencia", paypal: "PayPal", binance: "Binance",
+  bizum: "Bizum", // ya no se ofrece: solo pedidos antiguos
+};
+export const paymentLabel = (m: string) => PAYMENT_LABELS[m] ?? (m || "—");
+
+/** Los precios de los productos siempre se guardan en soles; el total va en la moneda del pedido. */
+export const money = (n: number, currency = "PEN") => `${currency === "USD" ? "$" : "S/"} ${(Number(n) || 0).toFixed(2)}`;
+
+/** Fecha y hora del pedido en hora de Perú (el panel se puede abrir desde cualquier país). */
+export function limaDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  try {
+    return d.toLocaleString("es-PE", { timeZone: "America/Lima", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  } catch {
+    return d.toISOString().slice(0, 16).replace("T", " ");
+  }
+}
+
+/** Teléfono → formato wa.me (solo dígitos, prefijo Perú si hace falta). */
+export function waPhone(raw?: string): string | null {
+  if (!raw) return null;
+  let d = raw.replace(/\D/g, "");
+  if (!d) return null;
+  if (d.length === 9) d = "51" + d;                       // móvil Perú sin código
+  else if (d.length === 10 && d.startsWith("0")) d = "51" + d.slice(1);
+  return d.length >= 8 ? d : null;
+}
+
+const isGamePass = (slug?: string) => !!slug && /^gamepass-\d+$/.test(slug);
+
+/** Cómo se llama el dato "usuario" de ese producto. */
+function nameLabel(slug?: string): string {
+  if (!slug) return "Nombre en el juego";
+  const game = gameOf(slug);
+  if (game === "pokemongo") return "Nombre de entrenador";
+  if (game === "roblox" || isGamePass(slug)) return "Usuario de Roblox";
+  if (!game && productGroup(slug)) return "Epic ID"; // Fortnite
+  return "Nombre en el juego";
+}
+
+/** Nombre de un dato de cuenta de un producto (order_items.details). */
+export function detailLabel(key: string, slug?: string): string {
+  const game = slug ? gameOf(slug) : undefined;
+  switch (key) {
+    case "gameName": return nameLabel(slug);
+    case "uid":      return game === "hok" ? "ID de jugador" : "UID";
+    case "server":   return "Servidor";
+    case "link":     return game === "discord" ? "Invitación de Discord" : "Enlace";
+    case "platform": return "Inicia sesión con";
+    case "user":     return isGamePass(slug) ? "Enlace del Game Pass" : "Cuenta del juego";
+    default:         return key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
+  }
+}
+
+// Datos del formulario del pedido (form_data) → el dato equivalente de cada producto.
+const FORM_TO_DETAIL: Record<string, string> = {
+  gameName: "gameName", epicUser: "gameName", gameAccount: "user", uid: "uid", server: "server", link: "link", platform: "platform",
+};
+// Orden en que se muestran (lo más útil para entregar primero).
+const FORM_ORDER = ["platform", "epicUser", "gameName", "gameAccount", "uid", "server", "link"];
+const CONTACT = ["name", "email", "phone", "notes"];
+
+/** Nombre de un dato del formulario del pedido, según el producto del que salió. */
+export function formFieldLabel(key: string, value: string, items: InfoItem[]): string {
+  if (key === "epicUser") return "Epic ID (regalo)";
+  const dk = FORM_TO_DETAIL[key];
+  if (!dk) return detailLabel(key);
+  const from = items.find((i) => i.details?.[dk] === value)
+    ?? (dk === "user" ? items.find((i) => isGamePass(i.slug)) : undefined)
+    ?? items[0];
+  return detailLabel(dk, from?.slug);
+}
+
+/** Datos para la entrega (todo menos el contacto y las notas), en orden y con su nombre. */
+export function deliveryFields(o: Pick<InfoOrder, "formData" | "items">): { key: string; label: string; value: string }[] {
+  const entries = Object.entries(o.formData || {})
+    .filter(([k, v]) => !CONTACT.includes(k) && typeof v === "string" && v.trim())
+    .sort(([a], [b]) => {
+      const ia = FORM_ORDER.indexOf(a), ib = FORM_ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+  return entries.map(([k, v]) => ({ key: k, label: formFieldLabel(k, v, o.items), value: v }));
+}
+
+/** Datos de cuenta de un producto en una línea ("Epic ID: Juan · Inicia sesión con: Xbox"). */
+export function itemDetailsLine(item: InfoItem): string {
+  return Object.entries(item.details ?? {})
+    .filter(([, v]) => typeof v === "string" && v.trim())
+    .map(([k, v]) => `${detailLabel(k, item.slug)}: ${v}`)
+    .join(" · ");
+}
+
+/** ¿Los productos van a cuentas distintas? (form_data solo guarda los datos del primero). */
+export function differentAccounts(items: InfoItem[]): boolean {
+  return new Set(items.map((i) => JSON.stringify(i.details ?? {}))).size > 1
+    && items.filter((i) => i.details && Object.keys(i.details).length).length > 1;
+}
+
+/** Todo el pedido en texto (para copiar y pegar). */
+export function orderInfoText(o: InfoOrder, statusLabel?: string): string {
+  const perItem = differentAccounts(o.items);
+  const notes = o.formData?.notes?.trim();
+  return [
+    `Pedido #${o.id}${statusLabel ? ` — ${statusLabel}` : ""}`,
+    `Fecha: ${limaDateTime(o.createdAt)} (hora de Perú)`,
+    "",
+    `Cliente: ${o.customerName}`,
+    o.email ? `Correo: ${o.email}` : null,
+    o.phone ? `Teléfono: ${o.phone}` : null,
+    "",
+    "Productos:",
+    ...o.items.flatMap((i) => [
+      `• ${i.name} ×${i.quantity}${i.price != null ? ` — ${money(i.price * i.quantity)}` : ""}`,
+      perItem && itemDetailsLine(i) ? `   ${itemDetailsLine(i)}` : null,
+    ]),
+    `Total: ${money(o.total, o.currency)} (${paymentLabel(o.paymentMethod)})`,
+    ...(deliveryFields(o).length ? ["", "Datos para la entrega:", ...deliveryFields(o).map((f) => `${f.label}: ${f.value}`)] : []),
+    ...(notes ? ["", `Notas del cliente: ${notes}`] : []),
+  ].filter((l) => l !== null).join("\n");
+}

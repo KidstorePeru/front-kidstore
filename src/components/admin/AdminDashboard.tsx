@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { TabChats, REJECT_REASONS } from "./AdminChat";
+import { deliveryFields, differentAccounts, itemDetailsLine, orderInfoText, waPhone } from "./orderFields";
 import { useVisibility } from "@/context/VisibilityContext";
 import { gameKey, tabKey, productKey, isVisible as isVisibleBase } from "@/config/visibility";
 import { CATALOG } from "@/config/catalog";
@@ -140,27 +141,10 @@ function money1(amount: number, currency?: string): string {
   return `${currencySymbol(currency)} ${(amount || 0).toFixed(2)}`;
 }
 
-/** Teléfono → formato wa.me (solo dígitos, prefijo Perú si hace falta). */
-function waPhone(raw?: string): string | null {
-  if (!raw) return null;
-  let d = raw.replace(/\D/g, "");
-  if (!d) return null;
-  if (d.length === 9) d = "51" + d;                       // móvil Perú sin código
-  else if (d.length === 10 && d.startsWith("0")) d = "51" + d.slice(1);
-  return d.length >= 8 ? d : null;
-}
 function waLink(phone: string | undefined, message: string): string | null {
   const p = waPhone(phone);
   return p ? `https://wa.me/${p}?text=${encodeURIComponent(message)}` : null;
 }
-
-const FORM_LABELS: Record<string, string> = {
-  epicUser: "Usuario Epic Games", gameAccount: "Cuenta / correo del juego",
-  gameName: "Nombre en el juego", platform: "Plataforma",
-  riotId: "Riot ID", uid: "UID", server: "Servidor", user: "Cuenta / correo",
-  trainerCode: "Código de entrenador", discordTag: "Discord", notes: "Notas",
-};
-function formLabel(k: string) { return FORM_LABELS[k] || k.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase()); }
 
 // ── Status ─────────────────────────────────────────────────────
 // Backend: payment_review | pending | processing | delivered | rejected | cancelled.
@@ -452,20 +436,8 @@ function WhatsAppButton({ order, compact }: { order: Order; compact?: boolean })
   );
 }
 
-function orderSummaryText(o: Order): string {
-  return [
-    `Pedido #${o.id} — ${STATUS[o.status]?.label ?? o.status}`,
-    `Cliente: ${o.customerName}`,
-    `Email: ${o.email}`,
-    o.phone ? `Teléfono: ${o.phone}` : null,
-    "",
-    ...o.items.map(i => `• ${i.name} x${i.quantity} — ${money1(i.price * i.quantity, "PEN")}`), // precios en soles
-    "",
-    `Total: ${money1(o.total, o.currency)} (${paymentInfo(o.paymentMethod).label})`,
-    ...Object.entries(o.formData).filter(([k]) => !["name","phone","email"].includes(k)).map(([k, v]) => `${formLabel(k)}: ${v}`),
-    `Fecha: ${formatDate(o.createdAt)}`,
-  ].filter(Boolean).join("\n");
-}
+// Todo el pedido en texto (el mismo resumen que "Copiar todo" en el chat).
+const orderSummaryText = (o: Order) => orderInfoText(o, STATUS[o.status]?.label ?? o.status);
 
 /** Lo que falta por hacer (el número del Inicio y de la pestaña del navegador). */
 function countTodo(orders: Order[], now: number) {
@@ -1438,7 +1410,8 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
             const exp = expanded === order.id;
             const pm = paymentInfo(order.paymentMethod);
             const next = NEXT_STATUS[order.status];
-            const gameData = Object.entries(order.formData).filter(([k, v]) => !["name","phone","email"].includes(k) && v);
+            const gameData = deliveryFields(order);
+            const perItem = differentAccounts(order.items);
             const pc = priceChecks.get(order.dbId);
             const priceFlags = (pc?.flagged ?? 0) + (pc?.totalMismatch ? 1 : 0);
             const stale = isStalePending(order, now);
@@ -1541,13 +1514,13 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                       <div>
                         <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.5)" }}>Datos para la entrega</p>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          {gameData.map(([k, v]) => (
-                            <div key={k} className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl" style={cardInner}>
+                          {gameData.map(f => (
+                            <div key={f.key} className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl" style={cardInner}>
                               <div className="min-w-0">
-                                <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.5)" }}>{formLabel(k)}</p>
-                                <p className="text-[12px] font-semibold text-white truncate">{String(v)}</p>
+                                <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.5)" }}>{f.label}</p>
+                                <p className="text-[12px] font-semibold text-white break-all">{f.value}</p>
                               </div>
-                              <CopyBtn text={String(v)} />
+                              <CopyBtn text={f.value} />
                             </div>
                           ))}
                         </div>
@@ -1578,6 +1551,9 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                                 <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
                                   {item.quantity} × {money1(item.price, "PEN")}
                                 </p>
+                                {perItem && itemDetailsLine(item) && (
+                                  <p className="mt-0.5 text-[11px] break-all" style={{ color: "#FDE68A" }}>{itemDetailsLine(item)}</p>
+                                )}
                                 {catalog != null && (
                                   <p className="mt-1 inline-block text-[11px] font-bold px-2 py-0.5 rounded-md"
                                     style={{ color: "#FCA5A5", background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)" }}>

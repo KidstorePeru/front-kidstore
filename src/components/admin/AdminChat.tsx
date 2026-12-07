@@ -4,10 +4,13 @@
 // cuenta del cliente y los botones para confirmar el pago, rechazarlo o marcar entregado.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, Check, CheckCheck, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
+  ArrowLeft, Check, CheckCheck, ChevronDown, ClipboardList, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
   PackageCheck, SendHorizontal, ShieldCheck, XCircle,
 } from "lucide-react";
 import { isUkraineItem, prepareProof } from "@/lib/paymentProof";
+import {
+  deliveryFields, differentAccounts, itemDetailsLine, limaDateTime, orderInfoText, paymentLabel, waPhone,
+} from "./orderFields";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, CHAT_MAX_TEXT, CHAT_OPEN, chatTime, lastId, mergeMessages, statusLine,
 } from "@/lib/orderChat";
@@ -18,13 +21,14 @@ export interface ChatOrder {
   dbId: string;
   id: string;
   customerName: string;
+  email?: string;
   phone?: string;
   status: string;            // clave del panel: verificar | procesando | entregado | rechazado | cancelado | pendiente
   total: number;
   currency: string;
   paymentMethod: string;
   createdAt: string;
-  items: { slug?: string; name: string; quantity: number; details?: Record<string, string> | null }[];
+  items: { slug?: string; name: string; price?: number; quantity: number; details?: Record<string, string> | null }[];
   formData: Record<string, string>;
   hasProof: boolean;
   chatUnread: number;
@@ -265,11 +269,10 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   useChatScroll(listRef, [messages.length, loaded]);
 
   const status = live.status || order.status;
-  // Pedido con productos para cuentas distintas: los datos de cada uno (form_data solo trae los del primero).
-  const DETAIL_LABEL: Record<string, string> = { uid: "ID", gameName: "Usuario", server: "Servidor", link: "Enlace", platform: "Inicia con" };
-  const perItemAll = order.items.filter((i) => i.details && Object.keys(i.details).length)
-    .map((i) => `${i.name}: ${Object.entries(i.details!).filter(([k]) => DETAIL_LABEL[k]).map(([k, v]) => `${DETAIL_LABEL[k]} ${v}`).join(" · ")}`);
-  const perItem = new Set(order.items.map((i) => JSON.stringify(i.details ?? {}))).size > 1 ? perItemAll : [];
+  // Datos del pedido (cliente, datos para la entrega, productos, pago): abiertos en los pedidos en curso.
+  const [showInfo, setShowInfo] = useState(() => ACTIVE.includes(order.status));
+  const fields = deliveryFields(order);
+  const perItem = differentAccounts(order.items);
 
   // ── Envío ──
   const [text, setText] = useState("");
@@ -384,27 +387,36 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
               </span>
             </div>
             <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.7)" }}>
-              #{order.id} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")} · {money(order.total, order.currency)} · {order.paymentMethod}
-              {order.formData?.platform ? ` · ${order.formData.platform}` : ""}
-              {(order.formData?.gameName || order.formData?.epicUser) ? ` · ${["access", "xbox", "gift", ""].includes(live.kind) ? "Epic ID" : live.kind === "pokemongo" ? "Entrenador" : order.items.some((i) => /robux|roblox/i.test(i.name)) ? "Usuario de Roblox" : "Nombre en el juego"}: ${order.formData.gameName || order.formData.epicUser}` : ""}
-              {order.formData?.uid ? ` · ID: ${order.formData.uid}` : ""}
-              {order.formData?.server ? ` · Servidor: ${order.formData.server}` : ""}
-              {order.formData?.link ? ` · Discord: ${order.formData.link}` : ""}
+              #{order.id} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")} · {money(order.total, order.currency)} · {paymentLabel(order.paymentMethod)}
             </p>
             {order.items.some((i) => i.slug && isUkraineItem(i.slug)) && (
               <p className="mt-1 text-[12px] font-bold" style={{ color: "#FDE68A" }}>
                 ⚠️ Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.
               </p>
             )}
-            {perItem.length > 1 && (
-              <ul className="mt-1 space-y-0.5 text-[12px]" style={{ color: "#FDE68A" }}>
-                <li className="font-bold">⚠️ Productos para cuentas distintas:</li>
-                {perItem.map((l, i) => <li key={i}>• {l}</li>)}
-              </ul>
+            {perItem && (
+              <p className="mt-1 text-[12px] font-bold" style={{ color: "#FDE68A" }}>
+                ⚠️ Productos para cuentas distintas: mira los datos de cada uno en «Datos del pedido».
+              </p>
             )}
           </div>
           <Pill status={status} />
         </div>
+
+        {/* Todos los datos del pedido: cliente, datos para la entrega, productos y pago */}
+        <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-[12px] font-bold transition-all hover:brightness-110"
+          style={{ background: "rgba(124,104,214,0.10)", border: "1px solid rgba(124,104,214,0.25)", color: "#C4B5FD" }}>
+          <ClipboardList size={14} className="flex-shrink-0" />
+          <span className="flex-shrink-0">Datos del pedido</span>
+          {!showInfo && fields.length > 0 && (
+            <span className="min-w-0 truncate font-semibold" style={{ color: "rgba(255,255,255,0.75)" }}>
+              · {fields.map((f) => f.value).join(" · ")}
+            </span>
+          )}
+          <ChevronDown size={14} className={`ml-auto flex-shrink-0 transition-transform ${showInfo ? "rotate-180" : ""}`} />
+        </button>
+        {showInfo && <OrderInfo order={order} />}
 
         {delivering ? (
           <div className="space-y-2">
@@ -684,5 +696,144 @@ function Secret({ label, value, visible, onToggle }: { label: string; value: str
         {copied ? <CheckCheck size={13} /> : <Copy size={13} />}
       </button>
     </div>
+  );
+}
+
+// ── Datos del pedido (cabecera del chat) ──
+const DIM = "rgba(255,255,255,0.55)";
+
+function OrderInfo({ order }: { order: ChatOrder }) {
+  const fields = deliveryFields(order);
+  const perItem = differentAccounts(order.items);
+  const notes = order.formData?.notes?.trim();
+  const wa = waPhone(order.phone);
+  return (
+    <div className="rounded-xl p-3 space-y-3 max-h-[42vh] lg:max-h-[40vh] overflow-y-auto overscroll-contain"
+      style={{ background: "rgba(0,0,0,0.22)", border: "1px solid rgba(255,255,255,0.06)" }}>
+      {/* Primero lo que hace falta para entregar; el contacto al final. */}
+      {fields.length > 0 && (
+        <InfoGroup title="Para la entrega">
+          {fields.map((f) => <InfoField key={f.key} label={f.label} value={f.value} copy />)}
+        </InfoGroup>
+      )}
+
+      {notes && (
+        <div className="px-2.5 py-2 rounded-lg text-[12px]" style={{ background: "rgba(206,116,58,0.12)", borderLeft: "3px solid #CE743A" }}>
+          <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-0.5" style={{ color: "#F0A777" }}>Notas del cliente</p>
+          <p className="text-white whitespace-pre-wrap break-words">{notes}</p>
+        </div>
+      )}
+
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-1.5" style={{ color: DIM }}>
+          Productos ({order.items.reduce((a, i) => a + i.quantity, 0)})
+        </p>
+        <ul className="space-y-1">
+          {order.items.map((i, n) => {
+            const details = perItem ? itemDetailsLine(i) : "";
+            return (
+              <li key={n} className="px-2.5 py-1.5 rounded-lg text-[12px]" style={{ background: "rgba(255,255,255,0.04)" }}>
+                <div className="flex items-start gap-2">
+                  <span className="flex-1 min-w-0 text-white font-semibold break-words">
+                    {i.name} <span className="font-normal" style={{ color: DIM }}>×{i.quantity}</span>
+                  </span>
+                  {/* Los precios de los productos siempre se guardan en soles. */}
+                  {i.price != null && <span className="flex-shrink-0 font-bold" style={{ color: "#C4B5FD" }}>{money(i.price * i.quantity, "PEN")}</span>}
+                </div>
+                {details && <p className="mt-0.5 text-[11px] break-all" style={{ color: "#FDE68A" }}>{details}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+        <InfoField label="Pago" value={paymentLabel(order.paymentMethod)} />
+        <InfoField label={`Total (${order.currency})`} value={money(order.total, order.currency)} />
+        <InfoField label="Hecho el (hora Perú)" value={limaDateTime(order.createdAt) || "—"} />
+      </div>
+      {order.currency === "USD" && (
+        <p className="text-[11px]" style={{ color: DIM }}>Productos en soles; el total es lo que pagó en dólares (con comisión).</p>
+      )}
+
+      <InfoGroup title="Cliente">
+        <InfoField label="Nombre" value={order.customerName || "—"} />
+        {order.email && <InfoField label="Correo" value={order.email} copy />}
+        <InfoField label="Teléfono" value={order.phone || "No lo dejó"} copy={!!order.phone}
+          extra={wa ? (
+            <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer"
+              className="text-[10px] font-bold px-2 py-1 rounded-lg flex-shrink-0" style={{ background: "rgba(34,197,94,0.14)", color: "#4ADE80" }}>
+              WhatsApp
+            </a>
+          ) : null} />
+      </InfoGroup>
+
+      <div className="flex justify-end">
+        <CopyButton text={orderInfoText(order)} label="Copiar todo" />
+      </div>
+    </div>
+  );
+}
+
+function InfoGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-1.5" style={{ color: DIM }}>{title}</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">{children}</div>
+    </div>
+  );
+}
+
+function InfoField({ label, value, copy = false, extra = null }: { label: string; value: string; copy?: boolean; extra?: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg min-w-0" style={{ background: "rgba(255,255,255,0.04)" }}>
+      <div className="flex-1 min-w-0">
+        <p className="text-[10px] font-bold uppercase tracking-[0.08em]" style={{ color: DIM }}>{label}</p>
+        <p className="text-[12.5px] font-semibold text-white break-all">{value}</p>
+      </div>
+      {extra}
+      {copy && <CopyButton text={value} />}
+    </div>
+  );
+}
+
+/** Copia al portapapeles; si el navegador no deja (permiso, http…), con el método antiguo. */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { /* sin permiso: se intenta lo de abajo */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function CopyButton({ text, label }: { text: string; label?: string }) {
+  const [state, setState] = useState<"idle" | "ok" | "fail">("idle");
+  useEffect(() => {
+    if (state === "idle") return;
+    const t = setTimeout(() => setState("idle"), 1800);
+    return () => clearTimeout(t);
+  }, [state]);
+  const tip = state === "ok" ? "Copiado" : state === "fail" ? "No se pudo copiar" : "Copiar";
+  return (
+    <button type="button" title={tip} aria-label={label ? `${label}: ${tip}` : tip}
+      onClick={async () => setState((await copyText(text)) ? "ok" : "fail")}
+      className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-lg flex-shrink-0 transition-all hover:opacity-80"
+      style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)",
+        color: state === "ok" ? "#4ADE80" : state === "fail" ? "#F87171" : "rgba(255,255,255,0.75)" }}>
+      {state === "ok" ? <CheckCheck size={11} /> : state === "fail" ? <XCircle size={11} /> : <Copy size={11} />}
+      {label ? (state === "idle" ? label : tip) : null}
+    </button>
   );
 }

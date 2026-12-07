@@ -1012,6 +1012,9 @@ export default function CheckoutPageClient() {
       if (od?.uid) details.uid = od.uid;
       else if (od?.user && i.tabLabel === "Lattices") details.uid = od.user;
       if (od?.user && i.tabLabel === "Tienda") details.gameName = od.user; // regalo: usuario de Epic Games
+      // Cualquier otro "user" (p. ej. el enlace del Game Pass de Robux): también por producto, así
+      // un pedido con dos productos para cuentas distintas no pierde el dato del segundo.
+      else if (od?.user && i.tabLabel !== "Lattices") details.user = od.user;
       if (od?.gameName) details.gameName = od.gameName;
       if (od?.server) details.server = od.server;
       if (od?.link) details.link = od.link;
