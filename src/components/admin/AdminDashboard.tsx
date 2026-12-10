@@ -9,10 +9,10 @@ import {
   Menu, AlertCircle, Eye, EyeOff, CheckCircle, XCircle,
   RotateCcw, Copy, CheckCheck, ExternalLink,
   Phone, Mail, Calendar, Hash, MessageCircle, Sparkles,
-  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper,
+  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper, Undo2,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
-import { TabChats, REJECT_REASONS } from "./AdminChat";
+import { TabChats, REJECT_REASONS, type StatusOpts } from "./AdminChat";
 import { deliveryFields, differentAccounts, itemDetailsLine, orderInfoText, waPhone } from "./orderFields";
 import { useVisibility } from "@/context/VisibilityContext";
 import { gameKey, tabKey, productKey, isVisible as isVisibleBase } from "@/config/visibility";
@@ -57,6 +57,8 @@ interface Order {
   reviewStatus?: "pending" | "approved" | "hidden" | "private" | null; // reseña del cliente (si dejó una)
   receivedAt?: string | null; // el cliente confirmó que recibió el pedido
   chatState?: string | null;  // 'open' = avisó de un problema o reabriste el chat
+  refundAmount?: number | null; // reembolsado: cuánto se devolvió
+  refundedAt?: string | null;
 }
 interface Cliente {
   email: string;
@@ -147,7 +149,7 @@ function waLink(phone: string | undefined, message: string): string | null {
 }
 
 // ── Status ─────────────────────────────────────────────────────
-// Backend: payment_review | pending | processing | delivered | rejected | cancelled.
+// Backend: payment_review | pending | processing | delivered | rejected | cancelled | refunded.
 // "verificar" = el cliente subió la captura del pago y falta revisarla; "rechazado" = pago no
 // válido (con motivo que ve el cliente).
 const STATUS: Record<string, { label: string; help: string; color: string; bg: string; border: string; icon: React.ReactNode; api: string }> = {
@@ -157,8 +159,9 @@ const STATUS: Record<string, { label: string; help: string; color: string; bg: s
   entregado:  { label: "Entregado",             help: "Ya se entregó. El cliente puede confirmar y dejar su reseña.", color: "#22C55E", bg: "rgba(34,197,94,0.10)",  border: "rgba(34,197,94,0.28)",  icon: <CheckCircle size={12} />, api: "delivered" },
   cancelado:  { label: "Cancelado",             help: "Pedido anulado.", color: "#EF4444", bg: "rgba(239,68,68,0.10)",  border: "rgba(239,68,68,0.28)",  icon: <XCircle size={12} />,     api: "cancelled" },
   rechazado:  { label: "Pago rechazado",        help: "El pago no era válido; el cliente ve el motivo.", color: "#F87171", bg: "rgba(248,113,113,0.10)", border: "rgba(248,113,113,0.30)", icon: <XCircle size={12} />,    api: "rejected" },
+  reembolsado: { label: "Reembolsado",          help: "Le devolviste el dinero; la captura del reembolso está en el chat.", color: "#F9A8D4", bg: "rgba(244,114,182,0.10)", border: "rgba(244,114,182,0.30)", icon: <Undo2 size={12} />, api: "refunded" },
 };
-const STATUS_ORDER = ["verificar", "pendiente", "procesando", "entregado", "rechazado", "cancelado"];
+const STATUS_ORDER = ["verificar", "pendiente", "procesando", "entregado", "reembolsado", "rechazado", "cancelado"];
 /** Estados que esperan una acción tuya (resumen, contador del menú). */
 const NEEDS_ACTION = ["verificar", "pendiente"];
 /** "Esperando pago" (WhatsApp) con más de 48 h: casi siempre quedó abandonado. Sigue en la lista de
@@ -171,10 +174,10 @@ const needsAction = (o: { status: string; createdAt: string }, now: number) =>
 /** Pagados de verdad (para lo gastado por cliente y los más vendidos). */
 const isPaid = (o: { status: string }) => o.status === "procesando" || o.status === "entregado";
 /** Orden de los pasos: ir a un número menor es "volver atrás" (se pide confirmación). */
-const STEP: Record<string, number> = { pendiente: 0, verificar: 0, rechazado: 0, procesando: 1, entregado: 2, cancelado: 3 };
+const STEP: Record<string, number> = { pendiente: 0, verificar: 0, rechazado: 0, procesando: 1, entregado: 2, cancelado: 3, reembolsado: 3 };
 /** Siguiente paso lógico del flujo (para el botón rápido). */
 const NEXT_STATUS: Record<string, string | null> = {
-  verificar: "procesando", pendiente: "procesando", procesando: "entregado", entregado: null, cancelado: null, rechazado: null,
+  verificar: "procesando", pendiente: "procesando", procesando: "entregado", entregado: null, cancelado: null, rechazado: null, reembolsado: null,
 };
 /** Texto del botón rápido (confirmar un comprobante se llama "Confirmar pago"). */
 const nextLabel = (_from: string, to: string) =>
@@ -182,7 +185,7 @@ const nextLabel = (_from: string, to: string) =>
 function apiToUi(s: string): string {
   return s === "pending" ? "pendiente" : s === "processing" ? "procesando"
     : s === "delivered" ? "entregado" : s === "cancelled" ? "cancelado"
-    : s === "payment_review" ? "verificar" : s === "rejected" ? "rechazado" : s;
+    : s === "payment_review" ? "verificar" : s === "rejected" ? "rechazado" : s === "refunded" ? "reembolsado" : s;
 }
 
 const PAYMENT: Record<string, { label: string; color: string; bg: string }> = {
@@ -231,7 +234,7 @@ interface ApiOrder {
   hasProof?: boolean; statusNote?: string | null; trackUrl?: string | null;
   chatUnread?: number; chatLastAt?: string | null;
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
-  chatState?: string | null;
+  chatState?: string | null; refundAmount?: number | null; refundedAt?: string | null;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -292,6 +295,8 @@ async function fetchOrders(): Promise<Order[] | null> {
         reviewStatus: o.reviewStatus ?? null,
         receivedAt: o.receivedAt ?? null,
         chatState: o.chatState ?? null,
+        refundAmount: o.refundAmount ?? null,
+        refundedAt: o.refundedAt ?? null,
       };
     });
   } catch { return null; }
@@ -335,17 +340,27 @@ function buildClientes(registered: ApiUser[], orders: Order[]): Cliente[] {
   return Array.from(map.values());
 }
 
-/** Cambia el estado de un pedido. Devuelve true o el error del servidor (para mostrarlo). */
-async function pushStatus(dbId: string, uiStatus: string, note?: string, image?: { data: string }): Promise<true | string> {
+/** Aviso interno "cambió el estado de un pedido": el panel lo refleja al instante, sin esperar a recargar. */
+const STATUS_EVENT = "ks:order-status";
+interface StatusChange { dbId: string; ui: string; note?: string; amount?: number }
+
+/** Cambia el estado de un pedido (con capturas de la entrega o del reembolso y el monto devuelto).
+ *  Devuelve true o el error del servidor (para mostrarlo). */
+async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {}): Promise<true | string> {
   const api = STATUS[uiStatus]?.api ?? uiStatus;
+  const { note, images, amount } = opts;
   try {
     const res = await fetch(`/api/admin-orders/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: Number(dbId), status: api, ...(note ? { note } : {}), ...(image ? { image } : {}) }),
+      body: JSON.stringify({ id: Number(dbId), status: api, ...(note ? { note } : {}),
+        ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}) }),
     });
     const json = await res.json().catch(() => ({}));
-    if (res.ok && json?.success !== false) return true;
+    if (res.ok && json?.success !== false) {
+      window.dispatchEvent(new CustomEvent<StatusChange>(STATUS_EVENT, { detail: { dbId, ui: uiStatus, note, amount } }));
+      return true;
+    }
     return typeof json?.error === "string" && json.error ? json.error : `No se pudo cambiar el estado (error ${res.status}).`;
   } catch {
     return "No se pudo conectar con el servidor. Inténtalo de nuevo.";
@@ -514,18 +529,89 @@ export default function AdminDashboard() {
     setSyncError(false);
   }, []);
 
-  // Primera carga y refresco automático cada 10 s (sin amontonar peticiones si el servidor va lento).
-  useEffect(() => {
-    let running = false;
-    const tick = async () => {
-      if (running) return;
-      running = true;
-      try { await refresh(); } finally { running = false; }
-    };
-    tick();
-    const iv = setInterval(tick, 10000);
-    return () => clearInterval(iv);
+  // Recargar sin amontonar peticiones: si algo cambia mientras se carga, se vuelve a cargar al terminar
+  // (así nunca se queda con datos de antes del cambio).
+  const loadingRef = useRef(false);
+  const againRef = useRef(false);
+  const lastLoadAt = useRef(0);
+  const reload = useCallback(async () => {
+    if (loadingRef.current) { againRef.current = true; return; }
+    loadingRef.current = true;
+    try {
+      do { againRef.current = false; await refresh(); lastLoadAt.current = Date.now(); } while (againRef.current);
+    } finally { loadingRef.current = false; }
   }, [refresh]);
+
+  // Novedades al instante: el servidor responde en cuanto cambia cualquier pedido (nuevo pedido, estado,
+  // mensaje del cliente, reseña…), también si el cambio lo hizo otro administrador u otro dispositivo.
+  const eventsOkAt = useRef(0);
+  useEffect(() => {
+    let alive = true;
+    let ctrl: AbortController | null = null;
+    (async () => {
+      let since = 0;
+      let fails = 0;
+      while (alive) {
+        ctrl = new AbortController();
+        let data: { success?: boolean; changed?: boolean; at?: number } | null = null;
+        try {
+          const res = await fetch(`/api/admin-orders/events${since ? `?since=${since}&wait=1` : ""}`, { cache: "no-store", signal: ctrl.signal });
+          if (res.ok) data = await res.json().catch(() => null);
+        } catch { /* sin conexión o cortado a propósito */ }
+        if (!alive) return;
+        if (data?.success && typeof data.at === "number") {
+          fails = 0;
+          eventsOkAt.current = Date.now();
+          if (since && data.changed) reload();
+          since = data.at;
+        } else {
+          fails += 1;
+          eventsOkAt.current = 0;
+          await new Promise((r) => setTimeout(r, Math.min(30_000, 2000 * fails)));
+        }
+      }
+    })();
+    // Al volver a la pestaña o recuperar la conexión: recarga y retoma la espera de inmediato.
+    const wake = () => { if (document.visibilityState === "visible") { ctrl?.abort(); reload(); } };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
+    return () => {
+      alive = false; ctrl?.abort();
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
+    };
+  }, [reload]);
+
+  // Primera carga y, por si los avisos al instante fallan, refresco cada 10 s (cada 30 s si funcionan).
+  useEffect(() => {
+    reload();
+    const iv = setInterval(() => {
+      const live = Date.now() - eventsOkAt.current < 45_000;
+      if (live && Date.now() - lastLoadAt.current < 30_000) return;
+      reload();
+    }, 10_000);
+    return () => clearInterval(iv);
+  }, [reload]);
+
+  // Cambio de estado hecho desde este panel: se ve al instante (sin esperar a la recarga, que va detrás).
+  useEffect(() => {
+    const onStatus = (e: Event) => {
+      const d = (e as CustomEvent<StatusChange>).detail;
+      if (!d?.dbId) return;
+      const at = new Date().toISOString();
+      // Una recarga que ya estaba en camino traería el estado anterior: se descarta.
+      appliedSeq.current = reqSeq.current + 1;
+      setOrders((os) => os.map((o) => o.dbId !== d.dbId ? o : {
+        ...o, status: d.ui, updatedAt: at,
+        ...(d.ui !== o.status ? { chatState: null } : {}),
+        ...(["rechazado", "cancelado", "reembolsado"].includes(d.ui) ? { statusNote: d.note || undefined } : {}),
+        ...(d.ui === "reembolsado" ? { refundAmount: d.amount ?? o.total, refundedAt: at } : {}),
+      }));
+      reload();
+    };
+    window.addEventListener(STATUS_EVENT, onStatus);
+    return () => window.removeEventListener(STATUS_EVENT, onStatus);
+  }, [reload]);
 
   // ── Notificaciones ───────────────────────────────────────────
   const audioRef = useRef<AudioContext | null>(null);
@@ -648,12 +734,9 @@ export default function AdminDashboard() {
   const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? o.chatUnread : 0), 0);
   const pendingReviews = orders.filter(o => o.reviewStatus === "pending").length;
   const todo = countTodo(orders, now);
-  // Desde el chat: puede llevar la captura de la entrega y devuelve el error del servidor.
-  const setStatusFromChat = async (dbId: string, ui: string, note?: string, image?: { data: string }): Promise<true | string> => {
-    const result = await pushStatus(dbId, ui, note, image);
-    await refresh();
-    return result;
-  };
+  // Desde el chat: puede llevar capturas de la entrega o del reembolso y devuelve el error del servidor.
+  // La lista se actualiza al instante (aviso STATUS_EVENT) y se recarga detrás, sin hacer esperar.
+  const setStatusFromChat = (dbId: string, ui: string, opts?: StatusOpts) => pushStatus(dbId, ui, opts);
   const syncAgo = lastSync ? relativeTime(lastSync.toISOString()) : "";
 
   return (
@@ -661,9 +744,10 @@ export default function AdminDashboard() {
 
       {/* Toast */}
       {toast && (
-        <div className="fixed top-4 right-4 z-[100]" style={{ animation: "fadeSlideIn 0.3s ease" }}>
-          <div className="flex items-center gap-3 px-5 py-4 rounded-2xl shadow-2xl"
-            style={{ background: "var(--brand-panel)", border: "1px solid rgba(255,255,255,0.15)", minWidth: 320 }}>
+        // En el celular ocupa el ancho (con márgenes) en vez de salirse de la pantalla.
+        <div className="fixed top-3 left-3 right-3 sm:left-auto sm:top-4 sm:right-4 z-[100]" style={{ animation: "fadeSlideIn 0.3s ease" }}>
+          <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl shadow-2xl sm:min-w-[320px]"
+            style={{ background: "var(--brand-panel)", border: "1px solid rgba(255,255,255,0.15)" }}>
             <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "rgba(255,255,255,0.15)" }}>
               <ShoppingBag size={18} className="text-white" />
             </div>
@@ -682,9 +766,9 @@ export default function AdminDashboard() {
       )}
 
       {chatToast && (
-        <div className="fixed right-4 z-[100]" style={{ top: toast ? 104 : 16, animation: "fadeSlideIn 0.3s ease" }}>
-          <div className="flex items-center gap-3 px-5 py-4 rounded-2xl shadow-2xl"
-            style={{ background: "#14532D", border: "1px solid rgba(255,255,255,0.15)", minWidth: 300 }}>
+        <div className="fixed left-3 right-3 sm:left-auto sm:right-4 z-[100]" style={{ top: toast ? 104 : 16, animation: "fadeSlideIn 0.3s ease" }}>
+          <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl shadow-2xl sm:min-w-[300px]"
+            style={{ background: "#14532D", border: "1px solid rgba(255,255,255,0.15)" }}>
             <MessageCircle size={18} className="text-white flex-shrink-0" />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-white/70">💬 Mensaje nuevo · pedido #{chatToast.id}</p>
@@ -786,7 +870,7 @@ export default function AdminDashboard() {
           </div>
           <div className="flex items-center gap-2">
             <AdminPushButton push={push} />
-            <button onClick={refresh}
+            <button onClick={reload}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-medium transition-all hover:opacity-70"
               style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.7)" }}>
               <RefreshCw size={12} /> Actualizar
@@ -811,10 +895,10 @@ export default function AdminDashboard() {
             </div>
           )}
           {tab === "dashboard"   && <AdminPushBanner push={push} />}
-          {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} now={now} synced={!!lastSync} onChangeTab={setTab} onOpenChat={openChat} onRefresh={refresh} />}
-          {tab === "pedidos"     && <TabPedidos key={ordersFilter} initialStatus={ordersFilter} orders={orders} onOpenChat={openChat} onRefresh={refresh} />}
+          {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} now={now} synced={!!lastSync} onChangeTab={setTab} onOpenChat={openChat} />}
+          {tab === "pedidos"     && <TabPedidos key={ordersFilter} initialStatus={ordersFilter} orders={orders} onOpenChat={openChat} />}
           {tab === "chats"       && <TabChats orders={orders} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} />}
-          {tab === "resenas"     && <TabResenas onOpenChat={openChat} onChanged={refresh} />}
+          {tab === "resenas"     && <TabResenas onOpenChat={openChat} onChanged={reload} />}
           {tab === "clientes"    && <TabClientes clientes={clientes} orders={orders} />}
           {tab === "visibilidad" && <TabVisibilidad />}
           {tab === "temporada"   && <TabTemporada />}
@@ -830,9 +914,9 @@ export default function AdminDashboard() {
 // ══════════════════════════════════════════════════════════════
 // RESUMEN
 // ══════════════════════════════════════════════════════════════
-function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpenChat, onRefresh }: {
+function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpenChat }: {
   name: string; orders: Order[]; clientes: Cliente[]; now: number; synced: boolean;
-  onChangeTab: (t: string, filter?: string) => void; onOpenChat: (dbId: string) => void; onRefresh: () => void;
+  onChangeTab: (t: string, filter?: string) => void; onOpenChat: (dbId: string) => void;
 }) {
   // Primero los comprobantes por verificar (el cliente ya pagó), luego los pendientes.
   const pending = orders.filter(o => needsAction(o, now))
@@ -979,9 +1063,9 @@ function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpen
             <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.6)" }}>No hay pedidos pendientes. ¡Bien!</p>
           </div>
         ) : (
-          <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.04)" }}>
+          <div className="divide-y divide-white/[0.06]">
             {pending.slice(0, 6).map(o => (
-              <OrderRow key={o.dbId} order={o} onOpen={() => onOpenChat(o.dbId)} onRefresh={onRefresh} />
+              <OrderRow key={o.dbId} order={o} onOpen={() => onOpenChat(o.dbId)} />
             ))}
           </div>
         )}
@@ -1011,7 +1095,7 @@ function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpen
             <p className="text-[13px] font-bold text-white">Productos más vendidos</p>
             <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.5)" }}>Solo pedidos pagados o entregados</p>
           </div>
-          <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.03)" }}>
+          <div className="divide-y divide-white/[0.06]">
             {topProducts.length === 0 && <div className="p-6 text-center text-[12px]" style={{ color: "rgba(255,255,255,0.5)" }}>Sin datos</div>}
             {topProducts.map((p, i) => (
               <div key={p.name} className="flex items-center gap-3 px-5 py-2.5">
@@ -1031,7 +1115,7 @@ function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpen
 // ══════════════════════════════════════════════════════════════
 // Fila de pedido reutilizable (resumen + acciones rápidas)
 // ══════════════════════════════════════════════════════════════
-function OrderRow({ order, onOpen, onRefresh }: { order: Order; onOpen: () => void; onRefresh: () => void }) {
+function OrderRow({ order, onOpen }: { order: Order; onOpen: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const next = NEXT_STATUS[order.status];
@@ -1044,8 +1128,7 @@ function OrderRow({ order, onOpen, onRefresh }: { order: Order; onOpen: () => vo
     const ok = askStatusChange(order, next);
     if (!ok) return;
     setBusy(true); setError("");
-    const r = await pushStatus(order.dbId, next, ok.note);
-    await onRefresh();
+    const r = await pushStatus(order.dbId, next, { note: ok.note });
     setBusy(false);
     if (r !== true) setError(r);
   }
@@ -1085,7 +1168,7 @@ function OrderRow({ order, onOpen, onRefresh }: { order: Order; onOpen: () => vo
 // ══════════════════════════════════════════════════════════════
 // Comprobante de pago: ver la captura, confirmar o rechazar (con motivo)
 // ══════════════════════════════════════════════════════════════
-function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh: () => void; onOpenChat: () => void }) {
+function ProofPanel({ order, onOpenChat }: { order: Order; onOpenChat: () => void }) {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -1096,8 +1179,7 @@ function ProofPanel({ order, onRefresh, onOpenChat }: { order: Order; onRefresh:
 
   async function set(ui: string, note?: string) {
     setBusy(true); setError("");
-    const r = await pushStatus(order.dbId, ui, note);
-    await onRefresh();
+    const r = await pushStatus(order.dbId, ui, { note });
     setBusy(false);
     if (r === true) { setRejecting(false); setReason(""); }
     else setError(r);
@@ -1300,8 +1382,8 @@ function TabFlujo() {
 // ══════════════════════════════════════════════════════════════
 // PEDIDOS
 // ══════════════════════════════════════════════════════════════
-function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: {
-  orders: Order[]; initialStatus?: string; onOpenChat: (dbId: string) => void; onRefresh: () => void;
+function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
+  orders: Order[]; initialStatus?: string; onOpenChat: (dbId: string) => void;
 }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState(initialStatus);
@@ -1346,22 +1428,21 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
     const ok = askStatusChange(order, ui);
     if (!ok) return;
     setBusy(order.dbId); setErrorOf(null);
-    const r = await pushStatus(order.dbId, ui, ok.note);
-    await onRefresh();
+    const r = await pushStatus(order.dbId, ui, { note: ok.note });
     setBusy(null);
     if (r !== true) setErrorOf({ dbId: order.dbId, text: r });
   }
 
   return (
     <div className="space-y-4">
-      {/* Filtros de estado */}
-      <div className="flex flex-wrap gap-1.5">
+      {/* Filtros de estado (en el celular, una fila que se desliza de lado) */}
+      <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap sm:overflow-visible" style={{ scrollbarWidth: "none" }}>
         {[{ id: "todos", label: "Todos" }, ...STATUS_ORDER.map(s => ({ id: s, label: STATUS[s].label }))].map(f => {
           const active = status === f.id;
           const sc = STATUS[f.id];
           return (
             <button key={f.id} onClick={() => setStatus(f.id)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all"
+              className="flex-shrink-0 whitespace-nowrap flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[12px] font-semibold transition-all"
               style={{
                 background: active ? (sc?.bg ?? "rgba(124,104,214,0.12)") : "rgba(255,255,255,0.03)",
                 border: `1px solid ${active ? (sc?.border ?? "rgba(124,104,214,0.3)") : "rgba(255,255,255,0.06)"}`,
@@ -1488,17 +1569,17 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                             <Mail size={11} style={{ color: "rgba(255,255,255,0.5)", flexShrink: 0 }} />
                             <div className="min-w-0">
                               <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.5)" }}>Email</p>
-                              <p className="text-[12px] font-semibold text-white truncate">{order.email}</p>
+                              <p className="text-[12px] font-semibold text-white break-all">{order.email}</p>
                             </div>
                           </div>
                           <CopyBtn text={order.email} />
                         </div>
-                        <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl" style={cardInner}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl" style={cardInner}>
                           <div className="flex items-center gap-2 min-w-0">
                             <Phone size={11} style={{ color: "rgba(255,255,255,0.5)", flexShrink: 0 }} />
                             <div className="min-w-0">
                               <p className="text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: "rgba(255,255,255,0.5)" }}>Teléfono</p>
-                              <p className="text-[12px] font-semibold text-white truncate">{order.phone || "No registrado"}</p>
+                              <p className="text-[12px] font-semibold text-white whitespace-nowrap">{order.phone || "No registrado"}</p>
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -1527,7 +1608,7 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                       </div>
                     )}
 
-                    {order.hasProof && <ProofPanel order={order} onRefresh={onRefresh} onOpenChat={() => onOpenChat(order.dbId)} />}
+                    {order.hasProof && <ProofPanel order={order} onOpenChat={() => onOpenChat(order.dbId)} />}
 
                     {/* Productos */}
                     <div>
@@ -1600,7 +1681,7 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                         {/* "Pago por verificar" y "Pago rechazado" son solo de pedidos con captura (se usan desde
                             el chat). Y un pedido con captura no vuelve a "Esperando pago" ni se marca Entregado
                             aquí: la entrega se hace en el chat (mensaje automático y captura de la entrega). */}
-                        {STATUS_ORDER.filter(key => order.status === key || (!["verificar", "rechazado"].includes(key)
+                        {STATUS_ORDER.filter(key => order.status === key || (!["verificar", "rechazado", "reembolsado"].includes(key)
                           && !(order.hasProof && ["pendiente", "entregado"].includes(key)))).map(key => {
                           const s = STATUS[key];
                           const active = order.status === key;
@@ -1632,7 +1713,18 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat, onRefresh }: 
                       </div>
                       {order.hasProof && order.status === "procesando" && (
                         <p className="text-[11px] mt-2" style={{ color: "rgba(255,255,255,0.6)" }}>
-                          Para entregarlo abre el chat y pulsa <b className="text-white">Marcar entregado</b> (así el cliente recibe el aviso y la captura de la entrega).
+                          Para entregarlo abre el chat y pulsa <b className="text-white">Marcar entregado</b> (así el cliente recibe el aviso y las capturas de la entrega).
+                        </p>
+                      )}
+                      {order.status === "reembolsado" ? (
+                        <p className="text-[12px] mt-2 px-3 py-2 rounded-xl" style={{ background: STATUS.reembolsado.bg, color: STATUS.reembolsado.color }}>
+                          💸 Reembolsado{order.refundAmount != null ? ` ${money1(order.refundAmount, order.currency)}` : ""}
+                          {order.refundedAt ? ` el ${formatDate(order.refundedAt)}` : ""}
+                          {order.statusNote ? <span style={{ color: "rgba(255,255,255,0.7)" }}> · Motivo: {order.statusNote}</span> : null}
+                        </p>
+                      ) : order.hasProof && order.status !== "pendiente" && (
+                        <p className="text-[11px] mt-1.5" style={{ color: "rgba(255,255,255,0.5)" }}>
+                          ¿Hay que devolver el dinero? Abre el chat y pulsa <b style={{ color: STATUS.reembolsado.color }}>Reembolsar</b>: subes la captura del reembolso y el cliente la ve.
                         </p>
                       )}
                       {errorOf?.dbId === order.dbId && (

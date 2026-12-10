@@ -771,6 +771,7 @@ const ORDER_STATUS: Record<string, { es: string; en: string; color: string; bg: 
   delivered:      { es: "Entregado",          en: "Delivered",             color: "#22C55E", bg: "rgba(34,197,94,0.1)"  },
   rejected:       { es: "Pago no confirmado", en: "Payment not confirmed", color: "#EF4444", bg: "rgba(239,68,68,0.1)"  },
   cancelled:      { es: "Cancelado",          en: "Cancelled",             color: "#EF4444", bg: "rgba(239,68,68,0.1)"  },
+  refunded:       { es: "Reembolsado",        en: "Refunded",              color: "#EC4899", bg: "rgba(236,72,153,0.1)" },
 };
 // Bizum y EUR ya no se ofrecen (nov 2026); se mantienen para mostrar pedidos antiguos.
 const PAYMENT_LABEL: Record<string, string> = {
@@ -924,7 +925,7 @@ function TabPedidos() {
                     <div className="px-4 pb-3">
                       <Link href={`/mi-pedido?c=${encodeURIComponent(order.trackToken)}`}
                         className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold"
-                        style={order.hasChat && !["delivered", "cancelled"].includes(order.status)
+                        style={order.hasChat && !["delivered", "cancelled", "refunded"].includes(order.status)
                           ? { background:"var(--primary)", color:"var(--on-primary)" }
                           : { background:"var(--surface)", border:"1px solid var(--border)", color:"var(--text)" }}>
                         {order.hasChat ? (ES ? "💬 Ver pedido y chat" : "💬 View order and chat") : (ES ? "Ver pedido" : "View order")}

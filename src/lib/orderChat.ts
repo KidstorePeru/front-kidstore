@@ -19,6 +19,11 @@ export interface ChatMessage {
   auto?: string;
   /** Captura de la entrega que subió el equipo al marcar el pedido como entregado. */
   delivery?: boolean;
+  /** Captura del reembolso (al devolver el dinero). */
+  refund?: boolean;
+  /** Aviso "Reembolsado": cuánto se devolvió. */
+  amount?: number;
+  currency?: string;
   /** Aviso "dejó una reseña": estrellas que puso el cliente. */
   rating?: number;
   at: string;
@@ -57,11 +62,23 @@ export interface ChatInfo {
 
 export const CHAT_OPEN: ChatInfo = { closed: null, state: "auto", problem: false };
 
+/** Reembolso hecho: cuánto y cuándo (la captura está en el chat). */
+export interface OrderRefund {
+  amount: number;
+  currency: string;
+  at: string | null;
+}
+
 export interface ChatOrderState {
   status: string;
   statusNote: string | null;
+  refund?: OrderRefund | null;
   updatedAt: string;
 }
+
+/** "S/ 45.00" o "$12.50". */
+export const refundMoney = (r: { amount: number; currency?: string }) =>
+  `${r.currency === "USD" ? "$" : "S/"} ${Number(r.amount).toFixed(2)}`;
 
 /** Añade mensajes nuevos sin duplicar (por id) y en orden. */
 export function mergeMessages(prev: ChatMessage[], next: ChatMessage[]): ChatMessage[] {
@@ -77,7 +94,7 @@ export function mergeMessages(prev: ChatMessage[], next: ChatMessage[]): ChatMes
   return endedAt ? all.map((m) => (m.kind === "access" && m.accessAvailable && m.id < endedAt ? { ...m, accessAvailable: false } : m)) : all;
 }
 
-export const CHAT_FINAL_STATUSES = ["delivered", "rejected", "cancelled"];
+export const CHAT_FINAL_STATUSES = ["delivered", "rejected", "cancelled", "refunded"];
 
 export const lastId = (list: ChatMessage[]) => (list.length ? list[list.length - 1].id : 0);
 
@@ -94,6 +111,7 @@ export function statusLine(status: string | undefined, EN: boolean, rating?: num
     case "delivered":      return { icon: "🎉", text: EN ? "Order delivered" : "Pedido entregado", tone: "ok" };
     case "rejected":       return { icon: "❌", text: EN ? "Payment not confirmed" : "Pago no confirmado", tone: "bad" };
     case "cancelled":      return { icon: "⛔", text: EN ? "Order cancelled" : "Pedido cancelado", tone: "bad" };
+    case "refunded":       return { icon: "💸", text: EN ? "Refund sent" : "Reembolso enviado", tone: "info" };
     case "pending":        return { icon: "🕓", text: EN ? "Awaiting payment" : "Esperando pago", tone: "info" };
     default:               return { icon: "•", text: status ?? "", tone: "info" };
   }

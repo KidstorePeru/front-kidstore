@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Bookmark, Check, CheckCircle2, Clock, Copy, Gamepad2, Gift, KeyRound, Loader2, Mail, MessageCircle, PackageCheck, ShieldCheck, UserPlus, XCircle } from "lucide-react";
+import { Bookmark, Check, CheckCircle2, Clock, Copy, Gamepad2, Gift, KeyRound, Loader2, Mail, MessageCircle, PackageCheck, ShieldCheck, Undo2, UserPlus, XCircle } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -14,7 +14,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useAuthModal } from "@/components/auth/AuthModal";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
-import type { ChatOrderState } from "@/lib/orderChat";
+import { type ChatOrderState, type OrderRefund, refundMoney } from "@/lib/orderChat";
 import { deliveryKind, directMode } from "@/lib/paymentProof";
 import OrderChat from "./OrderChat";
 import OrderPushOptIn from "./OrderPushOptIn";
@@ -27,6 +27,8 @@ interface TrackedOrder {
   paymentMethod: string;
   status: string;
   statusNote: string | null;
+  /** Reembolsado: cuánto y cuándo (la captura está en el chat). */
+  refund?: OrderRefund | null;
   hasProof: boolean;
   name: string;
   platform: string | null;
@@ -75,7 +77,7 @@ export default function OrderTrackClient() {
 
   // El chat trae el estado al instante (sin esperar a la siguiente consulta de 15 s).
   const onChatState = useCallback((st: ChatOrderState) => {
-    setOrder((o) => (o && (o.status !== st.status || o.statusNote !== st.statusNote) ? { ...o, ...st } : o));
+    setOrder((o) => (o && (o.status !== st.status || o.statusNote !== st.statusNote || o.refund?.amount !== st.refund?.amount) ? { ...o, ...st } : o));
   }, []);
   const [accessSent, setAccessSent] = useState(false);
 
@@ -288,6 +290,7 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
   const s = order.status;
   const rejected = s === "rejected";
   const cancelled = s === "cancelled";
+  const refunded = s === "refunded";
   // Paso actual de la línea de tiempo. Con chat: comprobante → pago verificado → acceso → entregado
   // (lo que hay que hacer en cada paso lo dice el chat). Sin chat: comprobante → pago → entregado.
   const step = chat
@@ -377,6 +380,26 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
               </p>
             )}
           </div>
+        ) : refunded ? (
+          <div className="rounded-xl p-4" style={{ background:"rgba(236,72,153,0.07)", border:"1px solid rgba(236,72,153,0.3)" }}>
+            <p className="text-sm font-bold flex items-center gap-2" style={{ color:"#BE185D" }}>
+              <Undo2 size={18} />
+              {order.refund
+                ? (EN ? `We refunded you ${refundMoney(order.refund)}` : `Te devolvimos ${refundMoney(order.refund)}`)
+                : (EN ? "We refunded your money" : "Te devolvimos tu dinero")}
+            </p>
+            {order.statusNote && (
+              <p className="text-sm mt-2" style={{ color:"var(--text)" }}>
+                <strong>{EN ? "Reason:" : "Motivo:"}</strong> {order.statusNote}
+              </p>
+            )}
+            <p className="text-xs mt-2" style={{ color:"var(--text-muted)" }}>
+              {chat ? (EN ? "The refund screenshot is in the chat below. Depending on your bank or app, it may take a few minutes to show up."
+                          : "La captura del reembolso está en el chat de abajo. Según tu banco o app, puede tardar unos minutos en verse en tu cuenta.")
+                    : (EN ? "Depending on your bank or app, it may take a few minutes to show up in your account."
+                          : "Según tu banco o app, puede tardar unos minutos en verse en tu cuenta.")}
+            </p>
+          </div>
         ) : s === "pending" ? (
           <p className="text-sm rounded-xl p-4" style={{ background:"var(--bg)", color:"var(--text-muted)" }}>
             {EN ? "Waiting for your payment proof. Send it to us on WhatsApp with your order number."
@@ -441,7 +464,7 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
       </Box>
 
       {/* Avisos en el celular/PC mientras el pedido sigue en curso. */}
-      {!cancelled && s !== "delivered" && <OrderPushOptIn token={token} EN={EN} />}
+      {!cancelled && !refunded && s !== "delivered" && <OrderPushOptIn token={token} EN={EN} />}
 
       {chat}
 
@@ -516,6 +539,7 @@ function StatusBadge({ status, EN }: { status: string; EN: boolean }) {
     delivered:      { es: "Entregado",          en: "Delivered",         color: "#047857", bg: "rgba(16,185,129,0.12)" },
     rejected:       { es: "Rechazado",          en: "Rejected",          color: "#B91C1C", bg: "rgba(220,38,38,0.10)" },
     cancelled:      { es: "Cancelado",          en: "Cancelled",         color: "#B91C1C", bg: "rgba(220,38,38,0.10)" },
+    refunded:       { es: "Reembolsado",        en: "Refunded",          color: "#BE185D", bg: "rgba(236,72,153,0.10)" },
   };
   const m = map[status] ?? map.pending;
   return (

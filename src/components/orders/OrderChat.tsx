@@ -6,14 +6,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2, Clock, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircleWarning, PartyPopper,
-  SendHorizontal, Star, UserPlus, X, XCircle,
+  SendHorizontal, Star, Undo2, UserPlus, X, XCircle,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
 import { type DeliveryKind, type DirectMode, accessGameName, needsAccess, prepareProof } from "@/lib/paymentProof";
 import {
-  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderReview, CHAT_MAX_TEXT, CHAT_OPEN, REVIEW_MAX_COMMENT, chatTime,
-  lastId, mergeMessages, statusLine,
+  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderRefund, type OrderReview, CHAT_MAX_TEXT, CHAT_OPEN,
+  REVIEW_MAX_COMMENT, chatTime, lastId, mergeMessages, refundMoney, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
 import { useServiceHours } from "@/lib/useServiceHours";
@@ -38,6 +38,8 @@ interface ChatResponse extends ChatDeliveryState {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Imágenes que se envían de una vez (pegadas, arrastradas o elegidas). */
+const MAX_AT_ONCE = 6;
 
 export default function OrderChat({ token, EN, onState, onAccessSent }: {
   token: string;
@@ -56,6 +58,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   const [orderNo, setOrderNo] = useState("");
   const [kind, setKind] = useState<DeliveryKind>("access");
   const [mode, setMode] = useState<DirectMode | null>(null);
+  const [refund, setRefund] = useState<OrderRefund | null>(null);
   const lastRef = useRef(0);
   const sinceRef = useRef("");
   const onStateRef = useRef(onState);
@@ -95,6 +98,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
           setOrderNo(String(data.orderId ?? ""));
           setKind(data.kind ?? "access");
           setMode(data.mode ?? null);
+          setRefund(data.order.refund ?? null);
           onStateRef.current(data.order);
           setLoaded(true);
         } else if (status === 404) {
@@ -193,14 +197,30 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
     setError("");
     try {
       const prepared = await prepareProof(file);
-      await post({ image: { data: prepared.data } }, { text: "", image: prepared.preview });
+      return await post({ image: { data: prepared.data } }, { text: "", image: prepared.preview });
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
       setError(code === "not-image" ? (EN ? "Only images can be sent." : "Solo se pueden enviar imágenes.")
         : code === "too-big" ? (EN ? "The image is too big." : "La imagen es demasiado grande.")
         : (EN ? "We couldn't read that image." : "No pudimos leer esa imagen."));
+      return false;
     }
   }
+
+  /** Varias imágenes (elegidas, pegadas con Ctrl+V o arrastradas): se envían una por una, en orden. */
+  async function sendImages(files: File[]) {
+    const imgs = files.filter((f) => f.type.startsWith("image/")).slice(0, MAX_AT_ONCE);
+    if (!imgs.length) {
+      if (files.length) setError(EN ? "Only images can be sent." : "Solo se pueden enviar imágenes.");
+      return;
+    }
+    for (const f of imgs) if (!(await sendImage(f))) return;
+    if (files.length > MAX_AT_ONCE) setError(EN ? `Up to ${MAX_AT_ONCE} images at a time.` : `Hasta ${MAX_AT_ONCE} imágenes a la vez.`);
+  }
+  const pastedImages = (dt: DataTransfer | null) => [...(dt?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+  const [dragging, setDragging] = useState(false);
+  // En la PC se recuerda que se puede pegar una captura con Ctrl+V (el chat solo se dibuja en el navegador).
+  const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches);
 
   const accessSent = messages.some((m) => m.kind === "access" && m.accessAvailable);
   const lastCustomer = [...messages].reverse().find((m) => m.from === "customer");
@@ -214,7 +234,37 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   useEffect(() => { onAccessRef.current?.(accessSent); }, [accessSent]);
 
   return (
-    <section id="chat" className="rounded-2xl overflow-hidden flex flex-col" style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
+    <section id="chat" className="relative rounded-2xl overflow-hidden flex flex-col" style={{ background:"var(--card)", border:"1px solid var(--border)" }}
+      // Pegar (Ctrl+V) o arrastrar capturas al chat: se envían como imagen.
+      onPaste={(e) => {
+        if (!info.canWrite) return;
+        const files = pastedImages(e.clipboardData);
+        if (!files.length) return;
+        e.preventDefault();
+        sendImages(files);
+      }}
+      onDragOver={(e) => {
+        if (!info.canWrite || ![...e.dataTransfer.types].includes("Files")) return;
+        e.preventDefault();
+        if (!dragging) setDragging(true);
+      }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={(e) => {
+        setDragging(false);
+        if (!info.canWrite) return;
+        const files = pastedImages(e.dataTransfer);
+        if (!files.length) return;
+        e.preventDefault();
+        sendImages(files);
+      }}>
+      {dragging && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none rounded-2xl"
+          style={{ background:"color-mix(in srgb, var(--card) 88%, transparent)", border:"2px dashed var(--primary)" }}>
+          <p className="text-sm font-bold flex items-center gap-2" style={{ color:"var(--text)" }}>
+            <ImagePlus size={18} /> {EN ? "Drop the images to send them" : "Suelta las imágenes para enviarlas"}
+          </p>
+        </div>
+      )}
       {/* Cabecera: con quién hablas y cuándo responden */}
       <header className="px-4 sm:px-5 py-3 flex items-center gap-3" style={{ borderBottom:"1px solid var(--border)" }}>
         <span className="relative flex-shrink-0">
@@ -245,7 +295,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
                 requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
               }} />
           : <NextStep EN={EN} status={status} kind={kind} mode={mode} accessSent={accessSent} canSendAccess={info.canSendAccess}
-              onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()} />)}
+              refund={refund} onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()} />)}
 
       <div ref={listRef} className="px-3 sm:px-4 py-4 space-y-2.5 overflow-y-auto" style={{ minHeight:200, maxHeight:"min(440px, 58vh)", background:"var(--bg)" }}>
         {!loaded && (
@@ -268,8 +318,8 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
         ))}
       </div>
 
-      <input ref={fileRef} type="file" accept="image/*" className="hidden"
-        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendImage(f); }} />
+      <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
+        onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) sendImages(fs); }} />
 
       {info.canWrite ? (
         <div className="p-3 sm:p-4 space-y-2" style={{ borderTop:"1px solid var(--border)" }}>
@@ -284,7 +334,8 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
             <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }}
-              placeholder={EN ? "Write your message…" : "Escribe tu mensaje…"}
+              placeholder={wide ? (EN ? "Write your message… (Ctrl+V pastes an image)" : "Escribe tu mensaje… (Ctrl+V pega una imagen)")
+                : (EN ? "Write your message…" : "Escribe tu mensaje…")}
               className="flex-1 min-w-0 resize-none rounded-xl px-3.5 py-2.5 text-sm outline-none max-h-32"
               style={{ background:"var(--bg)", border:"1px solid var(--border)", color:"var(--text)", fieldSizing:"content" } as React.CSSProperties} />
             <button onClick={sendText} disabled={!text.trim()} title={EN ? "Send" : "Enviar"} aria-label={EN ? "Send" : "Enviar"}
@@ -301,15 +352,16 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
           )}
         </div>
       ) : (
-        <ClosedFooter EN={EN} reason={chat.closed} orderNo={orderNo} />
+        <ClosedFooter EN={EN} reason={chat.closed} orderNo={orderNo} refunded={status === "refunded"} />
       )}
     </section>
   );
 }
 
 /** Franja fija bajo la cabecera: en qué va el pedido y la única acción que toca ahora. */
-function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, onAccess, onImage }: {
-  EN: boolean; status: string; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; canSendAccess: boolean; onAccess: () => void; onImage: () => void;
+function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, onAccess, onImage }: {
+  EN: boolean; status: string; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; canSendAccess: boolean;
+  refund: OrderRefund | null; onAccess: () => void; onImage: () => void;
 }) {
   type Step = { icon: React.ReactNode; tone: string; title: string; text: string; action?: { label: string; icon: React.ReactNode; onClick: () => void }; link?: { label: string; onClick: () => void } };
   const green = "#059669";
@@ -363,6 +415,12 @@ function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, onAccess,
   } else if (status === "cancelled") {
     st = { icon: <XCircle size={18} />, tone: "var(--text-subtle)",
       title: EN ? "Order cancelled" : "Pedido cancelado", text: EN ? "If you have questions, message us on WhatsApp." : "Si tienes dudas, escríbenos por WhatsApp." };
+  } else if (status === "refunded") {
+    const amount = refund ? refundMoney(refund) : "";
+    st = { icon: <Undo2 size={18} />, tone: "#BE185D",
+      title: EN ? `We refunded you${amount ? ` ${amount}` : ""}` : `Te devolvimos${amount ? ` ${amount}` : " tu dinero"}`,
+      text: EN ? "The refund screenshot is in this chat. Depending on your bank or app, it may take a few minutes to show up in your account."
+               : "La captura del reembolso está en este chat. Según tu banco o app, puede tardar unos minutos en verse en tu cuenta." };
   }
   if (!st) return null;
 
@@ -594,7 +652,7 @@ function ReviewForm({ EN, base, token, shot, onDone, onLater }: {
 }
 
 /** Chat cerrado: se puede leer todo; para algo nuevo, WhatsApp con el número de pedido. */
-function ClosedFooter({ EN, reason, orderNo }: { EN: boolean; reason: ChatInfo["closed"]; orderNo: string }) {
+function ClosedFooter({ EN, reason, orderNo, refunded }: { EN: boolean; reason: ChatInfo["closed"]; orderNo: string; refunded?: boolean }) {
   const done = reason !== "cancelled";
   const msg = EN ? `Hi! I have a question about my KidStore order${orderNo ? ` #${orderNo}` : ""}.`
                  : `¡Hola! Tengo una consulta sobre mi pedido${orderNo ? ` #${orderNo}` : ""} de KidStore.`;
@@ -602,7 +660,8 @@ function ClosedFooter({ EN, reason, orderNo }: { EN: boolean; reason: ChatInfo["
     <div className="p-4 space-y-2.5 text-center" style={{ borderTop:"1px solid var(--border)" }}>
       <p className="text-xs flex items-center justify-center gap-1.5" style={{ color:"var(--text-muted)" }}>
         <Lock size={12} />
-        {done ? (EN ? "Order completed ✅ · This chat is closed." : "Pedido completado ✅ · Este chat se cerró.")
+        {refunded ? (EN ? "Refund sent ✅ · This chat is closed." : "Reembolso hecho ✅ · Este chat se cerró.")
+          : done ? (EN ? "Order completed ✅ · This chat is closed." : "Pedido completado ✅ · Este chat se cerró.")
               : (EN ? "This order was cancelled. This chat is closed." : "Este pedido fue cancelado. Este chat está cerrado.")}
       </p>
       <a href={whatsappLink(msg)} target="_blank" rel="noopener noreferrer"
@@ -621,12 +680,12 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
     const s = statusLine(m.status, EN, m.rating);
     if (m.status === "received") s.text = EN ? "You confirmed you received it" : "Confirmaste que lo recibiste";
     if (m.status === "problem") s.text = EN ? "You reported a problem" : "Reportaste un problema";
-    const color = s.tone === "ok" ? "#047857" : s.tone === "bad" ? "#B91C1C" : "var(--text-muted)";
+    const color = m.status === "refunded" ? "#BE185D" : s.tone === "ok" ? "#047857" : s.tone === "bad" ? "#B91C1C" : "var(--text-muted)";
     return (
       <div className="flex items-center gap-2 py-1.5" role="separator">
         <span className="flex-1 h-px" style={{ background:"var(--border)" }} />
         <span className="max-w-[85%] text-center text-[11px] font-semibold" style={{ color }}>
-          {s.icon} {s.text}{m.note ? ` — ${m.note}` : ""} <span className="font-normal opacity-70">· {chatTime(m.at, EN)}</span>
+          {s.icon} {s.text}{m.amount != null ? ` · ${refundMoney({ amount: m.amount, currency: m.currency })}` : ""}{m.note ? ` — ${m.note}` : ""} <span className="font-normal opacity-70">· {chatTime(m.at, EN)}</span>
         </span>
         <span className="flex-1 h-px" style={{ background:"var(--border)" }} />
       </div>
@@ -660,8 +719,9 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
           <a href={imgUrl} target="_blank" rel="noopener noreferrer" className="block">
             {m.proof && <span className="block text-[11px] font-semibold mb-1 opacity-90">🧾 {EN ? "Your payment proof" : "Tu comprobante de pago"}</span>}
             {m.delivery && <span className="block text-[11px] font-semibold mb-1" style={{ color:"#059669" }}>📸 {EN ? "Your delivery" : "Captura de tu entrega"}</span>}
+            {m.refund && <span className="block text-[11px] font-semibold mb-1" style={{ color:"#BE185D" }}>💸 {EN ? "Your refund" : "Captura de tu reembolso"}</span>}
             {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada del pedido */}
-            <img src={imgUrl} alt={EN ? "Image" : "Imagen"} className="max-h-60 rounded-lg" />
+            <img src={imgUrl} alt={EN ? "Image" : "Imagen"} loading="lazy" className="max-h-60 max-w-full h-auto rounded-lg" />
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}
           </a>
         ) : (

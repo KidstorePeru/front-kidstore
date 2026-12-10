@@ -2,17 +2,18 @@
 // Chat de los pedidos en el panel (dic 2026). Pestaña "Chats": lista de conversaciones (pedidos
 // con comprobante) y, al abrir una, el chat con la captura del pago, el acceso cifrado a la
 // cuenta del cliente y los botones para confirmar el pago, rechazarlo o marcar entregado.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Check, CheckCheck, ChevronDown, ClipboardList, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
-  PackageCheck, SendHorizontal, ShieldCheck, XCircle,
+  PackageCheck, SendHorizontal, ShieldCheck, Undo2, X, XCircle,
 } from "lucide-react";
 import { isUkraineItem, prepareProof } from "@/lib/paymentProof";
 import {
   deliveryFields, differentAccounts, itemDetailsLine, limaDateTime, orderInfoText, paymentLabel, waPhone,
 } from "./orderFields";
 import {
-  type ChatDeliveryState, type ChatInfo, type ChatMessage, CHAT_MAX_TEXT, CHAT_OPEN, chatTime, lastId, mergeMessages, statusLine,
+  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderRefund,
+  CHAT_MAX_TEXT, CHAT_OPEN, chatTime, lastId, mergeMessages, refundMoney, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
 
@@ -36,6 +37,10 @@ export interface ChatOrder {
   trackUrl?: string;
   chatState?: string | null; // 'open' = el cliente avisó de un problema o lo reabriste
 }
+
+/** Opciones del cambio de estado: motivo, capturas (de la entrega o del reembolso, hasta 6) y monto devuelto. */
+export interface StatusOpts { note?: string; images?: { data: string }[]; amount?: number }
+type SetStatus = (dbId: string, ui: string, opts?: StatusOpts) => Promise<true | string>;
 
 export const REJECT_REASONS = [
   "El monto no coincide con el pedido",
@@ -66,10 +71,11 @@ const UI: Record<string, { label: string; color: string; bg: string }> = {
   entregado:  { label: "Entregado",          color: "#22C55E", bg: "rgba(34,197,94,0.10)" },
   rechazado:  { label: "Pago rechazado",     color: "#F87171", bg: "rgba(248,113,113,0.10)" },
   cancelado:  { label: "Cancelado",          color: "#EF4444", bg: "rgba(239,68,68,0.10)" },
+  reembolsado: { label: "Reembolsado",       color: "#F9A8D4", bg: "rgba(244,114,182,0.10)" },
 };
 const apiToUi = (s: string) => ({
   payment_review: "verificar", pending: "pendiente", processing: "procesando",
-  delivered: "entregado", rejected: "rechazado", cancelled: "cancelado",
+  delivered: "entregado", rejected: "rechazado", cancelled: "cancelado", refunded: "reembolsado",
 } as Record<string, string>)[s] ?? s;
 const ACTIVE = ["verificar", "procesando", "pendiente"];
 
@@ -97,7 +103,7 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
   focusId?: string | null;
   /** Cambia en cada "abrir este chat" (aviso, botón): así se abre aunque la pestaña ya esté montada. */
   focusSeq?: number;
-  onSetStatus: (dbId: string, ui: string, note?: string, image?: { data: string }) => Promise<true | string>;
+  onSetStatus: SetStatus;
 }) {
   const [filter, setFilter] = useState<"activos" | "todos">("activos");
   const [selected, setSelected] = useState<string | null>(focusId ?? null);
@@ -110,7 +116,7 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
 
   const chats = useMemo(() => orders
     .filter((o) => o.hasProof && (filter === "todos" || ACTIVE.includes(o.status) || o.chatUnread > 0 || o.dbId === selected
-      || (o.status === "entregado" && o.chatState === "open")))
+      || ((o.status === "entregado" || o.status === "reembolsado") && o.chatState === "open")))
     .sort((a, b) =>
       (b.chatUnread > 0 ? 1 : 0) - (a.chatUnread > 0 ? 1 : 0) ||
       new Date(b.chatLastAt ?? b.createdAt).getTime() - new Date(a.chatLastAt ?? a.createdAt).getTime()),
@@ -198,7 +204,7 @@ interface AdminChatResponse extends ChatDeliveryState {
   success: boolean;
   chat: ChatInfo;
   messages: ChatMessage[];
-  order: { status: string; statusNote: string | null; updatedAt: string };
+  order: ChatOrderState;
   seenByCustomer: number;
   customerOnline: boolean;
   kind?: string; // cómo se entrega (ver lib/paymentProof.ts → DeliveryKind)
@@ -207,15 +213,51 @@ interface AdminChatResponse extends ChatDeliveryState {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// ── Imágenes: capturas de la entrega o del reembolso, e imágenes para enviar en el chat ──
+const MAX_SHOTS = 6;
+interface Shot { id: number; data: string; preview: string }
+let shotSeq = 0;
+
+/** Imágenes de un portapapeles o de lo que se arrastró. */
+const imageFiles = (dt: DataTransfer | null) => [...(dt?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+
+/** Lee las imágenes (las reduce a JPEG). `room` = cuántas caben todavía. */
+async function readShots(files: File[], room: number): Promise<{ shots: Shot[]; error: string }> {
+  const imgs = files.filter((f) => f.type.startsWith("image/"));
+  let error = imgs.length < files.length ? "Solo se pueden adjuntar imágenes." : "";
+  if (imgs.length > room) error = room <= 0 ? `Máximo ${MAX_SHOTS} imágenes.` : `Solo caben ${room} más (máximo ${MAX_SHOTS}).`;
+  const shots: Shot[] = [];
+  for (const f of imgs.slice(0, Math.max(0, room))) {
+    try {
+      const p = await prepareProof(f);
+      shots.push({ id: ++shotSeq, data: p.data, preview: p.preview });
+    } catch (e) {
+      error = e instanceof Error && e.message === "too-big" ? "Una imagen es demasiado grande (máximo 15 MB)." : "No se pudo leer una de las imágenes.";
+    }
+  }
+  return { shots, error };
+}
+
+const REFUND_REASONS = [
+  "No pudimos completar la entrega",
+  "El producto ya no está disponible",
+  "Pagaste de más",
+  "Pago duplicado",
+  "Lo pediste por error",
+];
+
+const field = { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.10)" };
+
 export function ChatPanel({ order, onSetStatus, onBack }: {
   order: ChatOrder;
-  onSetStatus: (dbId: string, ui: string, note?: string, image?: { data: string }) => Promise<true | string>;
+  onSetStatus: SetStatus;
   onBack?: () => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
   // kind: cómo se entrega (access / xbox / gift / wildrift / pokemongo / multi / uid), lo dice el servidor.
-  const [live, setLive] = useState({ status: "", seenByCustomer: 0, online: false, offline: false, kind: "" });
+  const [live, setLive] = useState<{ status: string; seenByCustomer: number; online: boolean; offline: boolean; kind: string; note: string | null; refund: OrderRefund | null }>(
+    { status: "", seenByCustomer: 0, online: false, offline: false, kind: "", note: null, refund: null });
   const [after, setAfter] = useState<ChatDeliveryState>({ received: false, review: null, deliveryShot: null });
   const [chat, setChat] = useState<ChatInfo>(CHAT_OPEN);
   const lastRef = useRef(0);
@@ -247,7 +289,8 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             lastRef.current = Math.max(lastRef.current, lastId(data.messages));
           }
           sinceRef.current = data.order.updatedAt;
-          setLive({ status: apiToUi(data.order.status), seenByCustomer: data.seenByCustomer, online: data.customerOnline, offline: false, kind: data.kind || "" });
+          setLive({ status: apiToUi(data.order.status), seenByCustomer: data.seenByCustomer, online: data.customerOnline, offline: false,
+            kind: data.kind || "", note: data.order.statusNote ?? null, refund: data.order.refund ?? null });
           setAfter({ received: data.received, review: data.review, deliveryShot: data.deliveryShot });
           setChat(data.chat ?? CHAT_OPEN);
           setLoaded(true);
@@ -269,17 +312,24 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   useChatScroll(listRef, [messages.length, loaded]);
 
   const status = live.status || order.status;
-  // Datos del pedido (cliente, datos para la entrega, productos, pago): abiertos en los pedidos en curso.
-  const [showInfo, setShowInfo] = useState(() => ACTIVE.includes(order.status));
+  const finished = status === "entregado" || status === "cancelado" || status === "reembolsado";
+  // Datos del pedido (cliente, datos para la entrega, productos, pago): abiertos en los pedidos en curso
+  // en pantallas grandes; en el celular, cerrados (para que se vea el chat) con un resumen de una línea.
+  const [showInfo, setShowInfo] = useState(() => ACTIVE.includes(order.status)
+    && typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches);
   const fields = deliveryFields(order);
   const perItem = differentAccounts(order.items);
 
   // ── Envío ──
   const [text, setText] = useState("");
+  const [drafts, setDrafts] = useState<Shot[]>([]); // imágenes listas para enviar (pegadas, arrastradas o elegidas)
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const canWrite = status !== "cancelado";
+  // En la PC se recuerda que se puede pegar una captura con Ctrl+V; en el celular, texto corto.
+  const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches);
 
   const post = useCallback(async (body: Record<string, unknown>) => {
     setSending(true); setError("");
@@ -295,61 +345,106 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
     }
   }, [base]);
 
-  async function sendText() {
-    const t = text.trim();
-    if (!t || sending) return;
-    setText("");
-    if (!(await post({ text: t }))) setText(t);
+  async function addDrafts(files: File[]) {
+    const { shots, error: e } = await readShots(files, MAX_SHOTS - drafts.length);
+    setDrafts((prev) => [...prev, ...shots].slice(0, MAX_SHOTS));
+    setError(e);
+    inputRef.current?.focus();
   }
 
-  async function sendImage(file: File) {
-    try {
-      const p = await prepareProof(file);
-      await post({ image: { data: p.data } });
-    } catch {
-      setError("No se pudo leer la imagen.");
+  /** Envía las imágenes preparadas (una por una, en orden) y luego el texto. */
+  async function send() {
+    if (sending) return;
+    const t = text.trim();
+    if (!t && drafts.length === 0) return;
+    for (const d of drafts) {
+      if (!(await post({ image: { data: d.data } }))) return; // se quedan las que faltan
+      setDrafts((prev) => prev.filter((x) => x.id !== d.id));
+    }
+    if (t) {
+      setText("");
+      if (!(await post({ text: t }))) setText(t);
     }
   }
 
-  // ── Acciones de estado ──
+  // ── Acciones de estado (en una ventana encima del chat: así nada queda tapado) ──
   const [busy, setBusy] = useState(false);
-  const [rejecting, setRejecting] = useState(false);
+  const [sheet, setSheet] = useState<null | "deliver" | "refund" | "reject">(null);
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [sheetError, setSheetError] = useState("");
   const [reason, setReason] = useState("");
-  // Entrega: captura opcional (saldo de pavos, recarga hecha…) que el cliente ve en el chat.
-  const [delivering, setDelivering] = useState(false);
-  const [shot, setShot] = useState<{ data: string; preview: string } | null>(null);
-  const [shotError, setShotError] = useState("");
-  const shotRef = useRef<HTMLInputElement>(null);
-  async function setStatus(ui: string, note?: string, image?: { data: string }) {
-    setBusy(true); setError(""); setShotError("");
-    const r = await onSetStatus(order.dbId, ui, note, image);
+  const [amount, setAmount] = useState("");
+  const amountNum = Math.round(Number(amount) * 100) / 100;
+  const amountOk = amount.trim() !== "" && Number.isFinite(amountNum) && amountNum > 0 && amountNum <= order.total + 0.005;
+
+  function openSheet(k: "deliver" | "refund" | "reject") {
+    setSheet(k); setShots([]); setSheetError(""); setReason("");
+    setAmount(k === "refund" ? order.total.toFixed(2) : "");
+  }
+  const closeSheet = () => { if (!busy) setSheet(null); };
+
+  async function addShots(files: File[]) {
+    const { shots: add, error: e } = await readShots(files, MAX_SHOTS - shots.length);
+    setShots((prev) => [...prev, ...add].slice(0, MAX_SHOTS));
+    setSheetError(e);
+  }
+
+  async function setStatus(ui: string, opts?: StatusOpts) {
+    setBusy(true); setError(""); setSheetError("");
+    const r = await onSetStatus(order.dbId, ui, opts);
     setBusy(false);
-    if (r === true) { setRejecting(false); setReason(""); setDelivering(false); setShot(null); }
-    else if (delivering) setShotError(r);
+    if (r === true) {
+      setSheet(null); setShots([]); setReason("");
+      setLive((l) => ({ ...l, status: ui })); // se ve al instante; el chat trae el resto enseguida
+    } else if (sheet) setSheetError(r);
     else setError(r);
   }
-  async function pickShot(file: File) {
-    setShotError("");
-    try {
-      const p = await prepareProof(file);
-      setShot({ data: p.data, preview: p.preview });
-    } catch (e) {
-      const code = e instanceof Error ? e.message : "";
-      setShotError(code === "not-image" ? "Eso no es una imagen." : code === "too-big" ? "La imagen es demasiado grande." : "No se pudo leer la imagen.");
-    }
+
+  // Imágenes pegadas (Ctrl+V) o arrastradas: van a la ventana abierta (entrega o reembolso) o, si no, al mensaje.
+  function routeFiles(files: File[]) {
+    if (sheet === "deliver" || sheet === "refund") { if (!busy) addShots(files); }
+    else if (!sheet && canWrite) addDrafts(files);
   }
-  // Con el panel de entrega abierto, Ctrl+V pega la captura de pantalla directamente.
+  const onPasted = useEffectEvent((files: File[]) => routeFiles(files));
   useEffect(() => {
-    if (!delivering) return;
     const onPaste = (e: ClipboardEvent) => {
-      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
-      if (file) { e.preventDefault(); pickShot(file); }
+      const files = imageFiles(e.clipboardData);
+      if (!files.length) return;
+      e.preventDefault();
+      onPasted(files);
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [delivering]);
+  }, []);
+  // Arrastrar imágenes desde el escritorio o el explorador de archivos.
+  const [dragging, setDragging] = useState(false);
+  const dropProps = {
+    onDragOver: (e: React.DragEvent) => {
+      if (![...e.dataTransfer.types].includes("Files")) return;
+      e.preventDefault();
+      if (!dragging) setDragging(true);
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+    },
+    onDrop: (e: React.DragEvent) => {
+      setDragging(false);
+      const files = imageFiles(e.dataTransfer);
+      if (!files.length) return;
+      e.preventDefault();
+      routeFiles(files);
+    },
+  };
+  // Esc cierra la ventana abierta.
+  const onEscape = useEffectEvent(() => closeSheet());
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onEscape(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheet]);
 
-  // Reabrir / cerrar el chat de un pedido entregado.
+  // Reabrir / cerrar el chat de un pedido entregado o reembolsado.
   async function setChatState(state: "open" | "closed") {
     setBusy(true); setError("");
     try {
@@ -367,45 +462,54 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   }
 
   const lastMine = [...messages].reverse().find((m) => m.from === "admin");
-  const btn = "flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold transition-all hover:brightness-110 disabled:opacity-50";
+  const btn = "flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-[12px] font-bold whitespace-nowrap transition-all hover:brightness-110 disabled:opacity-50";
+  const green = { background: "linear-gradient(135deg,#22C55E,#16A34A)", color: "#fff" };
+  const redSoft = { background: "rgba(248,113,113,0.10)", border: "1px solid rgba(248,113,113,0.3)", color: "#F87171" };
+  const pinkSoft = { background: "rgba(244,114,182,0.10)", border: "1px solid rgba(244,114,182,0.3)", color: "#F9A8D4" };
+  const n = shots.length;
+  const sym = order.currency === "USD" ? "$" : "S/";
 
   return (
-    <div className="flex-1 min-w-0 flex flex-col rounded-2xl overflow-hidden"
+    <div className="relative flex-1 min-w-0 flex flex-col rounded-2xl overflow-hidden" {...dropProps}
       style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-      {/* Cabecera */}
-      <div className="px-4 py-3 space-y-2.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-        <div className="flex items-center gap-3">
+      {/* Cabecera: nombre fijo arriba; debajo, los datos y avisos en una zona que se desplaza sola si no hay
+          espacio. Así los botones de acción, los mensajes y la caja de escribir siempre se ven. */}
+      <div className="flex-shrink-0 px-3 sm:px-4 pt-2.5 pb-2">
+        <div className="flex items-center gap-2.5">
           {onBack && (
-            <button onClick={onBack} className="lg:hidden" style={{ color: "rgba(255,255,255,0.6)" }} title="Volver"><ArrowLeft size={18} /></button>
+            <button onClick={onBack} className="lg:hidden -ml-1 w-8 h-8 flex items-center justify-center rounded-lg flex-shrink-0"
+              style={{ color: "rgba(255,255,255,0.7)", background: "rgba(255,255,255,0.05)" }} aria-label="Volver a la lista de chats"><ArrowLeft size={17} /></button>
           )}
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[14px] font-black text-white">{order.customerName || "Cliente"}</span>
-              <span className="text-[11px] flex items-center gap-1" style={{ color: live.online ? "#22C55E" : "rgba(255,255,255,0.35)" }}>
-                <span className="w-1.5 h-1.5 rounded-full" style={{ background: live.online ? "#22C55E" : "rgba(255,255,255,0.25)" }} />
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[14px] font-black text-white truncate">{order.customerName || "Cliente"}</span>
+              <span className="flex-shrink-0 w-2 h-2 rounded-full" title={live.online ? "En la página de su pedido" : "Fuera de la página"}
+                style={{ background: live.offline ? "#F59E0B" : live.online ? "#22C55E" : "rgba(255,255,255,0.25)" }} />
+              <span className="hidden sm:inline text-[11px] flex-shrink-0" style={{ color: live.online ? "#22C55E" : "rgba(255,255,255,0.45)" }}>
                 {live.offline ? "Reconectando…" : live.online ? "En la página" : "Fuera de la página"}
               </span>
             </div>
             <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.7)" }}>
-              #{order.id} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")} · {money(order.total, order.currency)} · {paymentLabel(order.paymentMethod)}
+              #{order.id} · {money(order.total, order.currency)} · {paymentLabel(order.paymentMethod)} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}
             </p>
-            {order.items.some((i) => i.slug && isUkraineItem(i.slug)) && (
-              <p className="mt-1 text-[12px] font-bold" style={{ color: "#FDE68A" }}>
-                ⚠️ Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.
-              </p>
-            )}
-            {perItem && (
-              <p className="mt-1 text-[12px] font-bold" style={{ color: "#FDE68A" }}>
-                ⚠️ Productos para cuentas distintas: mira los datos de cada uno en «Datos del pedido».
-              </p>
-            )}
           </div>
           <Pill status={status} />
         </div>
-
+      </div>
+      <div className="min-h-0 flex-shrink overflow-y-auto overscroll-contain px-3 sm:px-4 pb-2 space-y-2">
+        {order.items.some((i) => i.slug && isUkraineItem(i.slug)) && (
+          <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: "#FDE68A" }}>
+            ⚠️ Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.
+          </p>
+        )}
+        {perItem && (
+          <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: "#FDE68A" }}>
+            ⚠️ Productos para cuentas distintas: mira los datos de cada uno en «Datos del pedido».
+          </p>
+        )}
         {/* Todos los datos del pedido: cliente, datos para la entrega, productos y pago */}
         <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-left text-[12px] font-bold transition-all hover:brightness-110"
+          className="w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-left text-[12px] font-bold transition-all hover:brightness-110"
           style={{ background: "rgba(124,104,214,0.10)", border: "1px solid rgba(124,104,214,0.25)", color: "#C4B5FD" }}>
           <ClipboardList size={14} className="flex-shrink-0" />
           <span className="flex-shrink-0">Datos del pedido</span>
@@ -416,126 +520,86 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
           )}
           <ChevronDown size={14} className={`ml-auto flex-shrink-0 transition-transform ${showInfo ? "rotate-180" : ""}`} />
         </button>
-        {showInfo && <OrderInfo order={order} />}
+        {showInfo && <OrderInfo order={order} className="lg:max-h-[34vh]" />}
+        {status === "reembolsado" && (
+          <p className="text-[12px] font-semibold px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(244,114,182,0.08)", color: "#F9A8D4" }}>
+            💸 Reembolsado{live.refund ? ` ${refundMoney(live.refund)}` : ""}{live.refund?.at ? ` el ${limaDateTime(live.refund.at)}` : ""}
+            {live.note ? <span className="font-normal" style={{ color: "rgba(255,255,255,0.7)" }}> · Motivo: {live.note}</span> : null}
+          </p>
+        )}
 
-        {delivering ? (
-          <div className="space-y-2">
-            <p className="text-[12px] font-semibold text-white">Captura de la entrega <span className="font-normal" style={{ color: "rgba(255,255,255,0.7)" }}>— el cliente la verá en el chat y puede ponerla en su reseña pública: que no se vean correos ni datos de su cuenta</span></p>
-            <input ref={shotRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) pickShot(f); }} />
-            {shot ? (
-              <div className="flex items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
-                <img src={shot.preview} alt="Captura de la entrega" className="h-20 max-w-[160px] object-cover rounded-lg" style={{ border: "1px solid rgba(255,255,255,0.12)" }} />
-                <button onClick={() => shotRef.current?.click()} className="text-[12px] underline underline-offset-2" style={{ color: "rgba(255,255,255,0.6)" }}>Cambiar</button>
-              </div>
+        {(status === "entregado" || status === "reembolsado") && (
+          <div className="flex items-center gap-2 flex-wrap text-[11px]">
+            {chat.problem ? (
+              <span className="font-bold px-2 py-1 rounded-lg" style={{ color: "#FBBF24", background: "rgba(251,191,36,0.10)" }}>
+                ⚠️ El cliente reportó un problema · el chat sigue abierto
+              </span>
+            ) : chat.closed ? (
+              <span style={{ color: "rgba(255,255,255,0.55)" }}>
+                🔒 Chat cerrado para el cliente ({chat.closed === "received" ? "confirmó que lo recibió"
+                  : chat.closed === "timeout" ? `pasaron 48 h desde ${status === "reembolsado" ? "el reembolso" : "la entrega"}` : "lo cerraste tú"})
+              </span>
             ) : (
-              <button onClick={() => shotRef.current?.click()}
-                className="w-full flex items-center justify-center gap-2 py-4 rounded-xl text-[12px] font-semibold"
-                style={{ border: "1.5px dashed rgba(34,197,94,0.45)", color: "#4ADE80", background: "rgba(34,197,94,0.05)" }}>
-                <ImagePlus size={16} /> Subir captura (o pégala con Ctrl+V)
-              </button>
-            )}
-            {shotError && <p className="text-[11px]" style={{ color: "#F87171" }}>{shotError}</p>}
-            <div className="flex flex-wrap items-center gap-2">
-              <button disabled={busy || !shot} onClick={() => shot && setStatus("entregado", undefined, { data: shot.data })} className={btn}
-                style={{ background: "linear-gradient(135deg,#22C55E,#16A34A)", color: "#fff" }}>
-                <PackageCheck size={14} /> {busy ? "Enviando…" : "Entregar con captura"}
-              </button>
-              <button disabled={busy} onClick={() => setStatus("entregado")} className="px-2 text-[12px] underline underline-offset-2 disabled:opacity-50"
-                style={{ color: "rgba(255,255,255,0.55)" }}>Entregar sin captura</button>
-              <button disabled={busy} onClick={() => { setDelivering(false); setShot(null); setShotError(""); }} className="px-2 text-[12px]"
-                style={{ color: "rgba(255,255,255,0.5)" }}>Cancelar</button>
-            </div>
-          </div>
-        ) : !rejecting ? (
-          <div className="flex flex-wrap gap-2">
-            {(status === "verificar" || status === "pendiente" || status === "rechazado") && (
-              <button disabled={busy} onClick={() => setStatus("procesando")} className={btn}
-                style={{ background: "linear-gradient(135deg,#22C55E,#16A34A)", color: "#fff" }}>
-                <ShieldCheck size={14} /> {busy ? "…" : "Confirmar pago"}
-              </button>
-            )}
-            {status === "procesando" && (
-              <button disabled={busy} onClick={() => setDelivering(true)} className={btn}
-                style={{ background: "linear-gradient(135deg,#22C55E,#16A34A)", color: "#fff" }}>
-                <PackageCheck size={14} /> Marcar entregado
-              </button>
-            )}
-            {(status === "verificar" || status === "procesando" || status === "pendiente") && (
-              <button disabled={busy} onClick={() => setRejecting(true)} className={btn}
-                style={{ background: "rgba(248,113,113,0.10)", border: "1px solid rgba(248,113,113,0.3)", color: "#F87171" }}>
-                <XCircle size={14} /> Rechazar
-              </button>
-            )}
-            {(status === "entregado" || status === "cancelado") && (
-              <span className="text-[11px] flex items-center gap-1.5" style={{ color: "rgba(255,255,255,0.7)" }}>
-                <Check size={12} /> Pedido terminado. El acceso a la cuenta (si lo hubo) ya se borró.
+              <span style={{ color: "rgba(255,255,255,0.55)" }}>
+                💬 Chat abierto{chat.state === "open" ? " (lo reabriste)"
+                  : status === "reembolsado" ? " · se cierra solo a las 48 h del reembolso" : " · se cierra cuando confirme que lo recibió o a las 48 h"}
               </span>
             )}
-            {status === "entregado" && (
-              <div className="w-full flex items-center gap-2 flex-wrap text-[11px]">
-                {chat.problem ? (
-                  <span className="font-bold px-2 py-1 rounded-lg" style={{ color: "#FBBF24", background: "rgba(251,191,36,0.10)" }}>
-                    ⚠️ El cliente reportó un problema · el chat sigue abierto
-                  </span>
-                ) : chat.closed ? (
-                  <span style={{ color: "rgba(255,255,255,0.5)" }}>
-                    🔒 Chat cerrado para el cliente ({chat.closed === "received" ? "confirmó que lo recibió"
-                      : chat.closed === "timeout" ? "pasaron 48 h desde la entrega" : "lo cerraste tú"})
-                  </span>
-                ) : (
-                  <span style={{ color: "rgba(255,255,255,0.5)" }}>
-                    💬 Chat abierto{chat.state === "open" ? " (lo reabriste)" : " · se cierra cuando confirme que lo recibió o a las 48 h"}
-                  </span>
-                )}
-                <button disabled={busy} onClick={() => setChatState(chat.closed ? "open" : "closed")}
-                  className="ml-auto px-2.5 py-1 rounded-lg font-semibold disabled:opacity-50"
-                  style={{ border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}>
-                  {chat.closed ? "Reabrir chat" : chat.problem ? "Resuelto: cerrar chat" : "Cerrar chat"}
-                </button>
-              </div>
-            )}
-            {status === "entregado" && (
-              <span className="w-full text-[11px] flex items-center gap-1.5 flex-wrap" style={{ color: "rgba(255,255,255,0.55)" }}>
-                {after.review ? (
-                  <>⭐ Reseña: <strong style={{ color: "#F59E0B" }}>{"★".repeat(after.review.rating)}{"☆".repeat(5 - after.review.rating)}</strong>
-                    {after.review.comment ? <span className="italic truncate max-w-[260px]">“{after.review.comment}”</span> : null}
-                    <span style={{ color: "rgba(255,255,255,0.7)" }}>
-                      · {after.review.status === "approved" ? "publicada" : after.review.status === "hidden" ? "oculta" : after.review.status === "pending" ? "retenida: revísala en Reseñas" : "privada (no aceptó publicarla)"}
-                    </span></>
-                ) : after.received ? "📦 El cliente confirmó que lo recibió · aún sin reseña"
-                  : chat.closed ? "El cliente no confirmó la recepción · sin reseña" : "⏳ Esperando que el cliente confirme que lo recibió"}
-              </span>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <p className="text-[12px] font-semibold text-white">¿Por qué lo rechazas? (el cliente lo verá)</p>
-            <div className="flex flex-wrap gap-1.5">
-              {REJECT_REASONS.map((r) => (
-                <button key={r} onClick={() => setReason(r)} className="text-[11px] px-2.5 py-1 rounded-lg"
-                  style={{ background: reason === r ? "rgba(248,113,113,0.12)" : "rgba(255,255,255,0.04)",
-                    border: `1px solid ${reason === r ? "rgba(248,113,113,0.35)" : "rgba(255,255,255,0.08)"}`,
-                    color: reason === r ? "#F87171" : "rgba(255,255,255,0.55)" }}>{r}</button>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="O escribe el motivo…"
-                className="flex-1 min-w-0 px-3 py-2 rounded-xl text-base sm:text-[13px] outline-none text-white placeholder:text-white/25"
-                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }} />
-              <button disabled={busy || !reason.trim()} onClick={() => setStatus("rechazado", reason.trim())}
-                className="px-3 py-2 rounded-xl text-[12px] font-bold disabled:opacity-40" style={{ background: "#DC2626", color: "#fff" }}>
-                {busy ? "…" : "Rechazar"}
-              </button>
-              <button onClick={() => { setRejecting(false); setReason(""); }} className="px-2 text-[12px]" style={{ color: "rgba(255,255,255,0.5)" }}>Cancelar</button>
-            </div>
+            <button disabled={busy} onClick={() => setChatState(chat.closed ? "open" : "closed")}
+              className="ml-auto px-2.5 py-1 rounded-lg font-semibold disabled:opacity-50"
+              style={{ border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}>
+              {chat.closed ? "Reabrir chat" : chat.problem ? "Resuelto: cerrar chat" : "Cerrar chat"}
+            </button>
           </div>
         )}
+        {status === "entregado" && (
+          <p className="text-[11px] flex items-center gap-1.5 flex-wrap" style={{ color: "rgba(255,255,255,0.55)" }}>
+            {after.review ? (
+              <>⭐ Reseña: <strong style={{ color: "#F59E0B" }}>{"★".repeat(after.review.rating)}{"☆".repeat(5 - after.review.rating)}</strong>
+                {after.review.comment ? <span className="italic truncate max-w-[260px]">“{after.review.comment}”</span> : null}
+                <span style={{ color: "rgba(255,255,255,0.7)" }}>
+                  · {after.review.status === "approved" ? "publicada" : after.review.status === "hidden" ? "oculta" : after.review.status === "pending" ? "retenida: revísala en Reseñas" : "privada (no aceptó publicarla)"}
+                </span></>
+            ) : after.received ? "📦 El cliente confirmó que lo recibió · aún sin reseña"
+              : chat.closed ? "El cliente no confirmó la recepción · sin reseña" : "⏳ Esperando que el cliente confirme que lo recibió"}
+          </p>
+        )}
+      </div>
+      <div className="flex-shrink-0 px-3 sm:px-4 pt-1 pb-2.5 space-y-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+        {/* Acciones: una fila (en el celular se desliza de lado si no cabe) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 -mx-1 px-1" style={{ scrollbarWidth: "thin" }}>
+          {(status === "verificar" || status === "pendiente" || status === "rechazado") && (
+            <button disabled={busy} onClick={() => setStatus("procesando")} className={btn} style={green}>
+              {busy && !sheet ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Confirmar pago
+            </button>
+          )}
+          {status === "procesando" && (
+            <button disabled={busy} onClick={() => openSheet("deliver")} className={btn} style={green}>
+              <PackageCheck size={14} /> Marcar entregado
+            </button>
+          )}
+          {(status === "verificar" || status === "procesando" || status === "pendiente") && (
+            <button disabled={busy} onClick={() => openSheet("reject")} className={btn} style={redSoft}>
+              <XCircle size={14} /> Rechazar
+            </button>
+          )}
+          {status !== "reembolsado" && status !== "pendiente" && (
+            <button disabled={busy} onClick={() => openSheet("refund")} className={btn} style={pinkSoft}>
+              <Undo2 size={14} /> Reembolsar
+            </button>
+          )}
+          {finished && (
+            <span className="flex-shrink-0 text-[11px] flex items-center gap-1.5 whitespace-nowrap" style={{ color: "rgba(255,255,255,0.6)" }}>
+              <Check size={12} /> Terminado<span className="hidden sm:inline"> · el acceso a la cuenta (si lo hubo) ya se borró</span>
+            </span>
+          )}
+        </div>
+
+        {error && !sheet && <p role="alert" className="text-[12px]" style={{ color: "#F87171" }}>⚠ {error}</p>}
       </div>
 
       {/* Mensajes */}
-      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-4 space-y-2.5" style={{ background: "rgba(0,0,0,0.18)" }}>
+      <div ref={listRef} className="flex-1 min-h-[140px] overflow-y-auto px-3 sm:px-4 py-4 space-y-2.5" style={{ background: "rgba(0,0,0,0.18)" }}>
         {!loaded && <div className="h-full flex items-center justify-center"><Loader2 size={20} className="animate-spin" style={{ color: "rgba(255,255,255,0.6)" }} /></div>}
         {loaded && messages.length === 0 && <p className="h-full flex items-center justify-center text-[12px] text-center" style={{ color: "rgba(255,255,255,0.6)" }}>Aún no hay mensajes en este pedido.</p>}
         {messages.map((m) => (
@@ -545,35 +609,54 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
       </div>
 
       {/* Respuestas rápidas + composer */}
-      {status !== "cancelado" && (
-        <div className="p-3 space-y-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-          <div className="flex flex-wrap gap-1.5">
+      {canWrite && (
+        <div className="flex-shrink-0 px-3 pt-2 pb-3 space-y-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "thin" }}>
             {QUICK_REPLIES.filter((q) => !q.only || !live.kind
               || (q.only === "gift" ? live.kind === "gift" : !["gift", "uid"].includes(live.kind))).map((q) => (
               <button key={q.label} onClick={() => { setText(q.text); inputRef.current?.focus(); }} title={q.text}
-                className="text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap"
-                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.6)" }}>
+                className="flex-shrink-0 text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap"
+                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.65)" }}>
                 {q.label}
               </button>
             ))}
           </div>
-          {error && <p className="text-[11px]" style={{ color: "#F87171" }}>{error}</p>}
+          {drafts.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+              {drafts.map((d, i) => (
+                <div key={d.id} className="relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.15)" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
+                  <img src={d.preview} alt={`Imagen ${i + 1} por enviar`} className="w-full h-full object-cover" />
+                  <button onClick={() => setDrafts((p) => p.filter((x) => x.id !== d.id))} disabled={sending} aria-label={`Quitar imagen ${i + 1}`}
+                    className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: "rgba(0,0,0,0.75)", color: "#fff" }}>
+                    <X size={11} />
+                  </button>
+                </div>
+              ))}
+              <span className="text-[11px] flex-shrink-0" style={{ color: "rgba(255,255,255,0.6)" }}>
+                {drafts.length === 1 ? "1 imagen lista" : `${drafts.length} imágenes listas`} · pulsa Enviar
+              </span>
+            </div>
+          )}
+          {error && sheet && <p className="text-[11px]" style={{ color: "#F87171" }}>{error}</p>}
           <div className="flex items-end gap-2">
-            <button onClick={() => fileRef.current?.click()} title="Enviar imagen"
-              className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center"
-              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.6)" }}>
+            <button onClick={() => fileRef.current?.click()} title="Adjuntar imágenes (también puedes pegarlas con Ctrl+V o arrastrarlas)"
+              aria-label="Adjuntar imágenes" disabled={drafts.length >= MAX_SHOTS}
+              className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center disabled:opacity-40"
+              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)" }}>
               <ImagePlus size={17} />
             </button>
-            <input ref={fileRef} type="file" accept="image/*" className="hidden"
-              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) sendImage(f); }} />
+            <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
+              onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) addDrafts(fs); }} />
             <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }}
-              placeholder={chat.closed && status === "entregado" ? "Chat cerrado: el cliente lo lee, pero no puede responder (reábrelo si necesitas respuesta)" : "Escribe al cliente… (Enter envía, Shift+Enter salto de línea)"}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+              placeholder={chat.closed && finished ? (wide ? "Chat cerrado: el cliente lo lee, pero no puede responder (reábrelo si necesitas respuesta)" : "Chat cerrado para el cliente")
+                : wide ? "Escribe al cliente… (Enter envía · Ctrl+V pega una imagen)" : "Escribe al cliente…"}
               aria-label="Mensaje para el cliente"
               // 16px en el celular: con menos, el iPhone hace zoom al escribir.
-              className="flex-1 min-w-0 resize-none rounded-xl px-3 py-2.5 text-base sm:text-[13px] outline-none text-white placeholder:text-white/25 max-h-32"
-              style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", fieldSizing: "content" } as React.CSSProperties} />
-            <button onClick={sendText} disabled={!text.trim() || sending} title="Enviar"
+              className="flex-1 min-w-0 resize-none rounded-xl px-3 py-2.5 text-base sm:text-[13px] outline-none text-white placeholder:text-white/30 max-h-32"
+              style={{ ...field, fieldSizing: "content" } as React.CSSProperties} />
+            <button onClick={send} disabled={(!text.trim() && drafts.length === 0) || sending} title="Enviar" aria-label="Enviar"
               className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center disabled:opacity-40"
               style={{ background: "var(--primary)", color: "var(--on-primary)" }}>
               {sending ? <Loader2 size={16} className="animate-spin" /> : <SendHorizontal size={17} />}
@@ -581,6 +664,176 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
           </div>
         </div>
       )}
+
+      {/* Arrastrando imágenes encima */}
+      {dragging && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none"
+          style={{ background: "rgba(10,10,20,0.75)", border: "2px dashed rgba(124,104,214,0.8)", borderRadius: 16 }}>
+          <p className="text-[14px] font-bold text-white flex items-center gap-2"><ImagePlus size={18} />
+            {sheet === "deliver" ? "Suelta las capturas de la entrega" : sheet === "refund" ? "Suelta la captura del reembolso" : "Suelta las imágenes para enviarlas"}
+          </p>
+        </div>
+      )}
+
+      {/* ── Ventanas de acción ── */}
+      {sheet === "deliver" && (
+        <Sheet title={`Entregar pedido #${order.id}`} onClose={closeSheet} busy={busy}>
+          <p className="text-[12px] leading-relaxed" style={{ color: "rgba(255,255,255,0.7)" }}>
+            Sube las capturas de la entrega (saldo de pavos, recarga hecha…). El cliente las verá en el chat y la primera puede ir en su
+            reseña pública: <b className="text-white">que no se vean correos ni datos de su cuenta</b>.
+          </p>
+          <ShotPicker shots={shots} onAdd={addShots} disabled={busy} wide={wide} tone="#4ADE80" mainLabel="En la reseña"
+            onRemove={(id) => setShots((p) => p.filter((s) => s.id !== id))} hint={wide ? "Subir capturas (o pégalas con Ctrl+V)" : "Subir capturas"} />
+          {sheetError && <p role="alert" className="text-[12px]" style={{ color: "#F87171" }}>⚠ {sheetError}</p>}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button disabled={busy} onClick={() => setStatus("entregado", { images: shots.map((s) => ({ data: s.data })) })}
+              className={`${btn} px-4 py-2.5 text-[13px]`} style={green}>
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <PackageCheck size={15} />}
+              {busy ? (n ? `Subiendo ${n === 1 ? "la captura" : `${n} capturas`}…` : "Entregando…")
+                : n ? `Entregar con ${n === 1 ? "1 captura" : `${n} capturas`}` : "Entregar sin captura"}
+            </button>
+            <button disabled={busy} onClick={closeSheet} className="px-3 py-2 text-[12px] font-semibold disabled:opacity-50" style={{ color: "rgba(255,255,255,0.6)" }}>Cancelar</button>
+          </div>
+        </Sheet>
+      )}
+
+      {sheet === "refund" && (
+        <Sheet title={`Reembolsar pedido #${order.id}`} onClose={closeSheet} busy={busy}>
+          <p className="text-[12px] leading-relaxed" style={{ color: "rgba(255,255,255,0.7)" }}>
+            Primero devuélvele el dinero desde tu app (Yape, Plin, banco…) y luego sube aquí la captura. El cliente verá en el chat el
+            monto y la captura, y le llega un correo. El pedido queda como <b className="text-white">Reembolsado</b>.
+          </p>
+          <div>
+            <label htmlFor={`refund-${order.dbId}`} className="text-[12px] font-semibold text-white">¿Cuánto le devolviste?</label>
+            <div className="mt-1 flex items-center gap-2 flex-wrap">
+              <span className="text-[14px] font-bold" style={{ color: "rgba(255,255,255,0.7)" }}>{sym}</span>
+              <input id={`refund-${order.dbId}`} inputMode="decimal" value={amount} disabled={busy}
+                onChange={(e) => setAmount(e.target.value.replace(",", ".").replace(/[^\d.]/g, ""))}
+                className="w-28 px-3 py-2 rounded-xl text-base sm:text-[14px] font-bold text-white outline-none" style={field} />
+              <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
+                de {money(order.total, order.currency)}{amountOk && amountNum < order.total - 0.005 ? " · reembolso parcial" : amountOk ? " · todo el pedido" : ""}
+              </span>
+              {amountOk && amountNum < order.total - 0.005 && (
+                <button type="button" onClick={() => setAmount(order.total.toFixed(2))} className="text-[11px] underline underline-offset-2" style={{ color: "#F9A8D4" }}>Poner el total</button>
+              )}
+            </div>
+            {amount.trim() !== "" && !amountOk && (
+              <p className="mt-1 text-[11px]" style={{ color: "#F87171" }}>Escribe un monto mayor que 0 y que no pase el total del pedido.</p>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-[12px] font-semibold text-white">Motivo <span className="font-normal" style={{ color: "rgba(255,255,255,0.6)" }}>(opcional · el cliente lo verá)</span></p>
+            <div className="flex flex-wrap gap-1.5">
+              {REFUND_REASONS.map((r) => (
+                <button key={r} type="button" onClick={() => setReason(reason === r ? "" : r)} disabled={busy} className="text-[11px] px-2.5 py-1 rounded-lg"
+                  style={{ background: reason === r ? "rgba(244,114,182,0.14)" : "rgba(255,255,255,0.04)",
+                    border: `1px solid ${reason === r ? "rgba(244,114,182,0.4)" : "rgba(255,255,255,0.08)"}`,
+                    color: reason === r ? "#F9A8D4" : "rgba(255,255,255,0.6)" }}>{r}</button>
+              ))}
+            </div>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} disabled={busy} placeholder="O escribe el motivo…"
+              className="w-full px-3 py-2 rounded-xl text-base sm:text-[13px] outline-none text-white placeholder:text-white/30" style={field} />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-[12px] font-semibold text-white">Captura del reembolso <span className="font-normal" style={{ color: "#F9A8D4" }}>(obligatoria)</span></p>
+            <ShotPicker shots={shots} onAdd={addShots} disabled={busy} wide={wide} tone="#F9A8D4"
+              onRemove={(id) => setShots((p) => p.filter((s) => s.id !== id))} hint={wide ? "Subir la captura (o pégala con Ctrl+V)" : "Subir la captura"} />
+          </div>
+          {sheetError && <p role="alert" className="text-[12px]" style={{ color: "#F87171" }}>⚠ {sheetError}</p>}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button disabled={busy || !n || !amountOk}
+              onClick={() => setStatus("reembolsado", { note: reason.trim() || undefined, images: shots.map((s) => ({ data: s.data })), amount: amountNum })}
+              className={`${btn} px-4 py-2.5 text-[13px]`} style={{ background: "linear-gradient(135deg,#EC4899,#BE185D)", color: "#fff" }}>
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <Undo2 size={15} />}
+              {busy ? "Guardando el reembolso…" : amountOk ? `Confirmar reembolso de ${sym} ${amountNum.toFixed(2)}` : "Confirmar reembolso"}
+            </button>
+            <button disabled={busy} onClick={closeSheet} className="px-3 py-2 text-[12px] font-semibold disabled:opacity-50" style={{ color: "rgba(255,255,255,0.6)" }}>Cancelar</button>
+          </div>
+          {!n && <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>Sube la captura para poder confirmar.</p>}
+        </Sheet>
+      )}
+
+      {sheet === "reject" && (
+        <Sheet title={`Rechazar el pago del pedido #${order.id}`} onClose={closeSheet} busy={busy}>
+          <p className="text-[12px] font-semibold text-white">¿Por qué lo rechazas? <span className="font-normal" style={{ color: "rgba(255,255,255,0.6)" }}>(el cliente lo verá)</span></p>
+          <div className="flex flex-wrap gap-1.5">
+            {REJECT_REASONS.map((r) => (
+              <button key={r} type="button" onClick={() => setReason(r)} disabled={busy} className="text-[11px] px-2.5 py-1 rounded-lg"
+                style={{ background: reason === r ? "rgba(248,113,113,0.12)" : "rgba(255,255,255,0.04)",
+                  border: `1px solid ${reason === r ? "rgba(248,113,113,0.35)" : "rgba(255,255,255,0.08)"}`,
+                  color: reason === r ? "#F87171" : "rgba(255,255,255,0.6)" }}>{r}</button>
+            ))}
+          </div>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} disabled={busy} placeholder="O escribe el motivo…"
+            className="w-full px-3 py-2 rounded-xl text-base sm:text-[13px] outline-none text-white placeholder:text-white/30" style={field} />
+          {sheetError && <p role="alert" className="text-[12px]" style={{ color: "#F87171" }}>⚠ {sheetError}</p>}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button disabled={busy || !reason.trim()} onClick={() => setStatus("rechazado", { note: reason.trim() })}
+              className={`${btn} px-4 py-2.5 text-[13px]`} style={{ background: "#DC2626", color: "#fff" }}>
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <XCircle size={15} />} Rechazar y avisar al cliente
+            </button>
+            <button disabled={busy} onClick={closeSheet} className="px-3 py-2 text-[12px] font-semibold disabled:opacity-50" style={{ color: "rgba(255,255,255,0.6)" }}>Cancelar</button>
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+/** Ventana encima del chat (abajo en el celular, centrada en la PC). */
+function Sheet({ title, onClose, busy, children }: { title: string; onClose: () => void; busy: boolean; children: React.ReactNode }) {
+  return (
+    <div className="absolute inset-0 z-20 flex items-end sm:items-center justify-center sm:p-4" style={{ background: "rgba(0,0,0,0.6)" }}
+      onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-lg max-h-[92%] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl p-4 space-y-3"
+        style={{ background: "var(--surface)", border: "1px solid rgba(255,255,255,0.1)", boxShadow: "0 -12px 40px rgba(0,0,0,0.5)" }}>
+        <div className="flex items-center gap-2">
+          <p className="flex-1 text-[15px] font-black text-white">{title}</p>
+          <button onClick={onClose} disabled={busy} aria-label="Cerrar" className="w-8 h-8 rounded-lg flex items-center justify-center disabled:opacity-40"
+            style={{ background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.7)" }}><X size={16} /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Capturas elegidas (hasta 6): miniaturas con ✕ y un botón para añadir más. */
+function ShotPicker({ shots, onAdd, onRemove, disabled, tone, hint, mainLabel, wide = true }: {
+  shots: Shot[]; onAdd: (files: File[]) => void; onRemove: (id: number) => void; disabled?: boolean;
+  tone: string; hint: string; mainLabel?: string; wide?: boolean;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <div>
+      <input ref={ref} type="file" accept="image/*" multiple className="hidden"
+        onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) onAdd(fs); }} />
+      <div className="flex flex-wrap gap-2">
+        {shots.map((s, i) => (
+          <div key={s.id} className="relative w-20 h-20 rounded-lg overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.15)" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
+            <img src={s.preview} alt={`Captura ${i + 1}`} className="w-full h-full object-cover" />
+            <button type="button" onClick={() => onRemove(s.id)} disabled={disabled} aria-label={`Quitar captura ${i + 1}`}
+              className="absolute top-1 right-1 w-6 h-6 rounded-full flex items-center justify-center disabled:opacity-40"
+              style={{ background: "rgba(0,0,0,0.75)", color: "#fff" }}><X size={12} /></button>
+            {mainLabel && i === 0 && shots.length > 1 && (
+              <span className="absolute bottom-0 inset-x-0 py-0.5 text-[9px] font-bold text-center" style={{ background: "rgba(0,0,0,0.65)", color: "#fff" }}>{mainLabel}</span>
+            )}
+          </div>
+        ))}
+        {shots.length < MAX_SHOTS && (
+          <button type="button" onClick={() => ref.current?.click()} disabled={disabled}
+            className={`${shots.length ? "w-20 h-20" : "w-full py-5"} rounded-lg flex flex-col items-center justify-center gap-1 text-[12px] font-semibold disabled:opacity-40`}
+            style={{ border: `1.5px dashed ${tone}`, color: tone, background: "rgba(255,255,255,0.02)" }}>
+            <ImagePlus size={18} />
+            {shots.length ? "Añadir" : hint}
+          </button>
+        )}
+      </div>
+      <p className="mt-1.5 text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>
+        {shots.length}/{MAX_SHOTS}{wide ? " · también puedes pegarlas con Ctrl+V o arrastrarlas aquí" : ""}
+      </p>
     </div>
   );
 }
@@ -588,12 +841,12 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
 function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: boolean }) {
   if (m.kind === "status") {
     const s = statusLine(m.status, false, m.rating);
-    const color = s.tone === "ok" ? "#22C55E" : s.tone === "bad" ? "#F87171" : "rgba(255,255,255,0.55)";
+    const color = m.status === "refunded" ? "#F9A8D4" : s.tone === "ok" ? "#22C55E" : s.tone === "bad" ? "#F87171" : "rgba(255,255,255,0.55)";
     return (
       <div className="flex justify-center py-1">
-        <div className="max-w-[90%] text-center rounded-full px-3 py-1 text-[11px] font-semibold"
+        <div className="max-w-[90%] text-center rounded-2xl px-3 py-1 text-[11px] font-semibold"
           style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color }}>
-          {s.icon} {s.text}{m.note ? ` — ${m.note}` : ""} <span className="font-normal opacity-60">· {chatTime(m.at)}</span>
+          {s.icon} {s.text}{m.amount != null ? ` · ${refundMoney({ amount: m.amount, currency: m.currency })}` : ""}{m.note ? ` — ${m.note}` : ""} <span className="font-normal opacity-60">· {chatTime(m.at)}</span>
         </div>
       </div>
     );
@@ -602,7 +855,7 @@ function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: bo
   const img = `/api/admin-orders/${dbId}/messages/${m.id}/image`;
   return (
     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-      <div className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-[13px] ${mine ? "rounded-br-md" : "rounded-bl-md"}`}
+      <div className={`max-w-[85%] sm:max-w-[75%] min-w-0 rounded-2xl px-3.5 py-2 text-[13px] ${mine ? "rounded-br-md" : "rounded-bl-md"}`}
         style={mine ? { background: "var(--primary)", color: "var(--on-primary)" }
                     : { background: "rgba(255,255,255,0.07)", color: "#fff", border: "1px solid rgba(255,255,255,0.08)" }}>
         {m.kind === "access" ? (
@@ -611,12 +864,13 @@ function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: bo
           <a href={img} target="_blank" rel="noopener noreferrer" className="block" title="Abrir en grande">
             {m.proof && <span className="block text-[11px] font-bold mb-1">🧾 Comprobante de pago — revisa monto, fecha y n.º de operación</span>}
             {m.delivery && <span className="block text-[11px] font-bold mb-1">📸 Captura de la entrega</span>}
+            {m.refund && <span className="block text-[11px] font-bold mb-1">💸 Captura del reembolso</span>}
             {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por el proxy del panel */}
-            <img src={img} alt="Imagen del chat" className={`${m.proof ? "max-h-80" : "max-h-60"} rounded-lg`} />
+            <img src={img} alt="Imagen del chat" loading="lazy" className={`${m.proof ? "max-h-80" : "max-h-60"} max-w-full h-auto rounded-lg`} />
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}
           </a>
         ) : (
-          <span className="whitespace-pre-wrap break-words">{m.text}</span>
+          <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.text}</span>
         )}
         <span className="block text-[10px] mt-0.5 text-right opacity-60">
           {m.auto ? "🤖 Automático · " : ""}{chatTime(m.at)}{seen ? " · Visto ✓✓" : ""}
@@ -692,7 +946,7 @@ function Secret({ label, value, visible, onToggle }: { label: string; value: str
         </button>
       )}
       <button title="Copiar" className="opacity-60 hover:opacity-100"
-        onClick={() => { navigator.clipboard.writeText(value).catch(() => {}); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+        onClick={async () => { if (await copyText(value)) { setCopied(true); setTimeout(() => setCopied(false), 1500); } }}>
         {copied ? <CheckCheck size={13} /> : <Copy size={13} />}
       </button>
     </div>
@@ -702,13 +956,13 @@ function Secret({ label, value, visible, onToggle }: { label: string; value: str
 // ── Datos del pedido (cabecera del chat) ──
 const DIM = "rgba(255,255,255,0.55)";
 
-function OrderInfo({ order }: { order: ChatOrder }) {
+function OrderInfo({ order, className = "" }: { order: ChatOrder; className?: string }) {
   const fields = deliveryFields(order);
   const perItem = differentAccounts(order.items);
   const notes = order.formData?.notes?.trim();
   const wa = waPhone(order.phone);
   return (
-    <div className="rounded-xl p-3 space-y-3 max-h-[42vh] lg:max-h-[40vh] overflow-y-auto overscroll-contain"
+    <div className={`rounded-xl p-3 space-y-3 overflow-y-auto overscroll-contain ${className}`}
       style={{ background: "rgba(0,0,0,0.22)", border: "1px solid rgba(255,255,255,0.06)" }}>
       {/* Primero lo que hace falta para entregar; el contacto al final. */}
       {fields.length > 0 && (
