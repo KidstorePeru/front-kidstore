@@ -125,7 +125,7 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
 
   return (
     // 100dvh: en el celular no queda tapado por la barra del navegador (100vh es más alto que lo visible).
-    <div className="grid lg:grid-cols-[300px_minmax(0,1fr)] gap-4 min-w-0 h-[calc(100vh-7.5rem)] supports-[height:100dvh]:h-[calc(100dvh-7.5rem)]">
+    <div className="grid lg:grid-cols-[260px_minmax(0,1fr)] 2xl:grid-cols-[300px_minmax(0,1fr)] gap-4 min-w-0 h-[calc(100vh-7.5rem)] supports-[height:100dvh]:h-[calc(100dvh-7.5rem)]">
       {/* Lista */}
       <div className={`${current ? "hidden lg:flex" : "flex"} flex-col min-h-0 rounded-2xl overflow-hidden`}
         style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
@@ -470,7 +470,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   const sym = order.currency === "USD" ? "$" : "S/";
 
   return (
-    <div className="relative flex-1 min-w-0 flex flex-col rounded-2xl overflow-hidden" {...dropProps}
+    <div className="@container/chat relative flex-1 min-w-0 flex flex-col rounded-2xl overflow-hidden" {...dropProps}
       style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
       {/* Cabecera: nombre fijo arriba; debajo, los datos y avisos en una zona que se desplaza sola si no hay
           espacio. Así los botones de acción, los mensajes y la caja de escribir siempre se ven. */}
@@ -496,174 +496,189 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
           <Pill status={status} />
         </div>
       </div>
-      <div className="min-h-0 flex-shrink overflow-y-auto overscroll-contain px-3 sm:px-4 pb-2 space-y-2">
-        {order.items.some((i) => i.slug && isUkraineItem(i.slug)) && (
-          <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: "#FDE68A" }}>
-            ⚠️ Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.
-          </p>
-        )}
-        {perItem && (
-          <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: "#FDE68A" }}>
-            ⚠️ Productos para cuentas distintas: mira los datos de cada uno en «Datos del pedido».
-          </p>
-        )}
-        {/* Todos los datos del pedido: cliente, datos para la entrega, productos y pago */}
-        <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}
-          className="w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-left text-[12px] font-bold transition-all hover:brightness-110"
-          style={{ background: "rgba(124,104,214,0.10)", border: "1px solid rgba(124,104,214,0.25)", color: "#C4B5FD" }}>
-          <ClipboardList size={14} className="flex-shrink-0" />
-          <span className="flex-shrink-0">Datos del pedido</span>
-          {!showInfo && fields.length > 0 && (
-            <span className="min-w-0 truncate font-semibold" style={{ color: "rgba(255,255,255,0.75)" }}>
-              · {fields.map((f) => f.value).join(" · ")}
-            </span>
-          )}
-          <ChevronDown size={14} className={`ml-auto flex-shrink-0 transition-transform ${showInfo ? "rotate-180" : ""}`} />
-        </button>
-        {showInfo && <OrderInfo order={order} className="lg:max-h-[34vh]" />}
-        {status === "reembolsado" && (
-          <p className="text-[12px] font-semibold px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(244,114,182,0.08)", color: "#F9A8D4" }}>
-            💸 Reembolsado{live.refund ? ` ${refundMoney(live.refund)}` : ""}{live.refund?.at ? ` el ${limaDateTime(live.refund.at)}` : ""}
-            {live.note ? <span className="font-normal" style={{ color: "rgba(255,255,255,0.7)" }}> · Motivo: {live.note}</span> : null}
-          </p>
-        )}
-
-        {(status === "entregado" || status === "reembolsado") && (
-          <div className="flex items-center gap-2 flex-wrap text-[11px]">
-            {chat.problem ? (
-              <span className="font-bold px-2 py-1 rounded-lg" style={{ color: "#FBBF24", background: "rgba(251,191,36,0.10)" }}>
-                ⚠️ El cliente reportó un problema · el chat sigue abierto
-              </span>
-            ) : chat.closed ? (
-              <span style={{ color: "rgba(255,255,255,0.55)" }}>
-                🔒 Chat cerrado para el cliente ({chat.closed === "received" ? "confirmó que lo recibió"
-                  : chat.closed === "timeout" ? `pasaron 48 h desde ${status === "reembolsado" ? "el reembolso" : "la entrega"}` : "lo cerraste tú"})
-              </span>
-            ) : (
-              <span style={{ color: "rgba(255,255,255,0.55)" }}>
-                💬 Chat abierto{chat.state === "open" ? " (lo reabriste)"
-                  : status === "reembolsado" ? " · se cierra solo a las 48 h del reembolso" : " · se cierra cuando confirme que lo recibió o a las 48 h"}
-              </span>
+      <div className="flex-1 min-h-0 flex">
+        <div className="flex-1 min-w-0 flex flex-col">
+          <div className="min-h-0 flex-shrink overflow-y-auto overscroll-contain px-3 sm:px-4 pb-2 space-y-2">
+            {order.items.some((i) => i.slug && isUkraineItem(i.slug)) && (
+              <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: "#FDE68A" }}>
+                ⚠️ Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.
+              </p>
             )}
-            <button disabled={busy} onClick={() => setChatState(chat.closed ? "open" : "closed")}
-              className="ml-auto px-2.5 py-1 rounded-lg font-semibold disabled:opacity-50"
-              style={{ border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}>
-              {chat.closed ? "Reabrir chat" : chat.problem ? "Resuelto: cerrar chat" : "Cerrar chat"}
+            {perItem && (
+              <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: "#FDE68A" }}>
+                ⚠️ Productos para cuentas distintas: mira los datos de cada uno en «Datos del pedido».
+              </p>
+            )}
+            {/* Todos los datos del pedido: cliente, datos para la entrega, productos y pago */}
+            <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}
+              className="@min-[680px]/chat:hidden w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-left text-[12px] font-bold transition-all hover:brightness-110"
+              style={{ background: "rgba(124,104,214,0.10)", border: "1px solid rgba(124,104,214,0.25)", color: "#C4B5FD" }}>
+              <ClipboardList size={14} className="flex-shrink-0" />
+              <span className="flex-shrink-0">Datos del pedido</span>
+              {!showInfo && fields.length > 0 && (
+                <span className="min-w-0 truncate font-semibold" style={{ color: "rgba(255,255,255,0.75)" }}>
+                  · {fields.map((f) => f.value).join(" · ")}
+                </span>
+              )}
+              <ChevronDown size={14} className={`ml-auto flex-shrink-0 transition-transform ${showInfo ? "rotate-180" : ""}`} />
             </button>
+            {showInfo && <OrderInfo order={order} className="@min-[680px]/chat:hidden lg:max-h-[34vh]" />}
+            {status === "reembolsado" && (
+              <p className="text-[12px] font-semibold px-2.5 py-1.5 rounded-lg" style={{ background: "rgba(244,114,182,0.08)", color: "#F9A8D4" }}>
+                💸 Reembolsado{live.refund ? ` ${refundMoney(live.refund)}` : ""}{live.refund?.at ? ` el ${limaDateTime(live.refund.at)}` : ""}
+                {live.note ? <span className="font-normal" style={{ color: "rgba(255,255,255,0.7)" }}> · Motivo: {live.note}</span> : null}
+              </p>
+            )}
+
+            {(status === "entregado" || status === "reembolsado") && (
+              <div className="flex items-center gap-2 flex-wrap text-[11px]">
+                {chat.problem ? (
+                  <span className="font-bold px-2 py-1 rounded-lg" style={{ color: "#FBBF24", background: "rgba(251,191,36,0.10)" }}>
+                    ⚠️ El cliente reportó un problema · el chat sigue abierto
+                  </span>
+                ) : chat.closed ? (
+                  <span style={{ color: "rgba(255,255,255,0.55)" }}>
+                    🔒 Chat cerrado para el cliente ({chat.closed === "received" ? "confirmó que lo recibió"
+                      : chat.closed === "timeout" ? `pasaron 48 h desde ${status === "reembolsado" ? "el reembolso" : "la entrega"}` : "lo cerraste tú"})
+                  </span>
+                ) : (
+                  <span style={{ color: "rgba(255,255,255,0.55)" }}>
+                    💬 Chat abierto{chat.state === "open" ? " (lo reabriste)"
+                      : status === "reembolsado" ? " · se cierra solo a las 48 h del reembolso" : " · se cierra cuando confirme que lo recibió o a las 48 h"}
+                  </span>
+                )}
+                <button disabled={busy} onClick={() => setChatState(chat.closed ? "open" : "closed")}
+                  className="ml-auto px-2.5 py-1 rounded-lg font-semibold disabled:opacity-50"
+                  style={{ border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.75)" }}>
+                  {chat.closed ? "Reabrir chat" : chat.problem ? "Resuelto: cerrar chat" : "Cerrar chat"}
+                </button>
+              </div>
+            )}
+            {status === "entregado" && (
+              <p className="text-[11px] flex items-center gap-1.5 flex-wrap" style={{ color: "rgba(255,255,255,0.55)" }}>
+                {after.review ? (
+                  <>⭐ Reseña: <strong style={{ color: "#F59E0B" }}>{"★".repeat(after.review.rating)}{"☆".repeat(5 - after.review.rating)}</strong>
+                    {after.review.comment ? <span className="italic truncate max-w-[260px]">“{after.review.comment}”</span> : null}
+                    <span style={{ color: "rgba(255,255,255,0.7)" }}>
+                      · {after.review.status === "approved" ? "publicada" : after.review.status === "hidden" ? "oculta" : after.review.status === "pending" ? "retenida: revísala en Reseñas" : "privada (no aceptó publicarla)"}
+                    </span></>
+                ) : after.received ? "📦 El cliente confirmó que lo recibió · aún sin reseña"
+                  : chat.closed ? "El cliente no confirmó la recepción · sin reseña" : "⏳ Esperando que el cliente confirme que lo recibió"}
+              </p>
+            )}
           </div>
-        )}
-        {status === "entregado" && (
-          <p className="text-[11px] flex items-center gap-1.5 flex-wrap" style={{ color: "rgba(255,255,255,0.55)" }}>
-            {after.review ? (
-              <>⭐ Reseña: <strong style={{ color: "#F59E0B" }}>{"★".repeat(after.review.rating)}{"☆".repeat(5 - after.review.rating)}</strong>
-                {after.review.comment ? <span className="italic truncate max-w-[260px]">“{after.review.comment}”</span> : null}
-                <span style={{ color: "rgba(255,255,255,0.7)" }}>
-                  · {after.review.status === "approved" ? "publicada" : after.review.status === "hidden" ? "oculta" : after.review.status === "pending" ? "retenida: revísala en Reseñas" : "privada (no aceptó publicarla)"}
-                </span></>
-            ) : after.received ? "📦 El cliente confirmó que lo recibió · aún sin reseña"
-              : chat.closed ? "El cliente no confirmó la recepción · sin reseña" : "⏳ Esperando que el cliente confirme que lo recibió"}
-          </p>
-        )}
-      </div>
-      <div className="flex-shrink-0 px-3 sm:px-4 pt-1 pb-2.5 space-y-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-        {/* Acciones: una fila (en el celular se desliza de lado si no cabe) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 -mx-1 px-1" style={{ scrollbarWidth: "thin" }}>
-          {(status === "verificar" || status === "pendiente" || status === "rechazado") && (
-            <button disabled={busy} onClick={() => setStatus("procesando")} className={btn} style={green}>
-              {busy && !sheet ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Confirmar pago
-            </button>
-          )}
-          {status === "procesando" && (
-            <button disabled={busy} onClick={() => openSheet("deliver")} className={btn} style={green}>
-              <PackageCheck size={14} /> Marcar entregado
-            </button>
-          )}
-          {(status === "verificar" || status === "procesando" || status === "pendiente") && (
-            <button disabled={busy} onClick={() => openSheet("reject")} className={btn} style={redSoft}>
-              <XCircle size={14} /> Rechazar
-            </button>
-          )}
-          {status !== "reembolsado" && status !== "pendiente" && (
-            <button disabled={busy} onClick={() => openSheet("refund")} className={btn} style={pinkSoft}>
-              <Undo2 size={14} /> Reembolsar
-            </button>
-          )}
-          {finished && (
-            <span className="flex-shrink-0 text-[11px] flex items-center gap-1.5 whitespace-nowrap" style={{ color: "rgba(255,255,255,0.6)" }}>
-              <Check size={12} /> Terminado<span className="hidden sm:inline"> · el acceso a la cuenta (si lo hubo) ya se borró</span>
-            </span>
-          )}
-        </div>
+          <div className="flex-shrink-0 px-3 sm:px-4 pt-1 pb-2.5 space-y-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+            {/* Acciones: una fila (en el celular se desliza de lado si no cabe) */}
+            <div className="flex items-center gap-2 overflow-x-auto @min-[680px]/chat:flex-wrap @min-[680px]/chat:overflow-visible pb-0.5 -mx-1 px-1" style={{ scrollbarWidth: "thin" }}>
+              {(status === "verificar" || status === "pendiente" || status === "rechazado") && (
+                <button disabled={busy} onClick={() => setStatus("procesando")} className={btn} style={green}>
+                  {busy && !sheet ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Confirmar pago
+                </button>
+              )}
+              {status === "procesando" && (
+                <button disabled={busy} onClick={() => openSheet("deliver")} className={btn} style={green}>
+                  <PackageCheck size={14} /> Marcar entregado
+                </button>
+              )}
+              {(status === "verificar" || status === "procesando" || status === "pendiente") && (
+                <button disabled={busy} onClick={() => openSheet("reject")} className={btn} style={redSoft}>
+                  <XCircle size={14} /> Rechazar
+                </button>
+              )}
+              {status !== "reembolsado" && status !== "pendiente" && (
+                <button disabled={busy} onClick={() => openSheet("refund")} className={btn} style={pinkSoft}>
+                  <Undo2 size={14} /> Reembolsar
+                </button>
+              )}
+              {finished && (
+                <span className="flex-shrink-0 text-[11px] flex items-center gap-1.5 whitespace-nowrap" style={{ color: "rgba(255,255,255,0.6)" }}>
+                  <Check size={12} /> Terminado<span className="hidden sm:inline"> · el acceso a la cuenta (si lo hubo) ya se borró</span>
+                </span>
+              )}
+            </div>
 
-        {error && !sheet && <p role="alert" className="text-[12px]" style={{ color: "#F87171" }}>⚠ {error}</p>}
-      </div>
+            {error && !sheet && <p role="alert" className="text-[12px]" style={{ color: "#F87171" }}>⚠ {error}</p>}
+          </div>
 
-      {/* Mensajes */}
-      <div ref={listRef} className="flex-1 min-h-[140px] overflow-y-auto px-3 sm:px-4 py-4 space-y-2.5" style={{ background: "rgba(0,0,0,0.18)" }}>
-        {!loaded && <div className="h-full flex items-center justify-center"><Loader2 size={20} className="animate-spin" style={{ color: "rgba(255,255,255,0.6)" }} /></div>}
-        {loaded && messages.length === 0 && <p className="h-full flex items-center justify-center text-[12px] text-center" style={{ color: "rgba(255,255,255,0.6)" }}>Aún no hay mensajes en este pedido.</p>}
-        {messages.map((m) => (
-          <AdminBubble key={m.id} m={m} dbId={order.dbId}
-            seen={m.id === lastMine?.id && live.seenByCustomer >= m.id} />
-        ))}
-      </div>
-
-      {/* Respuestas rápidas + composer */}
-      {canWrite && (
-        <div className="flex-shrink-0 px-3 pt-2 pb-3 space-y-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "thin" }}>
-            {QUICK_REPLIES.filter((q) => !q.only || !live.kind
-              || (q.only === "gift" ? live.kind === "gift" : !["gift", "uid"].includes(live.kind))).map((q) => (
-              <button key={q.label} onClick={() => { setText(q.text); inputRef.current?.focus(); }} title={q.text}
-                className="flex-shrink-0 text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap"
-                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.65)" }}>
-                {q.label}
-              </button>
+          {/* Mensajes */}
+          <div ref={listRef} className="flex-1 min-h-[140px] overflow-y-auto px-3 sm:px-4 py-4 space-y-2.5" style={{ background: "rgba(0,0,0,0.18)" }}>
+            {!loaded && <div className="h-full flex items-center justify-center"><Loader2 size={20} className="animate-spin" style={{ color: "rgba(255,255,255,0.6)" }} /></div>}
+            {loaded && messages.length === 0 && <p className="h-full flex items-center justify-center text-[12px] text-center" style={{ color: "rgba(255,255,255,0.6)" }}>Aún no hay mensajes en este pedido.</p>}
+            {messages.map((m) => (
+              <AdminBubble key={m.id} m={m} dbId={order.dbId}
+                seen={m.id === lastMine?.id && live.seenByCustomer >= m.id} />
             ))}
           </div>
-          {drafts.length > 0 && (
-            <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
-              {drafts.map((d, i) => (
-                <div key={d.id} className="relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.15)" }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
-                  <img src={d.preview} alt={`Imagen ${i + 1} por enviar`} className="w-full h-full object-cover" />
-                  <button onClick={() => setDrafts((p) => p.filter((x) => x.id !== d.id))} disabled={sending} aria-label={`Quitar imagen ${i + 1}`}
-                    className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: "rgba(0,0,0,0.75)", color: "#fff" }}>
-                    <X size={11} />
+
+          {/* Respuestas rápidas + composer */}
+          {canWrite && (
+            <div className="flex-shrink-0 px-3 pt-2 pb-3 space-y-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+              <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "thin" }}>
+                {QUICK_REPLIES.filter((q) => !q.only || !live.kind
+                  || (q.only === "gift" ? live.kind === "gift" : !["gift", "uid"].includes(live.kind))).map((q) => (
+                  <button key={q.label} onClick={() => { setText(q.text); inputRef.current?.focus(); }} title={q.text}
+                    className="flex-shrink-0 text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap"
+                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.65)" }}>
+                    {q.label}
                   </button>
+                ))}
+              </div>
+              {drafts.length > 0 && (
+                <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                  {drafts.map((d, i) => (
+                    <div key={d.id} className="relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.15)" }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
+                      <img src={d.preview} alt={`Imagen ${i + 1} por enviar`} className="w-full h-full object-cover" />
+                      <button onClick={() => setDrafts((p) => p.filter((x) => x.id !== d.id))} disabled={sending} aria-label={`Quitar imagen ${i + 1}`}
+                        className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full flex items-center justify-center" style={{ background: "rgba(0,0,0,0.75)", color: "#fff" }}>
+                        <X size={11} />
+                      </button>
+                    </div>
+                  ))}
+                  <span className="text-[11px] flex-shrink-0" style={{ color: "rgba(255,255,255,0.6)" }}>
+                    {drafts.length === 1 ? "1 imagen lista" : `${drafts.length} imágenes listas`} · pulsa Enviar
+                  </span>
                 </div>
-              ))}
-              <span className="text-[11px] flex-shrink-0" style={{ color: "rgba(255,255,255,0.6)" }}>
-                {drafts.length === 1 ? "1 imagen lista" : `${drafts.length} imágenes listas`} · pulsa Enviar
-              </span>
+              )}
+              {error && sheet && <p className="text-[11px]" style={{ color: "#F87171" }}>{error}</p>}
+              <div className="flex items-end gap-2">
+                <button onClick={() => fileRef.current?.click()} title="Adjuntar imágenes (también puedes pegarlas con Ctrl+V o arrastrarlas)"
+                  aria-label="Adjuntar imágenes" disabled={drafts.length >= MAX_SHOTS}
+                  className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center disabled:opacity-40"
+                  style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)" }}>
+                  <ImagePlus size={17} />
+                </button>
+                <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
+                  onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) addDrafts(fs); }} />
+                <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+                  placeholder={chat.closed && finished ? (wide ? "Chat cerrado: el cliente lo lee, pero no puede responder (reábrelo si necesitas respuesta)" : "Chat cerrado para el cliente")
+                    : wide ? "Escribe… (Ctrl+V pega una imagen)" : "Escribe al cliente…"}
+                  aria-label="Mensaje para el cliente"
+                  // 16px en el celular: con menos, el iPhone hace zoom al escribir.
+                  className="flex-1 min-w-0 resize-none rounded-xl px-3 py-2.5 text-base sm:text-[13px] outline-none text-white placeholder:text-white/30 max-h-32"
+                  style={{ ...field, fieldSizing: "content" } as React.CSSProperties} />
+                <button onClick={send} disabled={(!text.trim() && drafts.length === 0) || sending} title="Enviar" aria-label="Enviar"
+                  className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center disabled:opacity-40"
+                  style={{ background: "var(--primary)", color: "var(--on-primary)" }}>
+                  {sending ? <Loader2 size={16} className="animate-spin" /> : <SendHorizontal size={17} />}
+                </button>
+              </div>
             </div>
           )}
-          {error && sheet && <p className="text-[11px]" style={{ color: "#F87171" }}>{error}</p>}
-          <div className="flex items-end gap-2">
-            <button onClick={() => fileRef.current?.click()} title="Adjuntar imágenes (también puedes pegarlas con Ctrl+V o arrastrarlas)"
-              aria-label="Adjuntar imágenes" disabled={drafts.length >= MAX_SHOTS}
-              className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center disabled:opacity-40"
-              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)" }}>
-              <ImagePlus size={17} />
-            </button>
-            <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
-              onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) addDrafts(fs); }} />
-            <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
-              placeholder={chat.closed && finished ? (wide ? "Chat cerrado: el cliente lo lee, pero no puede responder (reábrelo si necesitas respuesta)" : "Chat cerrado para el cliente")
-                : wide ? "Escribe al cliente… (Enter envía · Ctrl+V pega una imagen)" : "Escribe al cliente…"}
-              aria-label="Mensaje para el cliente"
-              // 16px en el celular: con menos, el iPhone hace zoom al escribir.
-              className="flex-1 min-w-0 resize-none rounded-xl px-3 py-2.5 text-base sm:text-[13px] outline-none text-white placeholder:text-white/30 max-h-32"
-              style={{ ...field, fieldSizing: "content" } as React.CSSProperties} />
-            <button onClick={send} disabled={(!text.trim() && drafts.length === 0) || sending} title="Enviar" aria-label="Enviar"
-              className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center disabled:opacity-40"
-              style={{ background: "var(--primary)", color: "var(--on-primary)" }}>
-              {sending ? <Loader2 size={16} className="animate-spin" /> : <SendHorizontal size={17} />}
-            </button>
-          </div>
+
         </div>
-      )}
+
+        {/* Pantallas anchas: los datos del pedido siempre visibles a la derecha, sin quitarle alto al chat. */}
+        <aside className="hidden @min-[680px]/chat:block w-[270px] @min-[800px]/chat:w-[300px] @min-[1000px]/chat:w-[360px] flex-shrink-0 min-h-0 overflow-y-auto overscroll-contain px-3 pb-3"
+          aria-label="Datos del pedido" style={{ borderLeft: "1px solid rgba(255,255,255,0.06)" }}>
+          <p className="sticky top-0 z-10 flex items-center gap-2 pt-1 pb-2 text-[12px] font-bold"
+            style={{ color: "#C4B5FD", background: "#1a1b25" }}>
+            <ClipboardList size={14} /> Datos del pedido
+          </p>
+          <OrderInfo order={order} />
+        </aside>
+      </div>
 
       {/* Arrastrando imágenes encima */}
       {dragging && (
@@ -962,7 +977,7 @@ function OrderInfo({ order, className = "" }: { order: ChatOrder; className?: st
   const notes = order.formData?.notes?.trim();
   const wa = waPhone(order.phone);
   return (
-    <div className={`rounded-xl p-3 space-y-3 overflow-y-auto overscroll-contain ${className}`}
+    <div className={`@container rounded-xl p-3 space-y-3 overflow-y-auto overscroll-contain ${className}`}
       style={{ background: "rgba(0,0,0,0.22)", border: "1px solid rgba(255,255,255,0.06)" }}>
       {/* Primero lo que hace falta para entregar; el contacto al final. */}
       {fields.length > 0 && (
@@ -1001,10 +1016,10 @@ function OrderInfo({ order, className = "" }: { order: ChatOrder; className?: st
         </ul>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-2 @md:grid-cols-3 gap-1.5">
         <InfoField label="Pago" value={paymentLabel(order.paymentMethod)} />
         <InfoField label={`Total (${order.currency})`} value={money(order.total, order.currency)} />
-        <InfoField label="Hecho el (hora Perú)" value={limaDateTime(order.createdAt) || "—"} />
+        <InfoField label="Hecho el (hora Perú)" value={limaDateTime(order.createdAt) || "—"} className="col-span-2 @md:col-span-1" />
       </div>
       {order.currency === "USD" && (
         <p className="text-[11px]" style={{ color: DIM }}>Productos en soles; el total es lo que pagó en dólares (con comisión).</p>
@@ -1033,14 +1048,16 @@ function InfoGroup({ title, children }: { title: string; children: React.ReactNo
   return (
     <div>
       <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-1.5" style={{ color: DIM }}>{title}</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">{children}</div>
+      <div className="grid grid-cols-1 @md:grid-cols-2 gap-1.5">{children}</div>
     </div>
   );
 }
 
-function InfoField({ label, value, copy = false, extra = null }: { label: string; value: string; copy?: boolean; extra?: React.ReactNode }) {
+function InfoField({ label, value, copy = false, extra = null, className = "" }: {
+  label: string; value: string; copy?: boolean; extra?: React.ReactNode; className?: string;
+}) {
   return (
-    <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg min-w-0" style={{ background: "rgba(255,255,255,0.04)" }}>
+    <div className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg min-w-0 ${className}`} style={{ background: "rgba(255,255,255,0.04)" }}>
       <div className="flex-1 min-w-0">
         <p className="text-[10px] font-bold uppercase tracking-[0.08em]" style={{ color: DIM }}>{label}</p>
         <p className="text-[12.5px] font-semibold text-white break-all">{value}</p>
