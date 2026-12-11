@@ -33,11 +33,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return Response.json({ success: false, error: "Solicitud no válida." }, { status: 400 });
-  const { text, image } = body as { text?: unknown; image?: unknown };
+  const { text, image, clubCode } = body as { text?: unknown; image?: unknown; clubCode?: unknown };
   return proxyToBackend(`/admin/orders/${id}/messages`, {
     method: "POST",
     admin: true,
     timeoutMs: 30_000,
-    body: { text: typeof text === "string" ? text : undefined, image },
+    // clubCode: código del Club de Fortnite Global (el servidor arma el mensaje con el enlace).
+    body: typeof clubCode === "string"
+      ? { clubCode: clubCode.slice(0, 600) }
+      : { text: typeof text === "string" ? text : undefined, image },
   });
 }

@@ -5,9 +5,10 @@
 import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Check, CheckCheck, ChevronDown, ClipboardList, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
-  PackageCheck, Search, SendHorizontal, ShieldCheck, Undo2, X, XCircle, Zap,
+  PackageCheck, Search, SendHorizontal, ShieldCheck, Ticket, Undo2, X, XCircle, Zap,
 } from "lucide-react";
-import { isUkraineItem, prepareProof } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, isUkraineItem, prepareProof } from "@/lib/paymentProof";
+import { type ClubState, clubCodeText, clubMessageCode, parseClubCode } from "@/lib/club";
 import {
   deliveryFields, differentAccounts, itemDetailsLine, limaDateTime, orderInfoText, paymentLabel, productKind, safeItemImg, waPhone,
 } from "./orderFields";
@@ -38,6 +39,8 @@ export interface ChatOrder {
   chatLastAt?: string | null;
   trackUrl?: string;
   chatState?: string | null; // 'open' = el cliente avisó de un problema o lo reabriste
+  clubChoice?: "code" | "access" | null; // Club de Fortnite Global: cómo eligió activarlo
+  clubCodeSent?: boolean;                 // ya le enviamos el código del Club
 }
 
 /** Opciones del cambio de estado: motivo, capturas (de la entrega o del reembolso, hasta 6) y monto devuelto. */
@@ -191,8 +194,12 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
                         style={{ background: "#22C55E", color: "#06210f" }}>{o.chatUnread}</span>
                     )}
                   </span>
-                  <span className="flex items-center gap-2 mt-1.5">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                     <Pill status={o.status} />
+                    {o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap flex-shrink-0" title="Eligió activar el Club con un código: envíaselo"
+                        style={{ background: "rgba(52,211,153,0.14)", color: "#6EE7B7", border: "1px solid rgba(52,211,153,0.3)" }}>🎟️ Código</span>
+                    )}
                     {/* Miniaturas de los productos: se distinguen los que tienen el mismo nombre */}
                     <span className="ml-auto flex items-center -space-x-1.5">
                       {o.items.slice(0, 3).map((it, n) => {
@@ -242,6 +249,7 @@ interface AdminChatResponse extends ChatDeliveryState {
   seenByCustomer: number;
   customerOnline: boolean;
   kind?: string; // cómo se entrega (ver lib/paymentProof.ts → DeliveryKind)
+  club?: ClubState | null; // Club de Fortnite Global: qué eligió y si ya tiene su código
   error?: string;
 }
 
@@ -290,8 +298,8 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
   // kind: cómo se entrega (access / xbox / gift / wildrift / pokemongo / multi / uid), lo dice el servidor.
-  const [live, setLive] = useState<{ status: string; seenByCustomer: number; online: boolean; offline: boolean; kind: string; note: string | null; refund: OrderRefund | null }>(
-    { status: "", seenByCustomer: 0, online: false, offline: false, kind: "", note: null, refund: null });
+  const [live, setLive] = useState<{ status: string; seenByCustomer: number; online: boolean; offline: boolean; kind: string; note: string | null; refund: OrderRefund | null; club: ClubState | null }>(
+    { status: "", seenByCustomer: 0, online: false, offline: false, kind: "", note: null, refund: null, club: null });
   const [after, setAfter] = useState<ChatDeliveryState>({ received: false, review: null, deliveryShot: null });
   const [chat, setChat] = useState<ChatInfo>(CHAT_OPEN);
   const lastRef = useRef(0);
@@ -324,7 +332,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
           }
           sinceRef.current = data.order.updatedAt;
           setLive({ status: apiToUi(data.order.status), seenByCustomer: data.seenByCustomer, online: data.customerOnline, offline: false,
-            kind: data.kind || "", note: data.order.statusNote ?? null, refund: data.order.refund ?? null });
+            kind: data.kind || "", note: data.order.statusNote ?? null, refund: data.order.refund ?? null, club: data.club ?? null });
           setAfter({ received: data.received, review: data.review, deliveryShot: data.deliveryShot });
           setChat(data.chat ?? CHAT_OPEN);
           setLoaded(true);
@@ -353,6 +361,22 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
     && typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches);
   const fields = deliveryFields(order);
   const perItem = differentAccounts(order.items);
+  // Club de Fortnite Global: el cliente elige activarlo con un código (se lo pegas aquí) o con su cuenta.
+  const hasClub = !!live.club || order.items.some((i) => i.slug === CLUB_CODE_PRODUCT);
+  const club = live.club;
+  const clubNote = !hasClub ? null
+    : status === "verificar" || status === "pendiente" || status === "rechazado"
+      ? { color: "#A5B4FC", text: "🎟️ Club Global: al confirmar el pago, el cliente elige si lo activa él con un código o si te da su cuenta." }
+    : status !== "procesando" ? null
+    : club?.codeSent && club.choice !== "access"
+      ? { color: "#6EE7B7", text: "✅ Código del Club enviado: el cliente lo canjea en kidstoreperu.net. Cuando termines, márcalo Entregado." }
+    : club?.choice === "code"
+      ? { color: "#FDE68A", text: "🎟️ Eligió activarlo él mismo: envíale el código con «Código del Club» (o pega el mensaje en la caja)." }
+    : club?.choice === "access"
+      ? { color: "#93C5FD", text: "🔐 Eligió que lo actives tú con su cuenta: espera su acceso (botón seguro)." }
+    : club?.option
+      ? { color: "rgba(255,255,255,0.7)", text: "⏳ Club Global: el cliente aún no elige (código o su cuenta). Si te lo pide, envíale el código igual." }
+      : { color: "#A5B4FC", text: "🎟️ Lleva el Club Global junto a otros productos de su cuenta: se activa con su acceso (o envíale un código si lo pide)." };
 
   // ── Envío ──
   const [text, setText] = useState("");
@@ -425,14 +449,35 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
       setDrafts((prev) => prev.filter((x) => x.id !== d.id));
     }
     if (t) {
+      // Club Global: si pegas el mensaje del código (o solo el código), le llega como código con su botón.
+      const code = hasClub ? clubMessageCode(t) : null;
       setText("");
-      if (!(await post({ text: t }))) setText(t);
+      if (!(await post(code ? { clubCode: code } : { text: t }))) setText(t);
+      else if (code) markClubSent();
+    }
+  }
+
+  const markClubSent = () => setLive((l) => (l.club ? { ...l, club: { ...l.club, codeSent: true } } : l));
+  const [clubInput, setClubInput] = useState("");
+  const clubCode = parseClubCode(clubInput);
+  async function sendClubCode() {
+    if (!clubCode || busy) return;
+    setBusy(true); setSheetError("");
+    try {
+      const res = await fetch(base, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clubCode }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) { setSheetError(json?.error || `Error ${res.status}`); return; }
+      setSheet(null); setClubInput(""); markClubSent();
+    } catch {
+      setSheetError("No se pudo conectar.");
+    } finally {
+      setBusy(false);
     }
   }
 
   // ── Acciones de estado (en una ventana encima del chat: así nada queda tapado) ──
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<null | "deliver" | "refund" | "reject">(null);
+  const [sheet, setSheet] = useState<null | "deliver" | "refund" | "reject" | "club">(null);
   const [shots, setShots] = useState<Shot[]>([]);
   const [sheetError, setSheetError] = useState("");
   const [reason, setReason] = useState("");
@@ -440,7 +485,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   const amountNum = Math.round(Number(amount) * 100) / 100;
   const amountOk = amount.trim() !== "" && Number.isFinite(amountNum) && amountNum > 0 && amountNum <= order.total + 0.005;
 
-  function openSheet(k: "deliver" | "refund" | "reject") {
+  function openSheet(k: "deliver" | "refund" | "reject" | "club") {
     setSheet(k); setShots([]); setSheetError(""); setReason("");
     setAmount(k === "refund" ? order.total.toFixed(2) : "");
   }
@@ -572,6 +617,9 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
                 ⚠️ Productos para cuentas distintas: mira los datos de cada uno en «Datos del pedido».
               </p>
             )}
+            {clubNote && (
+              <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: clubNote.color }}>{clubNote.text}</p>
+            )}
             {/* Todos los datos del pedido: cliente, datos para la entrega, productos y pago */}
             <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}
               className="@min-[680px]/chat:hidden w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-left text-[12px] font-bold transition-all hover:brightness-110"
@@ -641,6 +689,14 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
               {status === "procesando" && (
                 <button disabled={busy} onClick={() => openSheet("deliver")} className={btn} style={green}>
                   <PackageCheck size={14} /> Marcar entregado
+                </button>
+              )}
+              {hasClub && (status === "procesando" || status === "entregado") && (
+                <button disabled={busy} onClick={() => openSheet("club")} className={btn} title="Enviar el código para canjearlo en kidstoreperu.net"
+                  style={club?.choice === "code" && !club.codeSent && status === "procesando"
+                    ? { background: "linear-gradient(135deg,#34D399,#059669)", color: "#04261a" }
+                    : { background: "rgba(52,211,153,0.10)", border: "1px solid rgba(52,211,153,0.3)", color: "#6EE7B7" }}>
+                  <Ticket size={14} /> Código del Club
                 </button>
               )}
               {(status === "verificar" || status === "procesando" || status === "pendiente") && (
@@ -893,6 +949,42 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
         </Sheet>
       )}
 
+      {sheet === "club" && (
+        <Sheet title={`Código del Club · pedido #${order.id}`} onClose={closeSheet} busy={busy}>
+          <p className="text-[12px] leading-relaxed" style={{ color: "rgba(255,255,255,0.7)" }}>
+            Pega el código de kidstoreperu.net: <b className="text-white">solo el código, el enlace o el mensaje completo</b>. Al cliente le llega
+            en el chat con botones para copiarlo y canjearlo, y un aviso al celular o al correo.
+          </p>
+          <input value={clubInput} onChange={(e) => { setClubInput(e.target.value); setSheetError(""); }} disabled={busy} autoFocus
+            onKeyDown={(e) => { if (e.key === "Enter" && clubCode) { e.preventDefault(); sendClubCode(); } }}
+            placeholder="KS-XXXX-XXXX-XXXX" aria-label="Código del Club" spellCheck={false} autoComplete="off"
+            className="w-full px-3 py-2.5 rounded-xl text-base sm:text-[15px] font-mono font-bold tracking-wider text-white outline-none placeholder:text-white/30" style={field} />
+          {clubInput.trim() !== "" && !clubCode && (
+            <p className="text-[11px]" style={{ color: "#F87171" }}>No encuentro un código ahí. Debe verse así: KS-XXXX-XXXX-XXXX.</p>
+          )}
+          {clubCode && (
+            <div className="rounded-xl px-3 py-2.5" style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.08)" }}>
+              <p className="text-[10px] uppercase tracking-wider font-bold mb-1" style={{ color: "rgba(255,255,255,0.5)" }}>El cliente recibe</p>
+              <p className="text-[12px] whitespace-pre-wrap [overflow-wrap:anywhere]" style={{ color: "rgba(255,255,255,0.85)" }}>{clubCodeText(clubCode)}</p>
+            </div>
+          )}
+          {club?.codeSent && (
+            <p className="text-[11px]" style={{ color: "#FDE68A" }}>⚠️ Ya le enviaste un código en este pedido: manda otro solo si el anterior no funcionó.</p>
+          )}
+          {sheetError && <p role="alert" className="text-[12px]" style={{ color: "#F87171" }}>⚠ {sheetError}</p>}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button disabled={busy || !clubCode} onClick={sendClubCode}
+              className={`${btn} px-4 py-2.5 text-[13px]`} style={{ background: "linear-gradient(135deg,#34D399,#059669)", color: "#04261a" }}>
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <Ticket size={15} />} {busy ? "Enviando…" : "Enviar código al cliente"}
+            </button>
+            <button disabled={busy} onClick={closeSheet} className="px-3 py-2 text-[12px] font-semibold disabled:opacity-50" style={{ color: "rgba(255,255,255,0.6)" }}>Cancelar</button>
+          </div>
+          <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>
+            Después márcalo <b className="text-white">Entregado</b> (la captura es opcional): el cliente recibe el aviso para canjearlo.
+          </p>
+        </Sheet>
+      )}
+
       {sheet === "reject" && (
         <Sheet title={`Rechazar el pago del pedido #${order.id}`} onClose={closeSheet} busy={busy}>
           <p className="text-[12px] font-semibold text-white">¿Por qué lo rechazas? <span className="font-normal" style={{ color: "rgba(255,255,255,0.6)" }}>(el cliente lo verá)</span></p>
@@ -1010,7 +1102,10 @@ function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: bo
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}
           </a>
         ) : (
-          <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.text}</span>
+          <>
+            {m.clubCode && <span className="block text-[11px] font-bold mb-1">🎟️ Código del Club · el cliente lo ve con «Copiar» y «Canjear»</span>}
+            <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.text}</span>
+          </>
         )}
         <span className="block text-[10px] mt-0.5 text-right opacity-60">
           {m.auto ? "🤖 Automático · " : ""}{chatTime(m.at)}{seen ? " · Visto ✓✓" : ""}

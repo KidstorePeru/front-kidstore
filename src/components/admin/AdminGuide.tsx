@@ -36,7 +36,14 @@ const STEPS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
 const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[] = [
   {
     icon: <KeyRound size={17} />, color: "#60A5FA", title: "Entrando a su cuenta",
-    body: <>Pavos, paquetes, Club y la mayoría de juegos. El cliente envía el acceso con el <b>botón seguro</b> del chat. Si llega un código de verificación, usa el atajo <b>«Pedir código»</b> (ya dice de dónde llega: Epic, Riot, HoYoverse…); mientras estás dentro, <b>«No inicies sesión»</b>. En Wild Rift la cuenta debe ser de <b>LAN o LAS</b>; los pedidos <b>«Región Ucrania»</b> se compran en grivnas desde la PC, en su cuenta con esa región.</>,
+    body: <>Pavos, paquetes, Club vía Xbox y la mayoría de juegos. El cliente envía el acceso con el <b>botón seguro</b> del chat. Si llega un código de verificación, usa el atajo <b>«Pedir código»</b> (ya dice de dónde llega: Epic, Riot, HoYoverse…); mientras estás dentro, <b>«No inicies sesión»</b>. En Wild Rift la cuenta debe ser de <b>LAN o LAS</b>; los pedidos <b>«Región Ucrania»</b> se compran en grivnas desde la PC, en su cuenta con esa región.</>,
+  },
+  {
+    icon: <Ticket size={17} />, color: "#34D399", title: "Club de Fortnite Global: con código o con su cuenta",
+    body: <>Al comprarlo el cliente <b>no da datos</b>. Cuando confirmas el pago, elige en su chat: <b>«Lo activo yo mismo»</b> o <b>«Actívenlo ustedes»</b> (te llega un aviso y el chat lo dice arriba).
+      Si eligió el código, pulsa <b>«🎟️ Código del Club»</b> y pega el código de kidstoreperu.net (solo el código, el enlace o el mensaje completo; también puedes pegarlo directo en la caja del chat).
+      Le llega con botones para <b>copiarlo y canjearlo</b>. Luego <b>Marcar entregado</b> (la captura es opcional). Si eligió que lo actives tú, es como «Entrando a su cuenta».
+      En <b>Inicio</b> verás <b>«Códigos del Club por enviar»</b> y en la lista de chats la etiqueta <b>«🎟️ Código»</b>.</>,
   },
   {
     icon: <Hash size={17} />, color: "#A78BFA", title: "Por UID o ID de jugador",

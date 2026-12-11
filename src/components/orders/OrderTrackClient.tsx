@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Bookmark, Check, CheckCircle2, Clock, Copy, Gamepad2, Gift, KeyRound, Loader2, Mail, MessageCircle, PackageCheck, ShieldCheck, Undo2, UserPlus, XCircle } from "lucide-react";
+import { Bookmark, Check, CheckCircle2, Clock, Copy, Gamepad2, Gift, KeyRound, Loader2, Mail, MessageCircle, PackageCheck, ShieldCheck, Ticket, Undo2, UserPlus, XCircle } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -16,6 +16,7 @@ import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
 import { type ChatOrderState, type OrderRefund, refundMoney } from "@/lib/orderChat";
 import { deliveryKind, directMode } from "@/lib/paymentProof";
+import type { ClubState } from "@/lib/club";
 import OrderChat from "./OrderChat";
 import OrderPushOptIn from "./OrderPushOptIn";
 import OffHoursNotice from "@/components/ui/OffHoursNotice";
@@ -80,6 +81,7 @@ export default function OrderTrackClient() {
     setOrder((o) => (o && (o.status !== st.status || o.statusNote !== st.statusNote || o.refund?.amount !== st.refund?.amount) ? { ...o, ...st } : o));
   }, []);
   const [accessSent, setAccessSent] = useState(false);
+  const [club, setClub] = useState<ClubState | null>(null);
 
   // Quien llega recién de comprar ve "¡Listo!" una vez; la dirección queda limpia para guardarla.
   useEffect(() => {
@@ -102,8 +104,8 @@ export default function OrderTrackClient() {
             </Box>
           )}
           {state === "ok" && order && (
-            <OrderView order={order} isNew={isNew} EN={EN} accessSent={accessSent} token={token}
-              chat={order.hasProof ? <OrderChat token={token} EN={EN} onState={onChatState} onAccessSent={setAccessSent} /> : null} />
+            <OrderView order={order} isNew={isNew} EN={EN} accessSent={accessSent} club={club} token={token}
+              chat={order.hasProof ? <OrderChat token={token} EN={EN} onState={onChatState} onAccessSent={setAccessSent} onClub={setClub} /> : null} />
           )}
         </div>
       </main>
@@ -282,8 +284,8 @@ function GuestLinkNotice({ EN, token, strong }: { EN: boolean; token: string; st
 
 const money = (n: number, currency: string) => `${currency === "USD" ? "$" : "S/"} ${n.toFixed(2)}`;
 
-function OrderView({ order, isNew, EN, chat, accessSent, token }: {
-  order: TrackedOrder; isNew: boolean; EN: boolean; chat: React.ReactNode; accessSent: boolean; token: string;
+function OrderView({ order, isNew, EN, chat, accessSent, club, token }: {
+  order: TrackedOrder; isNew: boolean; EN: boolean; chat: React.ReactNode; accessSent: boolean; club: ClubState | null; token: string;
 }) {
   const { user, loading: authLoading } = useAuth();
   const guest = !authLoading && !user;
@@ -294,7 +296,7 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
   // Paso actual de la línea de tiempo. Con chat: comprobante → pago verificado → acceso → entregado
   // (lo que hay que hacer en cada paso lo dice el chat). Sin chat: comprobante → pago → entregado.
   const step = chat
-    ? (s === "delivered" ? 4 : s === "processing" ? (accessSent ? 3 : 2) : 1)
+    ? (s === "delivered" ? 4 : s === "processing" ? (accessSent || (club?.codeSent && club.choice !== "access") ? 3 : 2) : 1)
     : (s === "delivered" ? 2 : s === "processing" ? 1 : 0);
   const date = new Date(order.createdAt).toLocaleString(EN ? "en-US" : "es-PE", { dateStyle: "medium", timeStyle: "short" });
 
@@ -315,8 +317,16 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
     : mode === "key" ? (EN ? "Your code" : "Tu código")
     : mode === "server" ? (EN ? "Server boosts" : "Mejoras al servidor")
     : (EN ? "Top-up to your ID" : "Recarga a tu ID");
+  // Club de Fortnite Global: el tercer paso es elegir cómo activarlo (código o su cuenta).
+  const clubOpt = !!club?.option && !accessSent;
+  const clubStep = !clubOpt ? null
+    : club?.choice === "access" ? (EN ? "Account access" : "Acceso a tu cuenta")
+    : club?.choice === "code" || club?.codeSent ? (EN ? "Your code" : "Tu código")
+    : (EN ? "Choose how" : "Elige cómo activarlo");
   const steps = chat
-    ? (gift
+    ? (clubStep
+      ? (EN ? ["Payment proof", "Verification", clubStep, "Delivery"] : ["Comprobante", "Verificación", clubStep, "Entrega"])
+      : gift
       ? (EN ? ["Payment proof", "Verification", "Epic friendship", "Gift"]
             : ["Comprobante", "Verificación", "Amistad en Epic", "Regalo"])
       : uid
@@ -327,7 +337,8 @@ function OrderView({ order, isNew, EN, chat, accessSent, token }: {
     : (EN ? ["Payment proof received", "Payment confirmed", "Delivered"]
           : ["Comprobante recibido", "Pago confirmado", "Entregado"]);
   const stepIcons = chat
-    ? (gift ? [Clock, ShieldCheck, UserPlus, Gift] : uid ? [Clock, ShieldCheck, Gamepad2, PackageCheck] : [Clock, ShieldCheck, KeyRound, PackageCheck])
+    ? (clubStep && club?.choice !== "access" ? [Clock, ShieldCheck, Ticket, PackageCheck]
+      : gift ? [Clock, ShieldCheck, UserPlus, Gift] : uid ? [Clock, ShieldCheck, Gamepad2, PackageCheck] : [Clock, ShieldCheck, KeyRound, PackageCheck])
     : [Clock, ShieldCheck, PackageCheck];
 
   return (

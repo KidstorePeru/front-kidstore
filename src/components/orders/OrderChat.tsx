@@ -5,8 +5,8 @@
 // asesor y se borra solo al terminar el pedido (o a las 24 h).
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  CheckCircle2, Clock, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircleWarning, PartyPopper,
-  SendHorizontal, Star, Undo2, UserPlus, X, XCircle,
+  Check, CheckCircle2, Clock, Copy, ExternalLink, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircleWarning, PartyPopper,
+  SendHorizontal, Star, Ticket, Undo2, UserPlus, X, XCircle,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
@@ -19,6 +19,7 @@ import { useChatScroll } from "@/lib/useChatScroll";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { openingLabel } from "@/lib/serviceHours";
 import Stars from "@/components/reviews/Stars";
+import { type ClubState, clubRedeemUrl } from "@/lib/club";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 
@@ -35,19 +36,23 @@ interface ChatResponse extends ChatDeliveryState {
   seenByAdmin: number;
   canWrite: boolean;
   canSendAccess: boolean;
+  /** Club de Fortnite Global: elige activarlo con un código o con su cuenta (null si no lo lleva). */
+  club?: ClubState | null;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Imágenes que se envían de una vez (pegadas, arrastradas o elegidas). */
 const MAX_AT_ONCE = 6;
 
-export default function OrderChat({ token, EN, onState, onAccessSent }: {
+export default function OrderChat({ token, EN, onState, onAccessSent, onClub }: {
   token: string;
   EN: boolean;
   /** El chat también trae el estado del pedido: así la página se actualiza al instante. */
   onState: (s: ChatOrderState) => void;
   /** Avisa si el acceso a la cuenta ya se envió (para el avance de la página). */
   onAccessSent?: (sent: boolean) => void;
+  /** Club de Fortnite Global: qué eligió y si ya tiene su código (para el avance de la página). */
+  onClub?: (club: ClubState | null) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -58,6 +63,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   const [orderNo, setOrderNo] = useState("");
   const [kind, setKind] = useState<DeliveryKind>("access");
   const [mode, setMode] = useState<DirectMode | null>(null);
+  const [club, setClub] = useState<ClubState | null>(null);
   const [refund, setRefund] = useState<OrderRefund | null>(null);
   const lastRef = useRef(0);
   const sinceRef = useRef("");
@@ -98,6 +104,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
           setOrderNo(String(data.orderId ?? ""));
           setKind(data.kind ?? "access");
           setMode(data.mode ?? null);
+          setClub(data.club ?? null);
           setRefund(data.order.refund ?? null);
           onStateRef.current(data.order);
           setLoaded(true);
@@ -232,6 +239,29 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
   const onAccessRef = useRef(onAccessSent);
   useEffect(() => { onAccessRef.current = onAccessSent; }, [onAccessSent]);
   useEffect(() => { onAccessRef.current?.(accessSent); }, [accessSent]);
+  const onClubRef = useRef(onClub);
+  useEffect(() => { onClubRef.current = onClub; }, [onClub]);
+  useEffect(() => { onClubRef.current?.(club); }, [club]);
+
+  // ── Club de Fortnite Global: ¿lo activa él con un código o lo activamos nosotros? ──
+  const clubCode = [...messages].reverse().find((m) => m.clubCode)?.clubCode ?? null;
+  // Elige mientras el pedido está en curso y aún no envió el acceso. Si ya le llegó un código, se muestra
+  // ese código (salvo que después haya elegido que lo activemos nosotros).
+  const clubPick = !!club?.option && status === "processing" && !accessSent;
+  const [clubBusy, setClubBusy] = useState(false);
+  const [clubError, setClubError] = useState("");
+  async function chooseClub(choice: "code" | "access") {
+    if (clubBusy) return;
+    setClubBusy(true); setClubError("");
+    const { data, error: err } = await api<{ success: boolean; choice: "code" | "access" }>(`${base}/club`, {
+      method: "POST",
+      body: JSON.stringify({ choice }),
+    });
+    setClubBusy(false);
+    if (!data?.success) { setClubError(err || (EN ? "Couldn't save your choice. Try again." : "No se pudo guardar tu elección. Inténtalo de nuevo.")); return; }
+    setClub((c) => (c ? { ...c, choice } : c));
+    if (choice === "access") setShowAccess(true);
+  }
 
   return (
     <section id="chat" className="relative rounded-2xl overflow-hidden flex flex-col" style={{ background:"var(--card)", border:"1px solid var(--border)" }}
@@ -294,8 +324,12 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
                 setText(EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: ");
                 requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
               }} />
+          : clubPick && club?.choice !== "access"
+          ? <ClubStep EN={EN} choice={club?.choice ?? null} code={clubCode} busy={clubBusy} error={clubError}
+              canSendAccess={info.canSendAccess} onChoose={chooseClub} />
           : <NextStep EN={EN} status={status} kind={kind} mode={mode} accessSent={accessSent} canSendAccess={info.canSendAccess}
-              refund={refund} onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()} />)}
+              refund={refund} onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()}
+              onClubCode={clubPick ? () => chooseClub("code") : undefined} />)}
 
       <div ref={listRef} className="px-3 sm:px-4 py-4 space-y-2.5 overflow-y-auto" style={{ minHeight:200, maxHeight:"min(440px, 58vh)", background:"var(--bg)" }}>
         {!loaded && (
@@ -344,7 +378,7 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
               <SendHorizontal size={18} />
             </button>
           </div>
-          {status === "processing" && needsAccess(kind) && (
+          {status === "processing" && needsAccess(kind) && !(clubPick && club?.choice !== "access") && (
             <p className="text-[11px] flex items-center gap-1.5" style={{ color:"var(--text-subtle)" }}>
               <Lock size={11} className="flex-shrink-0" />
               {EN ? "Don't type passwords here. Use the green secure button." : "No escribas contraseñas aquí. Usa el botón verde seguro."}
@@ -359,9 +393,11 @@ export default function OrderChat({ token, EN, onState, onAccessSent }: {
 }
 
 /** Franja fija bajo la cabecera: en qué va el pedido y la única acción que toca ahora. */
-function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, onAccess, onImage }: {
+function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, onAccess, onImage, onClubCode }: {
   EN: boolean; status: string; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; canSendAccess: boolean;
   refund: OrderRefund | null; onAccess: () => void; onImage: () => void;
+  /** Club de Fortnite Global: cambiar de opinión y activarlo él mismo con un código. */
+  onClubCode?: () => void;
 }) {
   type Step = { icon: React.ReactNode; tone: string; title: string; text: string; action?: { label: string; icon: React.ReactNode; onClick: () => void }; link?: { label: string; onClick: () => void } };
   const green = "#059669";
@@ -401,7 +437,8 @@ function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, o
         ? (EN ? "One for each game in your order: send them one at a time. They're encrypted and deleted when we finish."
               : "Una por cada juego de tu pedido: envíalas una por una. Van cifradas y se borran al terminar.")
         : (EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar."),
-      action: canSendAccess ? { label: EN ? "Send access securely" : "Enviar acceso de forma segura", icon: <Lock size={15} />, onClick: onAccess } : undefined };
+      action: canSendAccess ? { label: EN ? "Send access securely" : "Enviar acceso de forma segura", icon: <Lock size={15} />, onClick: onAccess } : undefined,
+      link: onClubCode ? { label: EN ? "I'd rather activate it myself with a code" : "Mejor lo activo yo con un código", onClick: onClubCode } : undefined };
   } else if (status === "processing") {
     st = { icon: <Gamepad2 size={18} />, tone: "var(--primary)",
       title: EN ? "We're loading your order" : "Estamos cargando tu pedido",
@@ -446,6 +483,136 @@ function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, o
           {st.action.icon} {st.action.label}
         </button>
       )}
+    </div>
+  );
+}
+
+/**
+ * Club de Fortnite Global, tras verificar el pago: el cliente elige cómo activarlo. Con el código, espera a
+ * que se lo enviemos aquí y luego lo canjea en kidstoreperu.net (nuestra otra web).
+ */
+function ClubStep({ EN, choice, code, busy, error, canSendAccess, onChoose }: {
+  EN: boolean; choice: "code" | "access" | null; code: string | null; busy: boolean; error: string; canSendAccess: boolean;
+  onChoose: (c: "code" | "access") => void;
+}) {
+  const green = "#059669";
+  const wrap = "px-4 sm:px-5 py-3.5 space-y-3";
+  const wrapStyle = { borderBottom:"1px solid var(--border)", background:"var(--card)" };
+  const icon = (tone: string, el: React.ReactNode) => (
+    <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+      style={{ color: tone, background:`color-mix(in srgb, ${tone} 14%, transparent)` }}>{el}</span>
+  );
+  const err = error && <p role="alert" className="text-xs" style={{ color:"#DC2626" }}>{error}</p>;
+
+  // Ya tiene su código: lo canjea en la otra web.
+  if (code) {
+    return (
+      <div className={wrap} style={wrapStyle}>
+        <div className="flex items-start gap-3">
+          {icon(green, <Ticket size={18} />)}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold leading-snug" style={{ color:"var(--text)" }}>
+              {EN ? "Your Crew code is ready: redeem it" : "Tu código del Club está listo: canjéalo"}
+            </p>
+            <p className="text-xs leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>
+              {EN ? "Tap the button and follow the steps on kidstoreperu.net. It's valid until it's activated. Don't share it."
+                  : "Toca el botón y sigue los pasos en kidstoreperu.net. Vale hasta que se active. No lo compartas."}
+            </p>
+          </div>
+        </div>
+        <ClubCodeBox code={code} EN={EN} />
+        <p className="text-[11px]" style={{ color:"var(--text-subtle)" }}>
+          {EN ? "Any problem redeeming it? Write to us below." : "¿Algún problema al canjearlo? Escríbenos aquí abajo."}
+        </p>
+      </div>
+    );
+  }
+
+  // Eligió el código: se lo enviamos aquí.
+  if (choice === "code") {
+    return (
+      <div className={wrap} style={wrapStyle}>
+        <div className="flex items-start gap-3">
+          {icon("var(--primary)", <Clock size={18} />)}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold leading-snug" style={{ color:"var(--text)" }}>
+              {EN ? "We'll send your code right here" : "Te enviamos tu código aquí mismo"}
+            </p>
+            <p className="text-xs leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>
+              {EN ? "You don't need to give us your account. As soon as it arrives, you redeem it at kidstoreperu.net."
+                  : "No necesitas darnos tu cuenta. Apenas te llegue, lo canjeas en kidstoreperu.net."}
+            </p>
+            {canSendAccess && (
+              <button onClick={() => onChoose("access")} disabled={busy}
+                className="text-xs font-semibold underline underline-offset-2 mt-1 disabled:opacity-50" style={{ color:"var(--text-muted)" }}>
+                {EN ? "I'd rather you activate it with my account" : "Mejor actívenlo ustedes con mi cuenta"}
+              </button>
+            )}
+          </div>
+        </div>
+        {err}
+      </div>
+    );
+  }
+
+  // Aún no elige.
+  const option = (c: "code" | "access", el: React.ReactNode, title: string, text: string, tone: string) => (
+    <button onClick={() => onChoose(c)} disabled={busy || (c === "access" && !canSendAccess)}
+      className="w-full text-left rounded-xl p-3 flex items-start gap-3 transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:hover:translate-y-0"
+      style={{ border:`1.5px solid color-mix(in srgb, ${tone} 45%, var(--border))`, background:`color-mix(in srgb, ${tone} 6%, var(--card))` }}>
+      {icon(tone, el)}
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold leading-snug" style={{ color:"var(--text)" }}>{title}</span>
+        <span className="block text-xs leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>{text}</span>
+      </span>
+    </button>
+  );
+  return (
+    <div className={wrap} style={wrapStyle}>
+      <div>
+        <p className="text-sm font-bold leading-snug" style={{ color:"var(--text)" }}>
+          {EN ? "Your turn: choose how to activate your Fortnite Crew" : "Tu turno: elige cómo activar tu Club de Fortnite"}
+        </p>
+        <p className="text-xs leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>
+          {EN ? "Your payment is confirmed. Pick one option:" : "Tu pago ya está confirmado. Elige una opción:"}
+        </p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {option("code", busy ? <Loader2 size={18} className="animate-spin" /> : <Ticket size={18} />,
+          EN ? "I'll activate it myself" : "Lo activo yo mismo",
+          EN ? "We send you a code here and you redeem it at kidstoreperu.net. You don't give us your account."
+             : "Te enviamos un código aquí y lo canjeas en kidstoreperu.net. No nos das tu cuenta.", green)}
+        {option("access", <Lock size={18} />,
+          EN ? "You activate it for me" : "Actívenlo ustedes",
+          EN ? "You send us your Epic Games account access securely (encrypted, deleted when we finish)."
+             : "Nos envías el acceso a tu cuenta de Epic Games de forma segura (cifrado y se borra al terminar).", "var(--primary)")}
+      </div>
+      {err}
+    </div>
+  );
+}
+
+/** El código del Club con botones para copiarlo y canjearlo en kidstoreperu.net. */
+function ClubCodeBox({ code, EN, compact = false }: { code: string; EN: boolean; compact?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* sin permiso */ }
+  }
+  return (
+    <div className={compact ? "space-y-2" : "flex flex-col sm:flex-row gap-2"}>
+      <div className="flex-1 min-w-0 flex items-center gap-2 rounded-xl px-3 py-2"
+        style={{ background:"var(--bg)", border:"1px dashed var(--border)", color:"var(--text)" }}>
+        <span className="flex-1 min-w-0 font-mono font-black tracking-wider text-[15px] break-all" translate="no">{code}</span>
+        <button type="button" onClick={copy} className="flex-shrink-0 inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg"
+          style={{ color:"var(--text-muted)", border:"1px solid var(--border)" }} aria-label={EN ? "Copy code" : "Copiar código"}>
+          {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? (EN ? "Copied" : "Copiado") : (EN ? "Copy" : "Copiar")}
+        </button>
+      </div>
+      <a href={clubRedeemUrl(code)} target="_blank" rel="noopener noreferrer"
+        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold"
+        style={{ background:"#059669", color:"#fff" }}>
+        <Ticket size={15} /> {EN ? "Redeem my code" : "Canjear mi código"} <ExternalLink size={13} className="opacity-80" />
+      </a>
     </div>
   );
 }
@@ -680,6 +847,8 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
     const s = statusLine(m.status, EN, m.rating);
     if (m.status === "received") s.text = EN ? "You confirmed you received it" : "Confirmaste que lo recibiste";
     if (m.status === "problem") s.text = EN ? "You reported a problem" : "Reportaste un problema";
+    if (m.status === "club_code") s.text = EN ? "You chose to activate it yourself with a code" : "Elegiste activarlo tú mismo con un código";
+    if (m.status === "club_access") s.text = EN ? "You chose that we activate it with your account" : "Elegiste que lo activemos con tu cuenta";
     const color = m.status === "refunded" ? "#BE185D" : s.tone === "ok" ? "#047857" : s.tone === "bad" ? "#B91C1C" : "var(--text-muted)";
     return (
       <div className="flex items-center gap-2 py-1.5" role="separator">
@@ -724,6 +893,12 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
             <img src={imgUrl} alt={EN ? "Image" : "Imagen"} loading="lazy" className="max-h-60 max-w-full h-auto rounded-lg" />
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}
           </a>
+        ) : m.clubCode && !mine ? (
+          <span className="block min-w-[220px] space-y-2">
+            <span className="block text-[13px] font-bold">🎟️ {EN ? "Your Fortnite Crew code" : "Tu código del Club de Fortnite"}</span>
+            <ClubCodeBox code={m.clubCode} EN={EN} compact />
+            <span className="block text-[11px] opacity-80">{EN ? "It's valid until it's activated. Don't share it." : "Vale hasta que se active. No lo compartas."}</span>
+          </span>
         ) : (
           <span className="whitespace-pre-wrap break-words">{m.text}</span>
         )}

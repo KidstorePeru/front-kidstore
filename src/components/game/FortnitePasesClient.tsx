@@ -5,11 +5,13 @@
 // Cada producto se entrega distinto, y el paso 2 pide solo lo necesario:
 //   Pases       → regalo dentro de Fortnite: el cliente agrega a uno de nuestros bots (Epic exige
 //                 48 h de amistad) y escribe su Epic ID junto al resumen. Sin contraseña.
-//   Club Global → acceso a la cuenta de Epic (después de pagar): solo con qué inicia sesión.
+//   Club Global → no pide nada al comprar. Tras verificar el pago, el cliente elige en el chat: un código
+//                 para activarlo él mismo en kidstoreperu.net, o que lo activemos con su cuenta (lib/club.ts).
 //   Club Xbox   → meses (1, 3 o 6) y acceso a la cuenta de Xbox vinculada (después de pagar).
 // El acceso va por el chat seguro del pedido o por WhatsApp, según el interruptor "Pases y Club".
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Lock, Ticket } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { BATTLE_PASSES, CLUB, isOnSale, type FortniteProduct } from "@/data/fortnite";
@@ -22,7 +24,7 @@ import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import {
-  getTabs, AccessNotice, BotList, FortniteCrumbs, FortniteHeader, FortniteTabs, GiftNotice, InfoList, PlatformChips,
+  getTabs, AccessNotice, BotList, FortniteCrumbs, FortniteHeader, FortniteTabs, GiftNotice, InfoList,
 } from "@/components/game/FortnitePurchaseParts";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
@@ -67,7 +69,6 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   }, []);
 
   const [months, setMonths] = useState<number | null>(null);
-  const [platform, setPlatform] = useState<string | null>(null);
   const [epicId, setEpicId] = useState("");
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -110,7 +111,6 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
     const e: Record<string, boolean> = {};
     if (!p) e.pick = true;
     else if (gift && !epicId.trim()) e.epicId = true;
-    else if (type === "club-turquia" && !platform) e.platform = true;
     setErrors(e);
     if (e.pick) {
       setNotice(EN ? "Choose a pass or the Crew in step 1." : "Elige un pase o el Club en el paso 1.");
@@ -121,11 +121,6 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
       setNotice(EN ? "Write your Epic ID." : "Escribe tu Epic ID.");
       epicRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       epicRef.current?.querySelector("input")?.focus({ preventScroll: true });
-      return false;
-    }
-    if (e.platform) {
-      setNotice(EN ? "Tell us how you sign in to Fortnite (step 2)." : "Dinos con qué inicias sesión en Fortnite (paso 2).");
-      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       return false;
     }
     setNotice(null);
@@ -139,7 +134,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
       region: p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: gift
         ? { gameName: epicId.trim() }
-        : { platform: type === "club-xbox" ? "xbox" : platform ?? undefined, months: monthOpt?.months },
+        : { platform: type === "club-xbox" ? "xbox" : undefined, months: monthOpt?.months },
     }, { bump });
   }
 
@@ -183,7 +178,10 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
     ...(type === "club-xbox" ? [
       { label: EN ? "Duration" : "Duración", value: monthLabel },
       { label: EN ? "Activation" : "Activación", value: EN ? "Through Xbox" : "Vía Xbox" },
-    ] : [{ label: EN ? "Region" : "Región", value: "Global" }]),
+    ] : [
+      { label: EN ? "Region" : "Región", value: "Global" },
+      { label: EN ? "Activation" : "Activación", value: EN ? "With a code or on your account" : "Con código o en tu cuenta" },
+    ]),
     { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },
   ];
 
@@ -248,7 +246,8 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
               </div>
 
               <div className="order-2">
-                <Step ref={detailsRef} n={2} title={gift ? (EN ? "Add one of our bots" : "Agrega uno de nuestros bots") : (EN ? "Your account" : "Tu cuenta")}>
+                <Step ref={detailsRef} n={2} title={gift ? (EN ? "Add one of our bots" : "Agrega uno de nuestros bots")
+                  : type === "club-turquia" ? (EN ? "How it's activated" : "Cómo se activa") : (EN ? "Your account" : "Tu cuenta")}>
                   {!p && (
                     <p className="text-sm" style={{ color:"var(--text-muted)" }}>
                       {EN ? "First choose a pass or the Crew in step 1: we'll only ask for what's needed."
@@ -277,13 +276,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
                     </>
                   )}
 
-                  {type === "club-turquia" && (
-                    <>
-                      <PlatformChips EN={EN} value={platform} error={errors.platform}
-                        onChange={(id) => { setPlatform(id); setErrors((prev) => ({ ...prev, platform: false })); setNotice(null); }} />
-                      <AccessNotice viaChat={viaChat} EN={EN} />
-                    </>
-                  )}
+                  {type === "club-turquia" && <ClubActivation EN={EN} viaChat={viaChat} />}
 
                   {type === "club-xbox" && (
                     <>
@@ -303,7 +296,15 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
 
               <div className="order-4">
                 <HowItWorks
-                  steps={p && !gift ? (EN ? [
+                  steps={type === "club-turquia" ? (EN ? [
+                    { title:"Choose and pay", text:`Pick the Crew and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}. We don't ask for your account details.` },
+                    { title:"Choose how to activate it", text:`Once we verify your payment, ${viaChat ? "in your order chat" : "on WhatsApp"} you choose: a code to activate it yourself at kidstoreperu.net, or we activate it with your account access.` },
+                    { title:"Enjoy the Crew", text:"With the code, you activate it yourself whenever you want; if we do it, it's ready in 5–10 minutes." },
+                  ] : [
+                    { title:"Eliges y pagas", text:`Elige el Club y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}. No te pedimos datos de tu cuenta.` },
+                    { title:"Eliges cómo activarlo", text:`Cuando verificamos tu pago, ${viaChat ? "en el chat de tu pedido" : "por WhatsApp"} eliges: un código para activarlo tú mismo en kidstoreperu.net, o que lo activemos nosotros con el acceso a tu cuenta.` },
+                    { title:"Disfrutas del Club", text:"Con el código lo activas tú cuando quieras; si lo activamos nosotros, queda listo en 5–10 minutos." },
+                  ]) : p && !gift ? (EN ? [
                     { title:"Choose and pay", text:`Pick the Crew, tell us how you sign in and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
                     viaChat
                       ? { title:"Send us the access", text:"Upload your payment screenshot and, in your order chat, send us your account access with the secure button." }
@@ -327,11 +328,11 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
                   faqs={EN ? [
                     { q:"How does the pass arrive?", a:"As a gift inside Fortnite. We don't need your password: just add one of our bots and give us your Epic ID." },
                     { q:"Why 48 hours?", a:"Epic Games only allows gifts between friends of at least 48 hours, counted from when you add our bot. If you added it longer ago, delivery is immediate." },
-                    { q:"What do I need for the Crew?", a:"Global: access to your Epic Games account (or the one you sign in with). Through Xbox: an Xbox account linked to Epic Games, with no parental controls (18+)." },
+                    { q:"What do I need for the Crew?", a:"Global: nothing when you buy it. After we verify your payment you choose: a code to activate it yourself at kidstoreperu.net (without giving us your account), or we activate it with your Epic Games account access. Through Xbox: an Xbox account linked to Epic Games, with no parental controls (18+)." },
                   ] : [
                     { q:"¿Cómo llega el pase?", a:"Como regalo dentro de Fortnite. No necesitamos tu contraseña: solo agregas a uno de nuestros bots y nos das tu Epic ID." },
                     { q:"¿Por qué 48 horas?", a:"Epic Games solo permite regalos entre amigos de al menos 48 horas, contadas desde que agregas a nuestro bot. Si lo agregaste hace más tiempo, la entrega es inmediata." },
-                    { q:"¿Qué necesito para el Club?", a:"Global: acceso a tu cuenta de Epic Games (o a la que usas para entrar). Vía Xbox: una cuenta de Xbox vinculada a Epic Games, sin controles parentales (18+)." },
+                    { q:"¿Qué necesito para el Club?", a:"Global: nada al comprarlo. Cuando verificamos tu pago eliges: un código para activarlo tú mismo en kidstoreperu.net (sin darnos tu cuenta), o que lo activemos nosotros con el acceso a tu cuenta de Epic Games. Vía Xbox: una cuenta de Xbox vinculada a Epic Games, sin controles parentales (18+)." },
                   ]}
                 />
               </div>
@@ -366,5 +367,43 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
       <MobileBuyBar title={p ? title : chooseText} price={p ? price : null} onBuy={onBuy} />
       <Footer />
     </>
+  );
+}
+
+/** Club Global: no pide nada al comprar; tras verificar el pago el cliente elige cómo activarlo. */
+function ClubActivation({ EN, viaChat }: { EN: boolean; viaChat: boolean }) {
+  const card = (icon: React.ReactNode, color: string, title: string, text: string) => (
+    <div className="flex items-start gap-3 rounded-xl p-4"
+      style={{ background:`color-mix(in srgb, ${color} 8%, transparent)`, border:`1px solid color-mix(in srgb, ${color} 40%, transparent)` }}>
+      <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: color, color:"#fff" }}>{icon}</span>
+      <div className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
+        <p className="font-bold">{title}</p>
+        <p style={{ color:"var(--text-muted)" }}>{text}</p>
+      </div>
+    </div>
+  );
+  return (
+    <div>
+      <p className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
+        {EN ? "We don't ask for any account details to buy it. " : "Para comprarlo no te pedimos ningún dato de tu cuenta. "}
+        <span style={{ color:"var(--text-muted)" }}>
+          {EN ? `Once we verify your payment, ${viaChat ? "in your order chat" : "on WhatsApp"} you choose one of these options:`
+              : `Cuando verificamos tu pago, ${viaChat ? "en el chat de tu pedido" : "por WhatsApp"} eliges una de estas opciones:`}
+        </span>
+      </p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {card(<Ticket size={17} />, "#059669",
+          EN ? "You activate it yourself" : "Lo activas tú mismo",
+          EN ? "We send you a code and you redeem it at kidstoreperu.net. You don't give us your account."
+             : "Te enviamos un código y lo canjeas en kidstoreperu.net. No nos das tu cuenta.")}
+        {card(<Lock size={17} />, "#2563EB",
+          EN ? "We activate it for you" : "Lo activamos nosotros",
+          viaChat
+            ? (EN ? "You send us your Epic Games account access with the secure button in the chat (encrypted, deleted when we finish)."
+                  : "Nos envías el acceso a tu cuenta de Epic Games con el botón seguro del chat (va cifrado y se borra al terminar).")
+            : (EN ? "We access your Epic Games account safely and ask for the verification code if needed."
+                  : "Entramos a tu cuenta de Epic Games de forma segura y, si hace falta, te pedimos el código de verificación."))}
+      </div>
+    </div>
   );
 }

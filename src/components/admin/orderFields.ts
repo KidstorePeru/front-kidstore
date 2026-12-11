@@ -93,6 +93,8 @@ export function productKind(slug?: string): string {
   const game = gameOf(slug);
   const parts = [game ? GAMES[game] : "Fortnite", GROUP_LABEL[group] ?? ""];
   if (isUkraineItem(slug)) parts.push("Región Ucrania");
+  if (slug === "club-turquia") parts.push("Global · con código o su cuenta");
+  if (slug === "club-xbox") parts.push("vía Xbox");
   return parts.filter(Boolean).join(" · ");
 }
 

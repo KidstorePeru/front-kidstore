@@ -26,6 +26,8 @@ export interface ChatMessage {
   currency?: string;
   /** Aviso "dejó una reseña": estrellas que puso el cliente. */
   rating?: number;
+  /** Código del Club de Fortnite (KS-…) que le enviamos para canjearlo en kidstoreperu.net. */
+  clubCode?: string;
   at: string;
 }
 
@@ -113,6 +115,8 @@ export function statusLine(status: string | undefined, EN: boolean, rating?: num
     case "cancelled":      return { icon: "⛔", text: EN ? "Order cancelled" : "Pedido cancelado", tone: "bad" };
     case "refunded":       return { icon: "💸", text: EN ? "Refund sent" : "Reembolso enviado", tone: "info" };
     case "pending":        return { icon: "🕓", text: EN ? "Awaiting payment" : "Esperando pago", tone: "info" };
+    case "club_code":      return { icon: "🎟️", text: EN ? "Chose to activate the Crew with a code" : "Eligió activar el Club con un código", tone: "info" };
+    case "club_access":    return { icon: "🔐", text: EN ? "Chose that we activate the Crew with their account" : "Eligió que activemos el Club con su cuenta", tone: "info" };
     default:               return { icon: "•", text: status ?? "", tone: "info" };
   }
 }

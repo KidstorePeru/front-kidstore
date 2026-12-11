@@ -172,6 +172,18 @@ export function accessGameName(kind: string | null | undefined): string | null {
 /** ¿Hay que pedirle el acceso a su cuenta? (no en regalos ni en recargas por UID) */
 export const needsAccess = (kind: DeliveryKind) => kind !== "gift" && kind !== "uid";
 
+/** Club de Fortnite Global: se puede activar con un código (ver lib/club.ts). */
+export const CLUB_CODE_PRODUCT = "club-turquia";
+
+/**
+ * ¿El cliente puede elegir cómo activar el Club (con un código o con su cuenta)? Solo si el Club Global es lo
+ * único del pedido que necesita entrar a su cuenta. Mismo criterio en el back (lib/paymentProof.js).
+ */
+export function clubCodeOption(all: string[]): boolean {
+  const slugs = all.filter((s) => !modeOf(s));
+  return slugs.length > 0 && slugs.every((s) => s === CLUB_CODE_PRODUCT);
+}
+
 /** Enlace de seguimiento del pedido (el código lo da el servidor al guardarlo). */
 export const trackPath = (token: string) => `/mi-pedido?c=${encodeURIComponent(token)}`;
 

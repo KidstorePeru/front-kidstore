@@ -9,7 +9,7 @@ import {
   Menu, AlertCircle, Eye, EyeOff, CheckCircle, XCircle,
   RotateCcw, Copy, CheckCheck, ExternalLink,
   Phone, Mail, Calendar, Hash, MessageCircle, Sparkles,
-  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper, Undo2,
+  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper, Undo2, Ticket,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { TabChats, REJECT_REASONS, type StatusOpts } from "./AdminChat";
@@ -60,6 +60,8 @@ interface Order {
   chatState?: string | null;  // 'open' = avisó de un problema o reabriste el chat
   refundAmount?: number | null; // reembolsado: cuánto se devolvió
   refundedAt?: string | null;
+  clubChoice?: "code" | "access" | null; // Club de Fortnite Global: cómo eligió activarlo
+  clubCodeSent?: boolean;                 // ya le enviamos el código del Club
 }
 interface Cliente {
   email: string;
@@ -222,6 +224,7 @@ interface ApiOrder {
   chatUnread?: number; chatLastAt?: string | null;
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
   chatState?: string | null; refundAmount?: number | null; refundedAt?: string | null;
+  clubChoice?: "code" | "access" | null; clubCodeSent?: boolean;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -284,6 +287,8 @@ async function fetchOrders(): Promise<Order[] | null> {
         chatState: o.chatState ?? null,
         refundAmount: o.refundAmount ?? null,
         refundedAt: o.refundedAt ?? null,
+        clubChoice: o.clubChoice ?? null,
+        clubCodeSent: !!o.clubCodeSent,
       };
     });
   } catch { return null; }
@@ -949,9 +954,13 @@ function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpen
     .sort((a, b) => new Date(a.chatLastAt || a.createdAt).getTime() - new Date(b.chatLastAt || b.createdAt).getTime());
   const waiting = orders.filter(o => o.status === "pendiente" && !isStalePending(o, now));
   const reviews = orders.filter(o => o.reviewStatus === "pending");
+  // Club de Fortnite Global: eligieron activarlo con un código y aún no se lo enviamos.
+  const clubCodes = orders.filter(o => o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent);
   const TASKS = [
     { n: toVerify.length, color: STATUS.verificar.color, icon: <Receipt size={20} />, title: "Pagos por verificar",
       help: "Revisa la captura y confirma o rechaza el pago.", cta: "Revisar el más antiguo", go: () => onOpenChat(oldest(toVerify).dbId) },
+    { n: clubCodes.length, color: "#34D399", icon: <Ticket size={20} />, title: "Códigos del Club por enviar",
+      help: "Eligieron activar el Club con un código: pégalo en su chat con «Código del Club».", cta: "Enviar el más antiguo", go: () => onOpenChat(oldest(clubCodes).dbId) },
     { n: unread.length, color: "#22C55E", icon: <MessageCircle size={20} />, title: "Chats con mensajes nuevos",
       help: "El cliente te escribió y espera respuesta.", cta: "Responder", go: () => onOpenChat(unread[0].dbId) },
     { n: processing.length, color: STATUS.procesando.color, icon: <Truck size={20} />, title: "Pagados, por entregar",

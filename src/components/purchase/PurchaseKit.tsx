@@ -16,7 +16,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Check, ChevronDown, ChevronRight, Heart, Lock, MessageCircle, Shield, ShoppingCart, Zap } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
-import { deliveryKind, needsAccess } from "@/lib/paymentProof";
+import { clubCodeOption, deliveryKind, needsAccess } from "@/lib/paymentProof";
 import OffHoursNotice from "@/components/ui/OffHoursNotice";
 
 export const BADGE_CLASS: Record<string, string> = {
@@ -188,6 +188,8 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
   const { formatPrice, lang } = usePreferences();
   const EN = lang === "EN";
   const noAccess = !!accessSlugs?.length && !needsAccess(deliveryKind(accessSlugs));
+  // Club Global: lo activa él con un código o lo activamos con su cuenta (elige tras pagar).
+  const clubCode = !!accessSlugs?.length && clubCodeOption(accessSlugs);
   const saving = price != null && priceOld != null && priceOld > price ? priceOld - price : 0;
   return (
     <aside className="rounded-2xl overflow-hidden" style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
@@ -257,7 +259,7 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
         <ul className="pt-2 grid grid-cols-3 gap-2 text-[11px] text-center" style={{ color:"var(--text-muted)" }}>
           <li className="flex flex-col items-center gap-1"><Shield size={16} style={{ color:"#059669" }} />{EN ? "Secure payment" : "Pago seguro"}</li>
           <li className="flex flex-col items-center gap-1"><Lock size={16} style={{ color:"var(--primary)" }} />
-            {noAccess ? (EN ? "No password" : "Sin contraseña") : (EN ? "Encrypted access" : "Acceso cifrado")}
+            {noAccess ? (EN ? "No password" : "Sin contraseña") : clubCode ? (EN ? "Code or access" : "Código o acceso") : (EN ? "Encrypted access" : "Acceso cifrado")}
           </li>
           <li className="flex flex-col items-center gap-1"><MessageCircle size={16} style={{ color:"#25D366" }} />{EN ? "WhatsApp help" : "Ayuda por WhatsApp"}</li>
         </ul>
