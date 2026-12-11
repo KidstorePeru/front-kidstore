@@ -2,15 +2,17 @@
 // Chat de los pedidos en el panel (dic 2026). Pestaña "Chats": lista de conversaciones (pedidos
 // con comprobante) y, al abrir una, el chat con la captura del pago, el acceso cifrado a la
 // cuenta del cliente y los botones para confirmar el pago, rechazarlo o marcar entregado.
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Check, CheckCheck, ChevronDown, ClipboardList, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
-  PackageCheck, SendHorizontal, ShieldCheck, Undo2, X, XCircle,
+  PackageCheck, Search, SendHorizontal, ShieldCheck, Undo2, X, XCircle, Zap,
 } from "lucide-react";
 import { isUkraineItem, prepareProof } from "@/lib/paymentProof";
 import {
-  deliveryFields, differentAccounts, itemDetailsLine, limaDateTime, orderInfoText, paymentLabel, waPhone,
+  deliveryFields, differentAccounts, itemDetailsLine, limaDateTime, orderInfoText, paymentLabel, productKind, safeItemImg, waPhone,
 } from "./orderFields";
+import { ProductThumb } from "./ProductThumb";
+import { type QuickReply, quickReplies, searchKey } from "./quickReplies";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderRefund,
   CHAT_MAX_TEXT, CHAT_OPEN, chatTime, lastId, mergeMessages, refundMoney, statusLine,
@@ -29,7 +31,7 @@ export interface ChatOrder {
   currency: string;
   paymentMethod: string;
   createdAt: string;
-  items: { slug?: string; name: string; price?: number; quantity: number; details?: Record<string, string> | null }[];
+  items: { slug?: string; name: string; price?: number; quantity: number; img?: string; details?: Record<string, string> | null }[];
   formData: Record<string, string>;
   hasProof: boolean;
   chatUnread: number;
@@ -53,17 +55,6 @@ export const REJECT_REASONS = [
 // Respuestas rápidas (el resto lo cubren los mensajes automáticos: comprobante recibido, pago
 // confirmado + pedir acceso, acceso recibido, entregado y rechazado — ver back/src/lib/chatAuto.js).
 // `access`: solo en pedidos que piden el acceso a la cuenta; `gift`: solo en regalos de Fortnite (bots).
-const QUICK_REPLIES: { label: string; text: string; only?: "access" | "gift" }[] = [
-  { label: "👀 Revisando", text: "Ya estamos revisando tu comprobante, danos un momento por favor 🙏" },
-  { label: "🧾 Captura ilegible", text: "No se ve bien tu captura 😕 ¿Puedes enviarnos otra donde se vean el monto, la fecha y el n.º de operación?" },
-  { label: "🔢 Pedir código", text: "Te acaba de llegar un código de verificación a tu correo o celular. ¿Nos lo escribes aquí, por favor?", only: "access" },
-  { label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat).", only: "access" },
-  { label: "⏳ No inicies sesión", text: "Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en el juego hasta que te avisemos 🙏", only: "access" },
-  { label: "⏱️ Un momento", text: "¡Gracias! Danos unos minutos y seguimos con tu pedido." },
-  { label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 Agrega como amigo a uno de ellos (del KIDSTORE0001 al KIDSTORE0020) desde Fortnite o la app de Epic Games y avísanos aquí.", only: "gift" },
-  { label: "🤝 Ya nos agregaste", text: "¡Ya te vemos en nuestra lista de amigos! 🤝 Apenas se cumplan las 48 h que exige Epic, te enviamos el regalo.", only: "gift" },
-];
-
 const UI: Record<string, { label: string; color: string; bg: string }> = {
   verificar:  { label: "Pago por verificar", color: "#C084FC", bg: "rgba(192,132,252,0.12)" },
   pendiente:  { label: "Esperando pago",     color: "#F59E0B", bg: "rgba(245,158,11,0.10)" },
@@ -114,14 +105,34 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
     if (focusId) setSelected(focusId);
   }
 
+  // Buscador: nombre, n.º de pedido, producto o cualquier dato (Epic ID, UID, correo…). Busca en todos.
+  const [query, setQuery] = useState("");
+  const q = searchKey(query.trim());
   const chats = useMemo(() => orders
-    .filter((o) => o.hasProof && (filter === "todos" || ACTIVE.includes(o.status) || o.chatUnread > 0 || o.dbId === selected
-      || ((o.status === "entregado" || o.status === "reembolsado") && o.chatState === "open")))
+    .filter((o) => o.hasProof && (q
+      ? searchKey([o.customerName, o.id, o.email ?? "", ...o.items.map((i) => i.name), ...Object.values(o.formData || {}).map(String)].join(" ")).includes(q)
+      : filter === "todos" || ACTIVE.includes(o.status) || o.chatUnread > 0 || o.dbId === selected
+        || ((o.status === "entregado" || o.status === "reembolsado") && o.chatState === "open")))
     .sort((a, b) =>
       (b.chatUnread > 0 ? 1 : 0) - (a.chatUnread > 0 ? 1 : 0) ||
       new Date(b.chatLastAt ?? b.createdAt).getTime() - new Date(a.chatLastAt ?? a.createdAt).getTime()),
-  [orders, filter, selected]);
+  [orders, filter, selected, q]);
   const current = orders.find((o) => o.dbId === selected) ?? null;
+
+  // Alt+↓ / Alt+↑: siguiente o anterior chat de la lista (no si hay una ventana abierta encima).
+  const onAltArrow = useEffectEvent((e: KeyboardEvent) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+    if (!chats.length || document.querySelector('[aria-modal="true"]')) return;
+    e.preventDefault();
+    const at = chats.findIndex((c) => c.dbId === selected);
+    const next = at < 0 ? 0 : Math.max(0, Math.min(chats.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
+    setSelected(chats[next].dbId);
+  });
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => onAltArrow(e);
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, []);
 
   return (
     // 100dvh: en el celular no queda tapado por la barra del navegador (100vh es más alto que lo visible).
@@ -138,12 +149,21 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
             </button>
           ))}
         </div>
+        <div className="px-3 pb-2.5 pt-0.5" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <label className="flex items-center gap-2 px-2.5 rounded-lg" style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.08)" }}>
+            <Search size={13} className="flex-shrink-0" style={{ color: "rgba(255,255,255,0.45)" }} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} type="search" aria-label="Buscar chat"
+              placeholder="Buscar: nombre, n.º, producto, Epic ID…"
+              className="flex-1 min-w-0 bg-transparent py-1.5 text-base sm:text-[12px] text-white outline-none placeholder:text-white/35" />
+          </label>
+          {q && <p className="mt-1.5 text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>{chats.length === 1 ? "1 chat" : `${chats.length} chats`} · buscando en todos</p>}
+        </div>
         <div className="flex-1 overflow-y-auto">
           {chats.length === 0 && (
             <div className="p-8 text-center">
               <MessageCircle size={24} className="mx-auto mb-2" style={{ color: "rgba(255,255,255,0.5)" }} />
               <p className="text-[12px]" style={{ color: "rgba(255,255,255,0.6)" }}>
-                {filter === "activos" ? "No hay chats en curso." : "Aún no hay chats."}
+                {q ? `Ningún chat con «${query.trim()}».` : filter === "activos" ? "No hay chats en curso." : "Aún no hay chats."}
               </p>
             </div>
           )}
@@ -171,7 +191,21 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
                         style={{ background: "#22C55E", color: "#06210f" }}>{o.chatUnread}</span>
                     )}
                   </span>
-                  <span className="block mt-1.5"><Pill status={o.status} /></span>
+                  <span className="flex items-center gap-2 mt-1.5">
+                    <Pill status={o.status} />
+                    {/* Miniaturas de los productos: se distinguen los que tienen el mismo nombre */}
+                    <span className="ml-auto flex items-center -space-x-1.5">
+                      {o.items.slice(0, 3).map((it, n) => {
+                        const src = safeItemImg(it.img);
+                        return src ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- miniaturas de la web o de fortnite-api.com (ver safeItemImg)
+                          <img key={n} src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-6 h-6 rounded-md object-contain"
+                            style={{ background: "#262838", border: "1px solid rgba(255,255,255,0.12)" }} />
+                        ) : null;
+                      })}
+                      {o.items.length > 3 && <span className="pl-2.5 text-[10px] font-bold" style={{ color: "rgba(255,255,255,0.55)" }}>+{o.items.length - 3}</span>}
+                    </span>
+                  </span>
                 </span>
               </button>
             );
@@ -330,6 +364,35 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   const canWrite = status !== "cancelado";
   // En la PC se recuerda que se puede pegar una captura con Ctrl+V; en el celular, texto corto.
   const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches);
+
+  // ── Atajos: respuestas listas para este pedido (según el paso, el juego y cómo se entrega).
+  //    Escribe «/» en la caja para buscarlas; ↑↓ elige, Enter o Tab la pone, Esc cierra. ──
+  const replyGroups = useMemo(() => quickReplies(order, status), [order, status]);
+  const chips = useMemo(() => replyGroups.slice(0, 2)
+    .flatMap((g) => g.replies.map((r) => ({ ...r, color: g.color }))).slice(0, 8), [replyGroups]);
+  const [menu, setMenu] = useState<{ q: string; i: number; slash: boolean } | null>(null);
+  const menuItems = useMemo(() => {
+    if (!menu) return [];
+    const k = searchKey(menu.q.trim());
+    return replyGroups.flatMap((g) => g.replies
+      .filter((r) => !k || searchKey(`${r.label} ${r.text} ${g.title}`).includes(k))
+      .map((r) => ({ ...r, group: g })));
+  }, [menu, replyGroups]);
+  const applyReply = (r: QuickReply, replace: boolean) => {
+    setText((t) => (replace || !t.trim() ? r.text : `${t.trimEnd()} ${r.text}`));
+    setMenu(null);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+  const onTextChange = (v: string) => {
+    setText(v);
+    if (v.startsWith("/") && !v.includes("\n")) setMenu({ q: v.slice(1), i: 0, slash: true });
+    else if (menu?.slash) setMenu(null);
+  };
+  const openMenu = () => {
+    if (!text.trim()) { setText("/"); setMenu({ q: "", i: 0, slash: true }); }
+    else setMenu({ q: "", i: 0, slash: false });
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
 
   const post = useCallback(async (body: Record<string, unknown>) => {
     setSending(true); setError("");
@@ -612,14 +675,59 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
 
           {/* Respuestas rápidas + composer */}
           {canWrite && (
-            <div className="flex-shrink-0 px-3 pt-2 pb-3 space-y-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-              <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "thin" }}>
-                {QUICK_REPLIES.filter((q) => !q.only || !live.kind
-                  || (q.only === "gift" ? live.kind === "gift" : !["gift", "uid"].includes(live.kind))).map((q) => (
-                  <button key={q.label} onClick={() => { setText(q.text); inputRef.current?.focus(); }} title={q.text}
-                    className="flex-shrink-0 text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap"
-                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.65)" }}>
-                    {q.label}
+            <div className="relative flex-shrink-0 px-3 pt-2 pb-3 space-y-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+              {/* Atajos: buscador (con «/» o el botón) */}
+              {menu && (
+                <div className="absolute left-3 right-3 bottom-full mb-2 z-20 rounded-xl overflow-hidden flex flex-col max-h-[min(380px,60vh)]"
+                  style={{ background: "#1d1e2b", border: "1px solid rgba(255,255,255,0.12)", boxShadow: "0 -10px 40px rgba(0,0,0,0.5)" }}
+                  onMouseDown={(e) => e.preventDefault()}>
+                  <div className="flex-shrink-0 px-3 py-2 flex items-center gap-2 text-[11px]"
+                    style={{ borderBottom: "1px solid rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.55)" }}>
+                    <Zap size={13} style={{ color: "#FBBF24" }} />
+                    <span className="font-bold text-white">Atajos</span>
+                    <span className="truncate">{menu.slash ? (menu.q.trim() ? `· «${menu.q.trim()}»` : "· escribe para buscar") : "· toca uno para añadirlo"}</span>
+                    <span className="ml-auto hidden sm:inline whitespace-nowrap">↑↓ elegir · Enter usar · Esc cerrar</span>
+                    <button type="button" onClick={() => { setMenu(null); if (menu.slash) setText(""); }} aria-label="Cerrar atajos"
+                      className="sm:hidden ml-auto w-6 h-6 flex items-center justify-center rounded-md" style={{ color: "rgba(255,255,255,0.7)" }}><X size={14} /></button>
+                  </div>
+                  <div className="overflow-y-auto overscroll-contain py-1" role="listbox" aria-label="Atajos">
+                    {menuItems.length === 0 && (
+                      <p className="px-3 py-3 text-[12px]" style={{ color: "rgba(255,255,255,0.6)" }}>No hay atajos con «{menu.q.trim()}». Borra la «/» para escribir normal.</p>
+                    )}
+                    {menuItems.map((r, idx) => {
+                      const first = idx === 0 || menuItems[idx - 1].group.id !== r.group.id;
+                      const active = idx === Math.min(menu.i, menuItems.length - 1);
+                      return (
+                        <Fragment key={r.id}>
+                          {first && (
+                            <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.1em]" style={{ color: r.group.color }}>{r.group.title}</p>
+                          )}
+                          <button type="button" role="option" aria-selected={active} onClick={() => applyReply(r, menu.slash)}
+                            onMouseEnter={() => setMenu((m) => (m && m.i !== idx ? { ...m, i: idx } : m))}
+                            ref={active ? (el) => { el?.scrollIntoView({ block: "nearest" }); } : undefined}
+                            className="w-full text-left px-3 py-1.5 flex flex-col gap-0.5"
+                            style={{ background: active ? "rgba(124,104,214,0.2)" : "transparent" }}>
+                            <span className="text-[12px] font-bold text-white">{r.label}</span>
+                            <span className="text-[11px] leading-snug line-clamp-2 whitespace-pre-line" style={{ color: "rgba(255,255,255,0.6)" }}>{r.text}</span>
+                          </button>
+                        </Fragment>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "thin" }}>
+                <button type="button" onClick={openMenu} title="Todos los atajos de este pedido (también escribiendo «/» en la caja)"
+                  className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg whitespace-nowrap"
+                  style={{ background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.32)", color: "#FCD34D" }}>
+                  <Zap size={12} /> Atajos
+                  <kbd className="hidden sm:inline ml-0.5 px-1 rounded text-[10px] font-mono" style={{ background: "rgba(0,0,0,0.3)" }}>/</kbd>
+                </button>
+                {chips.map((r) => (
+                  <button key={r.id} type="button" onClick={() => applyReply(r, false)} title={r.text}
+                    className="flex-shrink-0 text-[11px] px-2.5 py-1 rounded-lg whitespace-nowrap transition-all hover:brightness-125"
+                    style={{ background: "rgba(255,255,255,0.04)", border: `1px solid ${r.color}38`, color: "rgba(255,255,255,0.75)" }}>
+                    {r.label}
                   </button>
                 ))}
               </div>
@@ -650,10 +758,27 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
                 </button>
                 <input ref={fileRef} type="file" accept="image/*" multiple className="hidden"
                   onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) addDrafts(fs); }} />
-                <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+                <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => onTextChange(e.target.value)}
+                  onBlur={() => setMenu(null)}
+                  onKeyDown={(e) => {
+                    if (menu && menuItems.length && !e.nativeEvent.isComposing) {
+                      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                        e.preventDefault();
+                        const d = e.key === "ArrowDown" ? 1 : -1;
+                        setMenu((m) => m && { ...m, i: (Math.min(m.i, menuItems.length - 1) + d + menuItems.length) % menuItems.length });
+                        return;
+                      }
+                      if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
+                        e.preventDefault();
+                        applyReply(menuItems[Math.min(menu.i, menuItems.length - 1)], menu.slash);
+                        return;
+                      }
+                    }
+                    if (menu && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMenu(null); return; }
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
+                  }}
                   placeholder={chat.closed && finished ? (wide ? "Chat cerrado: el cliente lo lee, pero no puede responder (reábrelo si necesitas respuesta)" : "Chat cerrado para el cliente")
-                    : wide ? "Escribe… (Ctrl+V pega una imagen)" : "Escribe al cliente…"}
+                    : wide ? "Escribe… («/» atajos · Ctrl+V imagen)" : "Escribe o toca ⚡ Atajos…"}
                   aria-label="Mensaje para el cliente"
                   // 16px en el celular: con menos, el iPhone hace zoom al escribir.
                   className="flex-1 min-w-0 resize-none rounded-xl px-3 py-2.5 text-base sm:text-[13px] outline-none text-white placeholder:text-white/30 max-h-32"
@@ -1000,16 +1125,25 @@ function OrderInfo({ order, className = "" }: { order: ChatOrder; className?: st
         <ul className="space-y-1">
           {order.items.map((i, n) => {
             const details = perItem ? itemDetailsLine(i) : "";
+            const kind = productKind(i.slug);
+            // Código del producto (los regalos de la tienda guardan un código de Epic largo: no aporta).
+            const code = i.slug && !/^v2:/i.test(i.slug) ? i.slug : "";
             return (
-              <li key={n} className="px-2.5 py-1.5 rounded-lg text-[12px]" style={{ background: "rgba(255,255,255,0.04)" }}>
-                <div className="flex items-start gap-2">
-                  <span className="flex-1 min-w-0 text-white font-semibold break-words">
-                    {i.name} <span className="font-normal" style={{ color: DIM }}>×{i.quantity}</span>
-                  </span>
-                  {/* Los precios de los productos siempre se guardan en soles. */}
-                  {i.price != null && <span className="flex-shrink-0 font-bold" style={{ color: "#C4B5FD" }}>{money(i.price * i.quantity, "PEN")}</span>}
+              <li key={n} className="flex items-start gap-2.5 px-2 py-2 rounded-lg text-[12px]" style={{ background: "rgba(255,255,255,0.04)" }}>
+                <ProductThumb src={i.img} name={i.name} size={52} detail={[kind, `×${i.quantity}`].filter(Boolean).join(" · ")} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start gap-2">
+                    <span className="flex-1 min-w-0 text-white font-semibold break-words leading-snug">{i.name}</span>
+                    {/* Los precios de los productos siempre se guardan en soles. */}
+                    {i.price != null && <span className="flex-shrink-0 font-bold" style={{ color: "#C4B5FD" }}>{money(i.price * i.quantity, "PEN")}</span>}
+                  </div>
+                  {kind && <p className="mt-0.5 text-[11px] font-semibold leading-snug" style={{ color: "#A5B4FC" }}>{kind}</p>}
+                  <p className="mt-0.5 text-[11px] break-all" style={{ color: DIM }}>
+                    {i.quantity} × {i.price != null ? money(i.price, "PEN") : "—"}
+                    {code && <span className="font-mono" title="Código del producto"> · {code}</span>}
+                  </p>
+                  {details && <p className="mt-0.5 text-[11px] break-all" style={{ color: "#FDE68A" }}>{details}</p>}
                 </div>
-                {details && <p className="mt-0.5 text-[11px] break-all" style={{ color: "#FDE68A" }}>{details}</p>}
               </li>
             );
           })}

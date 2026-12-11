@@ -3,8 +3,8 @@
 // de la casa. Pensada para cualquier administrador nuevo: sin términos técnicos.
 import type { ReactNode } from "react";
 import {
-  BadgeCheck, Ban, Bell, CheckCircle, Clock, Eye, Gift, Hash, KeyRound, MessageCircle, Receipt, RotateCcw, ShieldCheck,
-  Smartphone, Star, Ticket, ToggleRight, Truck, XCircle,
+  BadgeCheck, Ban, Bell, CheckCircle, Clock, Eye, Gift, Hash, ImageIcon, Keyboard, KeyRound, Link2, MessageCircle, Receipt, RotateCcw,
+  ShieldCheck, Smartphone, Star, Ticket, ToggleRight, Truck, Undo2, Users, XCircle, Zap,
 } from "lucide-react";
 
 const card = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 16 };
@@ -20,11 +20,11 @@ const STEPS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   },
   {
     icon: <KeyRound size={18} />, color: "#60A5FA", title: "3. Haz la entrega",
-    body: <>Al confirmar, el cliente recibe un mensaje automático con lo que debe hacer. Si el juego necesita entrar a su cuenta, él la envía con el <b>botón seguro</b> del chat (cifrado). Si es por UID, ID o grupo, ya tienes el dato en la cabecera del chat. Los regalos y los códigos van distinto: mira <b>«Según el producto»</b> abajo.</>,
+    body: <>Al confirmar, el cliente recibe un mensaje automático con lo que debe hacer. Si el juego necesita entrar a su cuenta, él la envía con el <b>botón seguro</b> del chat (cifrado). Si es por UID, ID o grupo, el dato está en <b>«Datos del pedido»</b> (en la PC, a la derecha del chat), con la <b>imagen de cada producto</b>. Los regalos y los códigos van distinto: mira <b>«Según el producto»</b> abajo.</>,
   },
   {
     icon: <Truck size={18} />, color: "#22C55E", title: "4. Marca «Entregado»",
-    body: <>Cuando termines, pulsa <b>Marcar entregado</b> en el chat. Si puedes, adjunta una captura de la entrega: el cliente la ve y puede ponerla en su reseña pública, así que <b>que no se vean correos ni datos</b> de su cuenta.</>,
+    body: <>Cuando termines, pulsa <b>Marcar entregado</b> en el chat. Puedes adjuntar <b>hasta 6 capturas</b> de la entrega: elígelas, <b>pégalas con Ctrl+V</b> o arrástralas a la ventana. El cliente las ve y la primera puede ir en su reseña pública, así que <b>que no se vean correos ni datos</b> de su cuenta.</>,
   },
   {
     icon: <Star size={18} />, color: "#F59E0B", title: "5. Reseña",
@@ -36,11 +36,15 @@ const STEPS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
 const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[] = [
   {
     icon: <KeyRound size={17} />, color: "#60A5FA", title: "Entrando a su cuenta",
-    body: <>Pavos, paquetes, Club y la mayoría de juegos. El cliente envía el acceso con el <b>botón seguro</b> del chat. Si llega un código de verificación, usa <b>«Pedir código»</b>; mientras estás dentro, <b>«No inicies sesión»</b>.</>,
+    body: <>Pavos, paquetes, Club y la mayoría de juegos. El cliente envía el acceso con el <b>botón seguro</b> del chat. Si llega un código de verificación, usa el atajo <b>«Pedir código»</b> (ya dice de dónde llega: Epic, Riot, HoYoverse…); mientras estás dentro, <b>«No inicies sesión»</b>. En Wild Rift la cuenta debe ser de <b>LAN o LAS</b>; los pedidos <b>«Región Ucrania»</b> se compran en grivnas desde la PC, en su cuenta con esa región.</>,
   },
   {
-    icon: <Hash size={17} />, color: "#A78BFA", title: "Por UID, ID o grupo",
-    body: <>No hace falta contraseña: el dato está en la cabecera del chat. Haz la recarga y marca Entregado.</>,
+    icon: <Hash size={17} />, color: "#A78BFA", title: "Por UID o ID de jugador",
+    body: <>Marvel Rivals, Honor of Kings y Wuthering Waves «por UID». No hace falta contraseña: el dato está en «Datos del pedido». Si dudas, usa <b>«Confirma tu UID»</b>. Haz la recarga y marca Entregado.</>,
+  },
+  {
+    icon: <Users size={17} />, color: "#34D399", title: "Robux desde el grupo de Roblox",
+    body: <>Se envían desde nuestro grupo a su usuario: debe llevar <b>al menos 14 días en el grupo</b> (atajo <b>«14 días en el grupo»</b>). No hace falta contraseña.</>,
   },
   {
     icon: <Gift size={17} />, color: "#F472B6", title: "Regalos de Fortnite (pases y «Regalos de la tienda»)",
@@ -48,7 +52,11 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   },
   {
     icon: <Ticket size={17} />, color: "#FBBF24", title: "Con código (prueba de Discord Nitro)",
-    body: <>Primero <b>pega el código en el chat y envíalo</b>; después pulsa <b>Marcar entregado</b>. El mensaje automático de entrega le dice al cliente que su código está en el chat.</>,
+    body: <>Primero <b>pega el código en el chat y envíalo</b> (atajo <b>«Aquí tu código»</b>: vale 24 horas); después pulsa <b>Marcar entregado</b>. El mensaje automático de entrega le dice al cliente que su código está en el chat.</>,
+  },
+  {
+    icon: <Link2 size={17} />, color: "#818CF8", title: "Mejoras de un servidor de Discord",
+    body: <>Se aplican con su <b>enlace de invitación</b>: debe estar activo (sin caducidad ni límite de usos) y con el filtro anti-raid desactivado. Si no entra, usa <b>«Enlace vencido»</b>.</>,
   },
 ];
 
@@ -59,12 +67,14 @@ const STATES: { color: string; icon: ReactNode; label: string; help: string }[] 
   { color: "#22C55E", icon: <CheckCircle size={13} />, label: "Entregado",             help: "Listo. El chat se cierra solo a las 48 h o cuando el cliente confirma." },
   { color: "#F87171", icon: <XCircle size={13} />,     label: "Pago rechazado",        help: "El pago no era válido. Si luego envía uno correcto, puedes confirmarlo." },
   { color: "#EF4444", icon: <Ban size={13} />,         label: "Cancelado",             help: "Pedido anulado. Al cancelar puedes escribir un motivo (opcional) que el cliente verá." },
+  { color: "#F9A8D4", icon: <Undo2 size={13} />,       label: "Reembolsado",           help: "Le devolviste el dinero (todo o una parte) y subiste la captura. El chat sigue abierto 48 h." },
 ];
 
 const RULES: { ok: boolean; text: ReactNode }[] = [
   { ok: true,  text: <>Pide el acceso a la cuenta <b>solo</b> con el botón seguro del chat. Se borra al terminar.</> },
   { ok: false, text: <>Nunca pidas contraseñas por WhatsApp ni las copies a otro lado.</> },
-  { ok: true,  text: <>Si llega un código de verificación, usa la respuesta rápida <b>«Pedir código»</b> en el chat.</> },
+  { ok: true,  text: <>Si llega un código de verificación, usa el atajo <b>«Pedir código»</b> en el chat.</> },
+  { ok: true,  text: <>Reembolsa <b>después</b> de hacer la transferencia: la web no devuelve el dinero sola, solo lo registra y le manda tu captura al cliente.</> },
   { ok: true,  text: <>Avisa al cliente con <b>«No inicies sesión»</b> mientras estás dentro de su cuenta.</> },
   { ok: false, text: <>No confirmes un pago sin ver el dinero en la cuenta: una captura se puede editar.</> },
   { ok: true,  text: <>Las reseñas buenas y malas se publican solas. Quita de la web solo las que tengan insultos o datos personales; a una mala, respóndele resolviendo el problema por el chat.</> },
@@ -108,6 +118,51 @@ export default function AdminGuide() {
           ))}
         </ul>
       </section>
+
+      <section className="rounded-2xl p-5 text-[13px] leading-relaxed [&_b]:text-white" style={{ ...card, color: "rgba(255,255,255,0.72)" }}>
+        <h2 className="text-lg font-black text-white flex items-center gap-2"><Zap size={18} style={{ color: "#FBBF24" }} /> Atajos: respuestas listas</h2>
+        <p className="mt-1">Debajo de los mensajes del chat están los <b>atajos de ese pedido</b>: cambian según el paso (pago, entrega, entregado,
+          reembolso), el juego y cómo se entrega, y ya llevan el <b>nombre del cliente, el total y sus datos</b>. Al tocar uno se escribe en la caja:
+          revísalo y pulsa Enviar.</p>
+        <ul className="mt-3 grid gap-2 md:grid-cols-2">
+          <li className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)" }}><b>Ver todos:</b> pulsa <b>⚡ Atajos</b> o escribe <b>/</b> en la caja. Sigue escribiendo para buscar (por ejemplo <b>/codigo</b> o <b>/bot</b>).</li>
+          <li className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)" }}><b>Con el teclado:</b> ↑ ↓ para elegir, <b>Enter</b> o <b>Tab</b> para usarlo, <b>Esc</b> para cerrar.</li>
+          <li className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)" }}><b>Por juego:</b> Fortnite (cuenta o regalo con bots), Club de Xbox, Wild Rift, Pokémon GO, Genshin, Honkai: Star Rail, Zenless, Wuthering Waves, Teamfight Tactics, Rocket League, Roblox (cuenta o grupo), Discord (cuenta, código o servidor) y recargas por UID.</li>
+          <li className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)" }}><b>«Confirmar datos»:</b> le muestra al cliente los datos que dejó (Epic ID, UID, usuario…) para que los revise antes de entregar.</li>
+        </ul>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl p-5 text-[13px] leading-relaxed [&_b]:text-white" style={{ ...card, color: "rgba(255,255,255,0.72)" }}>
+          <h2 className="text-lg font-black text-white flex items-center gap-2"><Keyboard size={18} style={{ color: "#60A5FA" }} /> Teclas rápidas (PC)</h2>
+          <ul className="mt-3 space-y-1.5">
+            {[
+              ["Enter", "Enviar el mensaje"],
+              ["Shift + Enter", "Nueva línea"],
+              ["/", "Abrir los atajos (en la caja de escribir)"],
+              ["Ctrl + V", "Pegar una imagen o captura (también se pueden arrastrar)"],
+              ["Alt + ↓  /  Alt + ↑", "Siguiente o anterior chat de la lista"],
+              ["Esc", "Cerrar una ventana o los atajos"],
+            ].map(([k, v]) => (
+              <li key={k} className="flex items-center gap-3">
+                <kbd className="flex-shrink-0 min-w-[120px] text-center px-2 py-1 rounded-lg text-[12px] font-bold font-mono text-white"
+                  style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)" }}>{k}</kbd>
+                <span>{v}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3">En la lista de chats hay un <b>buscador</b>: nombre, n.º de pedido, producto o cualquier dato (Epic ID, UID, correo).</p>
+        </section>
+
+        <section className="rounded-2xl p-5 space-y-3 text-[13px] leading-relaxed [&_b]:text-white" style={{ ...card, color: "rgba(255,255,255,0.72)" }}>
+          <h2 className="text-lg font-black text-white flex items-center gap-2"><ImageIcon size={18} style={{ color: "#A5B4FC" }} /> Datos del pedido</h2>
+          <p>Cada producto tiene su <b>imagen</b> (tócala para verla en grande), el <b>juego y tipo</b> (por ejemplo «Fortnite · Tienda diaria · se envía como regalo»
+            o «Región Ucrania»), el precio y su <b>código</b>. Así distingues productos que se llaman igual.</p>
+          <h3 className="text-[15px] font-black text-white flex items-center gap-2 pt-1"><Undo2 size={16} style={{ color: "#F9A8D4" }} /> Reembolsar</h3>
+          <p>1) Devuelve el dinero desde tu Yape, Plin o banco. 2) En el chat pulsa <b>Reembolsar</b>: escribe cuánto devolviste (el total o una parte), el motivo
+            y sube la <b>captura</b> (obligatoria). El cliente lo ve en su pedido y en el chat, y le llega un correo.</p>
+        </section>
+      </div>
 
       <section className="rounded-2xl p-5" style={card}>
         <h2 className="text-lg font-black text-white">Qué significa cada estado</h2>

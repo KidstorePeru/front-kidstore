@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { TabChats, REJECT_REASONS, type StatusOpts } from "./AdminChat";
-import { deliveryFields, differentAccounts, itemDetailsLine, orderInfoText, waPhone } from "./orderFields";
+import { deliveryFields, differentAccounts, itemDetailsLine, orderInfoText, productKind, waPhone } from "./orderFields";
+import { ProductThumb } from "./ProductThumb";
 import { useVisibility } from "@/context/VisibilityContext";
 import { gameKey, tabKey, productKey, isVisible as isVisibleBase } from "@/config/visibility";
 import { CATALOG } from "@/config/catalog";
@@ -106,20 +107,6 @@ function relativeTime(iso: string): string {
 function limaDay(d: string | number | Date): string {
   const t = new Date(d);
   return isNaN(t.getTime()) ? "" : t.toLocaleDateString("en-CA", { timeZone: "America/Lima" });
-}
-
-/** Imagen de un producto del pedido: la manda el navegador del cliente al comprar, así que solo se
- *  muestra si es de la propia web ("/…") o de fortnite-api.com (tienda de Fortnite). Si no, null. */
-function safeItemImg(src?: string | null): string | null {
-  if (!src || /[\s\\\u0000-\u001f]/.test(src)) return null; // sin espacios, "\" ni caracteres de control
-  if (src.startsWith("/")) return src.startsWith("//") ? null : src;
-  try {
-    const u = new URL(src);
-    const host = u.hostname.toLowerCase();
-    if (u.protocol === "https:" && !u.username && !u.password && !u.port
-      && (host === "fortnite-api.com" || host.endsWith(".fortnite-api.com"))) return u.href;
-  } catch { /* no es una URL */ }
-  return null;
 }
 
 /** Dinero agrupado por moneda: los pedidos vienen en PEN y USD (EUR solo en pedidos antiguos) y no se
@@ -1615,19 +1602,14 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
                       <p className="text-[10px] font-bold uppercase tracking-[0.1em] mb-2.5" style={{ color: "rgba(255,255,255,0.5)" }}>Productos</p>
                       <div className="space-y-1.5">
                         {order.items.map((item, i) => {
-                          const img = safeItemImg(item.img);
                           const catalog = pc?.catalog[i] ?? null;
+                          const kind = productKind(item.slug);
                           return (
                             <div key={i} className="flex items-center gap-3 px-3 py-2.5 rounded-xl" style={cardInner}>
-                              <div className="w-9 h-9 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center" style={{ background: "rgba(255,255,255,0.05)" }}>
-                                {img ? (
-                                  // eslint-disable-next-line @next/next/no-img-element -- miniaturas de la web o de fortnite-api.com (ver safeItemImg)
-                                  <img src={img} alt={item.name} className="w-full h-full object-contain p-1" referrerPolicy="no-referrer"
-                                    onError={e => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                                ) : <Package size={15} style={{ color: "rgba(255,255,255,0.35)" }} />}
-                              </div>
+                              <ProductThumb src={item.img} name={item.name} size={52} detail={[kind, `×${item.quantity}`].filter(Boolean).join(" · ")} />
                               <div className="flex-1 min-w-0">
-                                <p className="text-[13px] font-semibold text-white truncate">{item.name}</p>
+                                <p className="text-[13px] font-semibold text-white break-words leading-snug">{item.name}</p>
+                                {kind && <p className="text-[11px] font-semibold" style={{ color: "#A5B4FC" }}>{kind}</p>}
                                 {/* Los precios de los productos siempre se guardan en soles (también en pedidos en dólares). */}
                                 <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
                                   {item.quantity} × {money1(item.price, "PEN")}

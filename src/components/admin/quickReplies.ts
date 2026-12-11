@@ -1,0 +1,176 @@
+// Atajos (respuestas rápidas) del chat del panel (dic 2026).
+// Se arman según el pedido: el paso en que va (pago, entrega, entregado, reembolso), el juego y cómo
+// se entrega (entrando a su cuenta, como regalo, por UID, desde el grupo de Roblox, con código o en su
+// servidor de Discord). Los textos ya llevan el nombre del cliente, el total y sus datos.
+// Lo que dicen de cada juego es lo mismo que los mensajes automáticos del servidor
+// (back: lib/chatAuto.js): si cambias cómo se entrega un juego, cambia ambos.
+import { GAMES, type GameKey, deliveryKind, directMode, gameOf, isUkraineItem } from "@/lib/paymentProof";
+import { hoursText } from "@/lib/serviceHours";
+import { type InfoOrder, deliveryFields, money } from "./orderFields";
+
+export interface QuickReply { id: string; label: string; text: string }
+export interface ReplyGroup { id: string; title: string; color: string; replies: QuickReply[] }
+
+// A qué cuenta entramos y quién envía el código de verificación (igual que back: lib/chatAuto.js).
+const ACCOUNT: Record<string, string> = {
+  access: "tu cuenta de Epic Games (la que usas en Fortnite)",
+  xbox: "tu cuenta de Xbox (la vinculada a Epic Games)",
+  wildrift: "tu cuenta de Wild Rift (la que usas para iniciar sesión: Riot, Google, Facebook o Xbox; debe ser de LAN o LAS)",
+  pokemongo: "tu cuenta de Pokémon GO (la que usas para iniciar sesión: Central de Entrenadores Pokémon, Facebook o Google)",
+  genshin: "tu cuenta de HoYoverse (la que usas en Genshin Impact)",
+  hsr: "tu cuenta de HoYoverse (la que usas en Honkai: Star Rail)",
+  zzz: "tu cuenta de HoYoverse (la que usas en Zenless Zone Zero)",
+  wuwa: "tu cuenta de Wuthering Waves (la que usas para iniciar sesión: Kuro, correo, Facebook o Google)",
+  tft: "tu cuenta de Riot Games (la que usas en Teamfight Tactics: Riot, Facebook, Xbox o PlayStation)",
+  rocketleague: "tu cuenta de Epic Games (la que usas en Rocket League)",
+  roblox: "tu cuenta de Roblox",
+  discord: "tu cuenta de Discord",
+};
+const CODE_FROM: Record<string, string> = {
+  access: "Epic Games", xbox: "Xbox o Epic Games", wildrift: "Riot, Google, Facebook o Xbox",
+  pokemongo: "la Central de Entrenadores Pokémon, Facebook o Google", genshin: "HoYoverse", hsr: "HoYoverse", zzz: "HoYoverse",
+  wuwa: "Kuro Games, Facebook o Google", tft: "Riot, Facebook, Xbox o PlayStation", rocketleague: "Epic Games",
+  roblox: "Roblox", discord: "Discord", multi: "alguna de tus cuentas",
+};
+// Con qué se puede iniciar sesión (para preguntarle cuál usa).
+const LOGIN_WITH: Partial<Record<GameKey, string>> = {
+  wildrift: "Riot, Google, Facebook o Xbox",
+  pokemongo: "Central de Entrenadores Pokémon, Facebook o Google",
+  wuwa: "Kuro, correo, Facebook o Google",
+  tft: "Riot, Facebook, Xbox o PlayStation",
+};
+
+const firstName = (n: string) => (n || "").trim().split(/\s+/)[0]?.slice(0, 30) || "";
+const hi = (name: string) => (name ? `Hola ${name}, ` : "Hola, ");
+
+/** Nombre del juego (o juegos) del pedido para los textos: "Fortnite", "Wild Rift", "Fortnite y Roblox". */
+function gamesOf(slugs: string[]): string[] {
+  const set = new Set(slugs.map((s) => gameOf(s) ?? "fortnite"));
+  return [...set].map((g) => (g === "fortnite" ? "Fortnite" : GAMES[g as GameKey]));
+}
+
+/**
+ * Atajos del pedido, en grupos y en orden de utilidad para el paso en que va.
+ * status: clave del panel (verificar, pendiente, procesando, entregado, rechazado, reembolsado…).
+ */
+export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
+  const name = firstName(order.customerName);
+  const slugs = order.items.map((i) => i.slug ?? "").filter(Boolean);
+  const kind = slugs.length ? deliveryKind(slugs) : "access";
+  const mode = directMode(slugs);
+  const games = gamesOf(slugs);
+  const gameName = games.join(" y ") || "el juego";
+  const fields = deliveryFields(order);
+  const total = money(order.total, order.currency);
+  const groups: ReplyGroup[] = [];
+
+  // ── Pago ──
+  const pay: QuickReply[] = [
+    { id: "pay-checking", label: "👀 Revisando", text: `${hi(name)}ya estamos revisando tu comprobante. Danos un momento por favor 🙏` },
+    { id: "pay-blurry", label: "🧾 Captura ilegible", text: "No se ve bien tu captura 😕 ¿Puedes enviarnos otra donde se vean el monto, la fecha y el n.º de operación?" },
+    { id: "pay-amount", label: "💰 Monto distinto", text: `El monto de tu captura no coincide con el total del pedido (${total}). ¿Nos envías la captura correcta o nos cuentas qué pasó?` },
+    { id: "pay-missing", label: "🔎 Aún no llega", text: "Todavía no vemos tu pago en nuestra cuenta. ¿Nos confirmas a qué número o cuenta lo enviaste y a qué hora?" },
+    { id: "pay-repeat", label: "♻️ Captura repetida", text: "Esa captura ya se usó en otro pedido 😕 ¿Nos envías la captura del pago de este pedido?" },
+  ];
+
+  // ── Según el juego y cómo se entrega ──
+  const game: QuickReply[] = [];
+  if (fields.length) {
+    game.push({
+      id: "data-confirm", label: "🆔 Confirmar datos",
+      text: `¿Nos confirmas que estos datos están bien? 👇\n${fields.map((f) => `${f.label}: ${f.value}`).join("\n")}`,
+    });
+  }
+  if (kind === "gift") {
+    game.push(
+      { id: "gift-bot", label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 Agrega como amigo a uno de ellos (del KIDSTORE0001 al KIDSTORE0020) desde Fortnite o la app de Epic Games y avísanos aquí." },
+      { id: "gift-added", label: "🤝 Ya nos agregaste", text: "¡Ya te vemos en nuestra lista de amigos! 🤝 Apenas se cumplan las 48 h que exige Epic, te enviamos el regalo." },
+      { id: "gift-48h", label: "⏳ 48 h de Epic", text: "Epic Games exige 48 h de amistad antes de poder enviar regalos. Si nos agregaste hace más de 48 h, te lo enviamos hoy mismo." },
+      { id: "gift-receive", label: "🎁 «Recibir regalos»", text: "Para que te llegue el regalo, ten activada la opción «Recibir regalos» en Fortnite 🎁" },
+      { id: "gift-epicid", label: "🆔 Confirma tu Epic ID", text: "¿Nos confirmas tu Epic ID (tu nombre en Fortnite) tal como aparece? A ese nombre te enviamos el regalo." },
+      { id: "gift-sent", label: "📬 Acepta el regalo", text: "¡Te enviamos el regalo! 🎁 Acéptalo cuando te aparezca la notificación en Fortnite." },
+    );
+  } else if (kind === "uid") {
+    const idName = slugs.some((s) => gameOf(s) === "hok") ? "ID de jugador" : "UID";
+    if (mode === "group") {
+      game.push(
+        { id: "rbx-14", label: "👥 14 días en el grupo", text: "Para enviarte Robux desde nuestro grupo de Roblox debes llevar al menos 14 días en el grupo." },
+        { id: "rbx-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas tu usuario de Roblox tal como aparece? A ese usuario te enviamos los Robux." },
+        { id: "rbx-nopass", label: "🔒 Sin contraseña", text: "Para esta entrega no necesitamos tu contraseña: te enviamos los Robux desde el grupo. No tienes que hacer nada más 🙌" },
+      );
+    } else if (mode === "key") {
+      game.push(
+        { id: "key-here", label: "🎟️ Aquí tu código", text: "Aquí tienes tu código 👇 Actívalo hoy mismo: vale 24 horas." },
+        { id: "key-24h", label: "⏰ Vale 24 h", text: "Recuerda activar tu código hoy: vale 24 horas." },
+      );
+    } else if (mode === "server") {
+      game.push(
+        { id: "srv-link", label: "🔗 Enlace activo", text: "Mantén el enlace de invitación activo (sin caducidad ni límite de usos) y el filtro anti-raid desactivado hasta que te avisemos." },
+        { id: "srv-expired", label: "⛓️ Enlace vencido", text: "El enlace de invitación de tu servidor no funciona o venció 😕 ¿Nos envías uno nuevo, sin caducidad ni límite de usos?" },
+      );
+    } else {
+      game.push(
+        { id: "uid-confirm", label: `🆔 Confirma tu ${idName}`, text: `¿Nos confirmas tu ${idName} de ${gameName}? Con ese número hacemos la recarga, revisa que esté bien escrito 🙏` },
+        { id: "uid-nopass", label: "🔒 Sin contraseña", text: `Para esta recarga no necesitamos tu contraseña ni ningún acceso, solo tu ${idName}. No tienes que hacer nada más 🙌` },
+      );
+    }
+  } else {
+    // Entramos a su cuenta (Fortnite, Club de Xbox o el juego que sea)
+    const account = kind === "multi"
+      ? `las cuentas de cada juego de tu pedido (${games.join(" y ")}). Envíanos el acceso de cada una por separado`
+      : ACCOUNT[kind] ?? ACCOUNT.access;
+    game.push(
+      { id: "acc-button", label: "🔐 Botón seguro", text: `Para cargar tu pedido necesitamos entrar a ${account}.\n\n👉 Toca el botón verde «Enviar acceso de forma segura» (arriba del chat). Tu contraseña viaja cifrada y se borra sola al terminar.\n\n⚠️ Nunca escribas tu contraseña en un mensaje del chat.` },
+      { id: "acc-code", label: "🔢 Pedir código", text: `Te acaba de llegar un código de verificación de ${CODE_FROM[kind] ?? CODE_FROM.access} a tu correo o celular. ¿Nos lo escribes aquí, por favor?` },
+      { id: "acc-wrong", label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
+      { id: "acc-nologin", label: "⏳ No inicies sesión", text: `Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en ${gameName} ni cambies tu contraseña hasta que te avisemos 🙏` },
+    );
+    const login = kind in LOGIN_WITH ? LOGIN_WITH[kind as GameKey] : undefined;
+    if (login) game.push({ id: "acc-loginwith", label: "❓ ¿Con qué inicias sesión?", text: `¿Con qué inicias sesión en ${gameName}: ${login}?` });
+    if (kind === "wildrift") game.push({ id: "wr-region", label: "🌎 Región LAN/LAS", text: "Tu cuenta de Wild Rift debe ser de LAN o LAS. ¿Nos confirmas que es de una de esas regiones?" });
+    if (slugs.some(isUkraineItem)) game.push({ id: "ua-region", label: "🇺🇦 Región Ucrania", text: "Tu pedido es para una cuenta de Epic Games con región Ucrania. ¿Nos confirmas que tu cuenta tiene esa región?" });
+  }
+
+  // ── Después de la entrega / reembolso ──
+  const after: QuickReply[] = [
+    { id: "done-check", label: "👀 Revisa tu cuenta", text: `¡Listo${name ? `, ${name}` : ""}! Revisa tu cuenta y cuéntanos si te llegó todo bien 🙌` },
+    ...(kind !== "gift" && kind !== "uid"
+      ? [{ id: "done-pass", label: "🔑 Cambia tu contraseña", text: "Por seguridad ya borramos el acceso que nos enviaste. Si quieres, puedes cambiar tu contraseña cuando gustes." }]
+      : []),
+    { id: "done-review", label: "⭐ Pide reseña", text: "Si te gustó, déjanos tu reseña en la página de tu pedido ⭐ ¡Nos ayuda muchísimo!" },
+    { id: "done-thanks", label: "💜 Gracias", text: `¡Gracias por comprar en KidStore${name ? `, ${name}` : ""}! 💜` },
+  ];
+  const refund: QuickReply[] = [
+    { id: "ref-time", label: "💸 Puede tardar", text: "Según tu banco o app, el reembolso puede tardar unos minutos en verse en tu cuenta." },
+    { id: "ref-shot", label: "🧾 Mira la captura", text: "Arriba te dejamos la captura del reembolso 📸 Si no lo ves en tu cuenta, escríbenos aquí." },
+  ];
+
+  // ── Siempre ──
+  const general: QuickReply[] = [
+    { id: "gen-wait", label: "⏱️ Un momento", text: "¡Gracias! Danos unos minutos y seguimos con tu pedido." },
+    { id: "gen-patience", label: "🙌 Gracias por esperar", text: `¡Gracias por tu paciencia${name ? `, ${name}` : ""}! Ya casi está.` },
+    { id: "gen-more", label: "💬 ¿Algo más?", text: "¿Te podemos ayudar con algo más? 😊" },
+    { id: "gen-hours", label: "🕘 Horario", text: `Nuestro horario de atención: ${hoursText(false)}.` },
+  ];
+
+  const gameTitle = kind === "gift" ? "Fortnite · regalo"
+    : mode === "group" ? "Roblox · desde el grupo"
+    : mode === "key" ? `${gameName} · con código`
+    : mode === "server" ? `${gameName} · en su servidor`
+    : kind === "uid" ? `${gameName} · por ${slugs.some((s) => gameOf(s) === "hok") ? "ID de jugador" : "UID"}`
+    : `${gameName} · entrando a su cuenta`;
+  const gameGroup: ReplyGroup = { id: "game", title: gameTitle, color: "#60A5FA", replies: game };
+  const payGroup: ReplyGroup = { id: "pay", title: "Pago", color: "#C084FC", replies: pay };
+  const afterGroup: ReplyGroup = { id: "after", title: "Después de la entrega", color: "#22C55E", replies: after };
+  const refundGroup: ReplyGroup = { id: "refund", title: "Reembolso", color: "#F9A8D4", replies: refund };
+  const generalGroup: ReplyGroup = { id: "general", title: "Generales", color: "#94A3B8", replies: general };
+
+  if (status === "verificar" || status === "pendiente" || status === "rechazado") groups.push(payGroup, gameGroup, generalGroup);
+  else if (status === "entregado") groups.push(afterGroup, gameGroup, generalGroup);
+  else if (status === "reembolsado") groups.push(refundGroup, generalGroup);
+  else groups.push(gameGroup, generalGroup, payGroup);
+  return groups.filter((g) => g.replies.length > 0);
+}
+
+/** Para buscar sin tildes ni mayúsculas ("codigo" encuentra "código"). */
+export const searchKey = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

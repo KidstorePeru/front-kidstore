@@ -1,12 +1,13 @@
 // Datos de un pedido en el panel (dic 2026): cómo se llama cada dato según el juego, el método de
 // pago y el resumen en texto. Lo usan el chat del pedido (AdminChat) y la pestaña Pedidos.
-import { gameOf, productGroup } from "@/lib/paymentProof";
+import { GAMES, gameOf, isUkraineItem, productGroup } from "@/lib/paymentProof";
 
 export interface InfoItem {
   slug?: string;
   name: string;
   price?: number;
   quantity: number;
+  img?: string;   // miniatura del producto (de la web o de fortnite-api.com)
   details?: Record<string, string> | null;
 }
 export interface InfoOrder {
@@ -53,6 +54,47 @@ export function waPhone(raw?: string): string | null {
 }
 
 const isGamePass = (slug?: string) => !!slug && /^gamepass-\d+$/.test(slug);
+
+/** Solo miniaturas de la propia web ("/…") o de fortnite-api.com (la tienda diaria). Lo demás no se muestra. */
+export function safeItemImg(src?: string | null): string | null {
+  if (!src || /[\s\\\u0000-\u001f]/.test(src)) return null; // sin espacios, "\" ni caracteres de control
+  if (src.startsWith("/")) return src.startsWith("//") ? null : src;
+  try {
+    const u = new URL(src);
+    const host = u.hostname.toLowerCase();
+    if (u.protocol === "https:" && !u.username && !u.password && !u.port
+      && (host === "fortnite-api.com" || host.endsWith(".fortnite-api.com"))) return u.href;
+  } catch { /* no es una URL */ }
+  return null;
+}
+
+// Qué tipo de producto es (para distinguir productos con el mismo nombre).
+const GROUP_LABEL: Record<string, string> = {
+  pavos: "Pavos (V-Bucks)", paquetes: "Paquete", club: "Club de Fortnite", pases: "Pase · se envía como regalo",
+  fntienda: "Tienda diaria · se envía como regalo",
+  wrcores: "Wild Cores", wrpaquetes: "Paquete", mrlattices: "Lattices · por UID",
+  pgocoins: "Pokémonedas", pgopases: "Pase", pgoentradas: "Entrada",
+  gicristales: "Cristales de Génesis", giwelkin: "Bendición de la Luna Welkin",
+  hsresquirlas: "Esquirlas Oníricas", hsrpase: "Pase de Suministros del Expreso",
+  zzzfotogramas: "Fotogramas", zzzpase: "Inter-Knot Membership",
+  wwlunita: "Lunita · con su cuenta", wwpase: "Suscripción Mensual · con su cuenta",
+  wwlunitauid: "Lunita · por UID", wwpaseuid: "Suscripción Mensual · por UID",
+  hoktokens: "Tokens · por ID de jugador", tftcoins: "TFT Coins", rlcreditos: "Créditos",
+  rbxrobux: "Robux · con su cuenta", rbxplus: "Roblox Plus", rbxgrupo: "Robux · desde el grupo",
+  dcnitro: "Nitro · con su cuenta", dcprueba: "Nitro de prueba · se envía un código", dcmejoras: "Mejoras del servidor",
+};
+
+/** «Fortnite · Pavos (V-Bucks) · Región Ucrania»: juego, tipo y región del producto. */
+export function productKind(slug?: string): string {
+  if (!slug) return "";
+  if (isGamePass(slug)) return "Roblox · Game Pass";
+  const group = productGroup(slug);
+  if (!group) return "";
+  const game = gameOf(slug);
+  const parts = [game ? GAMES[game] : "Fortnite", GROUP_LABEL[group] ?? ""];
+  if (isUkraineItem(slug)) parts.push("Región Ucrania");
+  return parts.filter(Boolean).join(" · ");
+}
 
 /** Cómo se llama el dato "usuario" de ese producto. */
 function nameLabel(slug?: string): string {
@@ -136,7 +178,7 @@ export function orderInfoText(o: InfoOrder, statusLabel?: string): string {
     "",
     "Productos:",
     ...o.items.flatMap((i) => [
-      `• ${i.name} ×${i.quantity}${i.price != null ? ` — ${money(i.price * i.quantity)}` : ""}`,
+      `• ${i.name} ×${i.quantity}${i.price != null ? ` — ${money(i.price * i.quantity)}` : ""}${productKind(i.slug) ? ` (${productKind(i.slug)})` : ""}`,
       perItem && itemDetailsLine(i) ? `   ${itemDetailsLine(i)}` : null,
     ]),
     `Total: ${money(o.total, o.currency)} (${paymentLabel(o.paymentMethod)})`,
