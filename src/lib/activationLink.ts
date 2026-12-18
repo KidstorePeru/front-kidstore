@@ -17,16 +17,30 @@ export function parseActivationLink(text: string): string | null {
   }
 }
 
-/** Pasos que ve el cliente en la tarjeta del link. */
+/** Pasos que ve el cliente en la tarjeta del link (datos del proveedor; iguales en back lib/chatAuto.js → NITRO). */
 export const NITRO_STEPS = {
   ES: [
-    "Toca «Activar mi Nitro» e inicia sesión con tu cuenta de Discord.",
-    "Acepta el regalo y agrega tu medio de pago: Discord hace un cobro temporal de 1 US$ que luego se reembolsa.",
-    "¡Listo! Disfrutas 3 meses de Nitro.",
+    "Toca «Activar mi Nitro» (o abre el link) e inicia sesión con tu cuenta de Discord.",
+    "Agrega un método de pago activo: Discord te cobra 0.99 US$ y te los reembolsa de inmediato.",
+    "¡Listo! Disfruta 3 meses de Discord Nitro.",
   ],
   EN: [
-    "Tap \"Activate my Nitro\" and sign in with your Discord account.",
-    "Accept the gift and add your payment method: Discord places a temporary US$1 charge that is refunded afterwards.",
-    "Done! Enjoy 3 months of Nitro.",
+    "Tap \"Activate my Nitro\" (or open the link) and sign in with your Discord account.",
+    "Add an active payment method: Discord charges US$0.99 and refunds it right away.",
+    "Done! Enjoy 3 months of Discord Nitro.",
+  ],
+} as const;
+
+/** Condiciones de la prueba (tarjeta del link). */
+export const NITRO_RULES = {
+  ES: [
+    "⏰ El link vale 24 horas: actívalo apenas lo recibas.",
+    "Tu cuenta debe tener al menos 1 mes de creada y nunca haber tenido una suscripción activa de Nitro.",
+    "Solo se puede activar una vez por dirección IP o método de pago.",
+  ],
+  EN: [
+    "⏰ The link is valid for 24 hours: activate it as soon as you get it.",
+    "Your account must be at least 1 month old and must never have had an active Nitro subscription.",
+    "It can only be activated once per IP address or payment method.",
   ],
 } as const;

@@ -573,32 +573,36 @@ export const GAME_DEFS = {
           notices: (
             <div className="mt-1">
               <InfoList tone="warn" title={T(EN, ["Revisa esto antes de comprar", "Check this before you buy"])} items={EN
-                ? ["Your Discord account must be at least 1 month old.", "Your account must never have had Nitro.",
-                   "To activate it, Discord asks for a payment method and places a temporary US$1 charge that is refunded afterwards.",
-                   `We send you an activation link ${where[1]}: we don't need your account or your password.`]
-                : ["Tu cuenta de Discord debe tener al menos 1 mes de creada.", "Tu cuenta nunca debe haber tenido Nitro.",
-                   "Para activarlo, Discord te pide un medio de pago y hace un cobro temporal de 1 US$ que luego se reembolsa.",
-                   `Te enviamos un link de activación ${where[0]}: no necesitamos tu cuenta ni tu contraseña.`]} />
+                ? ["Your Discord account must be at least 1 month old.", "Your account must never have had an active Nitro subscription.",
+                   "You need an active payment method: Discord charges US$0.99 and refunds it right away.",
+                   "It can only be activated once per IP address or payment method.",
+                   `We send you an activation link ${where[1]}. It's valid for 24 hours: activate it as soon as you get it. We don't need your account or your password.`]
+                : ["Tu cuenta de Discord debe tener al menos 1 mes de creada.", "Tu cuenta nunca debe haber tenido una suscripción activa de Nitro.",
+                   "Necesitas un método de pago activo: Discord te cobra 0.99 US$ y te los reembolsa de inmediato.",
+                   "Solo se puede activar una vez por dirección IP o método de pago.",
+                   `Te enviamos un link de activación ${where[0]}. Vale 24 horas: actívalo apenas lo recibas. No necesitamos tu cuenta ni tu contraseña.`]} />
             </div>
           ),
           confirm: {
-            label: ["Mi cuenta tiene al menos 1 mes de creada, nunca tuvo Nitro y tengo un medio de pago para activarlo.",
-                    "My account is at least 1 month old, has never had Nitro and I have a payment method to activate it."],
+            label: ["Mi cuenta tiene al menos 1 mes de creada, nunca tuvo Nitro, tengo un método de pago activo y lo activaré apenas reciba el link (vale 24 horas).",
+                    "My account is at least 1 month old, has never had Nitro, I have an active payment method and I'll activate it as soon as I get the link (valid for 24 hours)."],
             error: ["Confirma que tu cuenta cumple los requisitos (paso 2).", "Confirm your account meets the requirements (step 2)."],
           },
           rows: [row(EN, ["Recibes", "You get"], ["Link de activación", "Activation link"]), deliveryRow],
           how: directHow(EN, viaChat, { what: ["tu Nitro", "your Nitro"], ask: ["", ""],
             work: ["Revisamos la captura y te dejamos el link de activación en el chat de tu pedido.", "We check the screenshot and leave the activation link in your order chat."],
             done: ["Activas tu Nitro", "You activate your Nitro"],
-            doneText: ["Abres el link con tu cuenta de Discord y agregas tu medio de pago (cobro temporal de 1 US$ que luego se reembolsa). Disfrutas 3 meses de Nitro.",
-                       "Open the link with your Discord account and add your payment method (temporary US$1 charge that is refunded afterwards). Enjoy 3 months of Nitro."],
+            doneText: ["Abres el link (vale 24 horas), inicias sesión con tu cuenta de Discord y agregas un método de pago activo (Discord te cobra 0.99 US$ y te los reembolsa de inmediato). Disfrutas 3 meses de Nitro.",
+                       "Open the link (valid for 24 hours), sign in with your Discord account and add an active payment method (Discord charges US$0.99 and refunds it right away). Enjoy 3 months of Nitro."],
             faqs: [
               { q: ["¿Mi cuenta sirve?", "Does my account qualify?"],
-                a: ["Sirve si tiene al menos 1 mes de creada y nunca tuvo Nitro. Si no cumple estos requisitos, Discord no te dejará activarlo.",
-                    "It does if it's at least 1 month old and has never had Nitro. If it doesn't meet these requirements, Discord won't let you activate it."] },
-              { q: ["¿Por qué me piden un medio de pago?", "Why do they ask for a payment method?"],
-                a: ["Discord lo pide para activar la prueba: hace un cobro temporal de 1 US$ que luego se reembolsa. Tus datos de pago los pones tú en Discord; nosotros no los vemos.",
-                    "Discord asks for it to activate the trial: it places a temporary US$1 charge that is refunded afterwards. You enter your payment details on Discord; we never see them."] },
+                a: ["Sirve si tiene al menos 1 mes de creada y nunca tuvo una suscripción activa de Nitro. Además, solo se puede activar una vez por dirección IP o método de pago. Si no cumple estos requisitos, Discord no te dejará activarlo.",
+                    "It does if it's at least 1 month old and has never had an active Nitro subscription. Also, it can only be activated once per IP address or payment method. If it doesn't meet these requirements, Discord won't let you activate it."] },
+              { q: ["¿Por qué me piden un método de pago?", "Why do they ask for a payment method?"],
+                a: ["Discord pide un método de pago activo para activar la prueba: te cobra 0.99 US$ y te los reembolsa de inmediato. Tus datos de pago los pones tú en Discord; nosotros no los vemos.",
+                    "Discord requires an active payment method to activate the trial: it charges US$0.99 and refunds it right away. You enter your payment details on Discord; we never see them."] },
+              { q: ["¿Cuánto tiempo tengo para activarlo?", "How long do I have to activate it?"],
+                a: ["El link vale 24 horas: actívalo apenas te lo enviemos.", "The link is valid for 24 hours: activate it as soon as we send it."] },
             ] }),
         };
       }

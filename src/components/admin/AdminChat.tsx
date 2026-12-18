@@ -909,7 +909,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
                 style={{ background: "rgba(0,0,0,0.3)", border: `1px solid ${linkInput.trim() && !deliverLink ? "#F87171" : "rgba(255,255,255,0.15)"}` }} />
               {linkInput.trim() && !deliverLink
                 ? <p className="text-[11px]" style={{ color: "#F87171" }}>Ese link no es válido: pega el enlace completo (empieza con https://).</p>
-                : <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>Al cliente le llega con el botón <b className="text-white">«Activar mi Nitro»</b> y los pasos (inicia sesión, agrega su medio de pago: cobro temporal de 1 US$ que se reembolsa).</p>}
+                : <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>Al cliente le llega con el botón <b className="text-white">«Activar mi Nitro»</b> y los pasos (inicia sesión y agrega un método de pago activo: Discord cobra 0.99 US$ y los reembolsa de inmediato). El link vale 24 horas.</p>}
             </div>
           )}
           <ShotPicker shots={shots} onAdd={addShots} disabled={busy} wide={wide} tone="#4ADE80" mainLabel="En la reseña"

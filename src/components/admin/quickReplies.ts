@@ -101,9 +101,11 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
     } else if (mode === "key") {
       // Prueba de Discord Nitro (3 meses): se envía un link de activación.
       game.push(
-        { id: "key-here", label: "🔗 Aquí tu link", text: "Aquí tienes el link para activar tu Nitro de 3 meses 👇 Ábrelo con tu cuenta de Discord: te pedirá un medio de pago y hará un cobro temporal de 1 US$ que luego se reembolsa." },
-        { id: "key-reqs", label: "📋 Requisitos", text: "Recuerda: para activar la prueba, tu cuenta de Discord debe tener al menos 1 mes de creada y nunca haber tenido Nitro." },
-        { id: "key-charge", label: "💳 Cobro de 1 US$", text: "Para activar la prueba, Discord te pide un medio de pago y hace un cobro temporal de 1 US$. No te preocupes: ese monto se reembolsa." },
+        { id: "key-here", label: "🔗 Aquí tu link", text: "Aquí tienes el link para activar tu Nitro de 3 meses 👇 Vale 24 horas: actívalo ahora mismo. Ábrelo, inicia sesión con tu cuenta de Discord y agrega un método de pago activo (Discord te cobra 0.99 US$ y te los reembolsa de inmediato)." },
+        { id: "key-24h", label: "⏰ Vale 24 h", text: "Recuerda activar tu link hoy mismo: vale 24 horas." },
+        { id: "key-reqs", label: "📋 Requisitos", text: "Recuerda: para activar la prueba, tu cuenta de Discord debe tener al menos 1 mes de creada y nunca haber tenido una suscripción activa de Nitro." },
+        { id: "key-charge", label: "💳 Cobro de 0.99 US$", text: "Para activar la prueba se necesita un método de pago activo: Discord te cobra 0.99 US$ y te los reembolsa de inmediato." },
+        { id: "key-ip", label: "🌐 1 vez por IP", text: "La prueba solo se puede activar una vez por dirección IP o método de pago. Si ya activaste una antes con esa conexión o ese método de pago, prueba con otros." },
       );
     } else if (mode === "server") {
       game.push(

@@ -59,7 +59,7 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   },
   {
     icon: <Ticket size={17} />, color: "#FBBF24", title: "Con link de activación (prueba de Discord Nitro de 3 meses)",
-    body: <>No se entra a su cuenta. Primero <b>pega el link de activación en el chat y envíalo</b> (atajo <b>«Aquí tu link»</b>; al cliente le llega como enlace que puede tocar); después pulsa <b>Marcar entregado</b>. Requisitos del cliente: cuenta con <b>al menos 1 mes</b> de creada, que <b>nunca tuvo Nitro</b>, y un <b>medio de pago</b> (Discord hace un cobro temporal de 1 US$ que se reembolsa). Los atajos <b>«Requisitos»</b> y <b>«Cobro de 1 US$»</b> lo explican.</>,
+    body: <>No se entra a su cuenta. Pulsa <b>Marcar entregado</b> y <b>pega el link de activación</b> en su campo (la captura es opcional): al cliente le llega con el botón «Activar mi Nitro» y el mensaje de entrega lleva los pasos. También puedes pegar solo el link en la caja del chat. El link <b>vale 24 horas</b>. Requisitos del cliente: cuenta con <b>al menos 1 mes</b> de creada, que <b>nunca tuvo una suscripción activa de Nitro</b>, un <b>método de pago activo</b> (Discord cobra 0.99 US$ y los reembolsa de inmediato), y solo se activa <b>una vez por IP o método de pago</b>. Los atajos <b>«Requisitos»</b>, <b>«Cobro de 0.99 US$»</b>, <b>«1 vez por IP»</b> y <b>«Vale 24 h»</b> lo explican.</>,
   },
   {
     icon: <Link2 size={17} />, color: "#818CF8", title: "Mejoras de un servidor de Discord",

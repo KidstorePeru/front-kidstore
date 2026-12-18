@@ -16,7 +16,7 @@ import {
   REVIEW_MAX_COMMENT, chatTime, lastId, mergeMessages, refundMoney, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
-import { NITRO_STEPS } from "@/lib/activationLink";
+import { NITRO_RULES, NITRO_STEPS } from "@/lib/activationLink";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { openingLabel } from "@/lib/serviceHours";
 import Stars from "@/components/reviews/Stars";
@@ -423,8 +423,8 @@ function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, o
         : mode === "server" ? (EN ? "We're boosting your server" : "Estamos aplicando las mejoras a tu servidor")
         : (EN ? "We're loading your top-up to your ID" : "Estamos cargando tu recarga a tu ID"),
       text: mode === "key"
-        ? (EN ? "You don't need to send anything. We'll leave the link here to activate your Nitro. Your account must be at least 1 month old and never have had Nitro; Discord will ask for a payment method (temporary US$1 charge, refunded afterwards)."
-              : "No tienes que enviarnos nada. Te dejamos aquí el link para activar tu Nitro. Tu cuenta debe tener al menos 1 mes y nunca haber tenido Nitro; Discord te pedirá un medio de pago (cobro temporal de 1 US$ que luego se reembolsa).")
+        ? (EN ? "You don't need to send anything. We'll leave the link here to activate your Nitro: it's valid for 24 hours, so activate it as soon as you get it. You'll need an active payment method (Discord charges US$0.99 and refunds it right away)."
+              : "No tienes que enviarnos nada. Te dejamos aquí el link para activar tu Nitro: vale 24 horas, así que actívalo apenas lo recibas. Necesitarás un método de pago activo (Discord te cobra 0.99 US$ y te los reembolsa de inmediato).")
         : (EN ? "You don't need to send anything: no password or access. We'll let you know here when it's done."
               : "No tienes que enviarnos nada: ni contraseña ni acceso. Te avisamos aquí cuando esté listo.") };
   } else if (status === "processing" && !accessSent) {
@@ -648,8 +648,8 @@ function NitroLinkCard({ url, EN }: { url: string; EN: boolean }) {
           </li>
         ))}
       </ol>
-      <span className="block text-[11px] opacity-75">
-        {EN ? "Your account must be at least 1 month old and must never have had Nitro." : "Tu cuenta debe tener al menos 1 mes de creada y nunca haber tenido Nitro."}
+      <span className="block space-y-0.5 text-[11px] leading-snug opacity-80">
+        {NITRO_RULES[EN ? "EN" : "ES"].map((r, i) => <span key={i} className={`block ${i === 0 ? "font-bold" : ""}`}>{r}</span>)}
       </span>
     </span>
   );
