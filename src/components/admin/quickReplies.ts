@@ -99,9 +99,11 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
         { id: "rbx-nopass", label: "🔒 Sin contraseña", text: "Para esta entrega no necesitamos tu contraseña: te enviamos los Robux desde el grupo. No tienes que hacer nada más 🙌" },
       );
     } else if (mode === "key") {
+      // Prueba de Discord Nitro (3 meses): se envía un link de activación.
       game.push(
-        { id: "key-here", label: "🎟️ Aquí tu código", text: "Aquí tienes tu código 👇 Actívalo hoy mismo: vale 24 horas." },
-        { id: "key-24h", label: "⏰ Vale 24 h", text: "Recuerda activar tu código hoy: vale 24 horas." },
+        { id: "key-here", label: "🔗 Aquí tu link", text: "Aquí tienes el link para activar tu Nitro de 3 meses 👇 Ábrelo con tu cuenta de Discord: te pedirá un medio de pago y hará un cobro temporal de 1 US$ que luego se reembolsa." },
+        { id: "key-reqs", label: "📋 Requisitos", text: "Recuerda: para activar la prueba, tu cuenta de Discord debe tener al menos 1 mes de creada y nunca haber tenido Nitro." },
+        { id: "key-charge", label: "💳 Cobro de 1 US$", text: "Para activar la prueba, Discord te pide un medio de pago y hace un cobro temporal de 1 US$. No te preocupes: ese monto se reembolsa." },
       );
     } else if (mode === "server") {
       game.push(
@@ -163,7 +165,7 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
 
   const gameTitle = kind === "gift" ? "Fortnite · regalo"
     : mode === "group" ? "Roblox · desde el grupo"
-    : mode === "key" ? `${gameName} · con código`
+    : mode === "key" ? `${gameName} · con link de activación`
     : mode === "server" ? `${gameName} · en su servidor`
     : kind === "uid" ? `${gameName} · por ${slugs.some((s) => gameOf(s) === "hok") ? "ID de jugador" : "UID"}`
     : `${gameName} · entrando a su cuenta`;

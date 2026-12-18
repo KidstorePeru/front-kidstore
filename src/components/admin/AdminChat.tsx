@@ -7,7 +7,8 @@ import {
   ArrowLeft, Check, CheckCheck, ChevronDown, ClipboardList, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
   PackageCheck, Search, SendHorizontal, ShieldCheck, Ticket, Undo2, X, XCircle, Zap,
 } from "lucide-react";
-import { CLUB_CODE_PRODUCT, isUkraineItem, prepareProof } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, directMode, isUkraineItem, prepareProof } from "@/lib/paymentProof";
+import { parseActivationLink } from "@/lib/activationLink";
 import { type ClubState, clubCodeText, clubMessageCode, parseClubCode } from "@/lib/club";
 import {
   deliveryFields, differentAccounts, itemDetailsLine, limaDateTime, orderInfoText, paymentLabel, productKind, safeItemImg, waPhone,
@@ -43,8 +44,9 @@ export interface ChatOrder {
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
 }
 
-/** Opciones del cambio de estado: motivo, capturas (de la entrega o del reembolso, hasta 6) y monto devuelto. */
-export interface StatusOpts { note?: string; images?: { data: string }[]; amount?: number }
+/** Opciones del cambio de estado: motivo, capturas (de la entrega o del reembolso, hasta 6), monto devuelto
+ *  y el link de activación (prueba de Discord Nitro, al entregar). */
+export interface StatusOpts { note?: string; images?: { data: string }[]; amount?: number; link?: string }
 type SetStatus = (dbId: string, ui: string, opts?: StatusOpts) => Promise<true | string>;
 
 export const REJECT_REASONS = [
@@ -378,6 +380,15 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
       ? { color: "rgba(255,255,255,0.7)", text: "⏳ Club Global: el cliente aún no elige (código o su cuenta). Si te lo pide, envíale el código igual." }
       : { color: "#A5B4FC", text: "🎟️ Lleva el Club Global junto a otros productos de su cuenta: se activa con su acceso (o envíale un código si lo pide)." };
 
+  // Prueba de Discord Nitro: se entrega con un link de activación (se pega al marcar Entregado).
+  const isLinkOrder = directMode(order.items.map((i) => i.slug ?? "")) === "key";
+  const linkSent = messages.some((m) => !!m.activationLink);
+  const linkNote = !isLinkOrder ? null
+    : linkSent ? { color: "#6EE7B7", text: "✅ Link de activación enviado: el cliente lo ve con el botón «Activar mi Nitro» y los pasos." }
+    : status === "procesando" ? { color: "#FDE68A", text: "🔗 Prueba de Nitro: pega el link de activación en «Marcar entregado» (o solo el link en la caja del chat)." }
+    : status === "verificar" || status === "pendiente" ? { color: "#A5B4FC", text: "🔗 Prueba de Nitro: no se entra a su cuenta. Al confirmar el pago le llegan los pasos; el link lo pegas al entregar." }
+    : null;
+
   // ── Envío ──
   const [text, setText] = useState("");
   const [drafts, setDrafts] = useState<Shot[]>([]); // imágenes listas para enviar (pegadas, arrastradas o elegidas)
@@ -451,8 +462,10 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
     if (t) {
       // Club Global: si pegas el mensaje del código (o solo el código), le llega como código con su botón.
       const code = hasClub ? clubMessageCode(t) : null;
+      // Prueba de Nitro: si mandas solo el link, le llega como tarjeta con «Activar mi Nitro» y los pasos.
+      const link = !code && isLinkOrder && parseActivationLink(t) === t ? t : null;
       setText("");
-      if (!(await post(code ? { clubCode: code } : { text: t }))) setText(t);
+      if (!(await post(code ? { clubCode: code } : link ? { activationLink: link } : { text: t }))) setText(t);
       else if (code) markClubSent();
     }
   }
@@ -485,8 +498,10 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
   const amountNum = Math.round(Number(amount) * 100) / 100;
   const amountOk = amount.trim() !== "" && Number.isFinite(amountNum) && amountNum > 0 && amountNum <= order.total + 0.005;
 
+  const [linkInput, setLinkInput] = useState("");
+  const deliverLink = parseActivationLink(linkInput);
   function openSheet(k: "deliver" | "refund" | "reject" | "club") {
-    setSheet(k); setShots([]); setSheetError(""); setReason("");
+    setSheet(k); setShots([]); setSheetError(""); setReason(""); setLinkInput("");
     setAmount(k === "refund" ? order.total.toFixed(2) : "");
   }
   const closeSheet = () => { if (!busy) setSheet(null); };
@@ -502,7 +517,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
     const r = await onSetStatus(order.dbId, ui, opts);
     setBusy(false);
     if (r === true) {
-      setSheet(null); setShots([]); setReason("");
+      setSheet(null); setShots([]); setReason(""); setLinkInput("");
       setLive((l) => ({ ...l, status: ui })); // se ve al instante; el chat trae el resto enseguida
     } else if (sheet) setSheetError(r);
     else setError(r);
@@ -619,6 +634,9 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             )}
             {clubNote && (
               <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: clubNote.color }}>{clubNote.text}</p>
+            )}
+            {linkNote && (
+              <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: linkNote.color }}>{linkNote.text}</p>
             )}
             {/* Todos los datos del pedido: cliente, datos para la entrega, productos y pago */}
             <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}
@@ -875,17 +893,37 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
       {sheet === "deliver" && (
         <Sheet title={`Entregar pedido #${order.id}`} onClose={closeSheet} busy={busy}>
           <p className="text-[12px] leading-relaxed" style={{ color: "rgba(255,255,255,0.7)" }}>
-            Sube las capturas de la entrega (saldo de pavos, recarga hecha…). El cliente las verá en el chat y la primera puede ir en su
-            reseña pública: <b className="text-white">que no se vean correos ni datos de su cuenta</b>.
+            {isLinkOrder ? <>Pega el <b className="text-white">link de activación</b> del Nitro. Las capturas son opcionales; si subes alguna, que no se vean correos ni datos de su cuenta.</>
+              : <>Sube las capturas de la entrega (saldo de pavos, recarga hecha…). El cliente las verá en el chat y la primera puede ir en su
+                reseña pública: <b className="text-white">que no se vean correos ni datos de su cuenta</b>.</>}
           </p>
+          {isLinkOrder && (
+            <div className="space-y-1.5 rounded-xl p-3" style={{ background: "rgba(251,191,36,0.07)", border: "1px solid rgba(251,191,36,0.3)" }}>
+              <label htmlFor="deliver-link" className="block text-[12px] font-bold" style={{ color: "#FDE68A" }}>
+                🔗 Link de activación del Nitro {linkSent ? <span className="font-semibold opacity-80">(ya lo enviaste en el chat: opcional)</span> : null}
+              </label>
+              <input id="deliver-link" type="url" inputMode="url" autoComplete="off" spellCheck={false} disabled={busy}
+                value={linkInput} onChange={(e) => { setLinkInput(e.target.value); setSheetError(""); }}
+                placeholder="Pega aquí el link (https://…)" maxLength={600}
+                className="w-full rounded-lg px-3 py-2 text-[13px] font-mono outline-none text-white placeholder:text-white/40"
+                style={{ background: "rgba(0,0,0,0.3)", border: `1px solid ${linkInput.trim() && !deliverLink ? "#F87171" : "rgba(255,255,255,0.15)"}` }} />
+              {linkInput.trim() && !deliverLink
+                ? <p className="text-[11px]" style={{ color: "#F87171" }}>Ese link no es válido: pega el enlace completo (empieza con https://).</p>
+                : <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>Al cliente le llega con el botón <b className="text-white">«Activar mi Nitro»</b> y los pasos (inicia sesión, agrega su medio de pago: cobro temporal de 1 US$ que se reembolsa).</p>}
+            </div>
+          )}
           <ShotPicker shots={shots} onAdd={addShots} disabled={busy} wide={wide} tone="#4ADE80" mainLabel="En la reseña"
             onRemove={(id) => setShots((p) => p.filter((s) => s.id !== id))} hint={wide ? "Subir capturas (o pégalas con Ctrl+V)" : "Subir capturas"} />
           {sheetError && <p role="alert" className="text-[12px]" style={{ color: "#F87171" }}>⚠ {sheetError}</p>}
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button disabled={busy} onClick={() => setStatus("entregado", { images: shots.map((s) => ({ data: s.data })) })}
+            <button disabled={busy || (isLinkOrder && (linkInput.trim() ? !deliverLink : !linkSent))}
+              title={isLinkOrder && !linkSent && !deliverLink ? "Pega el link de activación" : undefined}
+              onClick={() => setStatus("entregado", { images: shots.map((s) => ({ data: s.data })), link: deliverLink ?? undefined })}
               className={`${btn} px-4 py-2.5 text-[13px]`} style={green}>
               {busy ? <Loader2 size={15} className="animate-spin" /> : <PackageCheck size={15} />}
               {busy ? (n ? `Subiendo ${n === 1 ? "la captura" : `${n} capturas`}…` : "Entregando…")
+                : deliverLink ? (n ? `Entregar con el link y ${n === 1 ? "1 captura" : `${n} capturas`}` : "Entregar con el link")
+                : isLinkOrder && !linkSent ? "Pega el link para entregar"
                 : n ? `Entregar con ${n === 1 ? "1 captura" : `${n} capturas`}` : "Entregar sin captura"}
             </button>
             <button disabled={busy} onClick={closeSheet} className="px-3 py-2 text-[12px] font-semibold disabled:opacity-50" style={{ color: "rgba(255,255,255,0.6)" }}>Cancelar</button>
@@ -1104,6 +1142,7 @@ function AdminBubble({ m, dbId, seen }: { m: ChatMessage; dbId: string; seen: bo
         ) : (
           <>
             {m.clubCode && <span className="block text-[11px] font-bold mb-1">🎟️ Código del Club · el cliente lo ve con «Copiar» y «Canjear»</span>}
+            {m.activationLink && <span className="block text-[11px] font-bold mb-1">🔗 Link de activación · el cliente lo ve con «Activar mi Nitro» y los pasos</span>}
             <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{m.text}</span>
           </>
         )}

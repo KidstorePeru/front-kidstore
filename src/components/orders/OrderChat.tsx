@@ -16,6 +16,7 @@ import {
   REVIEW_MAX_COMMENT, chatTime, lastId, mergeMessages, refundMoney, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
+import { NITRO_STEPS } from "@/lib/activationLink";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { openingLabel } from "@/lib/serviceHours";
 import Stars from "@/components/reviews/Stars";
@@ -418,12 +419,12 @@ function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, o
     // el cliente no tiene que hacer nada.
     st = { icon: <Gamepad2 size={18} />, tone: "var(--primary)",
       title: mode === "group" ? (EN ? "We're sending your Robux from the group" : "Estamos enviando tus Robux desde el grupo")
-        : mode === "key" ? (EN ? "We're getting your code ready" : "Estamos preparando tu código")
+        : mode === "key" ? (EN ? "We're getting your activation link ready" : "Estamos preparando tu link de activación")
         : mode === "server" ? (EN ? "We're boosting your server" : "Estamos aplicando las mejoras a tu servidor")
         : (EN ? "We're loading your top-up to your ID" : "Estamos cargando tu recarga a tu ID"),
       text: mode === "key"
-        ? (EN ? "You don't need to send anything. We'll leave the code right here: activate it as soon as you get it."
-              : "No tienes que enviarnos nada. Te dejamos el código aquí mismo: actívalo apenas lo recibas.")
+        ? (EN ? "You don't need to send anything. We'll leave the link here to activate your Nitro. Your account must be at least 1 month old and never have had Nitro; Discord will ask for a payment method (temporary US$1 charge, refunded afterwards)."
+              : "No tienes que enviarnos nada. Te dejamos aquí el link para activar tu Nitro. Tu cuenta debe tener al menos 1 mes y nunca haber tenido Nitro; Discord te pedirá un medio de pago (cobro temporal de 1 US$ que luego se reembolsa).")
         : (EN ? "You don't need to send anything: no password or access. We'll let you know here when it's done."
               : "No tienes que enviarnos nada: ni contraseña ni acceso. Te avisamos aquí cuando esté listo.") };
   } else if (status === "processing" && !accessSent) {
@@ -614,6 +615,43 @@ function ClubCodeBox({ code, EN, compact = false }: { code: string; EN: boolean;
         <Ticket size={15} /> {EN ? "Redeem my code" : "Canjear mi código"} <ExternalLink size={13} className="opacity-80" />
       </a>
     </div>
+  );
+}
+
+/** Prueba de Discord Nitro: el link de activación con su botón, «Copiar» y los pasos. */
+function NitroLinkCard({ url, EN }: { url: string; EN: boolean }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* sin permiso */ }
+  }
+  return (
+    <span className="block min-w-[220px] space-y-2.5">
+      <span className="block text-[13px] font-bold">🔗 {EN ? "Your link to activate Discord Nitro (3 months)" : "Tu link para activar Discord Nitro (3 meses)"}</span>
+      <a href={url} target="_blank" rel="noopener noreferrer nofollow"
+        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold"
+        style={{ background:"#5865F2", color:"#fff" }}>
+        <ExternalLink size={15} /> {EN ? "Activate my Nitro" : "Activar mi Nitro"}
+      </a>
+      <span className="flex items-center gap-2 rounded-xl px-3 py-1.5" style={{ background:"var(--bg)", border:"1px dashed var(--border)" }}>
+        <span className="flex-1 min-w-0 font-mono text-[11px] break-all opacity-80" translate="no">{url}</span>
+        <button type="button" onClick={copy} className="flex-shrink-0 inline-flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-lg"
+          style={{ color:"var(--text-muted)", border:"1px solid var(--border)" }} aria-label={EN ? "Copy link" : "Copiar link"}>
+          {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? (EN ? "Copied" : "Copiado") : (EN ? "Copy" : "Copiar")}
+        </button>
+      </span>
+      <span className="block text-[12px] font-bold">{EN ? "How to activate it" : "Cómo activarlo"}</span>
+      <ol className="space-y-1.5 text-[12px] leading-snug">
+        {NITRO_STEPS[EN ? "EN" : "ES"].map((s, i) => (
+          <li key={i} className="flex gap-2">
+            <span className="w-5 h-5 flex-shrink-0 rounded-full flex items-center justify-center text-[11px] font-black" style={{ background:"#5865F2", color:"#fff" }}>{i + 1}</span>
+            <span className="pt-0.5">{s}</span>
+          </li>
+        ))}
+      </ol>
+      <span className="block text-[11px] opacity-75">
+        {EN ? "Your account must be at least 1 month old and must never have had Nitro." : "Tu cuenta debe tener al menos 1 mes de creada y nunca haber tenido Nitro."}
+      </span>
+    </span>
   );
 }
 
@@ -893,6 +931,8 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
             <img src={imgUrl} alt={EN ? "Image" : "Imagen"} loading="lazy" className="max-h-60 max-w-full h-auto rounded-lg" />
             {m.text && <span className="block mt-1 whitespace-pre-wrap break-words">{m.text}</span>}
           </a>
+        ) : m.activationLink && !mine ? (
+          <NitroLinkCard url={m.activationLink} EN={EN} />
         ) : m.clubCode && !mine ? (
           <span className="block min-w-[220px] space-y-2">
             <span className="block text-[13px] font-bold">🎟️ {EN ? "Your Fortnite Crew code" : "Tu código del Club de Fortnite"}</span>
@@ -900,7 +940,7 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
             <span className="block text-[11px] opacity-80">{EN ? "It's valid until it's activated. Don't share it." : "Vale hasta que se active. No lo compartas."}</span>
           </span>
         ) : (
-          <span className="whitespace-pre-wrap break-words">{m.text}</span>
+          <span className="whitespace-pre-wrap break-words">{mine ? m.text : <TeamText text={m.text ?? ""} />}</span>
         )}
         <span className="block text-[10px] mt-0.5 text-right opacity-70">
           {chatTime(m.at, EN)}{seen ? ` · ${EN ? "Seen" : "Visto"} ✓✓` : ""}
@@ -908,6 +948,17 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
       </div>
     </div>
   );
+}
+
+/** Mensaje del equipo: los enlaces (p. ej. el link de activación del Nitro) se pueden tocar. */
+function TeamText({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s<>"]+)/g);
+  return <>{parts.map((part, i) => {
+    if (i % 2 === 0) return part;
+    const [, url, tail] = part.match(/^(.*?)([.,;:!?)\]]*)$/) ?? [part, part, ""];
+    return <span key={i}><a href={url} target="_blank" rel="noopener noreferrer nofollow"
+      className="font-semibold underline underline-offset-2 break-all" style={{ color: "var(--primary)" }}>{url}</a>{tail}</span>;
+  })}</>;
 }
 
 function AccessForm({ EN, base, kind, onClose }: { EN: boolean; base: string; kind: DeliveryKind; onClose: () => void }) {

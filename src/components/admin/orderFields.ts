@@ -81,7 +81,7 @@ const GROUP_LABEL: Record<string, string> = {
   wwlunitauid: "Lunita · por UID", wwpaseuid: "Suscripción Mensual · por UID",
   hoktokens: "Tokens · por ID de jugador", tftcoins: "TFT Coins", rlcreditos: "Créditos",
   rbxrobux: "Robux · con su cuenta", rbxplus: "Roblox Plus", rbxgrupo: "Robux · desde el grupo",
-  dcnitro: "Nitro · con su cuenta", dcprueba: "Nitro de prueba · se envía un código", dcmejoras: "Mejoras del servidor",
+  dcnitro: "Nitro · con su cuenta", dcprueba: "Nitro de prueba 3 meses · se envía un link", dcmejoras: "Mejoras del servidor",
 };
 
 /** «Fortnite · Pavos (V-Bucks) · Región Ucrania»: juego, tipo y región del producto. */

@@ -58,8 +58,8 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
     body: <>No se necesita contraseña. El cliente agrega como amigo a uno de nuestros bots (<b>KIDSTORE0001</b> al <b>KIDSTORE0020</b>) y Epic exige <b>48 h de amistad</b> antes de poder regalar. Si aún no te agregó, usa <b>«Agrega un bot»</b>; si ya lo hizo, <b>«Ya nos agregaste»</b>. Cuando se cumplan las 48 h envía el regalo y marca Entregado.</>,
   },
   {
-    icon: <Ticket size={17} />, color: "#FBBF24", title: "Con código (prueba de Discord Nitro)",
-    body: <>Primero <b>pega el código en el chat y envíalo</b> (atajo <b>«Aquí tu código»</b>: vale 24 horas); después pulsa <b>Marcar entregado</b>. El mensaje automático de entrega le dice al cliente que su código está en el chat.</>,
+    icon: <Ticket size={17} />, color: "#FBBF24", title: "Con link de activación (prueba de Discord Nitro de 3 meses)",
+    body: <>No se entra a su cuenta. Primero <b>pega el link de activación en el chat y envíalo</b> (atajo <b>«Aquí tu link»</b>; al cliente le llega como enlace que puede tocar); después pulsa <b>Marcar entregado</b>. Requisitos del cliente: cuenta con <b>al menos 1 mes</b> de creada, que <b>nunca tuvo Nitro</b>, y un <b>medio de pago</b> (Discord hace un cobro temporal de 1 US$ que se reembolsa). Los atajos <b>«Requisitos»</b> y <b>«Cobro de 1 US$»</b> lo explican.</>,
   },
   {
     icon: <Link2 size={17} />, color: "#818CF8", title: "Mejoras de un servidor de Discord",

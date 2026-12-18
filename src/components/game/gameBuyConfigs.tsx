@@ -35,7 +35,7 @@ export interface BuyItem {
   delivery?: L2;
   /** Qué incluye (Roblox Plus). */
   bullets?: { es: string[]; en: string[] };
-  /** Discord: se entrega con un código (prueba de Nitro). */
+  /** Discord: se entrega con un link de activación (prueba de Nitro de 3 meses). */
   key?: boolean;
   backupCodes?: boolean;
 }
@@ -56,6 +56,8 @@ export interface Plan {
   rows: { label: string; value: string }[];
   /** Servidor fijo (se guarda en el pedido aunque no se pregunte). */
   server?: string;
+  /** Casilla que el cliente debe marcar antes de comprar (requisitos). */
+  confirm?: { label: L2; error: L2 };
   step2?: L2;
   line?: L2;
   how: { steps: { title: string; text: string }[]; faqs: { q: string; a: ReactNode }[] };
@@ -564,19 +566,40 @@ export const GAME_DEFS = {
         };
       }
       if (item?.key) {
+        // Prueba de Nitro de 3 meses: le enviamos un link de activación (sin entrar a su cuenta).
+        const where: L2 = viaChat ? ["por el chat de tu pedido", "in your order chat"] : ["por WhatsApp", "on WhatsApp"];
         return {
-          chips: [], access: null, step2: ["Antes de comprar", "Before you buy"],
+          chips: [], access: null, step2: ["Requisitos para activarlo", "Requirements to activate it"],
           notices: (
             <div className="mt-1">
-              <InfoList tone="warn" title={T(EN, ["Versión de prueba", "Trial version"])} items={EN
-                ? ["Only for new accounts that are at least one month old. Check your account's age before buying.", "The code is valid for 24 hours: activate it as soon as you get it.", "We send you the code; we don't need your password."]
-                : ["Solo para cuentas nuevas con al menos un mes de antigüedad. Revisa la antigüedad de tu cuenta antes de comprar.", "El código vale 24 horas: actívalo apenas lo recibas.", "Te enviamos el código; no necesitamos tu contraseña."]} />
+              <InfoList tone="warn" title={T(EN, ["Revisa esto antes de comprar", "Check this before you buy"])} items={EN
+                ? ["Your Discord account must be at least 1 month old.", "Your account must never have had Nitro.",
+                   "To activate it, Discord asks for a payment method and places a temporary US$1 charge that is refunded afterwards.",
+                   `We send you an activation link ${where[1]}: we don't need your account or your password.`]
+                : ["Tu cuenta de Discord debe tener al menos 1 mes de creada.", "Tu cuenta nunca debe haber tenido Nitro.",
+                   "Para activarlo, Discord te pide un medio de pago y hace un cobro temporal de 1 US$ que luego se reembolsa.",
+                   `Te enviamos un link de activación ${where[0]}: no necesitamos tu cuenta ni tu contraseña.`]} />
             </div>
           ),
-          rows: [deliveryRow],
+          confirm: {
+            label: ["Mi cuenta tiene al menos 1 mes de creada, nunca tuvo Nitro y tengo un medio de pago para activarlo.",
+                    "My account is at least 1 month old, has never had Nitro and I have a payment method to activate it."],
+            error: ["Confirma que tu cuenta cumple los requisitos (paso 2).", "Confirm your account meets the requirements (step 2)."],
+          },
+          rows: [row(EN, ["Recibes", "You get"], ["Link de activación", "Activation link"]), deliveryRow],
           how: directHow(EN, viaChat, { what: ["tu Nitro", "your Nitro"], ask: ["", ""],
-            work: ["Revisamos la captura y te dejamos el código en el chat de tu pedido.", "We check the screenshot and leave the code in your order chat."],
-            done: ["Activas tu código", "Activate your code"], doneText: ["Vale 24 horas desde que te lo enviamos.", "It's valid for 24 hours from when we send it."] }),
+            work: ["Revisamos la captura y te dejamos el link de activación en el chat de tu pedido.", "We check the screenshot and leave the activation link in your order chat."],
+            done: ["Activas tu Nitro", "You activate your Nitro"],
+            doneText: ["Abres el link con tu cuenta de Discord y agregas tu medio de pago (cobro temporal de 1 US$ que luego se reembolsa). Disfrutas 3 meses de Nitro.",
+                       "Open the link with your Discord account and add your payment method (temporary US$1 charge that is refunded afterwards). Enjoy 3 months of Nitro."],
+            faqs: [
+              { q: ["¿Mi cuenta sirve?", "Does my account qualify?"],
+                a: ["Sirve si tiene al menos 1 mes de creada y nunca tuvo Nitro. Si no cumple estos requisitos, Discord no te dejará activarlo.",
+                    "It does if it's at least 1 month old and has never had Nitro. If it doesn't meet these requirements, Discord won't let you activate it."] },
+              { q: ["¿Por qué me piden un medio de pago?", "Why do they ask for a payment method?"],
+                a: ["Discord lo pide para activar la prueba: hace un cobro temporal de 1 US$ que luego se reembolsa. Tus datos de pago los pones tú en Discord; nosotros no los vemos.",
+                    "Discord asks for it to activate the trial: it places a temporary US$1 charge that is refunded afterwards. You enter your payment details on Discord; we never see them."] },
+            ] }),
         };
       }
       return {

@@ -340,13 +340,13 @@ interface StatusChange { dbId: string; ui: string; note?: string; amount?: numbe
  *  Devuelve true o el error del servidor (para mostrarlo). */
 async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {}): Promise<true | string> {
   const api = STATUS[uiStatus]?.api ?? uiStatus;
-  const { note, images, amount } = opts;
+  const { note, images, amount, link } = opts;
   try {
     const res = await fetch(`/api/admin-orders/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: Number(dbId), status: api, ...(note ? { note } : {}),
-        ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}) }),
+        ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}), ...(link ? { link } : {}) }),
     });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json?.success !== false) {

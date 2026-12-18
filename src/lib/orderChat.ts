@@ -28,6 +28,8 @@ export interface ChatMessage {
   rating?: number;
   /** Código del Club de Fortnite (KS-…) que le enviamos para canjearlo en kidstoreperu.net. */
   clubCode?: string;
+  /** Prueba de Discord Nitro: link de activación (el cliente lo ve como tarjeta con botón y pasos). */
+  activationLink?: string;
   at: string;
 }
 

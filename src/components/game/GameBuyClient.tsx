@@ -64,6 +64,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
+  const [confirmed, setConfirmed] = useState(false); // casilla de requisitos (si el producto la tiene)
   const optionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -83,6 +84,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     if (next === selected) return;
     setSelected(next);
     setAdded(false);
+    setConfirmed(false);
     setErrors((prev) => ({ ...prev, option: false }));
     setNotice(null);
     window.history.replaceState(null, "", `/games/${def.slug}/${next}`);
@@ -99,6 +101,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     if (!p) e.option = true;
     for (const c of plan.chips) if (!sel[c.key]) e[c.key] = true;
     if (plan.field && !(plan.field.valid ?? ((v: string) => v.trim().length > 0))(field)) e.field = true;
+    if (plan.confirm && !confirmed) e.confirm = true;
     setErrors(e);
     if (e.option) {
       setNotice(EN ? `${chooseText} in step 1.` : `${chooseText} en el paso 1.`);
@@ -108,6 +111,11 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     const missing = plan.chips.find((c) => e[c.key]);
     if (missing) {
       setNotice(L(missing.notice));
+      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return false;
+    }
+    if (e.confirm && plan.confirm) {
+      setNotice(L(plan.confirm.error));
       detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       return false;
     }
@@ -218,6 +226,17 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
                       ))}
                     </div>}
                     {plan.notices}
+                    {plan.confirm && (
+                      <label className="mt-4 flex items-start gap-3 rounded-xl px-3.5 py-3 cursor-pointer select-none text-sm"
+                        style={{ border: `1px solid ${errors.confirm ? "#DC2626" : "var(--border)"}`, background: "var(--card)", color: "var(--text)" }}>
+                        <input type="checkbox" checked={confirmed} className="mt-0.5 w-4 h-4 flex-shrink-0 accent-[var(--primary)]"
+                          onChange={(ev) => { setConfirmed(ev.target.checked); setErrors((prev) => ({ ...prev, confirm: false })); setNotice(null); }} />
+                        <span>
+                          {L(plan.confirm.label)}
+                          {errors.confirm && <span className="block text-xs mt-1" style={{ color: "#DC2626" }}>{L(plan.confirm.error)}</span>}
+                        </span>
+                      </label>
+                    )}
                     {plan.access && <AccessNotice viaChat={viaChat} EN={EN} account={plan.access} />}
                     </div>
                   </Step>
