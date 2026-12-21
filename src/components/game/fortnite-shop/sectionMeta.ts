@@ -4,6 +4,7 @@
 // variantes "Nombre 2", "Nombre 3"…) → textura oficial conocida (por id) → textura por defecto.
 import type { StaticImageData } from "next/image";
 import { LOCAL_BACKGROUNDS } from "./sectionBackgrounds.generated";
+import { SECTION_PINS } from "./sectionPins";
 
 const CDN = "https://cdn2.unrealengine.com/";
 
@@ -44,26 +45,28 @@ const keyOf = (s: string) =>
 // Índice de las imágenes propias: clave del nombre → variantes ordenadas (1 = sin número).
 // "Look del día 3.png" es la variante 3 de "Look del día"; "Nick Eh 30.jpg" se busca también
 // por su nombre completo, así que una sección que termina en número no se confunde.
-const LOCAL = new Map<string, { n: number; image: StaticImageData }[]>();
-function addLocal(key: string, n: number, image: StaticImageData) {
+const LOCAL = new Map<string, { n: number; file: string; image: StaticImageData }[]>();
+function addLocal(key: string, n: number, file: string, image: StaticImageData) {
   const list = LOCAL.get(key) ?? [];
-  list.push({ n, image });
+  list.push({ n, file, image });
   LOCAL.set(key, list);
 }
 for (const { file, image } of LOCAL_BACKGROUNDS) {
   const name = file.replace(/\.[^.]+$/, "").trim();
-  addLocal(keyOf(name), 1, image);
+  addLocal(keyOf(name), 1, file, image);
   const m = name.match(/^(.*\S)\s+(\d+)$/);
-  if (m) addLocal(keyOf(m[1]), Number(m[2]), image);
+  if (m) addLocal(keyOf(m[1]), Number(m[2]), file, image);
 }
 for (const list of LOCAL.values()) list.sort((a, b) => a.n - b.n);
 
 // names: nombre de la sección en el idioma actual y en español (las imágenes van con el nombre
-// en español). day: número de día de la tienda (rota a las 00:00 UTC), elige la variante del día.
+// en español). day: número de día de la tienda (rota a las 00:00 UTC), elige la variante del día; si
+// hay un fondo fijado para ese día (sectionPins.ts), va ese.
 export function sectionBackground(id: string, names: (string | null | undefined)[], day: number): SectionBackground {
+  const date = new Date(day * 86_400_000).toISOString().slice(0, 10);
   for (const name of names) {
     const list = name ? LOCAL.get(keyOf(name)) : undefined;
-    if (list?.length) return list[day % list.length].image;
+    if (list?.length) return (list.find((x) => SECTION_PINS[x.file] === date) ?? list[day % list.length]).image;
   }
   const official = OFFICIAL[id.toLowerCase()];
   if (official) return CDN + official;
