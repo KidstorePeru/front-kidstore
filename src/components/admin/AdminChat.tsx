@@ -20,6 +20,8 @@ import {
   CHAT_MAX_TEXT, CHAT_OPEN, chatTime, lastId, mergeMessages, refundMoney, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
+import { autoRunning, autoStuck, type AutoRow } from "@/lib/autoOrders";
+import AutoBox from "@/components/admin/AutoBox";
 
 /** Lo que el chat necesita de un pedido del panel. */
 export interface ChatOrder {
@@ -43,6 +45,8 @@ export interface ChatOrder {
   chatProblem?: boolean;     // avisó de un problema y sigue sin resolverse
   clubChoice?: "code" | "access" | null; // Club de Fortnite Global: cómo eligió activarlo
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
+  auto?: AutoRow[];          // recargas automáticas de este pedido
+  autoReady?: number;        // productos que se comprarán solos al confirmar el pago
 }
 
 /** Opciones del cambio de estado: motivo, capturas (de la entrega o del reembolso, hasta 6), monto devuelto
@@ -205,6 +209,12 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus, onSelect 
                     {o.chatProblem && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap flex-shrink-0" title="El cliente reportó un problema y sigue sin resolverse"
                         style={{ background: "rgba(248,113,113,0.14)", color: "#FCA5A5", border: "1px solid rgba(248,113,113,0.35)" }}>⚠️ Problema</span>
+                    )}
+                    {o.status === "procesando" && (autoRunning(o.auto) || autoStuck(o.auto)) && (
+                      <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md"
+                        style={autoStuck(o.auto) && !autoRunning(o.auto) ? { background: "rgba(251,191,36,0.14)", color: "#FDE68A" } : { background: "rgba(96,165,250,0.14)", color: "#93C5FD" }}>
+                        {autoRunning(o.auto) ? "⚡ Recargando" : "⚡ A mano"}
+                      </span>
                     )}
                     {o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap flex-shrink-0" title="Eligió activar el Club con un código: envíaselo"
@@ -646,6 +656,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             {linkNote && (
               <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: linkNote.color }}>{linkNote.text}</p>
             )}
+            <AutoBox order={order} status={status} />
             {/* Todos los datos del pedido: cliente, datos para la entrega, productos y pago */}
             <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}
               className="@min-[680px]/chat:hidden w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-left text-[12px] font-bold transition-all hover:brightness-110"

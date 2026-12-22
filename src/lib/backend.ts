@@ -26,8 +26,8 @@ interface ProxyOptions {
 export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Promise<NextResponse> {
   const { method = "GET", body, admin = false, fallback = {}, fallbackStatus, headers = {}, timeoutMs = 15_000 } = opts;
   const tag = `[proxy ${method} ${path}]`;
-  const fail = (status: number, error?: string) =>
-    NextResponse.json({ success: false, ...fallback, ...(error ? { error } : {}) }, { status: fallbackStatus ?? status, headers });
+  const fail = (status: number, error?: string, code?: string) =>
+    NextResponse.json({ success: false, ...fallback, ...(error ? { error } : {}), ...(code ? { code } : {}) }, { status: fallbackStatus ?? status, headers });
 
   if (!BACKEND_URL) {
     console.error(tag, "NEXT_PUBLIC_API_URL no está configurada");
@@ -60,8 +60,8 @@ export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Pro
     }
     if (!res.ok) {
       console.error(tag, "error del backend:", res.status, text.slice(0, 300));
-      const error = (data as { error?: string })?.error;
-      return fail(res.status, typeof error === "string" ? error : undefined);
+      const { error, code } = (data ?? {}) as { error?: unknown; code?: unknown };
+      return fail(res.status, typeof error === "string" ? error : undefined, typeof code === "string" ? code : undefined);
     }
     return NextResponse.json(data, { headers });
   } catch (err) {

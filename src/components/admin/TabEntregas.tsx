@@ -1,0 +1,312 @@
+"use client";
+// Panel → Entregas automáticas (dic 2026): recargas que se compran solas al proveedor (EyadStore) cuando confirmas el
+// pago. Aquí se enciende cada juego, se ve el saldo, lo que cuesta cada recarga y lo que queda de ganancia.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ExternalLink, Loader2, MessageCircle, OctagonPause, Play, RefreshCw, RotateCcw, Wallet, Zap } from "lucide-react";
+import { catalogPrice } from "@/components/admin/priceCheck";
+import { AUTO_LABEL, retryAuto, type AutoStatus } from "@/lib/autoOrders";
+
+interface Pack { id: string; name: string; price_usd: number; available: boolean }
+interface Product { slug: string; label: string; saved: { id: string; name: string } | null; changed: boolean; suggested: string | null }
+interface Game { id: string; name: string; on: boolean; loading: boolean; error: string | null; pricesAt: number | null; packs: Pack[]; products: Product[] }
+interface Settings { paused: boolean; rate: number; minMargin: number; dailyLimitUsd: number; lowBalanceUsd: number }
+interface Recent {
+  id: string; dbId: string; orderId: string; orderStatus: string; customer: string | null; product: string; unit: number; quantity: number;
+  uid: string | null; server: string | null; player: string | null; pack: string | null; status: AutoStatus; reason: string | null;
+  charged: number | null; max: number; reference: string; supplierId: string | null; simulated: boolean; createdAt: string; last: boolean;
+}
+interface Data {
+  success: boolean; mode: "off" | "sim" | "live"; settings: Settings; balance: number | null; balanceError: string | null; spentToday: number;
+  games: Game[]; recent: Recent[]; error?: string;
+}
+
+const card = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 16 };
+const dim = "rgba(255,255,255,0.65)";
+const field = { background: "#181924", border: "1px solid rgba(255,255,255,0.14)", color: "#fff" };
+const usd = (n: number) => `$${n.toFixed(2)}`;
+const time = (iso: string) => new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", hourCycle: "h23", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+async function send(url: string, method: "PUT" | "POST", body?: unknown): Promise<true | string> {
+  try {
+    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    const json = await res.json().catch(() => null);
+    return res.ok && json?.success ? true : typeof json?.error === "string" ? json.error : `No se pudo guardar (error ${res.status}).`;
+  } catch {
+    return "No se pudo conectar con el servidor. Inténtalo de nuevo.";
+  }
+}
+
+type Msg = { text: string; ok: boolean } | null;
+const Note = ({ msg }: { msg: Msg }) => msg && (
+  <p role="status" className="text-[13px] px-3 py-2 rounded-lg"
+    style={{ background: msg.ok ? "rgba(74,222,128,0.1)" : "rgba(239,68,68,0.1)", color: msg.ok ? "#4ADE80" : "#FCA5A5" }}>{msg.text}</p>
+);
+
+export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string) => void }) {
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const hasData = useRef(false);
+
+  const load = useCallback(async (fresh = false) => {
+    try {
+      const res = await fetch(`/api/admin-auto${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
+      const json = (await res.json()) as Data;
+      if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
+      hasData.current = true;
+      setData(json); setError(null);
+    } catch (err) {
+      if (!hasData.current || fresh) setError(err instanceof Error ? err.message : "No se pudo leer.");
+    }
+  }, []);
+
+  // Mientras se leen los precios o hay compras en marcha se refresca seguido; si no, cada 20 s.
+  const active = !!data && (data.games.some((g) => g.loading) || data.recent.some((r) => ["queued", "sending", "processing"].includes(r.status)));
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load() espera al servidor antes de tocar el estado
+    void load();
+    const iv = setInterval(() => { if (document.visibilityState === "visible") void load(); }, active ? 3_000 : 20_000);
+    return () => clearInterval(iv);
+  }, [load, active]);
+
+  async function run(key: string, url: string, method: "PUT" | "POST", body: unknown, done: string) {
+    setBusy(key); setMsg(null);
+    const r = await send(url, method, body);
+    await load();
+    setBusy(null);
+    setMsg(r === true ? { text: done, ok: true } : { text: r, ok: false });
+    return r === true;
+  }
+  async function retry(r: Recent) {
+    setBusy(r.id); setMsg(null);
+    const x = await retryAuto(r.dbId);
+    await load();
+    setBusy(null);
+    setMsg(x === true ? { text: `Pedido #${r.orderId}: se está intentando otra vez.`, ok: true } : { text: x, ok: false });
+  }
+
+  if (!data) {
+    return error
+      ? <div className="p-5 space-y-3 max-w-3xl" style={card}><Note msg={{ text: error, ok: false }} />
+          <button onClick={() => void load(true)} className="text-xs font-semibold px-3 py-2 rounded-lg" style={{ ...field }}>Reintentar</button></div>
+      : <div className="p-10 flex justify-center"><Loader2 className="animate-spin" style={{ color: dim }} /></div>;
+  }
+  const { mode, settings, balance } = data;
+  const low = balance != null && balance < settings.lowBalanceUsd;
+
+  return (
+    <div className="space-y-4 max-w-5xl">
+      {/* Estado */}
+      <section className="p-5 space-y-4" style={card}>
+        <div className="flex items-start gap-3 flex-wrap">
+          <div className="flex-1 min-w-[220px]">
+            <h2 className="text-lg font-black text-white flex items-center gap-2"><Zap size={18} style={{ color: "#FBBF24" }} />
+              {mode === "off" ? "Apagadas: falta la clave del proveedor" : settings.paused ? "En pausa" : data.games.some((g) => g.on) ? "Funcionando" : "Listas, con todos los juegos apagados"}
+              {mode === "sim" && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(96,165,250,0.16)", color: "#93C5FD" }}>PRUEBA: no se compra nada de verdad</span>}
+            </h2>
+            <p className="text-[13px] mt-1 leading-relaxed" style={{ color: dim }}>
+              {mode === "off"
+                ? "Mientras tanto todo se entrega a mano, como siempre. Se activan al poner la clave de EyadStore (EYAD_STORE_KEY) en las variables de Railway."
+                : "Cuando confirmas el pago, la recarga se compra sola con tu saldo de EyadStore y, al llegar, el pedido pasa a Entregado y se le avisa al cliente. Si algo no cuadra, no se compra y te avisa para hacerlo a mano."}
+            </p>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <button onClick={async () => { setBusy("fresh"); await load(true); setBusy(null); }} disabled={busy !== null}
+              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg hover:opacity-80 disabled:opacity-50"
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.8)" }}>
+              <RefreshCw size={12} className={busy === "fresh" ? "animate-spin" : ""} /> Actualizar
+            </button>
+            {mode !== "off" && (
+              <button disabled={busy !== null} onClick={() => void run("pause", "/api/admin-auto", "PUT", { paused: !settings.paused }, settings.paused ? "Reanudadas: los próximos pagos que confirmes se entregan solos." : "En pausa: no saldrá ninguna compra nueva. Las que ya se enviaron terminan igual.")}
+                className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50"
+                style={settings.paused ? { background: "#22C55E", color: "#04261a" } : { background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.35)", color: "#FCA5A5" }}>
+                {settings.paused ? <><Play size={13} /> Reanudar</> : <><OctagonPause size={13} /> Pausar todo</>}
+              </button>
+            )}
+          </div>
+        </div>
+        {mode !== "off" && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl p-4" style={{ background: "rgba(0,0,0,0.25)", border: `1px solid ${low ? "rgba(251,191,36,0.5)" : "rgba(255,255,255,0.06)"}` }}>
+              <p className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: dim }}><Wallet size={13} /> Saldo en EyadStore</p>
+              <p className="text-2xl font-black mt-1" style={{ color: low ? "#FBBF24" : "#4ADE80" }}>{balance == null ? "—" : usd(balance)}</p>
+              <p className="text-[12px]" style={{ color: dim }}>
+                {data.balanceError ?? (low ? "Poco saldo: recarga para que no se detengan las entregas." : `Te avisamos si baja de ${usd(settings.lowBalanceUsd)}.`)}{" "}
+                {mode === "live" && <a href="https://reseller.eyadstore.gg/" target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-1">Abrir EyadStore <ExternalLink size={11} /></a>}
+              </p>
+            </div>
+            <div className="rounded-xl p-4" style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.06)" }}>
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: dim }}>Gastado hoy</p>
+              <p className="text-2xl font-black mt-1 text-white">{usd(data.spentToday)} <span className="text-[14px] font-bold" style={{ color: dim }}>de {usd(settings.dailyLimitUsd)}</span></p>
+              <div className="h-1.5 rounded-full mt-2 overflow-hidden" style={{ background: "rgba(255,255,255,0.1)" }}>
+                <div className="h-full rounded-full" style={{ width: `${Math.min(100, (data.spentToday / settings.dailyLimitUsd) * 100)}%`, background: "#AA91FF" }} />
+              </div>
+            </div>
+          </div>
+        )}
+        <Note msg={msg ?? (error ? { text: error, ok: false } : null)} />
+      </section>
+
+      {mode !== "off" && data.games.map((g) => (
+        <GameCard key={g.id} game={g} settings={settings} busy={busy !== null}
+          onSave={(body, done) => run(`game-${g.id}`, `/api/admin-auto/games/${g.id}`, "PUT", body, done)} />
+      ))}
+
+      {mode !== "off" && <SettingsCard key={JSON.stringify(settings)} settings={settings} busy={busy !== null}
+        onSave={(body) => run("settings", "/api/admin-auto", "PUT", body, "Ajustes guardados.")} />}
+
+      {/* Últimas compras */}
+      <section className="p-5" style={card}>
+        <h2 className="text-[15px] font-black text-white">Últimas recargas automáticas</h2>
+        {!data.recent.length ? <p className="text-[13px] mt-2" style={{ color: dim }}>Aún no hay ninguna.</p> : (
+          <ul className="mt-3 space-y-2">
+            {data.recent.map((r) => {
+              const l = AUTO_LABEL[r.status];
+              const canRetry = r.last && r.orderStatus === "processing" && (r.status === "held" || r.status === "failed");
+              return (
+                <li key={r.id} className="rounded-xl px-3.5 py-3 text-[13px] flex gap-3 flex-wrap items-start" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.8)" }}>
+                  <div className="flex-1 min-w-[230px]">
+                    <p><b className="text-white">#{r.orderId}</b> · {r.product}{r.quantity > 1 ? ` (${r.unit} de ${r.quantity})` : ""} · {r.customer ?? "Cliente"} <span style={{ color: dim }}>· {time(r.createdAt)}</span></p>
+                    <p className="mt-0.5"><b style={{ color: l.color }}>{l.text}</b>
+                      {r.charged != null && r.status !== "failed" ? <> · {usd(r.charged)}</> : null}
+                      {r.uid ? <> · ID {r.uid}{r.server ? ` (${r.server})` : ""}</> : null}{r.player ? <> · {r.player}</> : null}
+                      {r.simulated ? <span style={{ color: "#93C5FD" }}> · prueba</span> : null}</p>
+                    {r.reason && <p className="mt-0.5" style={{ color: dim }}>{r.reason}</p>}
+                    {(r.status === "processing" || r.status === "sending" || r.status === "failed") && (
+                      <p className="mt-0.5 text-[11px] break-all" style={{ color: "rgba(255,255,255,0.55)" }}>Para soporte de EyadStore: {r.supplierId ? `${r.supplierId} · ` : ""}{r.reference}</p>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    {canRetry && (
+                      <button disabled={busy !== null} onClick={() => void retry(r)} className="inline-flex items-center gap-1.5 text-[12px] font-bold px-2.5 py-1.5 rounded-lg disabled:opacity-50"
+                        style={{ background: "rgba(251,191,36,0.14)", border: "1px solid rgba(251,191,36,0.4)", color: "#FDE68A" }}>
+                        {busy === r.id ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Reintentar
+                      </button>
+                    )}
+                    <button onClick={() => onOpenChat(r.dbId)} className="inline-flex items-center gap-1.5 text-[12px] font-bold px-2.5 py-1.5 rounded-lg"
+                      style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "#fff" }}><MessageCircle size={13} /> Chat</button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** Un juego: encendido y qué paquete del proveedor corresponde a cada producto, con su costo y ganancia. */
+function GameCard({ game: g, settings, busy, onSave }: {
+  game: Game; settings: Settings; busy: boolean; onSave: (body: { on?: boolean; packs?: Record<string, string | null> }, done: string) => Promise<boolean>;
+}) {
+  // Lo elegido en pantalla: lo que cambió el admin → lo guardado → la propuesta (solo si nunca se guardó nada).
+  const [edits, setEdits] = useState<Record<string, string | null>>({});
+  const fresh = g.products.every((p) => !p.saved);
+  const pickOf = (p: Product) => (p.slug in edits ? edits[p.slug] : p.changed ? null : p.saved?.id ?? (fresh ? p.suggested : null));
+  const dirty = g.products.some((p) => pickOf(p) !== (p.saved?.id ?? null));
+  // eslint-disable-next-line react-hooks/purity -- precio de catálogo de hoy: basta con el del momento de abrir
+  const prices = useMemo(() => Object.fromEntries(g.products.map((p) => [p.slug, catalogPrice({ slug: p.slug, name: p.label, price: 0, quantity: 1 }, Date.now())])), [g.products]);
+  const packs = useMemo(() => [...g.packs].sort((a, b) => a.price_usd - b.price_usd), [g.packs]);
+  const ready = g.packs.length > 0;
+  const count = g.products.filter((p) => pickOf(p)).length;
+
+  async function save(on?: boolean) {
+    const body = { ...(on !== undefined ? { on } : {}), ...(dirty && on !== false ? { packs: Object.fromEntries(g.products.map((p) => [p.slug, pickOf(p)])) } : {}) };
+    if (on && !window.confirm(`¿Encender las entregas automáticas de ${g.name}?\n\nDesde ahora, al confirmar un pago de estos ${count} productos, la recarga se compra sola con tu saldo. Revisa que cada producto tenga el paquete correcto.`)) return;
+    const ok = await onSave(body, on === undefined ? `Paquetes de ${g.name} guardados.` : on ? `${g.name}: encendido.` : `${g.name}: apagado. Sus pedidos se entregan a mano.`);
+    if (ok) setEdits({});
+  }
+
+  return (
+    <section className="p-5 space-y-3" style={{ ...card, ...(g.on ? { border: "1px solid rgba(74,222,128,0.35)" } : {}) }}>
+      <div className="flex items-center gap-3 flex-wrap">
+        <h2 className="text-[15px] font-black text-white">{g.name}</h2>
+        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={g.on ? { background: "rgba(74,222,128,0.14)", color: "#4ADE80" } : { background: "rgba(255,255,255,0.08)", color: dim }}>{g.on ? "Encendido" : "Apagado"}</span>
+        <div className="ml-auto flex gap-2">
+          {dirty && ready && (g.on || !fresh) && (
+            <button disabled={busy} onClick={() => void save()} className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50" style={{ background: "#AA91FF", color: "#17122b" }}>Guardar paquetes</button>
+          )}
+          <button disabled={busy || (!g.on && (!ready || !count))} role="switch" aria-checked={g.on} aria-label={`Entregas automáticas de ${g.name}`} onClick={() => void save(!g.on)}
+            className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50"
+            style={g.on ? { background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff" } : { background: "#22C55E", color: "#04261a" }}>
+            {g.on ? "Apagar" : "Encender"}
+          </button>
+        </div>
+      </div>
+      {!ready ? (
+        <p className="text-[13px] flex items-center gap-2" style={{ color: g.error ? "#FCA5A5" : dim }}>
+          {g.error ?? <><Loader2 size={14} className="animate-spin" /> Leyendo los precios del proveedor (puede tardar un minuto)…</>}
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          <li className="hidden md:grid grid-cols-[1.2fr_0.7fr_2fr_0.8fr_1fr] gap-3 px-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.55)" }}>
+            <span>Tu producto</span><span>Tu precio</span><span>Paquete de EyadStore</span><span>Costo</span><span>Ganancia</span>
+          </li>
+          {g.products.map((p) => {
+            const id = pickOf(p);
+            const pack = g.packs.find((x) => x.id === id) ?? null;
+            const price = prices[p.slug];
+            const cost = pack ? pack.price_usd * settings.rate : null;
+            const gain = price != null && cost != null ? price - cost : null;
+            const max = price != null ? Math.floor((price / settings.rate) * (1 - settings.minMargin) * 100) / 100 : null;
+            const blocked = pack != null && max != null && pack.price_usd > max;
+            return (
+              <li key={p.slug} className="grid grid-cols-2 md:grid-cols-[1.2fr_0.7fr_2fr_0.8fr_1fr] gap-x-3 gap-y-1.5 items-center rounded-xl px-3 py-2 text-[13px]"
+                style={{ background: "rgba(255,255,255,0.03)", color: "rgba(255,255,255,0.85)" }}>
+                <span className="font-semibold text-white">{p.label}</span>
+                <span className="text-right md:text-left">{price == null ? "—" : `S/ ${price.toFixed(2)}`}</span>
+                <span className="col-span-2 md:col-span-1 min-w-0">
+                  <select value={id ?? ""} disabled={busy} aria-label={`Paquete de EyadStore para ${p.label}`}
+                    onChange={(e) => setEdits((prev) => ({ ...prev, [p.slug]: e.target.value || null }))}
+                    className="w-full h-9 px-2 rounded-lg text-[13px]" style={{ ...field, ...(p.changed && !(p.slug in edits) ? { border: "1px solid #FBBF24" } : {}) }}>
+                    <option value="">No se entrega solo (a mano)</option>
+                    {packs.map((x) => <option key={x.id} value={x.id}>{x.name} · {usd(x.price_usd)}{x.available ? "" : " (agotado ahora)"}</option>)}
+                  </select>
+                  {p.changed && <span className="block text-[11px] mt-0.5" style={{ color: "#FBBF24" }}>«{p.saved?.name}» cambió en EyadStore: elige otra vez y guarda.</span>}
+                </span>
+                <span>{pack ? <>{usd(pack.price_usd)} <span className="text-[11px] whitespace-nowrap md:block" style={{ color: dim }}>≈ S/ {cost!.toFixed(2)}</span></> : "—"}</span>
+                <span className="text-right md:text-left font-bold" style={{ color: gain == null ? dim : blocked ? "#FCA5A5" : gain / price! < 0.1 ? "#FBBF24" : "#4ADE80" }}>
+                  {gain == null ? "—" : blocked ? <>No se compra <span className="block text-[11px] font-semibold">ganancia menor al {Math.round(settings.minMargin * 100)} %</span></>
+                    : <>S/ {gain.toFixed(2)} <span className="text-[11px]">({Math.round((gain / price!) * 100)} %)</span></>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {ready && g.pricesAt && <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>
+        Precios de EyadStore leídos a las {new Date(g.pricesAt).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit" })}. Si al comprar cuesta más de lo permitido, no se compra y te avisa.</p>}
+    </section>
+  );
+}
+
+function SettingsCard({ settings: s, busy, onSave }: { settings: Settings; busy: boolean; onSave: (b: Partial<Settings>) => Promise<boolean> }) {
+  const [v, setV] = useState({ rate: String(s.rate), minMargin: String(Math.round(s.minMargin * 1000) / 10), dailyLimitUsd: String(s.dailyLimitUsd), lowBalanceUsd: String(s.lowBalanceUsd) });
+  const n = (t: string) => (t.trim() === "" ? NaN : Number(t.replace(",", ".")));
+  const next = { rate: n(v.rate), minMargin: n(v.minMargin) / 100, dailyLimitUsd: n(v.dailyLimitUsd), lowBalanceUsd: n(v.lowBalanceUsd) };
+  const valid = Object.values(next).every(Number.isFinite);
+  const dirty = (Object.keys(next) as (keyof typeof next)[]).some((k) => Math.abs(next[k] - s[k]) > 1e-9);
+  const rows: { k: keyof typeof v; label: string; unit: string; help: string }[] = [
+    { k: "rate", label: "Soles por dólar", unit: "S/", help: "Para calcular el costo. Pon lo que de verdad te cuesta cada dólar de saldo." },
+    { k: "minMargin", label: "Ganancia mínima", unit: "%", help: "Si queda menos que esto, no se compra y te avisa." },
+    { k: "dailyLimitUsd", label: "Gasto máximo por día", unit: "US$", help: "Al llegar, lo demás se entrega a mano hasta mañana." },
+    { k: "lowBalanceUsd", label: "Avisar con poco saldo", unit: "US$", help: "Te llega un aviso cuando el saldo baja de aquí." },
+  ];
+  return (
+    <section className="p-5 space-y-3" style={card}>
+      <h2 className="text-[15px] font-black text-white">Ajustes de seguridad</h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {rows.map((r) => (
+          <label key={r.k} className="block text-[13px]" style={{ color: "rgba(255,255,255,0.85)" }}>
+            <span className="font-semibold">{r.label} <span style={{ color: dim }}>({r.unit})</span></span>
+            <input inputMode="decimal" value={v[r.k]} onChange={(e) => setV((p) => ({ ...p, [r.k]: e.target.value }))} className="mt-1 w-full h-10 px-3 rounded-lg text-[14px]" style={field} />
+            <span className="block text-[11.5px] mt-1 leading-snug" style={{ color: dim }}>{r.help}</span>
+          </label>
+        ))}
+      </div>
+      <button disabled={busy || !dirty || !valid} onClick={() => void onSave(next)} className="text-xs font-bold px-4 py-2.5 rounded-lg disabled:opacity-40" style={{ background: "#AA91FF", color: "#17122b" }}>Guardar ajustes</button>
+    </section>
+  );
+}

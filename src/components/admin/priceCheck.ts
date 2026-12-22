@@ -23,7 +23,7 @@ const TOLERANCE = 0.05;
 const isShopGift = (slug: string) => /^v2:/i.test(slug) || slug.includes("/");
 
 /** Precio unitario de hoy en el catálogo (en soles); null si ya no está o no se puede saber. */
-function catalogPrice(it: PriceCheckItem, at: number): number | null {
+export function catalogPrice(it: PriceCheckItem, at: number): number | null {
   if (!it.slug || isShopGift(it.slug)) return null;
   const base: CartItem = {
     slug: it.slug, name: it.name, img: "", price: it.price, priceOld: it.price,

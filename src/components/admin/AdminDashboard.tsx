@@ -9,7 +9,7 @@ import {
   Menu, AlertCircle, Eye, EyeOff, CheckCircle, XCircle,
   RotateCcw, Copy, CheckCheck, ExternalLink,
   Phone, Mail, Calendar, Hash, MessageCircle, Sparkles,
-  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper, Undo2, Ticket, MessageCircleWarning,
+  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper, Undo2, Ticket, MessageCircleWarning, Zap,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { TabChats, REJECT_REASONS, type StatusOpts } from "./AdminChat";
@@ -20,6 +20,8 @@ import { gameKey, tabKey, productKey, isVisible as isVisibleBase } from "@/confi
 import { CATALOG } from "@/config/catalog";
 import { games } from "@/data";
 import TabTemporada from "@/components/admin/TabTemporada";
+import TabEntregas from "@/components/admin/TabEntregas";
+import { autoRunning, autoStuck, type AutoRow } from "@/lib/autoOrders";
 import TabResenas from "@/components/admin/TabResenas";
 import AdminGuide from "@/components/admin/AdminGuide";
 import { useAdminPush, AdminPushButton, AdminPushBanner, AdminPushHelp } from "@/components/admin/AdminPush";
@@ -63,6 +65,8 @@ interface Order {
   refundedAt?: string | null;
   clubChoice?: "code" | "access" | null; // Club de Fortnite Global: cómo eligió activarlo
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
+  auto: AutoRow[];                        // recargas automáticas de este pedido
+  autoReady: number;                      // productos que se comprarán solos al confirmar el pago
 }
 interface Cliente {
   email: string;
@@ -202,6 +206,7 @@ const NAV_GROUPS: { title: string; items: { id: string; icon: React.ReactNode; l
   ] },
   { title: "Tienda", items: [
     { id: "clientes",    icon: <Users size={17} />,           label: "Clientes",          desc: "Quién compró y quién tiene cuenta" },
+    { id: "auto",        icon: <Zap size={17} />,             label: "Entregas automáticas", desc: "Recargas que se compran y entregan solas" },
     { id: "flujo",       icon: <ToggleRight size={17} />,     label: "Cobro con captura", desc: "Qué juegos piden captura y usan chat" },
     { id: "visibilidad", icon: <EyeOff size={17} />,          label: "Qué se muestra",    desc: "Ocultar juegos, pestañas o productos" },
     { id: "temporada",   icon: <Sparkles size={17} />,        label: "Temporada",         desc: "Decoración de fechas especiales" },
@@ -226,6 +231,7 @@ interface ApiOrder {
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
   chatState?: string | null; chatProblem?: boolean; refundAmount?: number | null; refundedAt?: string | null;
   clubChoice?: "code" | "access" | null; clubCodeSent?: boolean;
+  auto?: AutoRow[]; autoReady?: number;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -291,6 +297,8 @@ async function fetchOrders(): Promise<Order[] | null> {
         refundedAt: o.refundedAt ?? null,
         clubChoice: o.clubChoice ?? null,
         clubCodeSent: !!o.clubCodeSent,
+        auto: Array.isArray(o.auto) ? o.auto : [],
+        autoReady: o.autoReady ?? 0,
       };
     });
   } catch { return null; }
@@ -340,7 +348,7 @@ interface StatusChange { dbId: string; ui: string; note?: string; amount?: numbe
 
 /** Cambia el estado de un pedido (con capturas de la entrega o del reembolso y el monto devuelto).
  *  Devuelve true o el error del servidor (para mostrarlo). */
-async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {}): Promise<true | string> {
+async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {}, force = false): Promise<true | string> {
   const api = STATUS[uiStatus]?.api ?? uiStatus;
   const { note, images, amount, link } = opts;
   try {
@@ -348,12 +356,17 @@ async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {})
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: Number(dbId), status: api, ...(note ? { note } : {}),
-        ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}), ...(link ? { link } : {}) }),
+        ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}), ...(link ? { link } : {}), ...(force ? { force: true } : {}) }),
     });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json?.success !== false) {
       window.dispatchEvent(new CustomEvent<StatusChange>(STATUS_EVENT, { detail: { dbId, ui: uiStatus, note, amount } }));
       return true;
+    }
+    // Hay una recarga comprándose sola: el cliente podría recibirla dos veces (o después de cancelar). Se pregunta antes.
+    if (json?.code === "AUTO_IN_PROGRESS" && !force) {
+      return window.confirm(`⚡ ${json.error}\n\nLa compra no se puede detener. ¿Cambiar el estado igual?`)
+        ? pushStatus(dbId, uiStatus, opts, true) : "No se cambió: hay una recarga automática en curso.";
     }
     return typeof json?.error === "string" && json.error ? json.error : `No se pudo cambiar el estado (error ${res.status}).`;
   } catch {
@@ -376,7 +389,7 @@ function askStatusChange(o: Order, to: string): { note?: string } | null {
     return window.confirm(`¿Regresar el pedido #${o.id} de «${STATUS[o.status]?.label ?? o.status}» a «${STATUS[to]?.label ?? to}»?\n\nLos pedidos normalmente solo avanzan: hazlo solo para corregir un error.`) ? {} : null;
   }
   if (to === "procesando") {
-    return window.confirm(`¿Confirmar el pago del pedido #${o.id} (${money1(o.total, o.currency)} por ${paymentInfo(o.paymentMethod).label})?\n\nHazlo solo si ya viste el dinero en tu cuenta.`) ? {} : null;
+    return window.confirm(`¿Confirmar el pago del pedido #${o.id} (${money1(o.total, o.currency)} por ${paymentInfo(o.paymentMethod).label})?\n\nHazlo solo si ya viste el dinero en tu cuenta.${o.autoReady ? "\n\n⚡ Al confirmar, la recarga se compra y se entrega sola." : ""}`) ? {} : null;
   }
   return {};
 }
@@ -922,6 +935,7 @@ export default function AdminDashboard() {
           {tab === "visibilidad" && <TabVisibilidad />}
           {tab === "temporada"   && <TabTemporada />}
           {tab === "flujo"       && <TabFlujo />}
+          {tab === "auto"        && <TabEntregas onOpenChat={openChat} />}
           {tab === "guia"        && <AdminGuide />}
         </main>
       </div>
@@ -985,16 +999,21 @@ function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpen
   const reviews = orders.filter(o => o.reviewStatus === "pending");
   // Club de Fortnite Global: eligieron activarlo con un código y aún no se lo enviamos.
   const clubCodes = orders.filter(o => o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent);
+  // Recargas automáticas que no salieron: las termina el equipo. Las que van en camino no son una tarea.
+  const autoHelp = orders.filter(o => o.status === "procesando" && !autoRunning(o.auto) && autoStuck(o.auto));
+  const toDeliver = processing.filter(o => !autoRunning(o.auto) && !autoStuck(o.auto));
   const TASKS = [
     { n: problems.length, color: "#F87171", icon: <MessageCircleWarning size={20} />, title: "Clientes con un problema",
       help: "Resuélvelo por el chat. Se quita cuando el cliente confirme o pulses «Resuelto: cerrar chat».", cta: "Atender", go: () => onOpenChat(problems[0].dbId) },
     { n: toVerify.length, color: STATUS.verificar.color, icon: <Receipt size={20} />, title: "Pagos por verificar",
       help: "Revisa la captura y confirma o rechaza el pago.", cta: "Revisar el más antiguo", go: () => onOpenChat(oldest(toVerify).dbId) },
+    { n: autoHelp.length, color: "#FBBF24", icon: <Zap size={20} />, title: "Recargas que no salieron solas",
+      help: "Abre el chat: ahí dice por qué. Reinténtala o hazla a mano.", cta: "Ver la más antigua", go: () => onOpenChat(oldest(autoHelp).dbId) },
     { n: clubCodes.length, color: "#34D399", icon: <Ticket size={20} />, title: "Códigos del Club por enviar",
       help: "Eligieron activar el Club con un código: pégalo en su chat con «Código del Club».", cta: "Enviar el más antiguo", go: () => onOpenChat(oldest(clubCodes).dbId) },
     { n: unread.length, color: "#22C55E", icon: <MessageCircle size={20} />, title: "Chats con mensajes nuevos",
       help: "El cliente te escribió y espera respuesta.", cta: "Responder", go: () => onOpenChat(unread[0].dbId) },
-    { n: processing.length, color: STATUS.procesando.color, icon: <Truck size={20} />, title: "Pagados, por entregar",
+    { n: toDeliver.length, color: STATUS.procesando.color, icon: <Truck size={20} />, title: "Pagados, por entregar",
       help: "Ya pagaron: haz la entrega y márcalos Entregado.", cta: "Ver cuáles", go: () => onChangeTab("pedidos", "procesando") },
     { n: waiting.length, color: STATUS.pendiente.color, icon: <Clock size={20} />, title: "Esperando pago (WhatsApp)",
       help: "Pedidos sin captura de las últimas 48 h: escríbeles por WhatsApp.", cta: "Ver cuáles", go: () => onChangeTab("pedidos", "pendiente") },

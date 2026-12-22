@@ -50,6 +50,11 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
     body: <>Marvel Rivals, Honor of Kings y Wuthering Waves «por UID». No hace falta contraseña: el dato está en «Datos del pedido». Si dudas, usa <b>«Confirma tu UID»</b>. Haz la recarga y marca Entregado.</>,
   },
   {
+    icon: <Zap size={17} />, color: "#93C5FD", title: "Recargas que se entregan solas",
+    body: <>En los juegos encendidos en <b>Entregas automáticas</b>, al pulsar <b>Confirmar pago</b> la recarga se compra sola con el saldo de EyadStore; cuando llega (normalmente en pocos minutos), el pedido pasa a <b>Entregado</b> y se le avisa al cliente. Por eso, <b>confirma solo si ya viste el dinero</b>.
+      <br /><br />El chat muestra cómo va. Si dice <b>«No se compró»</b> o <b>«Falló»</b>, ahí está el motivo (ID que no existe, sin saldo, precio que subió…): si fue el ID, usa <b>«El cliente se equivocó de ID: corregirlo»</b>; si no, resuélvelo y pulsa <b>Reintentar la compra</b>, o haz la recarga a mano y márcala Entregado. Si dice <b>«Recargando…»</b>, <b>espera</b>: si la haces a mano, el cliente la recibe dos veces. Para detener todo: <b>Pausar todo</b>.</>,
+  },
+  {
     icon: <Users size={17} />, color: "#34D399", title: "Robux desde el grupo de Roblox",
     body: <>Se envían desde nuestro grupo a su usuario: debe llevar <b>al menos 14 días en el grupo</b> (atajo <b>«14 días en el grupo»</b>). No hace falta contraseña.</>,
   },
@@ -225,6 +230,8 @@ export default function AdminGuide() {
             <span><b>Chats:</b> todos los pedidos con captura. Los que tienen número verde tienen mensajes sin leer.</span></p>
           <p className="flex gap-2.5"><Clock size={17} className="flex-shrink-0 mt-0.5" style={{ color: "#F59E0B" }} />
             <span><b>Pedidos:</b> lista completa con buscador. Los pedidos por WhatsApp (sin captura) se atienden con el botón verde de WhatsApp.</span></p>
+          <p className="flex gap-2.5"><Zap size={17} className="flex-shrink-0 mt-0.5" style={{ color: "#93C5FD" }} />
+            <span><b>Entregas automáticas:</b> qué juegos se recargan solos, el saldo, lo que cuesta cada recarga y tu ganancia.</span></p>
           <p className="flex gap-2.5"><ToggleRight size={17} className="flex-shrink-0 mt-0.5" style={{ color: "#C084FC" }} />
             <span><b>Cobro con captura:</b> elige qué juegos piden la captura del pago y se atienden por chat. Apagado, ese juego vuelve a WhatsApp.</span></p>
           <p className="flex gap-2.5"><Eye size={17} className="flex-shrink-0 mt-0.5" style={{ color: "#60A5FA" }} />

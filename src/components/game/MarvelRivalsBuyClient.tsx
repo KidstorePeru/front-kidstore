@@ -25,6 +25,7 @@ import ReviewBadge from "@/components/reviews/ReviewBadge";
 import {
   HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, PurchaseCrumbs, PurchaseHeader, Step, TextField,
 } from "@/components/purchase/PurchaseKit";
+import { PlayerCheck, playerCheckError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 
 const SLUG = "marvel-rivals";
 
@@ -85,6 +86,8 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
+  const check = usePlayerCheck({ product: p?.slug ?? null, uid });
+  const busy = useRef(false); // un solo clic a la vez mientras se comprueba al jugador
   const optionRef = useRef<HTMLElement>(null);
   const uidRef = useRef<HTMLDivElement>(null);
 
@@ -123,6 +126,19 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
     return true;
   }
 
+  /** Datos completos y, si este juego se recarga solo, un UID que existe. */
+  async function ready(): Promise<boolean> {
+    if (busy.current || !validate()) return false;
+    busy.current = true;
+    const ok = await check.confirm();
+    busy.current = false;
+    if (ok) return true;
+    setErrors((prev) => ({ ...prev, uid: true }));
+    setNotice(playerCheckError(EN, "UID"));
+    uidRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return false;
+  }
+
   function addToCart(bump = true) {
     if (!p) return;
     addItem({
@@ -133,14 +149,14 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
     }, { bump });
   }
 
-  function onBuy() {
-    if (!validate() || !p) return;
+  async function onBuy() {
+    if (!(await ready()) || !p) return;
     addToCart(false); // ya en el carrito: actualiza sus datos sin sumar otra unidad
     router.push("/checkout");
   }
 
-  function onAdd() {
-    if (!validate()) return;
+  async function onAdd() {
+    if (!(await ready())) return;
     addToCart();
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
@@ -232,8 +248,9 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
                   <TextField id="mr-uid" label={EN ? "Your Marvel Rivals UID" : "Tu UID de Marvel Rivals"} value={uid} autoComplete="off"
                     placeholder={EN ? "E.g. 123456789" : "Ej: 123456789"}
                     onChange={(v) => { setUid(v); setErrors((prev) => ({ ...prev, uid: false })); setNotice(null); }}
-                    error={errors.uid ? (EN ? "Enter your UID" : "Escribe tu UID") : undefined}
+                    error={errors.uid ? (uid.trim() ? (EN ? "Check your UID" : "Revisa tu UID") : EN ? "Enter your UID" : "Escribe tu UID") : undefined}
                     hint={EN ? "Check it carefully: Lattices go to this UID." : "Revísalo bien: los Lattices se cargan a este UID."} />
+                  <PlayerCheck check={check} EN={EN} idName="UID" />
                   <UidHelp EN={EN} />
                 </div>
               </OrderSummary>

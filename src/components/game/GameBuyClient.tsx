@@ -26,6 +26,7 @@ import {
   AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary,
   PurchaseCrumbs, PurchaseHeader, PurchaseTabs, Step, TextField,
 } from "@/components/purchase/PurchaseKit";
+import { PlayerCheck, playerCheckError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 import { GAME_DEFS, type BuyGameId, type GameDef, type Sel, groupHref } from "./gameBuyConfigs";
 
 export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; group: string; slug: string | null }) {
@@ -73,10 +74,24 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   useEffect(() => {
     document.title = `${p ? p.name : g.section[0]} — ${def.name} — KidStore`;
   }, [p, g, def.name]);
-  if (hidden) return null;
 
   const plan = def.plan({ group: g.id, item: p, sel, EN, viaChat });
   const field = plan.field ? fields[plan.field.key] ?? "" : "";
+  const cartSlug = p ? def.cart?.(p, sel, EN).slug ?? p.slug : null;
+  const chipLabel = (key: string) => {
+    const c = plan.chips.find((x) => x.key === key);
+    const o = c?.options.find((x) => x.id === sel[key]);
+    return o ? (typeof o.label === "string" ? o.label : o.label[0]) : undefined;
+  };
+  const server = plan.chips.some((c) => c.key === "server") ? chipLabel("server") : plan.server;
+  // Compras por ID: se busca al jugador cuando ya está todo elegido (en los juegos que se recargan solos).
+  const byId = plan.field?.key === "uid";
+  const needsServer = plan.chips.some((c) => c.key === "server");
+  const idName = def.slug === "honor-of-kings" ? (EN ? "Player ID" : "ID") : "UID";
+  const check = usePlayerCheck({ product: byId && (!needsServer || server) ? cartSlug : null, uid: byId ? field : "", server });
+  const busy = useRef(false); // un solo clic a la vez mientras se comprueba al jugador
+  if (hidden) return null;
+
   const priceOf = (o: typeof options[number]) => def.price?.(o, sel) ?? { price: o.price, priceOld: o.priceOld };
   const chooseText = L(g.choose);
 
@@ -129,35 +144,44 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     return true;
   }
 
+  /** Datos completos y, si este juego se recarga solo, un ID que existe. */
+  async function ready(): Promise<boolean> {
+    if (busy.current || !validate()) return false;
+    if (!byId) return true;
+    busy.current = true;
+    const ok = await check.confirm();
+    busy.current = false;
+    if (ok) return true;
+    setErrors((prev) => ({ ...prev, field: true }));
+    setNotice(playerCheckError(EN, idName, needsServer));
+    fieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return false;
+  }
+
   function addToCart(bump = true) {
     if (!p) return;
     const { price, priceOld } = priceOf(p);
     const cart = def.cart?.(p, sel, EN) ?? { slug: p.slug, name: title };
-    const chipLabel = (key: string) => {
-      const c = plan.chips.find((x) => x.key === key);
-      const o = c?.options.find((x) => x.id === sel[key]);
-      return o ? (typeof o.label === "string" ? o.label : o.label[0]) : undefined;
-    };
     addItem({
       slug: cart.slug, name: cart.name, img: p.img,
       price, priceOld,
       region: p.region, format: p.format, tabLabel: EN ? p.tabLabelEN || p.tabLabel : p.tabLabel,
       orderData: {
         platform: plan.chips.some((c) => c.key === "platform") ? sel.platform ?? undefined : undefined,
-        server: plan.chips.some((c) => c.key === "server") ? chipLabel("server") : plan.server,
+        server,
         ...(plan.field ? { [plan.field.key]: field.trim() } : {}),
       },
     }, { bump });
   }
 
-  function onBuy() {
-    if (!validate() || !p) return;
+  async function onBuy() {
+    if (!(await ready()) || !p) return;
     addToCart(false); // ya en el carrito: actualiza sus datos sin sumar otra unidad
     router.push("/checkout");
   }
 
-  function onAdd() {
-    if (!validate()) return;
+  async function onAdd() {
+    if (!(await ready())) return;
     addToCart();
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
@@ -173,7 +197,6 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   }
 
   const cur = p ? priceOf(p) : null;
-  const cartSlug = p ? def.cart?.(p, sel, EN).slug ?? p.slug : null;
   const gets = p?.gets ? L(p.gets) : null;
   const hasStep2 = plan.chips.length > 0 || !!plan.notices || !!plan.access;
 
@@ -269,8 +292,9 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
                     <TextField id={`${game}-${plan.field.key}`} label={L(plan.field.label)} value={field} autoComplete="off"
                       placeholder={L(plan.field.placeholder)}
                       onChange={(v) => { setFields((prev) => ({ ...prev, [plan.field!.key]: v })); setErrors((prev) => ({ ...prev, field: false })); setNotice(null); }}
-                      error={errors.field ? L(plan.field.error) : undefined}
+                      error={errors.field ? (byId && field.trim() ? (EN ? `Check your ${idName}` : `Revisa tu ${idName}`) : L(plan.field.error)) : undefined}
                       hint={plan.field.hint ? L(plan.field.hint) : undefined} />
+                    {byId && <PlayerCheck check={check} EN={EN} idName={idName} hasServer={needsServer} />}
                     {plan.field.help}
                   </div>
                 )}
