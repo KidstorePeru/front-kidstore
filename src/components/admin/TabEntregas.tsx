@@ -158,7 +158,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
       </section>
 
       {mode !== "off" && data.games.map((g) => (
-        <GameCard key={g.id} game={g} settings={settings} busy={busy !== null}
+        <GameCard key={g.id} game={g} settings={settings} busy={busy !== null} balance={balance} spentToday={data.spentToday}
           onSave={(body, done) => run(`game-${g.id}`, `/api/admin-auto/games/${g.id}`, body, done, (d) => ({ ...d, games: d.games.map((x) => (x.id === g.id ? applyGame(x, body) : x)) }))} />
       ))}
 
@@ -218,12 +218,16 @@ function applyGame(g: Game, body: { on?: boolean; packs?: Record<string, string 
   };
 }
 
+const MANY = 12; // con más productos que estos, la lista va plegada y solo salen los que hay que mirar
+
 /** Un juego: encendido y qué paquete del proveedor corresponde a cada producto, con su costo y ganancia. */
-function GameCard({ game: g, settings, busy, onSave }: {
-  game: Game; settings: Settings; busy: boolean; onSave: (body: { on?: boolean; packs?: Record<string, string | null> }, done: string) => Promise<boolean>;
+function GameCard({ game: g, settings, busy, balance, spentToday, onSave }: {
+  game: Game; settings: Settings; busy: boolean; balance: number | null; spentToday: number; onSave: (body: { on?: boolean; packs?: Record<string, string | null> }, done: string) => Promise<boolean>;
 }) {
   // Lo elegido en pantalla: lo que cambió el admin → lo guardado → la propuesta (solo si nunca se guardó nada).
   const [edits, setEdits] = useState<Record<string, string | null>>({});
+  const [all, setAll] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]); // elegidos a mano: siguen a la vista hasta guardar, aunque la lista esté plegada
   const fresh = g.products.every((p) => !p.saved);
   const pickOf = (p: Product) => (p.slug in edits ? edits[p.slug] : p.changed ? null : p.saved?.id ?? (fresh ? p.suggested : null));
   // Un paquete que «cambió en EyadStore» no se toca hasta que el admin elija otro: así su aviso no desaparece solo.
@@ -234,12 +238,34 @@ function GameCard({ game: g, settings, busy, onSave }: {
   const packs = useMemo(() => [...g.packs].sort((a, b) => a.price_usd - b.price_usd), [g.packs]);
   const ready = g.packs.length > 0;
   const count = g.products.filter((p) => pickOf(p)).length;
+  const lineOf = (p: Product, id: string | null) => {
+    const pack = g.packs.find((x) => x.id === id) ?? null, price = prices[p.slug];
+    const cost = pack ? pack.price_usd * settings.rate : null;
+    const gain = price != null && cost != null ? price - cost : null;
+    const max = price != null ? Math.floor((price / settings.rate) * (1 - settings.minMargin) * 100) / 100 : null;
+    const blocked = pack != null && max != null && pack.price_usd > max;
+    return { p, id, pack, price, cost, gain, blocked, works: !!pack && !blocked && pack.available, look: blocked || (p.changed && !(p.slug in edits)) || (!!pack && !pack.available) };
+  };
+  const lines = g.products.map((p) => lineOf(p, pickOf(p)));
+  // Encendido: lo que de verdad se compra solo ahora es lo guardado, no lo elegido en pantalla.
+  const works = (g.on ? g.products.map((p) => lineOf(p, p.changed ? null : p.saved?.id ?? null)) : lines).filter((l) => l.works);
+  const unsaved = touched.filter((p) => p.changed || pickOf(p) !== (p.saved?.id ?? null)).length;
+  const long = g.products.length > MANY;
+  const canSave = dirty && ready && (g.on || !fresh);
+  const shown = !long || all ? lines : lines.filter((l) => l.look || picked.includes(l.p.slug));
+  const toReview = lines.filter((l) => l.look).length;
+  // Productos sin paquete para los que el proveedor tiene uno igual (p. ej. cantidades nuevas): se eligen de una vez.
+  const free = lines.filter((l) => !l.pack && !l.p.changed && l.p.suggested && !(l.p.slug in edits));
+  const gains = works.map((l) => Math.round((l.gain! / l.price!) * 100));
+  // Lo que se puede gastar ahora: el saldo o lo que queda del tope de hoy, lo que sea menos.
+  const left = Math.max(0, settings.dailyLimitUsd - spentToday), budget = Math.min(balance ?? Infinity, left);
+  const over = g.on ? works.filter((l) => l.pack!.price_usd > budget).length : 0;
 
   async function save(on?: boolean) {
     const body = { ...(on !== undefined ? { on } : {}), ...(dirty && on !== false ? { packs: Object.fromEntries(touched.map((p) => [p.slug, pickOf(p)])) } : {}) };
     if (on && !window.confirm(`¿Encender las entregas automáticas de ${g.name}?\n\nDesde ahora, al confirmar un pago de estos ${count} productos, la recarga se compra sola con tu saldo. Revisa que cada producto tenga el paquete correcto.`)) return;
     const ok = await onSave(body, on === undefined ? `Paquetes de ${g.name} guardados.` : on ? `${g.name}: encendido.` : `${g.name}: apagado. Sus pedidos se entregan a mano.`);
-    if (ok && on !== false) setEdits({}); // al apagar no se guardan los paquetes: lo elegido sigue en pantalla
+    if (ok && on !== false) { setEdits({}); setPicked([]); } // al apagar no se guardan los paquetes: lo elegido sigue en pantalla
   }
 
   return (
@@ -248,7 +274,7 @@ function GameCard({ game: g, settings, busy, onSave }: {
         <h2 className="text-[15px] font-black text-white">{g.name}</h2>
         <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={g.on ? { background: "rgba(74,222,128,0.14)", color: "#4ADE80" } : { background: "rgba(255,255,255,0.08)", color: dim }}>{g.on ? "Encendido" : "Apagado"}</span>
         <div className="ml-auto flex gap-2">
-          {dirty && ready && (g.on || !fresh) && (
+          {canSave && !long && (
             <button disabled={busy} onClick={() => void save()} className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50" style={{ background: "#AA91FF", color: "#17122b" }}>Guardar paquetes</button>
           )}
           <button disabled={busy || (!g.on && (!ready || !count))} role="switch" aria-checked={g.on} aria-label={`Entregas automáticas de ${g.name}`} onClick={() => void save(!g.on)}
@@ -263,18 +289,40 @@ function GameCard({ game: g, settings, busy, onSave }: {
           {g.error ?? <><Loader2 size={14} className="animate-spin" /> Leyendo los precios del proveedor (puede tardar un minuto)…</>}
         </p>
       ) : (
-        <ul className="space-y-1.5">
+        <>
+        {long && (
+          <div className="flex items-center gap-x-3 gap-y-2 flex-wrap text-[13px]" style={{ color: "rgba(255,255,255,0.85)" }}>
+            <p className="flex-1 min-w-[220px]">
+              <b className="text-white">{works.length} de {g.products.length}</b> productos {g.on ? "se entregan" : "se entregarían"} solos
+              {gains.length ? <> · ganancia del {Math.min(...gains)} % al {Math.max(...gains)} %</> : null}
+              {!all && toReview ? <span style={{ color: "#FBBF24" }}> · {toReview === 1 ? "revisa este" : `revisa estos ${toReview}`}:</span> : null}
+            </p>
+            <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="text-xs font-semibold px-3 py-2 rounded-lg"
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff" }}>
+              {all ? "Ocultar la lista" : `Ver los ${g.products.length} productos`}
+            </button>
+          </div>
+        )}
+        {long && canSave && (
+          <div className="flex items-center gap-x-3 gap-y-2 flex-wrap rounded-xl px-3 py-2 text-[13px]" style={{ background: "rgba(170,145,255,0.1)", border: "1px solid rgba(170,145,255,0.35)", color: "#DDD3FF" }}>
+            <p className="flex-1 min-w-[220px]">{unsaved === 1 ? "1 cambio sin guardar" : `${unsaved} cambios sin guardar`}: todavía no se {unsaved === 1 ? "usa" : "usan"}.</p>
+            <button type="button" disabled={busy} onClick={() => void save()} className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50" style={{ background: "#AA91FF", color: "#17122b" }}>Guardar paquetes</button>
+          </div>
+        )}
+        {free.length > 0 && (
+          <div className="flex items-center gap-x-3 gap-y-2 flex-wrap rounded-xl px-3 py-2 text-[13px]" style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.3)", color: "#FDE68A" }}>
+            <p className="flex-1 min-w-[220px]">{free.length === 1 ? `«${free[0].p.label}» no tiene paquete` : `${free.length} productos no tienen paquete`}: si los compran, no se entregan solos.</p>
+            <button type="button" disabled={busy} onClick={() => setEdits((prev) => ({ ...prev, ...Object.fromEntries(free.map((l) => [l.p.slug, l.p.suggested])) }))}
+              className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50" style={{ background: "rgba(251,191,36,0.16)", border: "1px solid rgba(251,191,36,0.4)", color: "#FDE68A" }}>
+              {free.length === 1 ? "Elegir el que corresponde" : "Elegir los que corresponden"}
+            </button>
+          </div>
+        )}
+        {shown.length > 0 && <ul className="space-y-1.5">
           <li className="hidden md:grid grid-cols-[1.2fr_0.7fr_2fr_0.8fr_1fr] gap-3 px-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.55)" }}>
             <span>Tu producto</span><span>Tu precio</span><span>Paquete de EyadStore</span><span>Costo</span><span>Ganancia</span>
           </li>
-          {g.products.map((p) => {
-            const id = pickOf(p);
-            const pack = g.packs.find((x) => x.id === id) ?? null;
-            const price = prices[p.slug];
-            const cost = pack ? pack.price_usd * settings.rate : null;
-            const gain = price != null && cost != null ? price - cost : null;
-            const max = price != null ? Math.floor((price / settings.rate) * (1 - settings.minMargin) * 100) / 100 : null;
-            const blocked = pack != null && max != null && pack.price_usd > max;
+          {shown.map(({ p, id, pack, price, cost, gain, blocked }) => {
             return (
               <li key={p.slug} className="grid grid-cols-2 md:grid-cols-[1.2fr_0.7fr_2fr_0.8fr_1fr] gap-x-3 gap-y-1.5 items-center rounded-xl px-3 py-2 text-[13px]"
                 style={{ background: "rgba(255,255,255,0.03)", color: "rgba(255,255,255,0.85)" }}>
@@ -282,7 +330,7 @@ function GameCard({ game: g, settings, busy, onSave }: {
                 <span className="text-right md:text-left">{price == null ? "—" : `S/ ${price.toFixed(2)}`}</span>
                 <span className="col-span-2 md:col-span-1 min-w-0">
                   <select value={id ?? ""} disabled={busy} aria-label={`Paquete de EyadStore para ${p.label}`}
-                    onChange={(e) => setEdits((prev) => ({ ...prev, [p.slug]: e.target.value || null }))}
+                    onChange={(e) => { setEdits((prev) => ({ ...prev, [p.slug]: e.target.value || null })); setPicked((prev) => [...prev, p.slug]); }}
                     className="w-full h-9 px-2 rounded-lg text-[13px]" style={{ ...field, ...(p.changed && !(p.slug in edits) ? { border: "1px solid #FBBF24" } : {}) }}>
                     <option value="">No se entrega solo (a mano)</option>
                     {packs.map((x) => <option key={x.id} value={x.id}>{x.name} · {usd(x.price_usd)}{x.available ? "" : " (agotado ahora)"}</option>)}
@@ -297,7 +345,14 @@ function GameCard({ game: g, settings, busy, onSave }: {
               </li>
             );
           })}
-        </ul>
+        </ul>}
+        {over > 0 && (
+          <p className="text-[12px]" style={{ color: "#FDE68A" }}>
+            Ahora mismo no alcanza para {over === works.length ? "ninguno" : `${over} de ${works.length}`}: {balance != null && balance <= left
+              ? `tienes ${usd(balance)} de saldo` : `quedan ${usd(left)} del gasto máximo de hoy`}. Si te compran uno de esos, no se compra solo y te avisa.
+          </p>
+        )}
+        </>
       )}
       {ready && g.error && <p className="text-[12px] font-semibold" style={{ color: "#FBBF24" }}>Ahora no se pudo leer el catálogo: {g.error} Estos son los últimos precios leídos y pueden haber cambiado.</p>}
       {ready && g.pricesAt && <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>

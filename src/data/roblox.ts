@@ -8,6 +8,8 @@ export interface RobloxProduct {
   name:           string;
   nameEN:         string;
   robux:          number;
+  /** «Solo tu usuario»: las cantidades con tarjeta grande (las demás van en «Ver todas las cantidades»). */
+  featured?:      boolean;
   /** Solo para productType "plus": Robux mensuales del plan (0 = Plus base). */
   plusTier?:      number;
   badge:          string;
@@ -32,23 +34,43 @@ const DT_EN    = "10 min – 7 hours";
 const PLUS_DT_ES = "Activación en 10 min – 2 horas";
 const PLUS_DT_EN = "Activation in 10 min – 2 hours";
 
+/** «1.429» en español, como el resto de la página de Roblox (es-ES no pone punto con cuatro cifras). */
+export const robuxNumber = (n: number, EN: boolean) => n.toLocaleString(EN ? "en-US" : "de-DE");
+
 // ── SOLO TU USUARIO — la opción principal (dic 2026) ──
-// Sin contraseña y con la cantidad exacta: los envía el proveedor (EyadStore, back: lib/autoProducts.js). Mismos precios
-// que Vía Cuenta. El proveedor vende de 100 en 100 hasta 5.000 (más 10–100 de 10 en 10): 10.000 solo va por Vía Cuenta.
-export const SOLO_USUARIO: RobloxProduct[] = ([
-  [80,   "80",    "80",     6.90,   9.90],
-  [500,  "500",   "500",    18.90,  24.90],
-  [1000, "1.000", "1,000",  37.90,  49.90],
-  [2000, "2.000", "2,000",  75.90,  99.90],
-  [5000, "5.000", "5,000",  189.90, 249.90],
-] as const).map(([robux, es, en, price, priceOld]) => ({
-  id: `ru${robux}`, slug: `usuario-${robux}-robux`, name: `${es} Robux`, nameEN: `${en} Robux`, robux,
-  badge: robux === 1000 ? "Popular" : "", img: IMG,
-  description: `${es} Robux con solo tu usuario de Roblox, sin contraseña.`,
-  descriptionEN: `${en} Robux with just your Roblox username, no password.`,
-  price, priceOld, format: "Digital", region: "Global", tab: "usuario", tabLabel: "Solo tu usuario", tabLabelEN: "Username only",
-  productType: "usuario", deliveryTime: "En minutos", deliveryTimeEN: "In minutes",
-}));
+// Sin contraseña y con la cantidad exacta: los envía el proveedor (EyadStore, back: lib/autoProducts.js). Se venden todas
+// sus cantidades: de 10 en 10 hasta 100 y de 100 en 100 hasta 5.000 (10.000 solo va por Vía Cuenta).
+/** Precios fijados a mano: [Robux, precio]. Al proveedor le cuestan S/ 26.22 cada 1.000 (dic 2026, dólar a S/ 3.50):
+ *  queda cerca del 25 % desde 500 Robux y más en las cantidades pequeñas, que dejan pocos soles por venta. */
+const USUARIO_PRECIOS = [[10, 0.90], [50, 2.90], [80, 4.20], [100, 4.90], [200, 8.90], [500, 17.90], [1000, 34.90], [2000, 69.50], [5000, 172.90]] as const;
+/** Las tarjetas grandes: [Robux, precio tachado]. Lo tachado es lo que cuestan esos mismos Robux por Vía Cuenta. */
+const USUARIO_TARJETAS = new Map<number, number>([[80, 6.90], [500, 18.90], [1000, 37.90], [2000, 75.90], [5000, 189.90]]);
+
+/** El precio de las demás sale de los fijos: lo que toca entre el anterior y el siguiente, redondeado hacia arriba a
+ *  10 céntimos. Así más Robux nunca cuestan menos y, si cambias uno fijo, el resto lo sigue. */
+export function usuarioPrice(robux: number): number {
+  const i = USUARIO_PRECIOS.findIndex(([n]) => robux <= n);
+  if (i < 0) throw new Error(`Sin precio para ${robux} Robux`);
+  const [n1, p1] = USUARIO_PRECIOS[i], [n0, p0] = i ? USUARIO_PRECIOS[i - 1] : [0, 0];
+  if (robux === n1) return p1;
+  return Math.ceil((p0 + ((p1 - p0) * (robux - n0)) / (n1 - n0)) * 10 - 1e-6) / 10;
+}
+
+const USUARIO_ROBUX = [...Array.from({ length: 10 }, (_, i) => (i + 1) * 10), ...Array.from({ length: 49 }, (_, i) => (i + 2) * 100)];
+
+export const SOLO_USUARIO: RobloxProduct[] = USUARIO_ROBUX.map((robux) => {
+  const es = robuxNumber(robux, false), en = robuxNumber(robux, true), price = usuarioPrice(robux);
+  const old = USUARIO_TARJETAS.get(robux);
+  return {
+    id: `ru${robux}`, slug: `usuario-${robux}-robux`, name: `${es} Robux`, nameEN: `${en} Robux`, robux, featured: old != null,
+    badge: robux === 1000 ? "Popular" : "", img: IMG,
+    description: `${es} Robux con solo tu usuario de Roblox, sin contraseña.`,
+    descriptionEN: `${en} Robux with just your Roblox username, no password.`,
+    price, priceOld: old ?? price, // las demás, sin precio tachado: esas cantidades nunca se vendieron más caras
+    format: "Digital", region: "Global", tab: "usuario", tabLabel: "Solo tu usuario", tabLabelEN: "Username only",
+    productType: "usuario", deliveryTime: "En minutos", deliveryTimeEN: "In minutes",
+  };
+});
 
 // ── VÍA CUENTA — solo Robux (Roblox Plus tiene su propia pestaña) ──
 export const VIA_CUENTA: RobloxProduct[] = [
@@ -165,8 +187,6 @@ export const VIA_GRUPO: RobloxProduct[] = [
 const GAMEPASS_PRICE_PER_1000 = 26.99;
 /** Precio que debe tener el Gamepass para que su dueño reciba esos Robux. */
 export const gamepassPrice = (robux: number) => Math.ceil((robux * 100) / 70);
-/** «1.429» en español, como el resto de la página de Roblox (es-ES no pone punto con cuatro cifras). */
-export const robuxNumber = (n: number, EN: boolean) => n.toLocaleString(EN ? "en-US" : "de-DE");
 
 export const VIA_GAMEPASS: RobloxProduct[] = ([[500, "500", "500"], [1000, "1.000", "1,000"], [2000, "2.000", "2,000"], [5000, "5.000", "5,000"]] as const)
   .map(([robux, es, en]) => {
@@ -180,7 +200,8 @@ export const VIA_GAMEPASS: RobloxProduct[] = ([[500, "500", "500"], [1000, "1.00
     };
   });
 
-/** Lo que se vende hoy (sin el Gamepass, que está oculto y no debe contar en las tarjetas ni en el buscador). */
-export const ALL_ROBLOX_PRODUCTS: RobloxProduct[] = [...SOLO_USUARIO, ...VIA_CUENTA, ...ROBLOX_PLUS, ...VIA_GRUPO];
-/** Todo, también el Gamepass: para sus páginas, el carrito y el panel. */
-export const ROBLOX_CATALOG: RobloxProduct[] = [...ALL_ROBLOX_PRODUCTS, ...VIA_GAMEPASS];
+/** Lo que resumen las tarjetas del inicio y las categorías («desde S/…», nº de opciones): sin el Gamepass, que está oculto, y con
+ *  «Solo tu usuario» en sus cantidades principales (con las 59, la tarjeta diría «desde S/ 0.90»). */
+export const ALL_ROBLOX_PRODUCTS: RobloxProduct[] = [...SOLO_USUARIO.filter((p) => p.featured), ...VIA_CUENTA, ...ROBLOX_PLUS, ...VIA_GRUPO];
+/** Todo, también el Gamepass y todas las cantidades: para sus páginas, el carrito y el panel. */
+export const ROBLOX_CATALOG: RobloxProduct[] = [...SOLO_USUARIO, ...VIA_CUENTA, ...ROBLOX_PLUS, ...VIA_GRUPO, ...VIA_GAMEPASS];

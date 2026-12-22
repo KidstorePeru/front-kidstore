@@ -5,6 +5,7 @@
 // app/games/<juego> y su grupo en lib/paymentProof (front y back) si va con comprobante + chat.
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { ChevronDown, Globe2, ShieldCheck } from "lucide-react";
 import { InfoList, NoticeBox } from "@/components/purchase/PurchaseKit";
 import type { CheckKind } from "@/components/purchase/PlayerCheck";
@@ -32,6 +33,10 @@ export interface BuyItem {
   gets?: L2;
   /** Wuthering Waves: precio por UID. */
   alt?: { price: number; priceOld: number };
+  /** En un grupo con `all`: tarjeta grande (las demás salen solo en la lista de todas las cantidades). */
+  featured?: boolean;
+  /** Nombre corto para esa lista («1.500»). */
+  short?: L2;
   /** Tiempo de entrega propio. */
   delivery?: L2;
   /** Precio que debe tener el Gamepass, en Robux. */
@@ -67,8 +72,16 @@ export interface Plan {
   line?: L2;
   how: { steps: { title: string; text: string }[]; faqs: { q: string; a: ReactNode }[] };
 }
-interface Group { id: string; tab: L2; items: BuyItem[]; section: L2; title: L2; step1: L2; choose: L2 }
-interface Ctx { group: string; item: BuyItem | null; sel: Sel; EN: boolean; viaChat: boolean }
+interface Group {
+  id: string; tab: L2; items: BuyItem[]; section: L2; title: L2; step1: L2; choose: L2;
+  /** Muchas cantidades: lista plegada con todas debajo de las tarjetas (las `featured`). */
+  all?: { title: L2; hint: (min: L2, max: L2) => L2 };
+}
+interface Ctx {
+  group: string; item: BuyItem | null; sel: Sel; EN: boolean; viaChat: boolean;
+  /** Pestañas visibles (el panel puede ocultar alguna): no se manda a nadie a una oculta. */
+  tabs: string[];
+}
 export interface GameDef {
   slug: string; name: string; flow: GameKey; line: L2; groups: Group[];
   defaults?: Sel;
@@ -280,22 +293,37 @@ const ROBLOX_DELIVERY = (p: { deliveryTime?: string; deliveryTimeEN?: string }):
   p.deliveryTime ? [p.deliveryTime, p.deliveryTimeEN || p.deliveryTime] : undefined;
 
 /** Robux con solo el usuario (dic 2026): los requisitos y tiempos son los del proveedor. */
-function robloxUserPlan(EN: boolean, viaChat: boolean, item: BuyItem | null): Plan {
+function robloxUserPlan(EN: boolean, viaChat: boolean, item: BuyItem | null, tabs: string[]): Plan {
+  const account = tabs.includes("cuenta"), group = tabs.includes("grupo");
   return {
     chips: [], access: null, step2: ["Requisitos de tu cuenta", "Account requirements"],
+    line: ["Sin contraseña · Para cuentas de 18 años o más con verificación en dos pasos", "No password · For accounts aged 18+ with 2-step verification"],
     notices: (
-      <div className="mt-1">
-        <InfoList tone="warn" title={T(EN, ["Revisa esto antes de comprar", "Check this before you buy"])} items={EN
-          ? ["Your Roblox account must be 18+ and have 2-step verification turned on.",
-             "Roblox limits how many Robux an account can receive: a new or restricted account may not be able to get large amounts.",
-             "Doesn't your account meet this? Buy with the Via Account or Via Group tab."]
-          : ["Tu cuenta de Roblox debe ser de mayor de 18 años y tener activada la verificación en dos pasos.",
-             "Roblox limita cuántos Robux puede recibir una cuenta: una cuenta nueva o con restricciones puede no recibir cantidades grandes.",
-             "¿Tu cuenta no cumple? Compra en la pestaña Vía Cuenta o Vía Grupo."]} />
+      <div className="space-y-3">
+        <InfoList tone="warn" title={T(EN, ["Tu cuenta de Roblox debe cumplir las dos cosas", "Your Roblox account must meet both"])} items={EN
+          ? [<><b style={{ color:"var(--text)" }}>Be 18 or older.</b> What counts is the date of birth set in your Roblox account.</>,
+             <><b style={{ color:"var(--text)" }}>Have 2-step verification turned on.</b> You turn it on in Settings → Security.</>]
+          : [<><b style={{ color:"var(--text)" }}>Tener 18 años o más.</b> Cuenta la fecha de nacimiento que figura en tu cuenta de Roblox.</>,
+             <><b style={{ color:"var(--text)" }}>Tener activada la verificación en dos pasos.</b> Se activa en Configuración → Seguridad.</>]} />
+        <Help title={T(EN, ["¿Cómo reviso si mi cuenta cumple?", "How do I check my account?"])}
+          steps={EN
+            ? ["Open Roblox, in the app or at roblox.com, and go to Settings.", "Account Info shows your date of birth.", "Security shows 2-step verification. If it's off, turn it on with your email or an authenticator app."]
+            : ["Abre Roblox, en la app o en roblox.com, y entra a Configuración.", "En Información de la cuenta está tu fecha de nacimiento.", "En Seguridad está la verificación en dos pasos. Si está apagada, actívala con tu correo o con una app de autenticación."]} />
+        <InfoList title={T(EN, ["Ten en cuenta", "Keep in mind"])} items={EN
+          ? ["Roblox limits how many Robux an account can receive: a new or restricted account may not accept large amounts.",
+             "Robux sent to another account can't be recovered: check your username before paying."]
+          : ["Roblox limita cuántos Robux puede recibir una cuenta: si es nueva o tiene restricciones, puede no aceptar cantidades grandes.",
+             "Los Robux enviados a otra cuenta no se pueden recuperar: revisa tu usuario antes de pagar."]} />
+        {account && <p className="text-sm" style={{ color:"var(--text-muted)" }}>
+          {T(EN, ["¿Tu cuenta no cumple?", "Doesn't your account meet this?"])}{" "}
+          <Link href="/games/roblox/cuenta" className="font-bold underline" style={{ color:"var(--primary)" }}>
+            {T(EN, ["Compra por Vía Cuenta", "Buy via your account"])}
+          </Link>{T(EN, [": entramos a tu cuenta para cargarlos.", ": we sign in to your account to load them."])}
+        </p>}
       </div>
     ),
     confirm: {
-      label: ["Mi cuenta de Roblox es de mayor de 18 años y tiene la verificación en dos pasos activada.", "My Roblox account is 18+ and has 2-step verification turned on."],
+      label: ["Mi cuenta de Roblox es de 18 años o más y tiene activada la verificación en dos pasos.", "My Roblox account is 18+ and has 2-step verification turned on."],
       error: ["Confirma que tu cuenta cumple los requisitos (paso 2).", "Confirm your account meets the requirements (step 2)."],
     },
     field: {
@@ -306,8 +334,11 @@ function robloxUserPlan(EN: boolean, viaChat: boolean, item: BuyItem | null): Pl
         steps={EN ? ["Open your profile on Roblox.", "Your display name is the big one at the top.", "Your username is right below it and starts with @. Type it here without the @."]
                   : ["Abre tu perfil en Roblox.", "Arriba, en grande, está tu nombre para mostrar.", "Justo debajo está tu usuario, que empieza con @. Escríbelo aquí sin la @."]} />,
     },
-    rows: [row(EN, DELIVERY, item?.delivery ?? MINUTES)],
-    how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu usuario de Roblox", " and enter your Roblox username"],
+    rows: [
+      row(EN, DELIVERY, item?.delivery ?? MINUTES),
+      row(EN, ["Requisitos", "Requirements"], ["Cuenta de 18+ con verificación en dos pasos", "18+ account with 2-step verification"]),
+    ],
+    how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [", confirma los requisitos y escribe tu usuario de Roblox", ", confirm the requirements and enter your Roblox username"],
       work: ["Revisamos la captura y enviamos los Robux a tu usuario. No necesitas darnos tu contraseña.", "We check the screenshot and send the Robux to your username. You don't need to give us your password."],
       done: ["Recibes tus Robux", "Get your Robux"],
       doneText: ["Normalmente llegan en pocos minutos después de confirmar tu pago; a veces tardan hasta 30.", "They usually arrive a few minutes after we confirm your payment; sometimes it takes up to 30."],
@@ -315,9 +346,17 @@ function robloxUserPlan(EN: boolean, viaChat: boolean, item: BuyItem | null): Pl
         { q: ["¿Y si escribo mal mi usuario?", "What if I mistype my username?"],
           a: ["Revísalo bien antes de pagar. Si podemos comprobarlo, te mostramos la cuenta para que confirmes que es la tuya. Los Robux enviados a otra cuenta no se pueden recuperar.",
               "Check it carefully before paying. If we can look it up, we show you the account so you can confirm it's yours. Robux sent to another account can't be recovered."] },
-        { q: ["¿Qué hago si mi cuenta es de menor de edad?", "What if my account is under 18?"],
-          a: ["Usa la pestaña Vía Cuenta (entramos a tu cuenta para cargarlos) o Vía Grupo (debes llevar 14 días en el grupo).",
-              "Use the Via Account tab (we sign in to your account to load them) or Via Group (you must have been in the group for 14 days)."] },
+        { q: ["¿Qué pasa si Roblox no acepta los Robux en mi cuenta?", "What if Roblox doesn't accept the Robux on my account?"],
+          a: account
+            ? ["Te avisamos por tu pedido y lo resolvemos contigo: por ejemplo, podemos cargarlos entrando a tu cuenta, en las cantidades que hay en Vía Cuenta.",
+               "We let you know in your order and sort it out with you: for example, we can load them by signing in to your account, in the amounts available in Via Account."]
+            : ["Te avisamos por tu pedido y lo resolvemos contigo.", "We let you know in your order and sort it out with you."] },
+        { q: ["Ya se enviaron y no los veo, ¿qué hago?", "They were sent but I can't see them. What do I do?"],
+          a: ["Revisa tus notificaciones y transacciones en Roblox: si te pide aceptar el envío, acéptalo. Si siguen sin aparecer, escríbenos en tu pedido.",
+              "Check your notifications and transactions on Roblox: if it asks you to accept the transfer, accept it. If they still don't show up, message us in your order."] },
+        ...(account || group ? [{ q: ["¿Qué hago si mi cuenta es de menor de edad o no tiene verificación en dos pasos?", "What if my account is under 18 or doesn't have 2-step verification?"] as const,
+          a: [`Usa la pestaña ${[account && "Vía Cuenta (entramos a tu cuenta para cargarlos)", group && "Vía Grupo (debes llevar 14 días en el grupo)"].filter(Boolean).join(" o ")}.`,
+              `Use the ${[account && "Via Account tab (we sign in to your account to load them)", group && "Via Group tab (you must have been in the group for 14 days)"].filter(Boolean).join(" or the ")}.`] as const }] : []),
       ] }),
   };
 }
@@ -557,7 +596,8 @@ export const GAME_DEFS = {
     line: ["Robux y Roblox Plus · Pago seguro", "Robux and Roblox Plus · Secure payment"],
     groups: [
       { id: "usuario", tab: ["⚡ Solo tu usuario", "⚡ Username only"],
-        items: SOLO_USUARIO.map((p) => ({ ...base(p), delivery: ROBLOX_DELIVERY(p) })),
+        items: SOLO_USUARIO.map((p) => ({ ...base(p), delivery: ROBLOX_DELIVERY(p), featured: p.featured, short: [robuxNumber(p.robux, false), robuxNumber(p.robux, true)] })),
+        all: { title: ["Ver todas las cantidades", "See all amounts"], hint: (a, b) => [`De ${a[0]} a ${b[0]} Robux: elige la que necesitas`, `From ${a[1]} to ${b[1]} Robux: choose the one you need`] },
         section: ["Robux con tu usuario", "Robux with your username"],
         title: ["Robux con solo tu usuario de Roblox", "Robux with just your Roblox username"],
         step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
@@ -584,8 +624,8 @@ export const GAME_DEFS = {
         title: ["Robux por Gamepass (sin contraseña)", "Robux via Gamepass (no password)"],
         step1: ["Elige cuántos Robux recibes", "Choose how many Robux you get"], choose: ["Elige una cantidad", "Choose an amount"] },
     ],
-    plan: ({ group, item, EN, viaChat }) => {
-      if (group === "usuario") return robloxUserPlan(EN, viaChat, item);
+    plan: ({ group, item, EN, viaChat, tabs }) => {
+      if (group === "usuario") return robloxUserPlan(EN, viaChat, item, tabs);
       if (group === "gamepass") return robloxPassPlan(EN, viaChat, item);
       const userField: Field = {
         key: "gameName", label: ["Tu usuario de Roblox", "Your Roblox username"], placeholder: ["TuUsuarioDeRoblox", "YourRobloxUsername"],

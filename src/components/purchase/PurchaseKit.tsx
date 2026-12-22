@@ -3,6 +3,7 @@
 //   Step         → recuadro numerado ("1. Elige la cantidad", "2. Tus datos").
 //   OptionGrid   → opciones a elegir (con imagen: filas en el celular y tarjetas en pantallas
 //                  grandes; sin imagen: tarjetas compactas de 2 en 2 / 4 en 4).
+//   AllAmounts   → «Ver todas las cantidades»: lista compacta y plegada, cuando son muchas para tarjetas grandes.
 //   TextField    → campo con etiqueta, ayuda y error claros.
 //   ChoiceChips  → elegir una opción entre varias (p. ej. con qué inicias sesión).
 //   OrderSummary → resumen con total y botones (fijo al bajar en computadora).
@@ -56,14 +57,16 @@ export interface PurchaseOption {
   imgFit?: "cover" | "contain";
 }
 
-export function OptionGrid({ options, selected, onSelect, label }: {
+export function OptionGrid({ options, selected, onSelect, label, oneRow = false }: {
   options: PurchaseOption[]; selected: string | null; onSelect: (id: string) => void; label: string;
+  /** En pantallas grandes, cinco tarjetas en una sola fila (en vez de cuatro y una suelta). */
+  oneRow?: boolean;
 }) {
   const { formatPrice } = usePreferences();
   const withImages = options.some((o) => o.img);
   return (
     <div role="radiogroup" aria-label={label}
-      className={`grid gap-2.5 sm:gap-3 ${withImages ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" : "grid-cols-2 sm:grid-cols-4"}`}>
+      className={`grid gap-2.5 sm:gap-3 ${withImages ? `grid-cols-1 sm:grid-cols-2 ${oneRow ? "xl:grid-cols-5" : "xl:grid-cols-4"}` : "grid-cols-2 sm:grid-cols-4"}`}>
       {options.map((o) => {
         const active = o.id === selected;
         const pct = discount(o.price, o.priceOld);
@@ -99,8 +102,8 @@ export function OptionGrid({ options, selected, onSelect, label }: {
                 {formatPrice(o.price)}
               </span>
               {pct > 0 && (
-                <span className="text-xs flex items-center gap-1.5">
-                  <span className="line-through" style={{ color:"var(--text-subtle)" }}>{formatPrice(o.priceOld)}</span>
+                <span className="text-xs flex items-center gap-x-1.5 flex-wrap">
+                  <span className="line-through whitespace-nowrap" style={{ color:"var(--text-subtle)" }}>{formatPrice(o.priceOld)}</span>
                   <span className="font-bold" style={{ color:"#059669" }}>-{pct}%</span>
                 </span>
               )}
@@ -115,6 +118,46 @@ export function OptionGrid({ options, selected, onSelect, label }: {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// ── Todas las cantidades (plegado) ───────────────────────────────────────────
+export function AllAmounts({ options, selected, onSelect, title, hint, open: initial }: {
+  options: { id: string; label: string; name: string; price: number }[];
+  selected: string | null; onSelect: (id: string) => void; title: string; hint: string; open: boolean;
+}) {
+  const { formatPrice } = usePreferences();
+  const [open, setOpen] = useState(initial);
+  return (
+    <div className="mt-3 rounded-xl overflow-hidden" style={{ border:"1px solid var(--border)" }}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
+        style={{ background:"var(--bg)", color:"var(--text)" }}>
+        <span>
+          <span className="block text-sm font-bold">{title}</span>
+          <span className="block text-xs mt-0.5" style={{ color:"var(--text-muted)" }}>{hint}</span>
+        </span>
+        <ChevronDown size={18} className={`flex-shrink-0 transition-transform ${open ? "rotate-180" : ""}`} style={{ color:"var(--text-subtle)" }} />
+      </button>
+      {open && (
+        <div role="group" aria-label={title} className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2 p-3" style={{ borderTop:"1px solid var(--border)" }}>
+          {options.map((o) => {
+            const active = o.id === selected;
+            return (
+              <button key={o.id} type="button" aria-pressed={active} aria-label={`${o.name}, ${formatPrice(o.price)}`} onClick={() => onSelect(o.id)}
+                className="rounded-lg px-1.5 py-2.5 text-center transition-colors hover:border-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+                style={{
+                  background: active ? "color-mix(in srgb, var(--primary) 9%, var(--card))" : "var(--card)",
+                  border: `1.5px solid ${active ? "var(--primary)" : "var(--border)"}`,
+                }}>
+                <span className="block text-[15px] font-extrabold leading-tight" style={{ color: active ? "var(--primary)" : "var(--text)" }}>{o.label}</span>
+                <span className="block text-xs mt-0.5 whitespace-nowrap" style={{ color:"var(--text-muted)" }}>{formatPrice(o.price)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

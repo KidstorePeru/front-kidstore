@@ -5,6 +5,7 @@
 // Lo que dicen de cada juego es lo mismo que los mensajes automáticos del servidor
 // (back: lib/chatAuto.js): si cambias cómo se entrega un juego, cambia ambos.
 import { CLUB_CODE_PRODUCT, GAMES, type GameKey, deliveryKind, directMode, directModes, gameOf, isUkraineItem, netInviteKind, type NetInviteKind } from "@/lib/paymentProof";
+import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
 import { hoursText } from "@/lib/serviceHours";
 import { type InfoOrder, deliveryFields, money } from "./orderFields";
 
@@ -127,10 +128,15 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
     );
   }
   if (modes.includes("user")) {
+    // Entrando a su cuenta solo hay algunas cantidades: con las demás se le pregunta cuál quiere.
+    const byAccount = slugs.filter((s) => /^usuario-\d+-robux$/.test(s)).every((s) => VIA_CUENTA.some((p) => s === `usuario-${p.robux}-robux`));
+    const secure = "te activamos aquí un botón seguro para enviarnos el acceso (nunca escribas tu contraseña en el chat)";
     game.push(
       { id: "rbxu-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas tu usuario de Roblox? Es el que empieza con @ en tu perfil, no tu nombre para mostrar. A ese usuario te enviamos los Robux." },
-      { id: "rbxu-reqs", label: "📋 Requisitos", text: "Para recibir los Robux, tu cuenta de Roblox debe ser de mayor de 18 años y tener activada la verificación en dos pasos. ¿Nos confirmas que la tuya cumple?" },
-      { id: "rbxu-other", label: "🔁 Ofrecer Vía Cuenta", text: "Roblox no nos dejó enviar los Robux a tu usuario 😕 ¿Quieres que te los carguemos entrando a tu cuenta, al mismo precio? Si nos dices que sí, te activamos aquí un botón seguro para enviarnos el acceso (nunca escribas tu contraseña en el chat). Si prefieres, te devolvemos tu dinero." },
+      { id: "rbxu-reqs", label: "📋 Requisitos", text: "Para recibir los Robux, tu cuenta de Roblox debe ser de 18 años o más y tener activada la verificación en dos pasos. ¿Nos confirmas que la tuya cumple?" },
+      { id: "rbxu-other", label: "🔁 Ofrecer Vía Cuenta", text: byAccount
+        ? `Roblox no nos dejó enviar los Robux a tu usuario 😕 ¿Quieres que te los carguemos entrando a tu cuenta, al mismo precio? Si nos dices que sí, ${secure}. Si prefieres, te devolvemos tu dinero.`
+        : `Roblox no nos dejó enviar los Robux a tu usuario 😕 Podemos cargarlos entrando a tu cuenta, pero así solo hay ${VIA_CUENTA.map((p) => robuxNumber(p.robux, false)).join(", ")} Robux. ¿Cuál te sirve? Si aceptas, ${secure}. Si prefieres, te devolvemos tu dinero.` },
       ...(noPass ? [{ id: "rbxu-nopass", label: "🔒 Sin contraseña", text: "Para esta entrega no necesitamos tu contraseña, solo tu usuario de Roblox. No tienes que hacer nada más 🙌" }] : []),
     );
   }

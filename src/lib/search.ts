@@ -1,4 +1,5 @@
 import type { Game } from "@/types";
+import { SOLO_USUARIO } from "@/data/roblox";
 
 /** Texto en minúsculas y sin tildes ("Pokémon" → "pokemon"). */
 export const normalizeText = (s: string) =>
@@ -7,7 +8,7 @@ export const normalizeText = (s: string) =>
 // Cómo busca la gente cada moneda aunque no salga así en el nombre del producto.
 const KEYWORDS: Record<string, string> = {
   "fortnite":           "pavos vbucks v-bucks tienda skins club pase",
-  "roblox":             "robux premium",
+  "roblox":             `robux premium ${SOLO_USUARIO.map((p) => p.robux).join(" ")}`, // «600 robux» también lo encuentra
   "genshin-impact":     "cristales genesis primogemas welkin bendicion",
   "honkai-star-rail":   "hsr jade esquirlas oniricas expreso",
   "zenless-zone-zero":  "zzz monocromo fotogramas",

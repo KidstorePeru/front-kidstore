@@ -1,6 +1,7 @@
 "use client";
 // Recargas automáticas dentro de un pedido (chat y pestaña Pedidos): cómo va cada una, por qué no salió y qué se puede
 // hacer con ella. Cada botón actúa solo sobre SU recarga: las demás pueden haberse hecho ya a mano.
+import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { ChatOrder } from "@/components/admin/AdminChat";
@@ -33,11 +34,15 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
   const byHand = paid && rows.length ? order.items.filter((i) => i.itemId != null && !rows.some((r) => r.item === i.itemId && !moved(r))) : [];
   // Robux con solo el usuario que faltan y no se están comprando: se puede ofrecer cargarlos entrando a su cuenta.
   // (Recién confirmado, sin ninguna pedida todavía, no: la compra está por salir.)
-  const toAccount = paid && order.status === "procesando" && (rows.length > 0 || !ready) && order.items.some((i) => {
+  const movable = paid && order.status === "procesando" && (rows.length > 0 || !ready) ? order.items.filter((i) => {
     if (!/^usuario-\d+-robux$/.test(i.slug ?? "")) return false;
     const mine = rows.filter((r) => r.item === i.itemId);
     return !mine.some(isRunning) && (!mine.length || mine.some((r) => isStuck(r) || r.status === "cancelled"));
-  });
+  }) : [];
+  const toAccount = movable.length > 0;
+
+  // Por cuenta solo se venden algunas cantidades: con las demás hay que acordar antes cuánto recibe.
+  const odd = movable.filter((i) => !VIA_CUENTA.some((p) => i.slug === `usuario-${p.robux}-robux`));
 
   if (!rows.length && !missing && !toAccount) {
     return ready > 0 && (status === "verificar" || status === "pendiente" || status === "rechazado")
@@ -152,7 +157,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
         <div className="flex items-center gap-2 flex-wrap">
           <span style={dim}>{reopened ? CLOSED_ROBUX : rows.length ? "¿Roblox no acepta su usuario?" : "Envía los Robux a su usuario. ¿Roblox no lo acepta?"}</span>
           <button type="button" disabled={busy} className={act1} style={soft}
-            onClick={() => { if (window.confirm(`¿Pasar los Robux que faltan de este pedido a «Vía Cuenta»?\n\n${reopened ? `${CLOSED_ROBUX}\n\n` : ""}Al cliente le llega un aviso con el botón seguro para enviarte su acceso, y tú los cargas entrando a su cuenta, al mismo precio. Pregúntale antes si está de acuerdo.`)) void act(() => moveToAccount(order.dbId)); }}>Pasar a Vía Cuenta</button>
+            onClick={() => { if (window.confirm(`¿Pasar los Robux que faltan de este pedido a «Vía Cuenta»?\n\n${reopened ? `${CLOSED_ROBUX}\n\n` : ""}Al cliente le llega un aviso con el botón seguro para enviarte su acceso, y tú los cargas entrando a su cuenta, al mismo precio. Pregúntale antes si está de acuerdo.${odd.length ? `\n\nOjo: por cuenta no vendemos ${odd.map((i) => i.name).join(" ni ")} (solo ${VIA_CUENTA.map((p) => robuxNumber(p.robux, false)).join(", ")}). Acuerda con el cliente cuántos recibirá.` : ""}`)) void act(() => moveToAccount(order.dbId)); }}>Pasar a Vía Cuenta</button>
         </div>
       )}
       {paid && stuck.length > 1 && (

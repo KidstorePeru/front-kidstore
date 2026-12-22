@@ -23,7 +23,7 @@ import CustomerReviews from "@/components/reviews/CustomerReviews";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
 import {
-  AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary,
+  AccessNotice, AllAmounts, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary,
   PurchaseCrumbs, PurchaseHeader, PurchaseTabs, Step, TextField,
 } from "@/components/purchase/PurchaseKit";
 import { PlayerCheck, lookNotice, playerCheckError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
@@ -70,13 +70,15 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   const optionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
+  const confirmRef = useRef<HTMLLabelElement>(null);
 
   const title = p ? (EN ? p.nameEN || p.name : p.name) : "";
   useEffect(() => {
     document.title = `${p ? p.name : g.section[0]} — ${def.name} — KidStore`;
   }, [p, g, def.name]);
 
-  const plan = def.plan({ group: g.id, item: p, sel, EN, viaChat });
+  const tabs = TABS.map((t) => t.id);
+  const plan = def.plan({ group: g.id, item: p, sel, EN, viaChat, tabs });
   const field = plan.field ? fields[plan.field.key] ?? "" : "";
   const cartSlug = p ? def.cart?.(p, sel, EN).slug ?? p.slug : null;
   const chipLabel = (key: string) => {
@@ -97,13 +99,16 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
 
   const priceOf = (o: typeof options[number]) => def.price?.(o, sel) ?? { price: o.price, priceOld: o.priceOld };
   const chooseText = L(g.choose);
+  // Con muchas cantidades, solo las principales van en tarjetas; todas, en la lista plegada de abajo.
+  const main = g.all ? options.filter((o) => o.featured) : options;
+  const cards = main.length ? main : options;
 
   function choose(next: string) {
     if (next === selected) return;
     setSelected(next);
     setAdded(false);
     // La casilla se marca otra vez solo si los requisitos de esa opción son otros.
-    const other = def.plan({ group: g.id, item: options.find((o) => o.slug === next) ?? null, sel, EN, viaChat }).confirm;
+    const other = def.plan({ group: g.id, item: options.find((o) => o.slug === next) ?? null, sel, EN, viaChat, tabs }).confirm;
     if (other?.label[0] !== plan.confirm?.label[0]) setConfirmed(false);
     setErrors((prev) => ({ ...prev, option: false, ...(byId ? { field: false } : {}) })); // el ID se comprueba otra vez
     setNotice(null);
@@ -135,8 +140,10 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
       return false;
     }
     if (e.confirm && plan.confirm) {
+      // A la casilla, no al inicio del paso 2: en el celular los requisitos ocupan más que la pantalla.
       setNotice(L(plan.confirm.error));
-      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      confirmRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      confirmRef.current?.querySelector("input")?.focus({ preventScroll: true });
       return false;
     }
     if (e.field && plan.field) {
@@ -222,15 +229,26 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
               <div className="order-1">
                 <Step ref={optionRef} n={1} title={L(g.step1)}>
                   <OptionGrid
-                    label={L(g.section)}
+                    label={L(g.section)} oneRow={!!g.all && cards.length === 5}
                     selected={p?.slug ?? null}
                     onSelect={choose}
-                    options={options.map((o) => ({
+                    options={cards.map((o) => ({
                       id: o.slug, img: o.img, ...priceOf(o),
                       title: EN ? o.nameEN || o.name : o.name,
                       badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
                     }))}
                   />
+                  {g.all && options.length > cards.length && (
+                    <AllAmounts
+                      title={`${L(g.all.title)} (${options.length})`} hint={L(g.all.hint(options[0].short ?? [options[0].name, options[0].name], options.at(-1)!.short ?? [options.at(-1)!.name, options.at(-1)!.name]))}
+                      open={options.some((o) => o.slug === slug && !cards.includes(o))}
+                      selected={p?.slug ?? null} onSelect={choose}
+                      options={options.map((o) => {
+                        const name = EN ? o.nameEN || o.name : o.name;
+                        return { id: o.slug, name, label: o.short ? L(o.short) : name, price: priceOf(o).price };
+                      })}
+                    />
+                  )}
                   {errors.option && <p className="text-xs mt-2" style={{ color:"#DC2626" }}>{chooseText}</p>}
                 </Step>
               </div>
@@ -255,7 +273,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
                     </div>}
                     {plan.notices}
                     {plan.confirm && (
-                      <label className="mt-4 flex items-start gap-3 rounded-xl px-3.5 py-3 cursor-pointer select-none text-sm"
+                      <label ref={confirmRef} className="mt-4 flex items-start gap-3 rounded-xl px-3.5 py-3 cursor-pointer select-none text-sm"
                         style={{ border: `1px solid ${errors.confirm ? "#DC2626" : "var(--border)"}`, background: "var(--card)", color: "var(--text)" }}>
                         <input type="checkbox" checked={confirmed} className="mt-0.5 w-4 h-4 flex-shrink-0 accent-[var(--primary)]"
                           onChange={(ev) => { setConfirmed(ev.target.checked); setErrors((prev) => ({ ...prev, confirm: false })); setNotice(null); }} />

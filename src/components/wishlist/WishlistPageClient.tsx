@@ -36,7 +36,7 @@ function WishCard({ item, onRemove, onAddCart, inCart }: {
 }) {
   const { formatPrice, lang } = usePreferences();
   const t = useT();
-  const disc = Math.round((1 - item.price / item.priceOld) * 100);
+  const disc = item.priceOld > item.price ? Math.round((1 - item.price / item.priceOld) * 100) : 0;
   const label = lang === "EN" ? (TABLABEL_EN[item.tabLabel] ?? item.tabLabel) : item.tabLabel;
   const region = lang === "EN" ? (REGION_EN[item.region] ?? item.region) : item.region;
   const [added, setAdded] = useState(false);
@@ -65,10 +65,10 @@ function WishCard({ item, onRemove, onAddCart, inCart }: {
           <X size={14} style={{ color:"#EF4444" }}/>
         </button>
         {/* Discount badge */}
-        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold"
+        {disc > 0 && <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold"
           style={{ background:"rgba(16,185,129,0.15)", border:"1px solid rgba(16,185,129,0.3)", color:"#4ADE80" }}>
           -{disc}%
-        </span>
+        </span>}
       </div>
 
       {/* Info */}
@@ -96,7 +96,7 @@ function WishCard({ item, onRemove, onAddCart, inCart }: {
         {/* Price */}
         <div className="flex items-end gap-2 mt-auto">
           <p className="text-lg font-bold" style={{ color:"var(--primary)" }}>{formatPrice(item.price)}</p>
-          <p className="text-xs line-through mb-0.5" style={{ color:"var(--text-subtle)" }}>{formatPrice(item.priceOld)}</p>
+          {disc > 0 && <p className="text-xs line-through mb-0.5" style={{ color:"var(--text-subtle)" }}>{formatPrice(item.priceOld)}</p>}
         </div>
 
         {/* Actions */}

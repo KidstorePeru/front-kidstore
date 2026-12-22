@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/seo";
 // Página de Roblox: primera pestaña (solo con el usuario), en una página y sin nada elegido (plantilla de compra).
 export const metadata = pageMetadata({
   title: "Robux — Roblox — KidStore",
-  description: "Robux con solo tu usuario de Roblox, sin contraseña. Llegan en minutos y pagas con Yape, Plin, PayPal o Binance Pay.",
+  description: "De 10 a 5.000 Robux con solo tu usuario de Roblox, sin contraseña (cuentas de 18 años o más con verificación en dos pasos). Paga con Yape, Plin, PayPal o Binance Pay.",
   path: "/games/roblox",
 });
 
