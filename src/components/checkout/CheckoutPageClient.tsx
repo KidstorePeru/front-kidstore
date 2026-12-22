@@ -500,7 +500,7 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
     if (od?.months)   line += `\n   \uD83D\uDCC5 ${L.duration}: ${od.months} ${od.months === 1 ? L.month : L.months}`;
     if (od?.uid)      line += `\n   \uD83C\uDD94 ID: ${od.uid}`;
     if (od?.server)   line += `\n   \uD83C\uDF0E ${L.server}: ${serverLabel(od.server, isEN)}`;
-    if (od?.link)     line += `\n   \uD83D\uDD17 Discord: ${od.link}`;
+    if (od?.link)     line += `\n   \uD83D\uDD17 ${item.slug.startsWith("gamepass-") ? "Gamepass" : "Discord"}: ${od.link}`;
     return line;
   }).join("\n");
 
@@ -693,7 +693,7 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
                     {od.months   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>📅 <strong style={{ color:"var(--text)" }}>{t.checkout.durationLabel}:</strong> {od.months} {od.months === 1 ? t.checkout.month : t.checkout.months}</p>}
                     {od.uid      && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🆔 <strong style={{ color:"var(--text)" }}>ID:</strong> {od.uid}</p>}
                     {od.server   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🌎 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel === "Platform" ? "Server" : "Servidor"}:</strong> {serverLabel(od.server, t.checkout.platformLabel === "Platform")}</p>}
-                    {od.link     && <p className="text-[11px] break-all" style={{ color:"var(--text-muted)" }}>🔗 <strong style={{ color:"var(--text)" }}>Discord:</strong> {od.link}</p>}
+                    {od.link     && <p className="text-[11px] break-all" style={{ color:"var(--text-muted)" }}>🔗 <strong style={{ color:"var(--text)" }}>{item.slug.startsWith("gamepass-") ? "Gamepass" : "Discord"}:</strong> {od.link}</p>}
                   </div>
                 )}
               </div>

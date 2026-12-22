@@ -73,7 +73,7 @@ export const autoIdName = (game: string) => ID_NAMES[game] ?? { the: "el ID", sh
 /** Respuesta de un botón: `error` = no se hizo, y por qué · `note` = se hizo, pero hay algo que saber. */
 export interface AutoReply { error?: string; note?: string }
 
-async function post(dbId: string, action: "retry" | "manual", body: object): Promise<AutoReply> {
+async function post(dbId: string, action: "retry" | "manual" | "via-account", body: object): Promise<AutoReply> {
   try {
     const res = await fetch(`/api/admin-auto/orders/${encodeURIComponent(dbId)}/${action}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -91,3 +91,5 @@ async function post(dbId: string, action: "retry" | "manual", body: object): Pro
 export const retryAuto = (dbId: string, o: { row?: number; uid?: string; server?: string } = {}) => post(dbId, "retry", o);
 /** Esa recarga ya la hizo el equipo: no se vuelve a comprar. Si era lo último, el pedido pasa a Entregado. */
 export const markAutoManual = (dbId: string, row: number) => post(dbId, "manual", { row });
+/** Robux que no se pudieron enviar con solo el usuario: el pedido pasa a «Vía Cuenta» y al cliente le sale el botón seguro. */
+export const moveToAccount = (dbId: string) => post(dbId, "via-account", {});

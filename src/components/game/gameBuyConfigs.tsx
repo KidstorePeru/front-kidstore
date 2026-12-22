@@ -313,8 +313,8 @@ function robloxUserPlan(EN: boolean, viaChat: boolean, item: BuyItem | null): Pl
       doneText: ["Normalmente llegan en pocos minutos después de confirmar tu pago; a veces tardan hasta 30.", "They usually arrive a few minutes after we confirm your payment; sometimes it takes up to 30."],
       faqs: [
         { q: ["¿Y si escribo mal mi usuario?", "What if I mistype my username?"],
-          a: ["Antes de pagar te mostramos la cuenta que encontramos: revisa que sea la tuya. Los Robux enviados a otra cuenta no se pueden recuperar.",
-              "Before you pay we show you the account we found: check that it's yours. Robux sent to another account can't be recovered."] },
+          a: ["Revísalo bien antes de pagar. Si podemos comprobarlo, te mostramos la cuenta para que confirmes que es la tuya. Los Robux enviados a otra cuenta no se pueden recuperar.",
+              "Check it carefully before paying. If we can look it up, we show you the account so you can confirm it's yours. Robux sent to another account can't be recovered."] },
         { q: ["¿Qué hago si mi cuenta es de menor de edad?", "What if my account is under 18?"],
           a: ["Usa la pestaña Vía Cuenta (entramos a tu cuenta para cargarlos) o Vía Grupo (debes llevar 14 días en el grupo).",
               "Use the Via Account tab (we sign in to your account to load them) or Via Group (you must have been in the group for 14 days)."] },

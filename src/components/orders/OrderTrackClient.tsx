@@ -318,6 +318,7 @@ function OrderView({ order, isNew, EN, chat, accessSent, club, token }: {
     : mode === "pass" ? (EN ? "We buy your Gamepass" : "Compra de tu Gamepass")
     : mode === "key" ? (EN ? "Your activation link" : "Tu link de activación")
     : mode === "server" ? (EN ? "Server boosts" : "Mejoras al servidor")
+    : mode === "mixed" ? (EN ? "We prepare your order" : "Preparamos tu pedido")
     : (EN ? "Top-up to your ID" : "Recarga a tu ID");
   // Club de Fortnite Global: el tercer paso es elegir cómo activarlo (código o su cuenta).
   const clubOpt = !!club?.option && !accessSent;

@@ -21,6 +21,7 @@ const TABLABEL_EN: Record<string, string> = {
   "Fotogramas": "Monochrome", "Esquirlas Oníricas": "Oneiric Shards", "Lunita": "Lunite",
   "Lattice": "Lattice", "Tokens": "Tokens", "TFT Coins": "TFT Coins",
   "Nitro": "Nitro", "Mejoras": "Boosts", "Vía Cuenta": "Via Account", "Vía Grupo": "Via Group",
+  "Solo tu usuario": "Username only", "Vía Gamepass": "Via Gamepass",
   "Bendición Welkin": "Welkin Blessing",
   "Créditos": "Credits",
 };

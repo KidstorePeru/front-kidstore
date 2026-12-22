@@ -25,7 +25,7 @@ import ReviewBadge from "@/components/reviews/ReviewBadge";
 import {
   HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, PurchaseCrumbs, PurchaseHeader, Step, TextField,
 } from "@/components/purchase/PurchaseKit";
-import { PlayerCheck, playerCheckError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
+import { PlayerCheck, lookNotice, playerCheckError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 
 const SLUG = "marvel-rivals";
 
@@ -132,9 +132,9 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
     busy.current = true;
     const r = await check.confirm();
     busy.current = false;
-    if (r !== "bad") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
-    setErrors((prev) => ({ ...prev, uid: true }));
-    setNotice(playerCheckError(EN, "UID"));
+    if (r === "ok" || r === "stale") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
+    if (r === "bad") setErrors((prev) => ({ ...prev, uid: true }));
+    setNotice(r === "look" ? lookNotice(EN) : playerCheckError(EN, "UID"));
     uidRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     return false;
   }

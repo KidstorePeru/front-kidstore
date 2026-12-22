@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
-import { type DeliveryKind, type DirectMode, type NetInviteKind, accessGameName, needsAccess, prepareProof } from "@/lib/paymentProof";
+import { type DeliveryKind, type DirectMode, type DirectWay, type NetInviteKind, accessGameName, needsAccess, prepareProof } from "@/lib/paymentProof";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderRefund, type OrderReview, CHAT_MAX_TEXT, CHAT_OPEN,
   REVIEW_MAX_COMMENT, chatTime, lastId, mergeMessages, refundMoney, statusLine,
@@ -34,6 +34,8 @@ interface ChatResponse extends ChatDeliveryState {
   kind?: DeliveryKind;
   /** Sin acceso: UID / ID de jugador, Robux desde el grupo, código o servidor de Discord. */
   mode?: DirectMode | null;
+  /** Todas las entregas sin acceso del pedido (también si además lleva productos que sí lo piden). */
+  modes?: DirectWay[];
   messages: ChatMessage[];
   order: ChatOrderState;
   seenByAdmin: number;
@@ -68,6 +70,7 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
   const [orderNo, setOrderNo] = useState("");
   const [kind, setKind] = useState<DeliveryKind>("access");
   const [mode, setMode] = useState<DirectMode | null>(null);
+  const [modes, setModes] = useState<DirectWay[]>([]);
   const [club, setClub] = useState<ClubState | null>(null);
   const [refund, setRefund] = useState<OrderRefund | null>(null);
   const lastRef = useRef(0);
@@ -109,6 +112,7 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
           setOrderNo(String(data.orderId ?? ""));
           setKind(data.kind ?? "access");
           setMode(data.mode ?? null);
+          setModes(data.modes ?? []);
           setClub(data.club ?? null);
           setRefund(data.order.refund ?? null);
           onStateRef.current(data.order);
@@ -323,7 +327,7 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
       {loaded && (showAccess
         ? <AccessForm EN={EN} base={base} kind={kind} onClose={() => setShowAccess(false)} />
         : status === "delivered"
-          ? <DeliveredStep EN={EN} pass={mode === "pass"} base={base} token={token} state={delivery} chat={chat} onChange={setDelivery}
+          ? <DeliveredStep EN={EN} pass={!modes.includes("pass") ? null : kind === "uid" && mode === "pass" ? "only" : "some"} base={base} token={token} state={delivery} chat={chat} onChange={setDelivery}
               onChat={(c) => { setChat(c); setInfo((i) => ({ ...i, canWrite: !c.closed })); }}
               onProblem={() => {
                 setText(EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: ");
@@ -429,6 +433,7 @@ function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, o
         : mode === "pass" ? (EN ? "We're buying your Gamepass" : "Estamos comprando tu Gamepass")
         : mode === "key" ? (EN ? "We're getting your activation link ready" : "Estamos preparando tu link de activación")
         : mode === "server" ? (EN ? "We're boosting your server" : "Estamos aplicando las mejoras a tu servidor")
+        : mode === "mixed" ? (EN ? "We're working on your order" : "Ya estamos con tu pedido")
         : (EN ? "We're loading your top-up to your ID" : "Estamos cargando tu recarga a tu ID"),
       text: mode === "key"
         ? (EN ? "You don't need to send anything. We'll leave the link here to activate your Nitro: it's valid for 24 hours, so activate it as soon as you get it. You'll need an active payment method (Discord charges US$0.99 and refunds it right away)."
@@ -436,6 +441,9 @@ function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, o
         : mode === "pass"
         ? (EN ? "Keep it on sale and don't change its price until we tell you. After the purchase, Roblox credits the Robux in about 5 days."
               : "Déjalo a la venta y no le cambies el precio hasta que te avisemos. Después de la compra, Roblox te acredita los Robux en unos 5 días.")
+        : mode === "mixed"
+        ? (EN ? "We don't need your password. What to know about each product is in our message below."
+              : "No necesitamos tu contraseña. Lo que debes saber de cada producto está en nuestro mensaje, aquí abajo.")
         : (EN ? "You don't need to send anything: no password or access. We'll let you know here when it's done."
               : "No tienes que enviarnos nada: ni contraseña ni acceso. Te avisamos aquí cuando esté listo.") };
   } else if (status === "processing" && !accessSent) {
@@ -703,7 +711,10 @@ function NetInvite({ EN, kind }: { EN: boolean; kind: NetInviteKind }) {
  * reseña con estrellas, comentario opcional y la captura de la entrega, 3) gracias.
  */
 function DeliveredStep({ EN, pass, base, token, state, chat, onChange, onChat, onProblem }: {
-  EN: boolean; /** Robux por Gamepass: al entregar solo están pendientes; llegan en unos 5 días. */ pass: boolean; base: string; token: string; state: ChatDeliveryState; chat: ChatInfo;
+  EN: boolean;
+  /** Robux por Gamepass (solos o con otros productos): al entregar quedan pendientes; llegan en unos 5 días. */
+  pass: "only" | "some" | null;
+  base: string; token: string; state: ChatDeliveryState; chat: ChatInfo;
   onChange: (s: ChatDeliveryState) => void; onChat: (c: ChatInfo) => void; onProblem: () => void;
 }) {
   const green = "#059669";
@@ -781,18 +792,19 @@ function DeliveredStep({ EN, pass, base, token, state, chat, onChange, onChat, o
   // 1) ¿Lo recibió? (si el chat ya se cerró por tiempo, se pasa directo a la reseña)
   if (!state.received && !chat.closed) {
     return wrap(<>
-      {pass
+      {pass === "only"
         ? head(<PartyPopper size={18} />, green, EN ? "We bought your Gamepass! Can you see it?" : "¡Compramos tu Gamepass! ¿Ya lo ves?",
             EN ? "The Robux show as pending on Roblox (Transactions) and are credited in about 5 days." : "En Roblox (Transacciones) los Robux aparecen como pendientes y se acreditan en unos 5 días.")
         : head(<PartyPopper size={18} />, green, EN ? "Order delivered! Did you get it?" : "¡Pedido entregado! ¿Ya lo recibiste?",
-            EN ? "Check your account and confirm it here." : "Revisa tu cuenta y confírmanoslo aquí.")}
+            (EN ? "Check your account and confirm it here." : "Revisa tu cuenta y confírmanoslo aquí.")
+            + (pass ? (EN ? " The Robux from your Gamepass are credited in about 5 days." : " Los Robux de tu Gamepass se acreditan en unos 5 días.") : ""))}
       {error && <p className="text-xs" style={{ color:"#DC2626" }}>{error}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <button onClick={markReceived} disabled={busy}
           className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold disabled:opacity-60"
           style={{ background: green, color:"#fff" }}>
           {busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-          {pass ? (EN ? "Yes, I see it" : "Sí, ya lo veo") : EN ? "Yes, I got it" : "Sí, ya lo recibí"}
+          {pass === "only" ? (EN ? "Yes, I see it" : "Sí, ya lo veo") : EN ? "Yes, I got it" : "Sí, ya lo recibí"}
         </button>
         <button onClick={reportProblem} disabled={busy}
           className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold disabled:opacity-60"

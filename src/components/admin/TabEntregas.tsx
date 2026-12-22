@@ -149,7 +149,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
               <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: dim }}>Gastado hoy</p>
               <p className="text-2xl font-black mt-1 text-white">{usd(data.spentToday)} <span className="text-[14px] font-bold" style={{ color: dim }}>de {usd(settings.dailyLimitUsd)}</span></p>
               <div className="h-1.5 rounded-full mt-2 overflow-hidden" style={{ background: "rgba(255,255,255,0.1)" }}>
-                <div className="h-full rounded-full" style={{ width: `${Math.min(100, (data.spentToday / settings.dailyLimitUsd) * 100)}%`, background: "#AA91FF" }} />
+                <div className="h-full rounded-full" style={{ width: `${settings.dailyLimitUsd > 0 ? Math.min(100, (data.spentToday / settings.dailyLimitUsd) * 100) : 100}%`, background: "#AA91FF" }} />
               </div>
             </div>
           </div>
@@ -299,10 +299,18 @@ function GameCard({ game: g, settings, busy, onSave }: {
           })}
         </ul>
       )}
+      {ready && g.error && <p className="text-[12px] font-semibold" style={{ color: "#FBBF24" }}>Ahora no se pudo leer el catálogo: {g.error} Estos son los últimos precios leídos y pueden haber cambiado.</p>}
       {ready && g.pricesAt && <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>
-        Precios de EyadStore leídos a las {new Date(g.pricesAt).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} h. Si al comprar cuesta más de lo permitido, no se compra y te avisa.</p>}
+        Precios de EyadStore leídos {readAt(g.pricesAt)}. Si al comprar cuesta más de lo permitido, no se compra y te avisa.</p>}
     </section>
   );
+}
+
+/** «hoy a las 14:05 h» o «el 21/12 a las 14:05 h» (hora de Lima). */
+function readAt(at: number) {
+  const part = (d: number | Date, o: Intl.DateTimeFormatOptions) => new Date(d).toLocaleString("es-PE", { timeZone: "America/Lima", ...o });
+  const day = (d: number | Date) => part(d, { day: "2-digit", month: "2-digit" });
+  return `${day(at) === day(new Date()) ? "hoy" : `el ${day(at)}`} a las ${part(at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} h`;
 }
 
 function SettingsCard({ settings: s, busy, onSave }: { settings: Settings; busy: boolean; onSave: (b: Partial<Settings>) => Promise<boolean> }) {
@@ -314,7 +322,7 @@ function SettingsCard({ settings: s, busy, onSave }: { settings: Settings; busy:
   const rows: { k: keyof typeof v; label: string; unit: string; help: string }[] = [
     { k: "rate", label: "Soles por dólar", unit: "S/", help: "Para calcular el costo. Pon lo que de verdad te cuesta cada dólar de saldo." },
     { k: "minMargin", label: "Ganancia mínima", unit: "%", help: "Si queda menos que esto, no se compra y te avisa." },
-    { k: "dailyLimitUsd", label: "Gasto máximo por día", unit: "US$", help: "Al llegar, lo demás se entrega a mano hasta mañana." },
+    { k: "dailyLimitUsd", label: "Gasto máximo por día", unit: "US$", help: "Al llegar, lo demás se entrega a mano hasta mañana. Con 0 no se compra nada." },
     { k: "lowBalanceUsd", label: "Avisar con poco saldo", unit: "US$", help: "Te llega un aviso cuando el saldo baja de aquí." },
   ];
   return (

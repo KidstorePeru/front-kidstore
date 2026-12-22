@@ -4,7 +4,7 @@
 // servidor de Discord). Los textos ya llevan el nombre del cliente, el total y sus datos.
 // Lo que dicen de cada juego es lo mismo que los mensajes automáticos del servidor
 // (back: lib/chatAuto.js): si cambias cómo se entrega un juego, cambia ambos.
-import { CLUB_CODE_PRODUCT, GAMES, type GameKey, deliveryKind, directMode, gameOf, isUkraineItem, netInviteKind, type NetInviteKind } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, GAMES, type GameKey, deliveryKind, directMode, directModes, gameOf, isUkraineItem, netInviteKind, type NetInviteKind } from "@/lib/paymentProof";
 import { hoursText } from "@/lib/serviceHours";
 import { type InfoOrder, deliveryFields, money } from "./orderFields";
 
@@ -65,7 +65,7 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
   const name = firstName(order.customerName);
   const slugs = order.items.map((i) => i.slug ?? "").filter(Boolean);
   const kind = slugs.length ? deliveryKind(slugs) : "access";
-  const mode = directMode(slugs);
+  const modes = directModes(slugs);
   const games = gamesOf(slugs);
   const gameName = games.join(" y ") || "el juego";
   const fields = deliveryFields(order);
@@ -100,26 +100,30 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
     );
   } else if (kind === "uid") {
     const idName = slugs.some((s) => gameOf(s) === "hok") ? "ID de jugador" : "UID";
-    if (mode === "group") {
+    // Un pedido puede llevar varias de estas entregas: salen los atajos de cada una.
+    if (modes.includes("group")) {
       game.push(
         { id: "rbx-14", label: "👥 14 días en el grupo", text: "Para enviarte Robux desde nuestro grupo de Roblox debes llevar al menos 14 días en el grupo." },
         { id: "rbx-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas tu usuario de Roblox tal como aparece? A ese usuario te enviamos los Robux." },
         { id: "rbx-nopass", label: "🔒 Sin contraseña", text: "Para esta entrega no necesitamos tu contraseña: te enviamos los Robux desde el grupo. No tienes que hacer nada más 🙌" },
       );
-    } else if (mode === "user") {
+    }
+    if (modes.includes("user")) {
       game.push(
         { id: "rbxu-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas tu usuario de Roblox? Es el que empieza con @ en tu perfil, no tu nombre para mostrar. A ese usuario te enviamos los Robux." },
         { id: "rbxu-reqs", label: "📋 Requisitos", text: "Para recibir los Robux, tu cuenta de Roblox debe ser de mayor de 18 años y tener activada la verificación en dos pasos. ¿Nos confirmas que la tuya cumple?" },
-        { id: "rbxu-other", label: "🔁 Ofrecer Vía Cuenta", text: "Roblox no nos dejó enviar los Robux a tu usuario 😕 ¿Quieres que te los carguemos entrando a tu cuenta? Nos envías el acceso con el botón seguro, que va cifrado." },
+        { id: "rbxu-other", label: "🔁 Ofrecer Vía Cuenta", text: "Roblox no nos dejó enviar los Robux a tu usuario 😕 ¿Quieres que te los carguemos entrando a tu cuenta, al mismo precio? Si nos dices que sí, te activamos aquí un botón seguro para enviarnos el acceso (nunca escribas tu contraseña en el chat). Si prefieres, te devolvemos tu dinero." },
         { id: "rbxu-nopass", label: "🔒 Sin contraseña", text: "Para esta entrega no necesitamos tu contraseña, solo tu usuario de Roblox. No tienes que hacer nada más 🙌" },
       );
-    } else if (mode === "pass") {
+    }
+    if (modes.includes("pass")) {
       game.push(
         { id: "rbxp-price", label: "💲 Precio del Gamepass", text: "Tu Gamepass no tiene el precio exacto. ¿Se lo cambias en Roblox y nos avisas aquí? El precio que debe tener está en la página donde lo compraste." },
         { id: "rbxp-sale", label: "🏷️ Ponlo en venta", text: "Tu Gamepass no está a la venta o tu juego está privado 😕 ¿Lo pones en venta, con el juego público, y nos avisas aquí?" },
         { id: "rbxp-wait", label: "⏳ 5 días", text: "Ya compramos tu Gamepass 🙌 Roblox deja los Robux como pendientes y te los acredita en unos 5 días." },
       );
-    } else if (mode === "key") {
+    }
+    if (modes.includes("key")) {
       // Prueba de Discord Nitro (3 meses): se envía un link de activación.
       game.push(
         { id: "key-here", label: "🔗 Aquí tu link", text: "Aquí tienes el link para activar tu Nitro de 3 meses 👇 Vale 24 horas: actívalo ahora mismo. Ábrelo, inicia sesión con tu cuenta de Discord y agrega un método de pago activo (Discord te cobra 0.99 US$ y te los reembolsa de inmediato)." },
@@ -128,12 +132,14 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
         { id: "key-charge", label: "💳 Cobro de 0.99 US$", text: "Para activar la prueba se necesita un método de pago activo: Discord te cobra 0.99 US$ y te los reembolsa de inmediato." },
         { id: "key-ip", label: "🌐 1 vez por IP", text: "La prueba solo se puede activar una vez por dirección IP o método de pago. Si ya activaste una antes con esa conexión o ese método de pago, prueba con otros." },
       );
-    } else if (mode === "server") {
+    }
+    if (modes.includes("server")) {
       game.push(
         { id: "srv-link", label: "🔗 Enlace activo", text: "Mantén el enlace de invitación activo (sin caducidad ni límite de usos) y el filtro anti-raid desactivado hasta que te avisemos." },
         { id: "srv-expired", label: "⛓️ Enlace vencido", text: "El enlace de invitación de tu servidor no funciona o venció 😕 ¿Nos envías uno nuevo, sin caducidad ni límite de usos?" },
       );
-    } else {
+    }
+    if (modes.includes("uid")) {
       game.push(
         { id: "uid-confirm", label: `🆔 Confirma tu ${idName}`, text: `¿Nos confirmas tu ${idName} de ${gameName}? Con ese número hacemos la recarga, revisa que esté bien escrito 🙏` },
         { id: "uid-nopass", label: "🔒 Sin contraseña", text: `Para esta recarga no necesitamos tu contraseña ni ningún acceso, solo tu ${idName}. No tienes que hacer nada más 🙌` },
@@ -189,12 +195,14 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
     { id: "gen-hours", label: "🕘 Horario", text: `Nuestro horario de atención: ${hoursText(false)}.` },
   ];
 
+  const mode = kind === "uid" ? directMode(slugs) : null;
   const gameTitle = kind === "gift" ? "Fortnite · regalo"
     : mode === "group" ? "Roblox · desde el grupo"
     : mode === "user" ? "Roblox · solo con su usuario"
     : mode === "pass" ? "Roblox · comprando su Gamepass"
     : mode === "key" ? `${gameName} · con link de activación`
     : mode === "server" ? `${gameName} · en su servidor`
+    : mode === "mixed" ? `${gameName} · sin contraseña`
     : kind === "uid" ? `${gameName} · por ${slugs.some((s) => gameOf(s) === "hok") ? "ID de jugador" : "UID"}`
     : `${gameName} · entrando a su cuenta`;
   const gameGroup: ReplyGroup = { id: "game", title: gameTitle, color: "#60A5FA", replies: game };

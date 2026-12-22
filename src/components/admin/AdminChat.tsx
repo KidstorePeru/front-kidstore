@@ -7,7 +7,7 @@ import {
   ArrowLeft, Check, CheckCheck, ChevronDown, ClipboardList, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
   PackageCheck, Search, SendHorizontal, ShieldCheck, Ticket, Undo2, X, XCircle, Zap,
 } from "lucide-react";
-import { CLUB_CODE_PRODUCT, directMode, isUkraineItem, prepareProof } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, directModes, isUkraineItem, prepareProof } from "@/lib/paymentProof";
 import { parseActivationLink } from "@/lib/activationLink";
 import { type ClubState, clubCodeText, clubMessageCode, parseClubCode } from "@/lib/club";
 import {
@@ -405,7 +405,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack }: {
       : { color: "#A5B4FC", text: "🎟️ Lleva el Club Global junto a otros productos de su cuenta: se activa con su acceso (o envíale un código si lo pide)." };
 
   // Prueba de Discord Nitro: se entrega con un link de activación (se pega al marcar Entregado).
-  const isLinkOrder = directMode(order.items.map((i) => i.slug ?? "")) === "key";
+  const isLinkOrder = directModes(order.items.map((i) => i.slug ?? "")).includes("key");
   const linkSent = messages.some((m) => !!m.activationLink);
   const linkNote = !isLinkOrder ? null
     : linkSent ? { color: "#6EE7B7", text: "✅ Link de activación enviado: el cliente lo ve con el botón «Activar mi Nitro» y los pasos." }

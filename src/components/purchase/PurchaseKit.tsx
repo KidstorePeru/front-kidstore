@@ -249,7 +249,7 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
         <button type="button" onClick={onBuy} disabled={checking} aria-busy={checking}
           className="w-full h-13 py-3.5 rounded-xl text-base font-bold flex items-center justify-center gap-2 transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-80 disabled:cursor-wait"
           style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
-          {checking ? <><Loader2 size={18} className="animate-spin" /> {EN ? "Checking your ID…" : "Comprobando tu ID…"}</>
+          {checking ? <><Loader2 size={18} className="animate-spin" /> {EN ? "Checking…" : "Comprobando…"}</>
             : <><Zap size={18} /> {EN ? "Buy now" : "Comprar ahora"}</>}
         </button>
         <button type="button" onClick={onAdd} disabled={checking}

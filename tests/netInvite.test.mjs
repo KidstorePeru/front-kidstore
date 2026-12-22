@@ -91,6 +91,19 @@ test("los textos no prometen de más", () => {
   assert.deepEqual(Object.values(NET_INVITE_LINK).map((l) => l.path), ["/store", "/pavos", "/packs", "/club"]);
 });
 
+test("atajos de un pedido con varias entregas sin contraseña: salen los de cada una", () => {
+  const ids = (slugs) => quickReplies({ customerName: "Ana", total: 1, currency: "PEN", formData: {}, items: slugs.map((slug) => ({ slug, name: slug, quantity: 1, price: 1 })) }, "procesando")
+    .find((g) => g.id === "game");
+  const mix = ids(["tokens-240", "usuario-500-robux", "discord-nitro-boost-3-meses"]);
+  for (const id of ["uid-confirm", "rbxu-other", "key-here"]) assert.ok(mix.replies.some((r) => r.id === id), id);
+  assert.match(mix.title, /sin contraseña$/);
+  assert.equal(new Set(mix.replies.map((r) => r.id)).size, mix.replies.length);
+  assert.ok(!ids(["tokens-240"]).replies.some((r) => r.id.startsWith("rbx") || r.id.startsWith("key")));
+  assert.equal(ids(["usuario-500-robux"]).title, "Roblox · solo con su usuario");
+  // «Ofrecer Vía Cuenta» pregunta primero y nunca pide la contraseña por el chat
+  assert.match(mix.replies.find((r) => r.id === "rbxu-other").text, /nunca escribas tu contraseña en el chat.*te devolvemos tu dinero/);
+});
+
 test("atajos del panel para comprar otra vez", () => {
   const order = (slugs) => ({ customerName: "Ana Pérez", total: 19.5, currency: "PEN", formData: {}, items: slugs.map((slug) => ({ slug, name: slug, quantity: 1, price: 1 })) });
   const find = (slugs, status = "entregado") => quickReplies(order(slugs), status).flatMap((g) => g.replies).find((r) => r.id === "done-net");

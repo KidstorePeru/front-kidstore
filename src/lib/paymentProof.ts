@@ -46,8 +46,10 @@ export type ProofFlowGroup = keyof typeof PROOF_FLOW_KEYS;
 
 /** Sin acceso a la cuenta: UID / ID de jugador, Robux (con su usuario, comprando su Gamepass o desde nuestro grupo),
  *  código, o servidor de Discord. */
-export type DirectMode = "uid" | "user" | "pass" | "group" | "key" | "server";
-interface GroupDef { id: string; game?: GameKey; test?: RegExp; list?: string[]; mode?: DirectMode }
+export type DirectWay = "uid" | "user" | "pass" | "group" | "key" | "server";
+/** "mixed": el pedido lleva varias de esas entregas y ninguna habla por las demás. */
+export type DirectMode = DirectWay | "mixed";
+interface GroupDef { id: string; game?: GameKey; test?: RegExp; list?: string[]; mode?: DirectWay }
 const GROUPS: GroupDef[] = [
   { id: "pavos", test: /^pavos-\d+$/ },
   { id: "paquetes", test: /^(pack-[a-z0-9-]+|[a-z0-9-]+-pack)$/ },
@@ -174,9 +176,12 @@ export function netInviteKind(all: string[]): NetInviteKind | null {
   return groups.includes("fntienda") ? "gift" : null;
 }
 
-/** En los pedidos sin acceso: cómo se entrega. */
+/** Todas las formas de entrega sin acceso que lleva el pedido, sin repetir. Igual en el back: lib/paymentProof.js. */
+export const directModes = (all: string[]): DirectWay[] => [...new Set(all.map(modeOf).filter((m): m is DirectWay => !!m))];
+/** En los pedidos sin acceso: cómo se entrega ("mixed" si lleva varias). */
 export function directMode(all: string[]): DirectMode | null {
-  return all.map(modeOf).find(Boolean) ?? null;
+  const m = directModes(all);
+  return m.length > 1 ? "mixed" : m[0] ?? null;
 }
 
 // Cuenta con la que se entra a esos juegos (no se llama como el juego).

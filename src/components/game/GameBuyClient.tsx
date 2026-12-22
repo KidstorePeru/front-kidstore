@@ -26,7 +26,7 @@ import {
   AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary,
   PurchaseCrumbs, PurchaseHeader, PurchaseTabs, Step, TextField,
 } from "@/components/purchase/PurchaseKit";
-import { PlayerCheck, playerCheckError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
+import { PlayerCheck, lookNotice, playerCheckError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 import { GAME_DEFS, type BuyGameId, type GameDef, type Sel, groupHref } from "./gameBuyConfigs";
 
 export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; group: string; slug: string | null }) {
@@ -40,7 +40,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   const { toggle: toggleWish, isWished } = useWishlist();
 
   const vis = useGameVisibility(def.slug);
-  const { overrides } = useVisibility();
+  const { overrides, ready: settled } = useVisibility();
   const viaChat = flowOn(overrides, PROOF_FLOW_KEYS[def.flow]); // pedido con captura + chat en la web
   const TABS = vis.filterTabs(def.groups.map((g) => ({ id: g.id, label: L(g.tab) })))
     .map((t) => ({ ...t, href: groupHref(def, t.id) }));
@@ -52,7 +52,8 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   // Pestaña oculta desde el panel (o sin productos): a otra pestaña, o a la lista de juegos.
   const hidden = options.length === 0 || !vis.tabVisible(g.id);
   const fallback = TABS.find((t) => t.id !== g.id)?.href ?? "/games";
-  useEffect(() => { if (hidden) router.replace(fallback); }, [hidden, fallback, router]);
+  // Hasta saber lo que dice el panel no se salta: puede estar visible ahí y oculta solo en el código.
+  useEffect(() => { if (hidden && settled) router.replace(fallback); }, [hidden, settled, fallback, router]);
 
   // Quien llega desde el enlace viejo (?tab=…) ve la dirección limpia.
   useEffect(() => {
@@ -90,7 +91,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   const needsServer = plan.chips.some((c) => c.key === "server");
   const idName = kind === "roblox" ? (EN ? "username" : "usuario") : kind === "pass" ? "Gamepass"
     : def.slug === "honor-of-kings" ? (EN ? "Player ID" : "ID") : "UID";
-  const check = usePlayerCheck({ product: byId && (!needsServer || server) ? cartSlug : null, uid: byId ? field : "", server, min: kind === "roblox" ? 3 : 5 });
+  const check = usePlayerCheck({ product: byId && (!needsServer || server) ? cartSlug : null, uid: byId ? field : "", server, min: kind === "roblox" ? 3 : 5, person: kind !== "pass" });
   const busy = useRef(false); // un solo clic a la vez mientras se comprueba al jugador
   if (hidden) return null;
 
@@ -155,9 +156,9 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     busy.current = true;
     const r = await check.confirm();
     busy.current = false;
-    if (r !== "bad") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
-    setErrors((prev) => ({ ...prev, field: true }));
-    setNotice(playerCheckError(EN, idName, needsServer, kind ?? "id"));
+    if (r === "ok" || r === "stale") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
+    if (r === "bad") setErrors((prev) => ({ ...prev, field: true }));
+    setNotice(r === "look" ? lookNotice(EN) : playerCheckError(EN, idName, needsServer, kind ?? "id"));
     fieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     return false;
   }

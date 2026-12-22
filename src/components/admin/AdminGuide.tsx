@@ -57,7 +57,7 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   {
     icon: <AtSign size={17} />, color: "#FBBF24", title: "Robux con solo el usuario de Roblox",
     body: <>Es la opción principal de Roblox: se envían a su usuario y no hace falta contraseña. Con Roblox encendido en <b>Entregas automáticas</b> se compran solos. Su cuenta debe ser de <b>mayor de 18 años</b> y tener la <b>verificación en dos pasos</b> (el cliente lo confirma antes de pagar).
-      <br /><br />Si dice <b>«Falló»</b>, no se cobró: Roblox pudo no aceptar esa cuenta. Usa <b>Corregir el usuario</b> si estaba mal, u ofrécele cargarlos entrando a su cuenta (atajo <b>«Ofrecer Vía Cuenta»</b>) y márcala con <b>Marcar entregado</b> al terminar. Los Robux enviados a otra cuenta no se pueden recuperar.</>,
+      <br /><br />Si dice <b>«Falló»</b>, no se cobró: Roblox pudo no aceptar esa cuenta. Usa <b>Corregir el usuario</b> si estaba mal, u ofrécele cargarlos entrando a su cuenta (atajo <b>«Ofrecer Vía Cuenta»</b>): si acepta, pulsa <b>Pasar a Vía Cuenta</b> en el pedido, y al cliente le sale el botón seguro para enviarte su acceso. Si no, devuélvele el dinero. Los Robux enviados a otra cuenta no se pueden recuperar.</>,
   },
   {
     icon: <Users size={17} />, color: "#34D399", title: "Robux desde el grupo de Roblox",

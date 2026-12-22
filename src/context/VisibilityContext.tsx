@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  createContext, useContext, useEffect, useCallback, useSyncExternalStore, ReactNode,
+  createContext, useContext, useEffect, useCallback, useState, useSyncExternalStore, ReactNode,
 } from "react";
 import {
   isVisible as isVisibleBase,
@@ -77,6 +77,8 @@ function refreshStore(): Promise<void> {
 /* ──────────────────────────────────────────────────────────────── */
 
 interface VisibilityCtx {
+  /** Ya respondió el panel (o no se pudo leer): antes de eso solo se sabe lo del código y lo guardado en el navegador. */
+  ready: boolean;
   overrides: VisibilityOverrides;
   isVisible: (key: string) => boolean;
   refresh: () => Promise<void>;
@@ -84,6 +86,7 @@ interface VisibilityCtx {
 }
 
 const Ctx = createContext<VisibilityCtx>({
+  ready: false,
   overrides: EMPTY,
   isVisible: (key) => isVisibleBase(key),
   refresh: async () => {},
@@ -93,7 +96,9 @@ const Ctx = createContext<VisibilityCtx>({
 export function VisibilityProvider({ children }: { children: ReactNode }) {
   const overrides = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  useEffect(() => { refreshStore(); }, []);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => { void refreshStore().finally(() => setReady(true)); }, []);
 
   const isVisible = useCallback(
     (key: string) => isVisibleBase(key, overrides),
@@ -107,7 +112,7 @@ export function VisibilityProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(() => refreshStore(), []);
 
   return (
-    <Ctx.Provider value={{ overrides, isVisible, refresh, setOverride }}>
+    <Ctx.Provider value={{ ready, overrides, isVisible, refresh, setOverride }}>
       {children}
     </Ctx.Provider>
   );

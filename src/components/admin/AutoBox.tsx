@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { ChatOrder } from "@/components/admin/AdminChat";
-import { AUTO_LABEL, AUTO_SERVERS, autoIdName, autoReadyText, isRunning, isStuck, markAutoManual, retryAuto, type AutoReply, type AutoRow } from "@/lib/autoOrders";
+import { AUTO_LABEL, AUTO_SERVERS, autoIdName, autoReadyText, isRunning, isStuck, markAutoManual, moveToAccount, retryAuto, type AutoReply, type AutoRow } from "@/lib/autoOrders";
 
 const TWICE = "Si ya la hiciste a mano, cancela: el cliente la recibiría dos veces.";
 const CLOSED = "Este pedido ya se había entregado o reembolsado antes: cómprala solo si de verdad falta.";
@@ -19,7 +19,9 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
 
   const paid = status === "procesando";
   const stuck = rows.filter(isStuck), running = rows.some(isRunning);
-  const cancelled = paid && rows.some((r) => r.status === "cancelled");
+  /** Pasó a Vía Cuenta: esa compra ya no se puede pedir (el producto del pedido es otro). */
+  const moved = (r: AutoRow) => order.items.some((i) => i.itemId === r.item && !!i.slug && i.slug !== r.product);
+  const cancelled = paid && rows.some((r) => r.status === "cancelled" && !moved(r));
   const orphan = !!order.autoOff && running; // enviada, pero sin la clave nadie pregunta cómo va
   // Pagado y con recargas que se pueden comprar solas, pero no se pidió ninguna (p. ej. el juego se encendió después).
   // Recién confirmado aún no se sabe: la recarga se está pidiendo y llega con la siguiente lectura de los pedidos.
@@ -27,9 +29,15 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
     && now - Date.parse(order.updatedAt ?? order.createdAt) > 10_000;
   const reopened = !!(order.deliveredAt || order.refundedAt);
   // El resto del pedido, que no se compra solo.
-  const byHand = paid && rows.length ? order.items.filter((i) => i.itemId != null && !rows.some((r) => r.item === i.itemId)) : [];
+  const byHand = paid && rows.length ? order.items.filter((i) => i.itemId != null && !rows.some((r) => r.item === i.itemId && !moved(r))) : [];
+  // Robux con solo el usuario que faltan y no se están comprando: se puede ofrecer cargarlos entrando a su cuenta.
+  const toAccount = paid && order.status === "procesando" && !missing && order.items.some((i) => {
+    if (!/^usuario-\d+-robux$/.test(i.slug ?? "")) return false;
+    const mine = rows.filter((r) => r.item === i.itemId);
+    return !mine.some(isRunning) && (!mine.length || mine.some((r) => isStuck(r) || r.status === "cancelled"));
+  });
 
-  if (!rows.length && !missing) {
+  if (!rows.length && !missing && !toAccount) {
     return ready > 0 && (status === "verificar" || status === "pendiente" || status === "rechazado")
       ? <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: "#93C5FD" }}>
           ⚡ Al confirmar el pago, {autoReadyText(ready, order.items.length)}.
@@ -118,7 +126,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
                     {manualButton(r)}
                   </span>
                 ))}
-                {paid && r.status === "cancelled" && (
+                {paid && r.status === "cancelled" && !moved(r) && (
                   <span className={actions}>
                     <button type="button" disabled={busy} className={act1} style={amber}
                       onClick={() => { if (window.confirm(`¿Comprar ahora «${nameOf(r)}»?\n\n${reopened ? `${CLOSED} ` : ""}${TWICE}`)) void retryEach([r]); }}>Comprar ahora</button>
@@ -136,6 +144,13 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
           <span>{reopened ? CLOSED : `Pagado y aún sin comprar: ${autoReadyText(ready, order.items.length).replace("se compra y se entrega", "se puede comprar y entregar")}.`}</span>
           <button type="button" disabled={busy} className={act1} style={amber}
             onClick={() => { if (window.confirm(`¿Comprar ahora ${ready > 1 ? "las recargas" : "la recarga"} de este pedido?\n\n${reopened ? `${CLOSED} ` : ""}${TWICE}`)) void act(() => retryAuto(order.dbId)); }}>Comprar ahora</button>
+        </div>
+      )}
+      {toAccount && (
+        <div className="flex items-center gap-2 flex-wrap">
+          <span style={dim}>{rows.length ? "¿Roblox no acepta su usuario?" : "Envía los Robux a su usuario. ¿Roblox no lo acepta?"}</span>
+          <button type="button" disabled={busy} className={act1} style={soft}
+            onClick={() => { if (window.confirm("¿Pasar los Robux de este pedido a «Vía Cuenta»?\n\nAl cliente le llega un aviso con el botón seguro para enviarte su acceso, y tú los cargas entrando a su cuenta, al mismo precio. Pregúntale antes si está de acuerdo.")) void act(() => moveToAccount(order.dbId)); }}>Pasar a Vía Cuenta</button>
         </div>
       )}
       {paid && stuck.length > 1 && (

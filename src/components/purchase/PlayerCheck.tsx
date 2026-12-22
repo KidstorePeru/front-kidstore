@@ -32,20 +32,29 @@ export interface PlayerCheckState {
   recheck: () => void;
   /** Pulsó Comprar y se espera la respuesta: los botones lo muestran. */
   confirming: boolean;
-  /** Al pulsar Comprar: termina la comprobación. «ok» = seguir · «bad» = ese ID no sirve · «stale» = mientras tanto cambió
-   *  los datos o salió de la página: no seguir (se llevaría los de antes). */
-  confirm: () => Promise<"ok" | "bad" | "stale">;
+  /** Pulsó Comprar antes de ver qué cuenta es: el recuadro le pide mirarla y pulsar otra vez. */
+  look: boolean;
+  /** Al pulsar Comprar: termina la comprobación. «ok» = seguir · «bad» = ese ID no sirve · «look» = existe, pero todavía no
+   *  había visto de quién es: que lo mire y pulse otra vez · «stale» = mientras tanto cambió los datos o salió de la
+   *  página: no seguir (se llevaría los de antes). */
+  confirm: () => Promise<"ok" | "bad" | "look" | "stale">;
 }
 
 /** `product` null = aún no hay nada que comprobar (falta elegir la cantidad, el servidor o el método).
- *  `min`: letras o cifras desde las que se busca solo, mientras escribe. */
-export function usePlayerCheck({ product, uid, server, min = 5 }: { product: string | null; uid: string; server?: string; min?: number }): PlayerCheckState {
+ *  `min`: letras o cifras desde las que se busca solo, mientras escribe.
+ *  `person`: lo que se comprueba es una cuenta, así que hay que ver de quién es antes de seguir (un Gamepass, no). */
+export function usePlayerCheck({ product, uid, server, min = 5, person = true }: {
+  product: string | null; uid: string; server?: string; min?: number; person?: boolean;
+}): PlayerCheckState {
   const id = uid.trim();
+  const who = `${id}|${server ?? ""}`;
   const key = product && id ? JSON.stringify({ product, uid: id, ...(server ? { server } : {}) }) : null;
   const [results, setResults] = useState<Record<string, Result>>({});
   const [on, setOn] = useState(false); // ya sabemos que este juego se comprueba (hasta entonces no se muestra nada)
   const [confirming, setConfirming] = useState(false);
   const [manual, setManual] = useState<Record<string, true>>({}); // productos que no se entregan solos: no se pregunta más
+  const [look, setLook] = useState<string | null>(null); // cuenta que falta mirar
+  const seen = useRef(new Set<string>()); // cuentas que ya se le mostraron
   const pending = useRef(new Map<string, Promise<Result>>());
   const current = useRef<string | null | undefined>(key); // lo que hay ahora en pantalla; undefined = ya salió de la página
   useEffect(() => { current.current = key; }, [key]);
@@ -81,22 +90,30 @@ export function usePlayerCheck({ product, uid, server, min = 5 }: { product: str
   }, [key]);
 
   const status = result?.status;
+  useEffect(() => { if (status === "valid") seen.current.add(who); }, [status, who]);
   const wait = on && status !== "unavailable" ? BUY_WAIT_MS : FIRST_WAIT_MS;
   const confirm = useCallback(async () => {
     if (!key || skip) return "ok" as const;
+    const known = !person || seen.current.has(who);
     setConfirming(true);
     const r = await Promise.race([ask(key), new Promise<Result>((ok) => setTimeout(() => ok({ status: "unavailable" }), wait))]);
     setConfirming(false);
     if (current.current !== key) return "stale" as const;
-    return r.status === "invalid" || r.status === "format" ? "bad" as const : "ok" as const;
-  }, [key, skip, ask, wait]);
+    if (r.status === "invalid" || r.status === "format") return "bad" as const;
+    if (r.status !== "valid" || known) return "ok" as const;
+    setLook(who);
+    return "look" as const;
+  }, [key, skip, ask, wait, person, who]);
 
   return {
     view: !key || skip || status === "off" ? "none" : status === "unavailable" ? (on ? "unavailable" : "none")
       : status ?? (on && (confirming || id.length >= min) ? "checking" : "none"),
-    info: result ?? {}, recheck, confirming, confirm,
+    info: result ?? {}, look: look === who, recheck, confirming, confirm,
   };
 }
+
+/** Aviso junto al botón cuando aún no había visto de quién es la cuenta. */
+export const lookNotice = (EN: boolean) => EN ? "Check that this is your account and tap the button again." : "Revisa que esta sea tu cuenta y vuelve a pulsar el botón.";
 
 /** Texto del error al pulsar Comprar con un ID que no sirve. */
 export function playerCheckError(EN: boolean, idName: string, hasServer = false, kind: CheckKind = "id"): string {
@@ -141,6 +158,7 @@ export function PlayerCheck({ check, EN, idName, hasServer = false, kind = "id" 
     </div>
   );
   const small = (text: string) => <span className="block text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>{text}</span>;
+  const again = check.look && <strong className="block mt-1.5">{EN ? "Is it yours? Tap the button again to continue." : "¿Es la tuya? Vuelve a pulsar el botón para continuar."}</strong>;
   const ok = <CheckCircle2 size={17} />;
   return (
     <div aria-live="polite" className="empty:hidden">
@@ -157,12 +175,13 @@ export function PlayerCheck({ check, EN, idName, hasServer = false, kind = "id" 
         {info.display && info.display !== info.name ? <span style={{ color: "var(--text-muted)" }}> @{info.name}</span> : null}
         {small(EN ? "If it isn't, fix the username now: Robux sent to another account can't be recovered."
                   : "Si no lo es, corrige el usuario ahora: los Robux enviados a otra cuenta no se pueden recuperar.")}
+        {again}
       </>)}
       {v === "valid" && kind === "id" && box("#16A34A", ok, info.name
         ? <>{EN ? "Player found: " : "Jugador encontrado: "}<strong>{info.name}</strong>
             {small(EN ? "If that's not you, fix it now: a top-up sent to another player can't be reversed."
-                      : "Si no eres tú, corrígelo ahora: una recarga enviada a otro jugador no se puede devolver.")}</>
-        : EN ? "The player exists. Check that it's your account before paying." : "El jugador existe. Revisa que sea tu cuenta antes de pagar.")}
+                      : "Si no eres tú, corrígelo ahora: una recarga enviada a otro jugador no se puede devolver.")}{again}</>
+        : <>{EN ? "The player exists. Check that it's your account before paying." : "El jugador existe. Revisa que sea tu cuenta antes de pagar."}{again}</>)}
       {v === "invalid" && box("#DC2626", <TriangleAlert size={17} />, kind === "pass" ? <>
         {passProblem(EN, info)}
         <button type="button" onClick={check.recheck} className="block mt-1.5 font-semibold underline underline-offset-2">
