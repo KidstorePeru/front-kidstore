@@ -4,7 +4,7 @@
 // servidor de Discord). Los textos ya llevan el nombre del cliente, el total y sus datos.
 // Lo que dicen de cada juego es lo mismo que los mensajes automáticos del servidor
 // (back: lib/chatAuto.js): si cambias cómo se entrega un juego, cambia ambos.
-import { CLUB_CODE_PRODUCT, GAMES, type GameKey, deliveryKind, directMode, gameOf, isUkraineItem } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, GAMES, type GameKey, deliveryKind, directMode, gameOf, hasShopGift, isUkraineItem } from "@/lib/paymentProof";
 import { hoursText } from "@/lib/serviceHours";
 import { type InfoOrder, deliveryFields, money } from "./orderFields";
 
@@ -150,6 +150,11 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
       ? [{ id: "done-pass", label: "🔑 Cambia tu contraseña", text: "Por seguridad ya borramos el acceso que nos enviaste. Si quieres, puedes cambiar tu contraseña cuando gustes." }]
       : []),
     { id: "done-review", label: "⭐ Pide reseña", text: "Si te gustó, déjanos tu reseña en la página de tu pedido ⭐ ¡Nos ayuda muchísimo!" },
+    // Pide otro regalo de la tienda: se le invita a la web automática (datos en lib/netInvite.ts). Menos de 400
+    // caracteres: el correo de «mensaje nuevo» corta ahí.
+    ...(hasShopGift(slugs)
+      ? [{ id: "done-net", label: "⚡ Otro regalo", text: "¡Claro! 🎁 Tu próximo regalo pídelo en nuestra web automática 👇\nhttps://www.kidstoreperu.net/store?utm_source=chat\n\nCrea tu cuenta gratis con tu mismo usuario de Epic, recarga saldo (1 KidCoin = 1 pavo, al mismo precio con Yape, Plin o banco peruano) y elige. Con saldo cargado, normalmente llega en 1 a 5 min. Si no borraste al bot que te envió el regalo, no esperas las 48 h otra vez." }]
+      : []),
     { id: "done-thanks", label: "💜 Gracias", text: `¡Gracias por comprar en KidStore${name ? `, ${name}` : ""}! 💜` },
   ];
   const refund: QuickReply[] = [

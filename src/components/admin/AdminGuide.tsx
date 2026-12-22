@@ -55,7 +55,8 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   },
   {
     icon: <Gift size={17} />, color: "#F472B6", title: "Regalos de Fortnite (pases y «Regalos de la tienda»)",
-    body: <>No se necesita contraseña. El cliente agrega como amigo a uno de nuestros bots (<b>KIDSTORE0001</b> al <b>KIDSTORE0020</b>) y Epic exige <b>48 h de amistad</b> antes de poder regalar. Si aún no te agregó, usa <b>«Agrega un bot»</b>; si ya lo hizo, <b>«Ya nos agregaste»</b>. Cuando se cumplan las 48 h envía el regalo y marca Entregado.</>,
+    body: <>No se necesita contraseña. El cliente agrega como amigo a uno de nuestros bots (<b>KIDSTORE0001</b> al <b>KIDSTORE0020</b>) y Epic exige <b>48 h de amistad</b> antes de poder regalar. Si aún no te agregó, usa <b>«Agrega un bot»</b>; si ya lo hizo, <b>«Ya nos agregaste»</b>. Cuando se cumplan las 48 h envía el regalo y marca Entregado.
+      <br /><br />Si era un regalo de la tienda, el correo de entrega y su pedido (cuando confirma que lo recibió, o a las 48 h si no escribió nada) <b>lo invitan solos</b> a pedir el próximo en <b>kidstoreperu.net</b>: no tienes que enviarle nada. Si te pide otro regalo, usa el atajo <b>«⚡ Otro regalo»</b> (también puedes copiarlo a WhatsApp); si prefiere comprarlo aquí, atiéndelo como siempre. No lo uses si tiene un problema sin resolver, y no le prometas que es al instante: con Yape o Plin a veces revisamos la recarga en nuestro horario.</>,
   },
   {
     icon: <Ticket size={17} />, color: "#FBBF24", title: "Con link de activación (prueba de Discord Nitro de 3 meses)",

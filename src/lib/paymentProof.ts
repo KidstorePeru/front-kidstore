@@ -152,6 +152,13 @@ export function deliveryKind(all: string[]): DeliveryKind {
   return "access";
 }
 
+/**
+ * ¿Se entrega como regalo y lleva algo de la tienda diaria de Fortnite? Entonces el cliente ya es amigo de uno de
+ * nuestros bots y se le invita a pedir el próximo en kidstoreperu.net (lib/netInvite.ts). Con pavos, paquetes o Club
+ * no: ahí entramos a su cuenta y puede no tener ningún bot. Igual en el back: lib/paymentProof.js.
+ */
+export const hasShopGift = (all: string[]) => deliveryKind(all) === "gift" && all.some((s) => productGroup(s) === "fntienda");
+
 /** En los pedidos sin acceso: cómo se entrega. */
 export function directMode(all: string[]): DirectMode | null {
   return all.map(modeOf).find(Boolean) ?? null;

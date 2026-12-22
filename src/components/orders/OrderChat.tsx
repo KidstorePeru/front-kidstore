@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check, CheckCircle2, Clock, Copy, ExternalLink, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircleWarning, PartyPopper,
-  SendHorizontal, Star, Ticket, Undo2, UserPlus, X, XCircle,
+  SendHorizontal, Star, Ticket, Undo2, UserPlus, X, XCircle, Zap,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
@@ -17,6 +17,8 @@ import {
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
 import { NITRO_RULES, NITRO_STEPS } from "@/lib/activationLink";
+import { NET_INVITE, showNetInvite } from "@/lib/netInvite";
+import { netUrl } from "@/components/purchase/NetPromo";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { openingLabel } from "@/lib/serviceHours";
 import Stars from "@/components/reviews/Stars";
@@ -45,9 +47,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Imágenes que se envían de una vez (pegadas, arrastradas o elegidas). */
 const MAX_AT_ONCE = 6;
 
-export default function OrderChat({ token, EN, onState, onAccessSent, onClub }: {
+export default function OrderChat({ token, EN, shopGift = false, onState, onAccessSent, onClub }: {
   token: string;
   EN: boolean;
+  /** Regalo de la tienda de Fortnite: al terminar se le invita a pedir el próximo en kidstoreperu.net. */
+  shopGift?: boolean;
   /** El chat también trae el estado del pedido: así la página se actualiza al instante. */
   onState: (s: ChatOrderState) => void;
   /** Avisa si el acceso a la cuenta ya se envió (para el avance de la página). */
@@ -331,6 +335,8 @@ export default function OrderChat({ token, EN, onState, onAccessSent, onClub }: 
           : <NextStep EN={EN} status={status} kind={kind} mode={mode} accessSent={accessSent} canSendAccess={info.canSendAccess}
               refund={refund} onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()}
               onClubCode={clubPick ? () => chooseClub("code") : undefined} />)}
+
+      {loaded && showNetInvite({ shopGift, status, chat, delivery, messages }) && <NetInvite EN={EN} />}
 
       <div ref={listRef} className="px-3 sm:px-4 py-4 space-y-2.5 overflow-y-auto" style={{ minHeight:200, maxHeight:"min(440px, 58vh)", background:"var(--bg)" }}>
         {!loaded && (
@@ -652,6 +658,34 @@ function NitroLinkCard({ url, EN }: { url: string; EN: boolean }) {
         {NITRO_RULES[EN ? "EN" : "ES"].map((r, i) => <span key={i} className={`block ${i === 0 ? "font-bold" : ""}`}>{r}</span>)}
       </span>
     </span>
+  );
+}
+
+/**
+ * Regalo de la tienda ya recibido: invitación a pedir el próximo en la web automática (lib/netInvite.ts decide cuándo).
+ * Va debajo de la reseña y con colores suaves, para que «Enviar reseña» siga siendo lo principal.
+ */
+function NetInvite({ EN }: { EN: boolean }) {
+  const t = EN ? NET_INVITE.EN : NET_INVITE.ES;
+  return (
+    <aside className="px-4 sm:px-5 py-3.5 flex items-start gap-3"
+      style={{ borderBottom:"1px solid var(--border)", background:"var(--card)" }}>
+      <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+        style={{ color:"var(--primary)", background:"color-mix(in srgb, var(--primary) 14%, transparent)" }}><Zap size={18} /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold leading-snug" style={{ color:"var(--text)" }}>{t.title}</p>
+        <p className="text-xs leading-relaxed mt-0.5" style={{ color:"var(--text-muted)" }}>{t.text}</p>
+        <p className="text-xs leading-relaxed mt-1.5 font-semibold flex items-start gap-1.5" style={{ color:"var(--text)" }}>
+          <Check size={14} className="mt-[3px] flex-shrink-0" style={{ color:"#059669" }} /> {t.friend}
+        </p>
+        <a href={netUrl("/store", "pedido-entregado")} target="_blank" rel="noopener"
+          className="mt-2.5 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold"
+          style={{ border:"1px solid var(--border)", color:"var(--primary)" }}>
+          {t.cta} <ExternalLink size={14} />
+        </a>
+        <p className="text-[11px] leading-snug mt-2" style={{ color:"var(--text-muted)" }}>{t.note}</p>
+      </div>
+    </aside>
   );
 }
 
