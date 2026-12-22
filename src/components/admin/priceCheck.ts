@@ -5,6 +5,7 @@
 // "distinto al catálogo de hoy" y no "manipulado").
 import type { CartItem } from "@/context/CartContext";
 import { currentOf } from "@/lib/cartRefresh";
+import { autoReadyText } from "@/lib/autoOrders";
 
 export interface PriceCheckItem { slug: string; name: string; price: number; quantity: number }
 export interface OrderPriceCheck {
@@ -12,7 +13,7 @@ export interface OrderPriceCheck {
   catalog: (number | null)[];
   /** Cuántos productos tienen un precio distinto al catálogo. */
   flagged: number;
-  /** Solo pedidos en soles: el total no es la suma de los productos. */
+  /** El total no es la suma de los productos (en dólares: es bastante menor que lo que cobra la web por ese método). */
   totalMismatch: boolean;
 }
 
@@ -45,7 +46,7 @@ export function catalogPrice(it: PriceCheckItem, at: number): number | null {
 
 /** Compara los precios de un pedido con el catálogo. `createdAt` = fecha del pedido (para los productos
  *  con fecha de fin: si se vendían ese día, se revisan con su precio de catálogo). */
-export function checkOrderPrices(items: PriceCheckItem[], total: number, currency: string, createdAt: string): OrderPriceCheck {
+export function checkOrderPrices(items: PriceCheckItem[], total: number, currency: string, createdAt: string, method = ""): OrderPriceCheck {
   const parsed = Date.parse(createdAt);
   const at = Number.isNaN(parsed) ? Date.now() : parsed;
   const catalog = items.map((it) => {
@@ -53,7 +54,40 @@ export function checkOrderPrices(items: PriceCheckItem[], total: number, currenc
     return p != null && Math.abs(p - it.price) > TOLERANCE ? p : null;
   });
   const sum = items.reduce((a, i) => a + (i.price || 0) * (i.quantity || 0), 0);
-  // En dólares (PayPal / Binance) el total lleva conversión y comisiones: no se compara.
-  const totalMismatch = (currency || "PEN").toUpperCase() === "PEN" && Math.abs((total || 0) - sum) > TOLERANCE;
+  const totalMismatch = (currency || "PEN").toUpperCase() === "PEN"
+    ? Math.abs((total || 0) - sum) > TOLERANCE
+    : (total || 0) < usdTotal(sum, method) * 0.9; // el tipo de cambio se mueve: solo se avisa si falta más del 10 %
   return { catalog, flagged: catalog.filter((p) => p != null).length, totalMismatch };
+}
+
+/** Lo que cobra la web en dólares por esa suma en soles (mismas cuentas que calcBreakdown en CheckoutPageClient). */
+function usdTotal(sum: number, method: string): number {
+  const usd = sum * 0.269;
+  return method.toLowerCase() === "paypal" ? usd * (1 + 0.26 * 0.269) * 1.054 + 0.30 : usd;
+}
+
+interface PayableOrder {
+  items: { slug?: string; name: string; price?: number; quantity: number }[];
+  total: number; currency: string; createdAt: string; paymentMethod: string; autoReady?: number;
+}
+
+/** Lo que no cuadra en los precios de un pedido, en una frase (null = todo bien). */
+export function priceWarning(o: PayableOrder): string | null {
+  const items = o.items.map((i) => ({ slug: i.slug ?? "", name: i.name, price: i.price ?? 0, quantity: i.quantity }));
+  const c = checkOrderPrices(items, o.total, o.currency, o.createdAt, o.paymentMethod);
+  const parts = c.catalog.flatMap((p, i) => (p == null ? [] : [`«${items[i].name}» va a S/ ${items[i].price.toFixed(2)} y hoy cuesta S/ ${p.toFixed(2)}`]));
+  if (c.totalMismatch) parts.push(o.currency === "USD" ? "el total en dólares es menor que el que cobra la web" : "el total no es la suma de los productos");
+  return parts.length ? `${parts.join("; ")}.` : null;
+}
+
+/** Pregunta antes de confirmar un pago con un solo toque: solo si algo no cuadra o si se va a comprar una recarga
+ *  (no se puede deshacer). null = no hace falta preguntar. */
+export function confirmPaymentQuestion(o: PayableOrder, money: string): string | null {
+  const warn = priceWarning(o), ready = o.autoReady ?? 0;
+  if (!warn && !ready) return null;
+  return [
+    `¿Confirmar el pago? Hazlo solo si ya viste ${money} en tu cuenta.`,
+    warn && `⚠ Revisa el precio: ${warn}`,
+    ready > 0 && `⚡ Al confirmar, ${autoReadyText(ready, o.items.length)}. No se puede deshacer.`,
+  ].filter(Boolean).join("\n\n");
 }

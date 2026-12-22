@@ -130,9 +130,9 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   async function ready(): Promise<boolean> {
     if (busy.current || !validate()) return false;
     busy.current = true;
-    const ok = await check.confirm();
+    const r = await check.confirm();
     busy.current = false;
-    if (ok) return true;
+    if (r !== "bad") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
     setErrors((prev) => ({ ...prev, uid: true }));
     setNotice(playerCheckError(EN, "UID"));
     uidRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -241,7 +241,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
                 ]}
                 price={p?.price ?? null} priceOld={p?.priceOld ?? null}
                 inCart={!!p && isInCart(p.slug)} added={added} wished={!!p && isWished(p.slug)}
-                onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
+                onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice} checking={check.confirming}
                 accessSlugs={p ? [p.slug] : options.map((o) => o.slug)}
               >
                 <div ref={uidRef} className="space-y-3 scroll-mt-40">
@@ -258,7 +258,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
           </div>
         </div>
       </main>
-      <MobileBuyBar title={p ? title : chooseText} price={p?.price ?? null} onBuy={onBuy} />
+      <MobileBuyBar title={p ? title : chooseText} price={p?.price ?? null} onBuy={onBuy} checking={check.confirming} />
       <Footer />
     </>
   );

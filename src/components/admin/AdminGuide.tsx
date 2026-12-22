@@ -52,7 +52,7 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   {
     icon: <Zap size={17} />, color: "#93C5FD", title: "Recargas que se entregan solas",
     body: <>En los juegos encendidos en <b>Entregas automáticas</b>, al pulsar <b>Confirmar pago</b> la recarga se compra sola con el saldo de EyadStore; cuando llega (normalmente en pocos minutos), el pedido pasa a <b>Entregado</b> y se le avisa al cliente. Por eso, <b>confirma solo si ya viste el dinero</b>.
-      <br /><br />El chat muestra cómo va. Si dice <b>«No se compró»</b> o <b>«Falló»</b>, ahí está el motivo (ID que no existe, sin saldo, precio que subió…): si fue el ID, usa <b>«El cliente se equivocó de ID: corregirlo»</b>; si no, resuélvelo y pulsa <b>Reintentar la compra</b>, o haz la recarga a mano y márcala Entregado. Si dice <b>«Recargando…»</b>, <b>espera</b>: si la haces a mano, el cliente la recibe dos veces. Para detener todo: <b>Pausar todo</b>.</>,
+      <br /><br />El pedido muestra cómo va. Si dice <b>«No se compró»</b> o <b>«Falló»</b>, ahí está el motivo (ID que no existe, sin saldo, precio que subió…): si fue el ID, pulsa <b>Corregir el ID</b>; si no, resuélvelo y pulsa <b>Reintentar</b>, o haz la recarga a mano y marca el pedido Entregado. Si el pedido tiene varias recargas y haces una a mano, márcala con <b>Ya la hice a mano</b> para que no se compre otra vez. Si dice <b>«Recargando…»</b>, <b>espera</b>: si la haces a mano, el cliente la recibe dos veces. Para detener todo: <b>Pausar todo</b>.</>,
   },
   {
     icon: <Users size={17} />, color: "#34D399", title: "Robux desde el grupo de Roblox",

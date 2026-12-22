@@ -20,8 +20,9 @@ import {
   CHAT_MAX_TEXT, CHAT_OPEN, chatTime, lastId, mergeMessages, refundMoney, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
-import { autoRunning, autoStuck, type AutoRow } from "@/lib/autoOrders";
+import { AUTO_TAG, autoStage, type AutoRow } from "@/lib/autoOrders";
 import AutoBox from "@/components/admin/AutoBox";
+import { confirmPaymentQuestion, priceWarning } from "@/components/admin/priceCheck";
 
 /** Lo que el chat necesita de un pedido del panel. */
 export interface ChatOrder {
@@ -35,7 +36,7 @@ export interface ChatOrder {
   currency: string;
   paymentMethod: string;
   createdAt: string;
-  items: { slug?: string; name: string; price?: number; quantity: number; img?: string; details?: Record<string, string> | null }[];
+  items: { itemId?: number; slug?: string; name: string; price?: number; quantity: number; img?: string; details?: Record<string, string> | null }[];
   formData: Record<string, string>;
   hasProof: boolean;
   chatUnread: number;
@@ -99,8 +100,9 @@ function Pill({ status }: { status: string }) {
 // ══════════════════════════════════════════════════════════════
 // Pestaña "Chats"
 // ══════════════════════════════════════════════════════════════
-export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus, onSelect }: {
+export function TabChats({ orders, now, focusId, focusSeq = 0, onSetStatus, onSelect }: {
   orders: ChatOrder[];
+  now: number;
   focusId?: string | null;
   /** Cambia en cada "abrir este chat" (aviso, botón): así se abre aunque la pestaña ya esté montada. */
   focusSeq?: number;
@@ -182,6 +184,7 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus, onSelect 
           )}
           {chats.map((o) => {
             const active = o.dbId === selected;
+            const auto = autoStage(o, now);
             return (
               <button key={o.dbId} onClick={() => { setSelected(o.dbId); onSelect?.(o.dbId); }}
                 className="w-full text-left px-4 py-3 flex items-start gap-3 transition-all"
@@ -210,11 +213,9 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus, onSelect 
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap flex-shrink-0" title="El cliente reportó un problema y sigue sin resolverse"
                         style={{ background: "rgba(248,113,113,0.14)", color: "#FCA5A5", border: "1px solid rgba(248,113,113,0.35)" }}>⚠️ Problema</span>
                     )}
-                    {o.status === "procesando" && (autoRunning(o.auto) || autoStuck(o.auto)) && (
-                      <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md"
-                        style={autoStuck(o.auto) && !autoRunning(o.auto) ? { background: "rgba(251,191,36,0.14)", color: "#FDE68A" } : { background: "rgba(96,165,250,0.14)", color: "#93C5FD" }}>
-                        {autoRunning(o.auto) ? "⚡ Recargando" : "⚡ A mano"}
-                      </span>
+                    {auto && (
+                      <span className="flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap" title={AUTO_TAG[auto].title}
+                        style={{ background: AUTO_TAG[auto].bg, color: AUTO_TAG[auto].color }}>{AUTO_TAG[auto].text}</span>
                     )}
                     {o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap flex-shrink-0" title="Eligió activar el Club con un código: envíaselo"
@@ -541,6 +542,14 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
     else setError(r);
   }
 
+  // Aún sin confirmar: si un precio no cuadra se ve arriba, y antes de una compra que no se puede deshacer se pregunta.
+  const unpaid = status === "verificar" || status === "pendiente" || status === "rechazado";
+  const priceNote = useMemo(() => (unpaid ? priceWarning(order) : null), [unpaid, order]);
+  function confirmPayment() {
+    const ask = confirmPaymentQuestion(order, `${order.currency === "USD" ? "$" : "S/ "}${order.total.toFixed(2)}`);
+    if (!ask || window.confirm(ask)) void setStatus("procesando");
+  }
+
   // Imágenes pegadas (Ctrl+V) o arrastradas: van a la ventana abierta (entrega o reembolso) o, si no, al mensaje.
   function routeFiles(files: File[]) {
     if (sheet === "deliver" || sheet === "refund") { if (!busy) addShots(files); }
@@ -656,6 +665,11 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             {linkNote && (
               <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: linkNote.color }}>{linkNote.text}</p>
             )}
+            {priceNote && (
+              <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: "#FCA5A5" }}>
+                ⚠ Revisa el precio antes de confirmar: {priceNote}
+              </p>
+            )}
             <AutoBox order={order} status={status} />
             {/* Todos los datos del pedido: cliente, datos para la entrega, productos y pago */}
             <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}
@@ -719,7 +733,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
             {/* Acciones: una fila (en el celular se desliza de lado si no cabe) */}
             <div className="flex items-center gap-2 overflow-x-auto @min-[680px]/chat:flex-wrap @min-[680px]/chat:overflow-visible pb-0.5 -mx-1 px-1" style={{ scrollbarWidth: "thin" }}>
               {(status === "verificar" || status === "pendiente" || status === "rechazado") && (
-                <button disabled={busy} onClick={() => setStatus("procesando")} className={btn} style={green}>
+                <button disabled={busy} onClick={confirmPayment} className={btn} style={green}>
                   {busy && !sheet ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Confirmar pago
                 </button>
               )}

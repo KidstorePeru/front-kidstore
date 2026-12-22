@@ -14,7 +14,7 @@
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronRight, Heart, Lock, MessageCircle, Shield, ShoppingCart, Zap } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Heart, Loader2, Lock, MessageCircle, Shield, ShoppingCart, Zap } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
 import { clubCodeOption, deliveryKind, needsAccess } from "@/lib/paymentProof";
 import OffHoursNotice from "@/components/ui/OffHoursNotice";
@@ -179,10 +179,12 @@ export function ChoiceChips({ label, options, value, onChange, error }: {
 // `accessSlugs`: slugs del carrito de lo elegido (o de todas las opciones si no hay nada elegido).
 // Con ellos se sabe si la entrega va sin acceso a la cuenta (regalo, UID, grupo, código, enlace):
 // "Sin contraseña"; si no, "Acceso cifrado" (el acceso se envía con el botón seguro del chat).
-export function OrderSummary({ img, title, rows, price, priceOld, inCart, added, wished, onBuy, onAdd, onWish, notice, accessSlugs, children }: {
+export function OrderSummary({ img, title, rows, price, priceOld, inCart, added, wished, onBuy, onAdd, onWish, notice, checking = false, accessSlugs, children }: {
   img?: string; title: string; rows: { label: string; value: string }[];
   price: number | null; priceOld: number | null; inCart: boolean; added: boolean; wished: boolean;
   onBuy: () => void; onAdd: () => void; onWish: () => void; notice?: string | null;
+  /** Se está comprobando el ID del jugador antes de seguir. */
+  checking?: boolean;
   accessSlugs?: string[]; children?: ReactNode;
 }) {
   const { formatPrice, lang } = usePreferences();
@@ -244,13 +246,14 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
             style={{ color:"#B91C1C", background:"rgba(220,38,38,0.08)" }}>{notice}</p>
         )}
 
-        <button type="button" onClick={onBuy}
-          className="w-full h-13 py-3.5 rounded-xl text-base font-bold flex items-center justify-center gap-2 transition-all hover:brightness-110 active:scale-[0.99]"
+        <button type="button" onClick={onBuy} disabled={checking} aria-busy={checking}
+          className="w-full h-13 py-3.5 rounded-xl text-base font-bold flex items-center justify-center gap-2 transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-80 disabled:cursor-wait"
           style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
-          <Zap size={18} /> {EN ? "Buy now" : "Comprar ahora"}
+          {checking ? <><Loader2 size={18} className="animate-spin" /> {EN ? "Checking your ID…" : "Comprobando tu ID…"}</>
+            : <><Zap size={18} /> {EN ? "Buy now" : "Comprar ahora"}</>}
         </button>
-        <button type="button" onClick={onAdd}
-          className="w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+        <button type="button" onClick={onAdd} disabled={checking}
+          className="w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
           style={{ border:"1.5px solid var(--border)", color:"var(--text)", background:"transparent" }}>
           {added || inCart ? <Check size={16} style={{ color:"#059669" }} /> : <ShoppingCart size={16} />}
           {added ? (EN ? "Added to cart" : "¡Agregado al carrito!") : inCart ? (EN ? "In your cart" : "Ya está en tu carrito") : (EN ? "Add to cart" : "Agregar al carrito")}
@@ -269,7 +272,7 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
 }
 
 // ── Barra inferior en el celular ─────────────────────────────────────────────
-export function MobileBuyBar({ title, price, onBuy }: { title: string; price: number | null; onBuy: () => void }) {
+export function MobileBuyBar({ title, price, onBuy, checking = false }: { title: string; price: number | null; onBuy: () => void; checking?: boolean }) {
   const { formatPrice, lang } = usePreferences();
   return (
     <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-3 flex items-center gap-3"
@@ -279,10 +282,11 @@ export function MobileBuyBar({ title, price, onBuy }: { title: string; price: nu
         <p className="text-xs truncate" style={{ color:"var(--text-subtle)" }}>{title}</p>
         <p className="text-xl font-extrabold leading-tight" style={{ color:"var(--text)" }}>{price == null ? "—" : formatPrice(price)}</p>
       </div>
-      <button type="button" onClick={onBuy}
-        className="px-6 py-3.5 rounded-xl text-base font-bold flex items-center gap-2"
+      <button type="button" onClick={onBuy} disabled={checking} aria-busy={checking}
+        className="px-6 py-3.5 rounded-xl text-base font-bold flex items-center gap-2 disabled:opacity-80"
         style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
-        <Zap size={18} /> {lang === "EN" ? "Buy now" : "Comprar"}
+        {checking ? <Loader2 size={18} className="animate-spin" /> : <Zap size={18} />}
+        {checking ? (lang === "EN" ? "Checking…" : "Comprobando…") : lang === "EN" ? "Buy now" : "Comprar"}
       </button>
     </div>
   );

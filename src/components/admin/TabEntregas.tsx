@@ -48,16 +48,19 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const hasData = useRef(false);
+  const seq = useRef(0); // solo cuenta la última lectura pedida: una vieja que llega tarde no pisa un cambio recién hecho
 
   const load = useCallback(async (fresh = false) => {
+    const mine = ++seq.current;
     try {
       const res = await fetch(`/api/admin-auto${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
       const json = (await res.json()) as Data;
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
+      if (mine !== seq.current) return;
       hasData.current = true;
       setData(json); setError(null);
     } catch (err) {
-      if (!hasData.current || fresh) setError(err instanceof Error ? err.message : "No se pudo leer.");
+      if (mine === seq.current && (!hasData.current || fresh)) setError(err instanceof Error ? err.message : "No se pudo leer.");
     }
   }, []);
 
@@ -70,20 +73,24 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
     return () => clearInterval(iv);
   }, [load, active]);
 
-  async function run(key: string, url: string, method: "PUT" | "POST", body: unknown, done: string) {
+  // El cambio se ve en cuanto el servidor lo guarda, sin esperar a que EyadStore responda el saldo o los precios.
+  async function run(key: string, url: string, body: unknown, done: string, apply: (d: Data) => Data) {
     setBusy(key); setMsg(null);
-    const r = await send(url, method, body);
-    await load();
+    const r = await send(url, "PUT", body);
+    if (r === true) setData((d) => d && apply(d));
     setBusy(null);
     setMsg(r === true ? { text: done, ok: true } : { text: r, ok: false });
+    void load();
     return r === true;
   }
+  const saveSettings = (key: string, body: Partial<Settings>, done: string) =>
+    run(key, "/api/admin-auto", body, done, (d) => ({ ...d, settings: { ...d.settings, ...body } }));
   async function retry(r: Recent) {
     setBusy(r.id); setMsg(null);
-    const x = await retryAuto(r.dbId);
-    await load();
+    const x = await retryAuto(r.dbId, { row: Number(r.id) }); // solo esta recarga
     setBusy(null);
-    setMsg(x === true ? { text: `Pedido #${r.orderId}: se está intentando otra vez.`, ok: true } : { text: x, ok: false });
+    setMsg(x === true ? { text: `Pedido #${r.orderId}: se está intentando otra vez.`, ok: true } : { text: `Pedido #${r.orderId}: ${x}`, ok: false });
+    void load();
   }
 
   if (!data) {
@@ -118,10 +125,11 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
               <RefreshCw size={12} className={busy === "fresh" ? "animate-spin" : ""} /> Actualizar
             </button>
             {mode !== "off" && (
-              <button disabled={busy !== null} onClick={() => void run("pause", "/api/admin-auto", "PUT", { paused: !settings.paused }, settings.paused ? "Reanudadas: los próximos pagos que confirmes se entregan solos." : "En pausa: no saldrá ninguna compra nueva. Las que ya se enviaron terminan igual.")}
+              <button disabled={busy !== null} onClick={() => void saveSettings("pause", { paused: !settings.paused }, settings.paused ? "Reanudadas: los próximos pagos que confirmes se entregan solos." : "En pausa: no saldrá ninguna compra nueva. Las que ya se enviaron terminan igual.")}
                 className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50"
                 style={settings.paused ? { background: "#22C55E", color: "#04261a" } : { background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.35)", color: "#FCA5A5" }}>
-                {settings.paused ? <><Play size={13} /> Reanudar</> : <><OctagonPause size={13} /> Pausar todo</>}
+                {busy === "pause" ? <Loader2 size={13} className="animate-spin" /> : settings.paused ? <Play size={13} /> : <OctagonPause size={13} />}
+                {settings.paused ? "Reanudar" : "Pausar todo"}
               </button>
             )}
           </div>
@@ -150,11 +158,11 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
 
       {mode !== "off" && data.games.map((g) => (
         <GameCard key={g.id} game={g} settings={settings} busy={busy !== null}
-          onSave={(body, done) => run(`game-${g.id}`, `/api/admin-auto/games/${g.id}`, "PUT", body, done)} />
+          onSave={(body, done) => run(`game-${g.id}`, `/api/admin-auto/games/${g.id}`, body, done, (d) => ({ ...d, games: d.games.map((x) => (x.id === g.id ? applyGame(x, body) : x)) }))} />
       ))}
 
-      {mode !== "off" && <SettingsCard key={JSON.stringify(settings)} settings={settings} busy={busy !== null}
-        onSave={(body) => run("settings", "/api/admin-auto", "PUT", body, "Ajustes guardados.")} />}
+      {mode !== "off" && <SettingsCard key={[settings.rate, settings.minMargin, settings.dailyLimitUsd, settings.lowBalanceUsd].join("|")} settings={settings} busy={busy !== null}
+        onSave={(body) => saveSettings("settings", body, "Ajustes guardados.")} />}
 
       {/* Últimas compras */}
       <section className="p-5" style={card}>
@@ -197,6 +205,18 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
   );
 }
 
+/** Cómo queda un juego después de guardar (hasta que llega la lectura del servidor). */
+function applyGame(g: Game, body: { on?: boolean; packs?: Record<string, string | null> }): Game {
+  return {
+    ...g, on: body.on ?? g.on,
+    products: g.products.map((p) => {
+      if (!body.packs || !(p.slug in body.packs)) return p;
+      const pack = g.packs.find((x) => x.id === body.packs![p.slug]);
+      return { ...p, saved: pack ? { id: pack.id, name: pack.name } : null, changed: false };
+    }),
+  };
+}
+
 /** Un juego: encendido y qué paquete del proveedor corresponde a cada producto, con su costo y ganancia. */
 function GameCard({ game: g, settings, busy, onSave }: {
   game: Game; settings: Settings; busy: boolean; onSave: (body: { on?: boolean; packs?: Record<string, string | null> }, done: string) => Promise<boolean>;
@@ -205,7 +225,9 @@ function GameCard({ game: g, settings, busy, onSave }: {
   const [edits, setEdits] = useState<Record<string, string | null>>({});
   const fresh = g.products.every((p) => !p.saved);
   const pickOf = (p: Product) => (p.slug in edits ? edits[p.slug] : p.changed ? null : p.saved?.id ?? (fresh ? p.suggested : null));
-  const dirty = g.products.some((p) => pickOf(p) !== (p.saved?.id ?? null));
+  // Un paquete que «cambió en EyadStore» no se toca hasta que el admin elija otro: así su aviso no desaparece solo.
+  const touched = g.products.filter((p) => !(p.changed && !(p.slug in edits)));
+  const dirty = touched.some((p) => pickOf(p) !== (p.saved?.id ?? null));
   // eslint-disable-next-line react-hooks/purity -- precio de catálogo de hoy: basta con el del momento de abrir
   const prices = useMemo(() => Object.fromEntries(g.products.map((p) => [p.slug, catalogPrice({ slug: p.slug, name: p.label, price: 0, quantity: 1 }, Date.now())])), [g.products]);
   const packs = useMemo(() => [...g.packs].sort((a, b) => a.price_usd - b.price_usd), [g.packs]);
@@ -213,10 +235,10 @@ function GameCard({ game: g, settings, busy, onSave }: {
   const count = g.products.filter((p) => pickOf(p)).length;
 
   async function save(on?: boolean) {
-    const body = { ...(on !== undefined ? { on } : {}), ...(dirty && on !== false ? { packs: Object.fromEntries(g.products.map((p) => [p.slug, pickOf(p)])) } : {}) };
+    const body = { ...(on !== undefined ? { on } : {}), ...(dirty && on !== false ? { packs: Object.fromEntries(touched.map((p) => [p.slug, pickOf(p)])) } : {}) };
     if (on && !window.confirm(`¿Encender las entregas automáticas de ${g.name}?\n\nDesde ahora, al confirmar un pago de estos ${count} productos, la recarga se compra sola con tu saldo. Revisa que cada producto tenga el paquete correcto.`)) return;
     const ok = await onSave(body, on === undefined ? `Paquetes de ${g.name} guardados.` : on ? `${g.name}: encendido.` : `${g.name}: apagado. Sus pedidos se entregan a mano.`);
-    if (ok) setEdits({});
+    if (ok && on !== false) setEdits({}); // al apagar no se guardan los paquetes: lo elegido sigue en pantalla
   }
 
   return (

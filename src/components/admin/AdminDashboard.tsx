@@ -21,19 +21,21 @@ import { CATALOG } from "@/config/catalog";
 import { games } from "@/data";
 import TabTemporada from "@/components/admin/TabTemporada";
 import TabEntregas from "@/components/admin/TabEntregas";
-import { autoRunning, autoStuck, type AutoRow } from "@/lib/autoOrders";
+import AutoBox from "@/components/admin/AutoBox";
+import { AUTO_TAG, autoReadyText, autoStage, needsHands, type AutoRow } from "@/lib/autoOrders";
 import TabResenas from "@/components/admin/TabResenas";
 import AdminGuide from "@/components/admin/AdminGuide";
 import { useAdminPush, AdminPushButton, AdminPushBanner, AdminPushHelp } from "@/components/admin/AdminPush";
 import { onPushOpen } from "@/lib/push";
 import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
-import { checkOrderPrices } from "@/components/admin/priceCheck";
+import { checkOrderPrices, confirmPaymentQuestion } from "@/components/admin/priceCheck";
 import Link from "next/link";
 
 // ══════════════════════════════════════════════════════════════
 // Types
 // ══════════════════════════════════════════════════════════════
 interface OrderItem {
+  itemId?: number;       // línea del pedido en el backend (la usan las recargas automáticas)
   slug: string; name: string; img: string;
   price: number; quantity: number; total: string;
   details?: Record<string, string> | null; // datos de cuenta de ese producto (UID, usuario, servidor…)
@@ -225,7 +227,7 @@ interface ApiOrder {
   id?: string | number; orderId?: string | number; userEmail?: string;
   total?: number | string; currency?: string; paymentMethod?: string; status: string;
   formData?: Record<string, string>; createdAt: string; updatedAt?: string;
-  items?: { id: string; name: string; price: number; quantity: number; image?: string; details?: Record<string, string> | null }[];
+  items?: { id: string; itemId?: number; name: string; price: number; quantity: number; image?: string; details?: Record<string, string> | null }[];
   hasProof?: boolean; statusNote?: string | null; trackUrl?: string | null;
   chatUnread?: number; chatLastAt?: string | null;
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
@@ -280,7 +282,7 @@ async function fetchOrders(): Promise<Order[] | null> {
         items: (o.items || []).map((i): OrderItem => {
           const price = Number(i.price) || 0, quantity = Number(i.quantity) || 0;
           return {
-            slug: String(i.id ?? ""), name: i.name, img: i.image || "",
+            itemId: i.itemId, slug: String(i.id ?? ""), name: i.name, img: i.image || "",
             price, quantity, total: `${price * quantity}`, details: i.details ?? null,
           };
         }),
@@ -368,6 +370,11 @@ async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {},
       return window.confirm(`⚡ ${json.error}\n\nLa compra no se puede detener. ¿Cambiar el estado igual?`)
         ? pushStatus(dbId, uiStatus, opts, true) : "No se cambió: hay una recarga automática en curso.";
     }
+    // Falta comprar algo que aún se puede anular: marcarlo Entregado dejaría al cliente sin esa recarga.
+    if (json?.code === "AUTO_QUEUED" && !force) {
+      return window.confirm(`⚡ ${json.error}\n\n¿Ya la hiciste a mano y quieres marcarlo Entregado?`)
+        ? pushStatus(dbId, uiStatus, opts, true) : "No se cambió: todavía falta una recarga automática.";
+    }
     return typeof json?.error === "string" && json.error ? json.error : `No se pudo cambiar el estado (error ${res.status}).`;
   } catch {
     return "No se pudo conectar con el servidor. Inténtalo de nuevo.";
@@ -389,7 +396,7 @@ function askStatusChange(o: Order, to: string): { note?: string } | null {
     return window.confirm(`¿Regresar el pedido #${o.id} de «${STATUS[o.status]?.label ?? o.status}» a «${STATUS[to]?.label ?? to}»?\n\nLos pedidos normalmente solo avanzan: hazlo solo para corregir un error.`) ? {} : null;
   }
   if (to === "procesando") {
-    return window.confirm(`¿Confirmar el pago del pedido #${o.id} (${money1(o.total, o.currency)} por ${paymentInfo(o.paymentMethod).label})?\n\nHazlo solo si ya viste el dinero en tu cuenta.${o.autoReady ? "\n\n⚡ Al confirmar, la recarga se compra y se entrega sola." : ""}`) ? {} : null;
+    return window.confirm(`¿Confirmar el pago del pedido #${o.id} (${money1(o.total, o.currency)} por ${paymentInfo(o.paymentMethod).label})?\n\nHazlo solo si ya viste el dinero en tu cuenta.${o.autoReady ? `\n\n⚡ Al confirmar, ${autoReadyText(o.autoReady, o.items.length)}. No se puede deshacer.` : ""}`) ? {} : null;
   }
   return {};
 }
@@ -503,7 +510,7 @@ function playChime(ref: AudioRef) {
 /** Lo que falta por hacer (el número del Inicio y de la pestaña del navegador). */
 function countTodo(orders: Order[], now: number) {
   return orders.filter(o => needsAction(o, now)).length
-    + orders.filter(o => o.status === "procesando").length
+    + orders.filter(o => needsHands(o, now)).length // lo que se está recargando solo y va a tiempo no es una tarea
     + orders.filter(o => o.reviewStatus === "pending").length
     + orders.filter(o => o.hasProof && (o.chatUnread > 0 || o.chatProblem)).length;
 }
@@ -929,7 +936,7 @@ export default function AdminDashboard() {
           {tab === "dashboard"   && <AdminPushBanner push={push} />}
           {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} now={now} synced={!!lastSync} onChangeTab={setTab} onOpenChat={openChat} />}
           {tab === "pedidos"     && <TabPedidos key={ordersFilter} initialStatus={ordersFilter} orders={orders} onOpenChat={openChat} />}
-          {tab === "chats"       && <TabChats orders={orders} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} onSelect={closeChatToast} />}
+          {tab === "chats"       && <TabChats orders={orders} now={now} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} onSelect={closeChatToast} />}
           {tab === "resenas"     && <TabResenas onOpenChat={openChat} onChanged={reload} />}
           {tab === "clientes"    && <TabClientes clientes={clientes} orders={orders} />}
           {tab === "visibilidad" && <TabVisibilidad />}
@@ -999,16 +1006,22 @@ function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpen
   const reviews = orders.filter(o => o.reviewStatus === "pending");
   // Club de Fortnite Global: eligieron activarlo con un código y aún no se lo enviamos.
   const clubCodes = orders.filter(o => o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent);
-  // Recargas automáticas que no salieron: las termina el equipo. Las que van en camino no son una tarea.
-  const autoHelp = orders.filter(o => o.status === "procesando" && !autoRunning(o.auto) && autoStuck(o.auto));
-  const toDeliver = processing.filter(o => !autoRunning(o.auto) && !autoStuck(o.auto));
+  // Recargas automáticas: las que no salieron las termina el equipo; las que tardan, se vigilan; las que van a tiempo no
+  // son una tarea. Un pedido pagado siempre está en una de estas listas, salvo que TODO se esté recargando solo.
+  const autoHelp = processing.filter(o => autoStage(o, now) === "stuck");
+  const autoLate = processing.filter(o => autoStage(o, now) === "slow");
+  const toDeliver = processing.filter(o => needsHands(o, now) && !autoHelp.includes(o) && !autoLate.includes(o));
+  // Los pedidos por WhatsApp (sin captura) no tienen chat: se ven en Pedidos.
+  const openOrder = (o: Order) => (o.hasProof ? onOpenChat(o.dbId) : onChangeTab("pedidos", "procesando"));
   const TASKS = [
     { n: problems.length, color: "#F87171", icon: <MessageCircleWarning size={20} />, title: "Clientes con un problema",
       help: "Resuélvelo por el chat. Se quita cuando el cliente confirme o pulses «Resuelto: cerrar chat».", cta: "Atender", go: () => onOpenChat(problems[0].dbId) },
     { n: toVerify.length, color: STATUS.verificar.color, icon: <Receipt size={20} />, title: "Pagos por verificar",
       help: "Revisa la captura y confirma o rechaza el pago.", cta: "Revisar el más antiguo", go: () => onOpenChat(oldest(toVerify).dbId) },
     { n: autoHelp.length, color: "#FBBF24", icon: <Zap size={20} />, title: "Recargas que no salieron solas",
-      help: "Abre el chat: ahí dice por qué. Reinténtala o hazla a mano.", cta: "Ver la más antigua", go: () => onOpenChat(oldest(autoHelp).dbId) },
+      help: "Ábrelo: ahí dice por qué. Reinténtala, corrige el ID o hazla a mano.", cta: "Ver la más antigua", go: () => openOrder(oldest(autoHelp)) },
+    { n: autoLate.length, color: "#FDBA74", icon: <Zap size={20} />, title: "Recargas que están tardando",
+      help: "Llevan más de 10 minutos. No las hagas a mano todavía: podrían llegar dos veces.", cta: "Ver la más antigua", go: () => openOrder(oldest(autoLate)) },
     { n: clubCodes.length, color: "#34D399", icon: <Ticket size={20} />, title: "Códigos del Club por enviar",
       help: "Eligieron activar el Club con un código: pégalo en su chat con «Código del Club».", cta: "Enviar el más antiguo", go: () => onOpenChat(oldest(clubCodes).dbId) },
     { n: unread.length, color: "#22C55E", icon: <MessageCircle size={20} />, title: "Chats con mensajes nuevos",
@@ -1224,6 +1237,8 @@ function ProofPanel({ order, onOpenChat }: { order: Order; onOpenChat: () => voi
   const reviewing = order.status === "verificar";
 
   async function set(ui: string, note?: string) {
+    const ask = ui === "procesando" ? confirmPaymentQuestion(order, money1(order.total, order.currency)) : null;
+    if (ask && !window.confirm(ask)) return;
     setBusy(true); setError("");
     const r = await pushStatus(order.dbId, ui, { note });
     setBusy(false);
@@ -1449,7 +1464,7 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
 
   // Precios de cada pedido comparados con el catálogo de hoy (los pedidos llegan por una API pública).
   const priceChecks = useMemo(() => new Map(orders.map(o =>
-    [o.dbId, checkOrderPrices(o.items, o.total, o.currency, o.createdAt)] as const)), [orders]);
+    [o.dbId, checkOrderPrices(o.items, o.total, o.currency, o.createdAt, o.paymentMethod)] as const)), [orders]);
 
   const filtered = orders
     .filter(o => {
@@ -1542,6 +1557,7 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
             const pc = priceChecks.get(order.dbId);
             const priceFlags = (pc?.flagged ?? 0) + (pc?.totalMismatch ? 1 : 0);
             const stale = isStalePending(order, now);
+            const auto = autoStage(order, now);
             const toggle = () => setExpanded(exp ? null : order.id);
 
             return (
@@ -1560,6 +1576,10 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
                       <StatusPill status={order.status} />
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: pm.color, background: pm.bg }}>{pm.label}</span>
                       <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{relativeTime(order.createdAt)}</span>
+                      {auto && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" title={AUTO_TAG[auto].title}
+                          style={{ color: AUTO_TAG[auto].color, background: AUTO_TAG[auto].bg }}>{AUTO_TAG[auto].text}</span>
+                      )}
                       {priceFlags > 0 && (
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" title="Ábrelo para ver qué precio no coincide"
                           style={{ color: "#FCA5A5", background: "rgba(239,68,68,0.14)", border: "1px solid rgba(239,68,68,0.35)" }}>
@@ -1654,6 +1674,8 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
                       </div>
                     )}
 
+                    <AutoBox order={order} status={order.status} />
+
                     {order.hasProof && <ProofPanel order={order} onOpenChat={() => onOpenChat(order.dbId)} />}
 
                     {/* Productos */}
@@ -1691,7 +1713,7 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
                       {pc?.totalMismatch && (
                         <p className="mt-2 text-[12px] font-bold px-3 py-2 rounded-xl"
                           style={{ color: "#FCA5A5", background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.35)" }}>
-                          ⚠ El total no cuadra con los productos (suman {money1(order.items.reduce((a, it) => a + it.price * it.quantity, 0), "PEN")}). Revisa cuánto te llegó antes de confirmar.
+                          ⚠ {order.currency === "USD" ? "El total en dólares es menor que el que cobra la web" : "El total no cuadra"} con los productos (suman {money1(order.items.reduce((a, it) => a + it.price * it.quantity, 0), "PEN")}). Revisa cuánto te llegó antes de confirmar.
                         </p>
                       )}
                       {priceFlags > 0 && (

@@ -149,9 +149,9 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     if (busy.current || !validate()) return false;
     if (!byId) return true;
     busy.current = true;
-    const ok = await check.confirm();
+    const r = await check.confirm();
     busy.current = false;
-    if (ok) return true;
+    if (r !== "bad") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
     setErrors((prev) => ({ ...prev, field: true }));
     setNotice(playerCheckError(EN, idName, needsServer));
     fieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -284,7 +284,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
                 ]}
                 price={cur?.price ?? null} priceOld={cur?.priceOld ?? null}
                 inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
-                onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
+                onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice} checking={check.confirming}
                 accessSlugs={cartSlug ? [cartSlug] : options.map((o) => def.cart?.(o, sel, EN).slug ?? o.slug)}
               >
                 {plan.field && (
@@ -303,7 +303,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
           </div>
         </div>
       </main>
-      <MobileBuyBar title={p ? title : chooseText} price={cur?.price ?? null} onBuy={onBuy} />
+      <MobileBuyBar title={p ? title : chooseText} price={cur?.price ?? null} onBuy={onBuy} checking={check.confirming} />
       <Footer />
     </>
   );
