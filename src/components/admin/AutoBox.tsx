@@ -4,21 +4,30 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { ChatOrder } from "@/components/admin/AdminChat";
-import { AUTO_LABEL, AUTO_SERVERS, autoReadyText, isRunning, isStuck, markAutoManual, retryAuto, type AutoRow } from "@/lib/autoOrders";
+import { AUTO_LABEL, AUTO_SERVERS, autoReadyText, isRunning, isStuck, markAutoManual, retryAuto, type AutoReply, type AutoRow } from "@/lib/autoOrders";
 
 const TWICE = "Si ya la hiciste a mano, cancela: el cliente la recibiría dos veces.";
+const CLOSED = "Este pedido ya se había entregado o reembolsado antes: cómprala solo si de verdad falta.";
 
-export default function AutoBox({ order, status }: { order: ChatOrder; status: string }) {
+export default function AutoBox({ order, status, now }: { order: ChatOrder; status: string; now: number }) {
   const rows = order.auto ?? [];
   const ready = order.autoReady ?? 0;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [fix, setFix] = useState<{ row: number; uid: string; server: string } | null>(null); // corrigiendo el ID de una recarga
 
   const paid = status === "procesando";
   const stuck = rows.filter(isStuck), running = rows.some(isRunning);
-  // Pagado y con recargas que se pueden comprar solas, pero no hay ninguna pedida (p. ej. el juego se encendió después).
-  const missing = paid && ready > 0 && rows.every((r) => r.status === "cancelled");
+  const cancelled = paid && rows.some((r) => r.status === "cancelled");
+  const orphan = !!order.autoOff && running; // enviada, pero sin la clave nadie pregunta cómo va
+  // Pagado y con recargas que se pueden comprar solas, pero no se pidió ninguna (p. ej. el juego se encendió después).
+  // Recién confirmado aún no se sabe: la recarga se está pidiendo y llega con la siguiente lectura de los pedidos.
+  const missing = paid && order.status === "procesando" && ready > 0 && !rows.length
+    && now - Date.parse(order.updatedAt ?? order.createdAt) > 10_000;
+  const reopened = !!(order.deliveredAt || order.refundedAt);
+  // El resto del pedido, que no se compra solo.
+  const byHand = paid && rows.length ? order.items.filter((i) => i.itemId != null && !rows.some((r) => r.item === i.itemId)) : [];
 
   if (!rows.length && !missing) {
     return ready > 0 && (status === "verificar" || status === "pendiente" || status === "rechazado")
@@ -27,24 +36,42 @@ export default function AutoBox({ order, status }: { order: ChatOrder; status: s
         </p>
       : null;
   }
-  const color = stuck.length ? "251,191,36" : running ? "96,165,250" : "52,211,153";
+  const color = stuck.length || cancelled || missing || orphan ? "251,191,36" : running ? "96,165,250" : "52,211,153";
 
-  async function act(what: () => Promise<true | string>) {
-    setBusy(true); setError(null);
+  async function act(what: () => Promise<AutoReply>) {
+    setBusy(true); setError(null); setNote(null);
     const r = await what();
     setBusy(false);
-    if (r === true) setFix(null); else setError(r);
+    if (r.error) setError(r.error); else setFix(null);
+    if (r.note) setNote(r.note);
   }
-  const buyAll = (question: string) => { if (window.confirm(question)) void act(() => retryAuto(order.dbId)); };
+  /** Una por una, justo las de la lista que aceptó: el pedido puede tener otras anuladas o ya hechas a mano. */
+  const retryEach = (list: AutoRow[]) => act(async () => {
+    let out: AutoReply = {};
+    for (const r of list) { const x = await retryAuto(order.dbId, { row: r.id }); if (x.error) out = x; }
+    return out;
+  });
 
   const openFix = (r: AutoRow) => { setError(null); setFix({ row: r.id, uid: r.uid ?? "", server: AUTO_SERVERS[r.game]?.find((s) => s.id === r.server)?.label ?? "" }); };
   const itemOf = (r: AutoRow) => order.items.find((i) => i.itemId === r.item) ?? order.items.find((i) => i.slug === r.product);
-  const nameOf = (r: AutoRow) => { const it = itemOf(r); return `${it?.name ?? r.product}${(it?.quantity ?? 1) > 1 ? ` (${r.unit} de ${it?.quantity})` : ""}`; };
+  const nameOf = (r: AutoRow) => {
+    const it = itemOf(r), n = it?.quantity ?? 1;
+    // Un problema de toda la línea (ID no válido, demasiadas unidades) se ve en una sola fila, que vale por todas.
+    const units = n < 2 ? "" : rows.filter((x) => x.item === r.item).length === 1 ? ` (las ${n} unidades)` : ` (${r.unit} de ${n})`;
+    return `${it?.name ?? r.product}${units}`;
+  };
   const several = rows.length > 1 || order.items.length > 1;
   const input = { background: "#181924", border: "1px solid rgba(255,255,255,0.18)", color: "#fff" };
   const act1 = "inline-flex items-center px-2.5 py-1 rounded-lg font-bold disabled:opacity-50";
   const amber = { background: "rgba(251,191,36,0.16)", border: "1px solid rgba(251,191,36,0.4)", color: "#FDE68A" };
   const soft = { background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "rgba(255,255,255,0.85)" };
+  const dim = { color: "rgba(255,255,255,0.65)" };
+
+  const manualButton = (r: AutoRow) => several && (
+    <button type="button" disabled={busy} className={act1} style={soft}
+      onClick={() => { if (window.confirm(`¿Ya le hiciste a mano «${nameOf(r)}» a este cliente?\n\nNo se volverá a comprar sola. Si era lo último que faltaba, el pedido pasa a Entregado y se le avisa.`)) void act(() => markAutoManual(order.dbId, r.id)); }}>Ya la hice a mano</button>
+  );
+  const actions = "flex items-center gap-1.5 flex-wrap mt-1";
 
   return (
     <div className="rounded-xl px-3 py-2 space-y-1.5 text-[12px] leading-snug" style={{ background: `rgba(${color},0.08)`, border: `1px solid rgba(${color},0.28)`, color: "rgba(255,255,255,0.8)" }}>
@@ -55,7 +82,7 @@ export default function AutoBox({ order, status }: { order: ChatOrder; status: s
       {rows.length > 0 && (
         <ul className="space-y-1.5">
           {rows.map((r) => {
-            const l = AUTO_LABEL[r.status];
+            const l = orphan && isRunning(r) ? { text: "Enviada, sin confirmar", color: "#FDE68A" } : AUTO_LABEL[r.status];
             return (
               <li key={r.id}>
                 <span className="font-semibold">{nameOf(r)}</span>
@@ -63,9 +90,9 @@ export default function AutoBox({ order, status }: { order: ChatOrder; status: s
                 {r.uid ? <> · ID <span className="break-all">{r.uid}</span></> : null}
                 {r.player ? <> · jugador <b className="text-white break-all">{r.player}</b></> : null}
                 {r.status === "completed" && r.charged != null ? <> · costó ${Number(r.charged).toFixed(2)}</> : null}
-                {r.reason ? <span className="block" style={{ color: "rgba(255,255,255,0.65)" }}>{r.reason}</span> : null}
+                {r.reason ? <span className="block" style={dim}>{r.reason}</span> : null}
                 {paid && isStuck(r) && (fix?.row === r.id ? (
-                  <form className="flex items-center gap-1.5 flex-wrap mt-1" onSubmit={(e) => { e.preventDefault(); void act(() => retryAuto(order.dbId, { row: r.id, uid: fix.uid, ...(fix.server ? { server: fix.server } : {}) })); }}>
+                  <form className={actions} onSubmit={(e) => { e.preventDefault(); void act(() => retryAuto(order.dbId, { row: r.id, uid: fix.uid, ...(fix.server ? { server: fix.server } : {}) })); }}>
                     <input autoFocus inputMode="numeric" aria-label="ID correcto del jugador" placeholder="ID correcto" value={fix.uid}
                       onChange={(e) => setFix({ ...fix, uid: e.target.value })} className="h-8 px-2 rounded-lg w-36 text-base sm:text-[13px]" style={input} />
                     {AUTO_SERVERS[r.game] && (
@@ -77,17 +104,23 @@ export default function AutoBox({ order, status }: { order: ChatOrder; status: s
                     <button type="submit" disabled={busy || !fix.uid.trim() || (!!AUTO_SERVERS[r.game] && !fix.server)} className="h-8 px-2.5 rounded-lg font-bold disabled:opacity-50"
                       style={{ background: "#FBBF24", color: "#261a04" }}>Corregir y comprar</button>
                     <button type="button" onClick={() => setFix(null)} className="h-8 px-2 font-semibold" style={{ color: "rgba(255,255,255,0.7)" }}>Cancelar</button>
+                    {(itemOf(r)?.quantity ?? 1) > 1 && <span className="basis-full" style={dim}>Vale para todas las unidades de este producto que falten.</span>}
                   </form>
                 ) : (
-                  <span className="flex items-center gap-1.5 flex-wrap mt-1">
-                    <button type="button" disabled={busy} onClick={() => void act(() => retryAuto(order.dbId, { row: r.id }))} className={act1} style={amber}>Reintentar</button>
+                  <span className={actions}>
+                    <button type="button" disabled={busy} onClick={() => void retryEach([r])} className={act1} style={amber}>Reintentar</button>
                     <button type="button" disabled={busy} onClick={() => openFix(r)} className={act1} style={soft}>Corregir el ID</button>
-                    {several && (
-                      <button type="button" disabled={busy} className={act1} style={soft}
-                        onClick={() => { if (window.confirm(`¿Ya le hiciste a mano «${nameOf(r)}» a este cliente?\n\nNo se volverá a comprar sola.`)) void act(() => markAutoManual(order.dbId, r.id)); }}>Ya la hice a mano</button>
-                    )}
+                    {manualButton(r)}
                   </span>
                 ))}
+                {paid && r.status === "cancelled" && (
+                  <span className={actions}>
+                    <button type="button" disabled={busy} className={act1} style={amber}
+                      onClick={() => { if (window.confirm(`¿Comprar ahora «${nameOf(r)}»?\n\n${reopened ? `${CLOSED} ` : ""}${TWICE}`)) void retryEach([r]); }}>Comprar ahora</button>
+                    {manualButton(r)}
+                  </span>
+                )}
+                {paid && orphan && isRunning(r) && several && <span className={actions}>{manualButton(r)}</span>}
               </li>
             );
           })}
@@ -95,19 +128,23 @@ export default function AutoBox({ order, status }: { order: ChatOrder; status: s
       )}
       {missing && (
         <div className="flex items-center gap-2 flex-wrap">
-          <span>{rows.length ? "Se anuló, pero el pedido sigue pagado y por entregar." : `Pagado y aún sin comprar: ${autoReadyText(ready, order.items.length).replace("se compra y se entrega", "se puede comprar y entregar")}.`}</span>
+          <span>{reopened ? CLOSED : `Pagado y aún sin comprar: ${autoReadyText(ready, order.items.length).replace("se compra y se entrega", "se puede comprar y entregar")}.`}</span>
           <button type="button" disabled={busy} className={act1} style={amber}
-            onClick={() => buyAll(`¿Comprar ahora ${ready > 1 ? "las recargas" : "la recarga"} de este pedido?\n\n${TWICE}`)}>Comprar ahora</button>
+            onClick={() => { if (window.confirm(`¿Comprar ahora ${ready > 1 ? "las recargas" : "la recarga"} de este pedido?\n\n${reopened ? `${CLOSED} ` : ""}${TWICE}`)) void act(() => retryAuto(order.dbId)); }}>Comprar ahora</button>
         </div>
       )}
       {paid && stuck.length > 1 && (
         <button type="button" disabled={busy} className={act1} style={amber}
-          onClick={() => buyAll(`¿Reintentar estas ${stuck.length} recargas?\n\n${stuck.map((r) => `• ${nameOf(r)}${r.uid ? ` · ID ${r.uid}` : ""}`).join("\n")}\n\nSi alguna ya la hiciste a mano, cancela y márcala primero con «Ya la hice a mano»: si no, el cliente la recibiría dos veces.`)}>
+          onClick={() => {
+            if (window.confirm(`¿Reintentar estas ${stuck.length} recargas?\n\n${stuck.map((r) => `• ${nameOf(r)}${r.uid ? ` · ID ${r.uid}` : ""}`).join("\n")}\n\nSi alguna ya la hiciste a mano, cancela y márcala primero con «Ya la hice a mano»: si no, el cliente la recibiría dos veces.`)) void retryEach(stuck);
+          }}>
           Reintentar las {stuck.length}
         </button>
       )}
-      {paid && stuck.length > 0 && !several && <p style={{ color: "rgba(255,255,255,0.65)" }}>También puedes hacerla a mano y marcar el pedido como Entregado.</p>}
-      {error && (stuck.length > 0 || missing) && <p role="alert" className="font-semibold" style={{ color: "#FCA5A5" }}>⚠ {error}</p>}
+      {paid && stuck.length > 0 && !several && <p style={dim}>También puedes hacerla a mano y marcar el pedido como Entregado.</p>}
+      {byHand.length > 0 && <p style={dim}>No se compra solo, va a mano: <b className="text-white">{byHand.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}</b>.</p>}
+      {note && <p role="status" className="font-semibold" style={{ color: "#FDE68A" }}>{note}</p>}
+      {error && <p role="alert" className="font-semibold" style={{ color: "#FCA5A5" }}>⚠ {error}</p>}
     </div>
   );
 }

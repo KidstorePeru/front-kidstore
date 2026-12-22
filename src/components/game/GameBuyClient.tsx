@@ -100,14 +100,14 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     setSelected(next);
     setAdded(false);
     setConfirmed(false);
-    setErrors((prev) => ({ ...prev, option: false }));
+    setErrors((prev) => ({ ...prev, option: false, ...(byId ? { field: false } : {}) })); // el ID se comprueba otra vez
     setNotice(null);
     window.history.replaceState(null, "", `/games/${def.slug}/${next}`);
   }
 
   function pick(key: string, id: string) {
     setSel((prev) => ({ ...prev, [key]: id }));
-    setErrors((prev) => ({ ...prev, [key]: false }));
+    setErrors((prev) => ({ ...prev, [key]: false, ...(byId ? { field: false } : {}) })); // p. ej. el servidor: el ID se comprueba otra vez
     setNotice(null);
   }
 

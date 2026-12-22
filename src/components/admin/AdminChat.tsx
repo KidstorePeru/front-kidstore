@@ -36,6 +36,7 @@ export interface ChatOrder {
   currency: string;
   paymentMethod: string;
   createdAt: string;
+  updatedAt?: string;
   items: { itemId?: number; slug?: string; name: string; price?: number; quantity: number; img?: string; details?: Record<string, string> | null }[];
   formData: Record<string, string>;
   hasProof: boolean;
@@ -48,6 +49,9 @@ export interface ChatOrder {
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
   auto?: AutoRow[];          // recargas automáticas de este pedido
   autoReady?: number;        // productos que se comprarán solos al confirmar el pago
+  autoOff?: boolean;         // el servidor no tiene la clave: nadie consulta lo que quedó en curso
+  deliveredAt?: string | null; // última vez que se marcó Entregado (también si luego se reabrió)
+  refundedAt?: string | null;
 }
 
 /** Opciones del cambio de estado: motivo, capturas (de la entrega o del reembolso, hasta 6), monto devuelto
@@ -244,7 +248,7 @@ export function TabChats({ orders, now, focusId, focusSeq = 0, onSetStatus, onSe
       {/* Conversación */}
       <div className={`${current ? "flex" : "hidden lg:flex"} min-h-0 min-w-0`}>
         {current ? (
-          <ChatPanel key={current.dbId} order={current} onSetStatus={onSetStatus} onBack={() => setSelected(null)} />
+          <ChatPanel key={current.dbId} order={current} now={now} onSetStatus={onSetStatus} onBack={() => setSelected(null)} />
         ) : (
           <div className="flex-1 rounded-2xl flex items-center justify-center text-center p-8"
             style={{ background: "rgba(255,255,255,0.03)", border: "1px dashed rgba(255,255,255,0.08)" }}>
@@ -311,8 +315,9 @@ const REFUND_REASONS = [
 
 const field = { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.10)" };
 
-export function ChatPanel({ order, onSetStatus, onBack }: {
+export function ChatPanel({ order, now, onSetStatus, onBack }: {
   order: ChatOrder;
+  now: number;
   onSetStatus: SetStatus;
   onBack?: () => void;
 }) {
@@ -670,7 +675,7 @@ export function ChatPanel({ order, onSetStatus, onBack }: {
                 ⚠ Revisa el precio antes de confirmar: {priceNote}
               </p>
             )}
-            <AutoBox order={order} status={status} />
+            <AutoBox order={order} status={status} now={now} />
             {/* Todos los datos del pedido: cliente, datos para la entrega, productos y pago */}
             <button type="button" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}
               className="@min-[680px]/chat:hidden w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-left text-[12px] font-bold transition-all hover:brightness-110"

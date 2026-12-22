@@ -17,22 +17,24 @@ export const autoRunning = (rows?: AutoRow[]) => !!rows?.some(isRunning);
 /** Necesita al equipo: no se compró o falló. */
 export const autoStuck = (rows?: AutoRow[]) => !!rows?.some(isStuck);
 
-interface WithAuto { status: string; auto?: AutoRow[]; items: { itemId?: number }[] }
+interface WithAuto { status: string; auto?: AutoRow[]; autoOff?: boolean; items: { itemId?: number }[] }
 
 /** En qué punto están las recargas de un pedido pagado:
- *  "stuck" alguna no salió · "slow" lleva más de 10 minutos · "running" en marcha · null nada pendiente. */
+ *  "stuck" alguna no salió (o quedó enviada y, sin la clave, nadie la consulta) · "slow" lleva más de 10 minutos ·
+ *  "running" en marcha · null nada pendiente. */
 export function autoStage(o: WithAuto, now: number): "stuck" | "slow" | "running" | null {
   if (o.status !== "procesando") return null;
   if (autoStuck(o.auto)) return "stuck";
   const running = (o.auto ?? []).filter(isRunning);
   if (!running.length) return null;
+  if (o.autoOff) return "stuck";
   return running.some((r) => now - Date.parse(r.since) > SLOW_MS) ? "slow" : "running";
 }
 
 /** ¿El equipo tiene algo que hacer en este pedido pagado? Solo se descansa si TODO se está comprando solo y va a tiempo. */
 export function needsHands(o: WithAuto, now: number): boolean {
   return o.status === "procesando"
-    && !(autoStage(o, now) === "running" && o.items.every((i) => o.auto?.some((r) => r.item === i.itemId)));
+    && !(autoStage(o, now) === "running" && o.items.every((i) => o.auto?.some((r) => r.item === i.itemId && r.status !== "cancelled")));
 }
 
 /** Etiqueta corta para las listas (chats y pedidos). */
@@ -62,21 +64,24 @@ export const AUTO_SERVERS: Record<string, { id: string; label: string }[]> = {
   wuwa: [{ id: "america", label: "América" }, { id: "europe", label: "Europa" }, { id: "asia", label: "Asia" }, { id: "sea", label: "SEA" }],
 };
 
-async function post(dbId: string, action: "retry" | "manual", body: object): Promise<true | string> {
+/** Respuesta de un botón: `error` = no se hizo, y por qué · `note` = se hizo, pero hay algo que saber. */
+export interface AutoReply { error?: string; note?: string }
+
+async function post(dbId: string, action: "retry" | "manual", body: object): Promise<AutoReply> {
   try {
     const res = await fetch(`/api/admin-auto/orders/${encodeURIComponent(dbId)}/${action}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => null);
-    if (res.ok && json?.success) return true;
-    return typeof json?.error === "string" ? json.error : `No se pudo completar (error ${res.status}).`;
+    if (res.ok && json?.success) return typeof json.note === "string" ? { note: json.note } : {};
+    return { error: typeof json?.error === "string" ? json.error : `No se pudo completar (error ${res.status}).` };
   } catch {
-    return "No se pudo conectar con el servidor. Inténtalo de nuevo.";
+    return { error: "No se pudo conectar con el servidor. Inténtalo de nuevo." };
   }
 }
 
 /** Vuelve a intentar lo que no se compró o falló. `row`: solo esa recarga; con `uid`, corrigiendo antes el ID. Sin nada:
- *  todas las del pedido. true = en marcha; si no, el motivo. */
+ *  TODO lo que el pedido tenga por comprar solo (usarlo únicamente cuando aún no se pidió ninguna). */
 export const retryAuto = (dbId: string, o: { row?: number; uid?: string; server?: string } = {}) => post(dbId, "retry", o);
-/** Esa recarga ya la hizo el equipo: no se vuelve a comprar. */
+/** Esa recarga ya la hizo el equipo: no se vuelve a comprar. Si era lo último, el pedido pasa a Entregado. */
 export const markAutoManual = (dbId: string, row: number) => post(dbId, "manual", { row });

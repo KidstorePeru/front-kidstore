@@ -101,7 +101,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
     if (next === selected) return;
     setSelected(next);
     setAdded(false);
-    setErrors((prev) => ({ ...prev, option: false }));
+    setErrors((prev) => ({ ...prev, option: false, uid: false })); // el UID se comprueba otra vez
     setNotice(null);
     window.history.replaceState(null, "", `/games/${SLUG}/${next}`);
   }

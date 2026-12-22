@@ -31,8 +31,8 @@ export function usePlayerCheck({ product, uid, server }: { product: string | nul
   const [results, setResults] = useState<Record<string, Result>>({});
   const [on, setOn] = useState(false); // ya sabemos que este juego se comprueba (hasta entonces no se muestra nada)
   const [confirming, setConfirming] = useState(false);
+  const [manual, setManual] = useState<Record<string, true>>({}); // productos que no se entregan solos: no se pregunta más
   const pending = useRef(new Map<string, Promise<Result>>());
-  const notAuto = useRef(new Set<string>()); // productos que no se entregan solos: no se pregunta más ni se hace esperar
   const current = useRef<string | null | undefined>(key); // lo que hay ahora en pantalla; undefined = ya salió de la página
   useEffect(() => { current.current = key; }, [key]);
   useEffect(() => () => { current.current = undefined; }, []);
@@ -45,7 +45,7 @@ export function usePlayerCheck({ product, uid, server }: { product: string | nul
     }).then(({ data }): Result => {
       const r: Result = !data ? { status: "unavailable" } : !data.enabled ? { status: "off" } : { status: data.status ?? "unavailable", name: data.name };
       if (data?.enabled) setOn(true);
-      else if (data) notAuto.current.add((JSON.parse(k) as { product: string }).product);
+      else if (data) setManual((prev) => ({ ...prev, [(JSON.parse(k) as { product: string }).product]: true }));
       setResults((prev) => ({ ...prev, [k]: r }));
       // Lo que no se pudo comprobar se vuelve a preguntar la próxima vez.
       if (r.status === "unavailable") pending.current.delete(k);
@@ -56,25 +56,26 @@ export function usePlayerCheck({ product, uid, server }: { product: string | nul
   }, []);
 
   const result = key ? results[key] : undefined;
+  const skip = !product || !!manual[product];
   useEffect(() => {
-    if (!key || !product || result || id.length < 5 || notAuto.current.has(product)) return; // mientras escribe, desde 5 cifras
+    if (!key || skip || result || id.length < 5) return; // mientras escribe, desde 5 cifras
     const t = setTimeout(() => void ask(key), DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [key, product, id, result, ask]);
+  }, [key, skip, id, result, ask]);
 
   const status = result?.status;
   const wait = on && status !== "unavailable" ? BUY_WAIT_MS : FIRST_WAIT_MS;
   const confirm = useCallback(async () => {
-    if (!key || !product || notAuto.current.has(product)) return "ok" as const;
+    if (!key || skip) return "ok" as const;
     setConfirming(true);
     const r = await Promise.race([ask(key), new Promise<Result>((ok) => setTimeout(() => ok({ status: "unavailable" }), wait))]);
     setConfirming(false);
     if (current.current !== key) return "stale" as const;
     return r.status === "invalid" || r.status === "format" ? "bad" as const : "ok" as const;
-  }, [key, product, ask, wait]);
+  }, [key, skip, ask, wait]);
 
   return {
-    view: !key || status === "off" ? "none" : status === "unavailable" ? (on ? "unavailable" : "none")
+    view: !key || skip || status === "off" ? "none" : status === "unavailable" ? (on ? "unavailable" : "none")
       : status ?? (on && (confirming || id.length >= 5) ? "checking" : "none"),
     name: result?.name, confirming, confirm,
   };

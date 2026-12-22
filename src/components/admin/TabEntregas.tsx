@@ -89,7 +89,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
     setBusy(r.id); setMsg(null);
     const x = await retryAuto(r.dbId, { row: Number(r.id) }); // solo esta recarga
     setBusy(null);
-    setMsg(x === true ? { text: `Pedido #${r.orderId}: se está intentando otra vez.`, ok: true } : { text: `Pedido #${r.orderId}: ${x}`, ok: false });
+    setMsg(x.error ? { text: `Pedido #${r.orderId}: ${x.error}`, ok: false } : { text: `Pedido #${r.orderId}: se está intentando otra vez.`, ok: true });
     void load();
   }
 
@@ -227,7 +227,7 @@ function GameCard({ game: g, settings, busy, onSave }: {
   const pickOf = (p: Product) => (p.slug in edits ? edits[p.slug] : p.changed ? null : p.saved?.id ?? (fresh ? p.suggested : null));
   // Un paquete que «cambió en EyadStore» no se toca hasta que el admin elija otro: así su aviso no desaparece solo.
   const touched = g.products.filter((p) => !(p.changed && !(p.slug in edits)));
-  const dirty = touched.some((p) => pickOf(p) !== (p.saved?.id ?? null));
+  const dirty = touched.some((p) => p.changed || pickOf(p) !== (p.saved?.id ?? null)); // el mismo paquete con otro nombre también se guarda
   // eslint-disable-next-line react-hooks/purity -- precio de catálogo de hoy: basta con el del momento de abrir
   const prices = useMemo(() => Object.fromEntries(g.products.map((p) => [p.slug, catalogPrice({ slug: p.slug, name: p.label, price: 0, quantity: 1 }, Date.now())])), [g.products]);
   const packs = useMemo(() => [...g.packs].sort((a, b) => a.price_usd - b.price_usd), [g.packs]);

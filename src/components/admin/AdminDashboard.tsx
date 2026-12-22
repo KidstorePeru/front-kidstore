@@ -69,6 +69,8 @@ interface Order {
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
   auto: AutoRow[];                        // recargas automáticas de este pedido
   autoReady: number;                      // productos que se comprarán solos al confirmar el pago
+  autoOff: boolean;                       // el servidor no tiene la clave: nadie consulta lo que quedó en curso
+  deliveredAt?: string | null;            // última vez que se marcó Entregado (también si luego se reabrió)
 }
 interface Cliente {
   email: string;
@@ -233,7 +235,7 @@ interface ApiOrder {
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
   chatState?: string | null; chatProblem?: boolean; refundAmount?: number | null; refundedAt?: string | null;
   clubChoice?: "code" | "access" | null; clubCodeSent?: boolean;
-  auto?: AutoRow[]; autoReady?: number;
+  auto?: AutoRow[]; autoReady?: number; autoOff?: boolean; deliveredAt?: string | null;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -301,6 +303,8 @@ async function fetchOrders(): Promise<Order[] | null> {
         clubCodeSent: !!o.clubCodeSent,
         auto: Array.isArray(o.auto) ? o.auto : [],
         autoReady: o.autoReady ?? 0,
+        autoOff: !!o.autoOff,
+        deliveredAt: o.deliveredAt ?? null,
       };
     });
   } catch { return null; }
@@ -349,8 +353,8 @@ const STATUS_EVENT = "ks:order-status";
 interface StatusChange { dbId: string; ui: string; note?: string; amount?: number }
 
 /** Cambia el estado de un pedido (con capturas de la entrega o del reembolso y el monto devuelto).
- *  Devuelve true o el error del servidor (para mostrarlo). */
-async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {}, force = false): Promise<true | string> {
+ *  `accept`: avisos de las recargas automáticas que ya se aceptaron, uno por uno. Devuelve true o el error (para mostrarlo). */
+async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {}, accept: string[] = []): Promise<true | string> {
   const api = STATUS[uiStatus]?.api ?? uiStatus;
   const { note, images, amount, link } = opts;
   try {
@@ -358,7 +362,7 @@ async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {},
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: Number(dbId), status: api, ...(note ? { note } : {}),
-        ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}), ...(link ? { link } : {}), ...(force ? { force: true } : {}) }),
+        ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}), ...(link ? { link } : {}), ...(accept.length ? { accept } : {}) }),
     });
     const json = await res.json().catch(() => ({}));
     if (res.ok && json?.success !== false) {
@@ -366,14 +370,14 @@ async function pushStatus(dbId: string, uiStatus: string, opts: StatusOpts = {},
       return true;
     }
     // Hay una recarga comprándose sola: el cliente podría recibirla dos veces (o después de cancelar). Se pregunta antes.
-    if (json?.code === "AUTO_IN_PROGRESS" && !force) {
+    if (json?.code === "AUTO_IN_PROGRESS" && !accept.includes("running")) {
       return window.confirm(`⚡ ${json.error}\n\nLa compra no se puede detener. ¿Cambiar el estado igual?`)
-        ? pushStatus(dbId, uiStatus, opts, true) : "No se cambió: hay una recarga automática en curso.";
+        ? pushStatus(dbId, uiStatus, opts, [...accept, "running"]) : "No se cambió: hay una recarga automática en curso.";
     }
     // Falta comprar algo que aún se puede anular: marcarlo Entregado dejaría al cliente sin esa recarga.
-    if (json?.code === "AUTO_QUEUED" && !force) {
+    if (json?.code === "AUTO_QUEUED" && !accept.includes("queued")) {
       return window.confirm(`⚡ ${json.error}\n\n¿Ya la hiciste a mano y quieres marcarlo Entregado?`)
-        ? pushStatus(dbId, uiStatus, opts, true) : "No se cambió: todavía falta una recarga automática.";
+        ? pushStatus(dbId, uiStatus, opts, [...accept, "queued"]) : "No se cambió: todavía falta una recarga automática.";
     }
     return typeof json?.error === "string" && json.error ? json.error : `No se pudo cambiar el estado (error ${res.status}).`;
   } catch {
@@ -1674,7 +1678,7 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
                       </div>
                     )}
 
-                    <AutoBox order={order} status={order.status} />
+                    <AutoBox order={order} status={order.status} now={now} />
 
                     {order.hasProof && <ProofPanel order={order} onOpenChat={() => onOpenChat(order.dbId)} />}
 
