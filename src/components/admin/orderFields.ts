@@ -74,7 +74,7 @@ const GROUP_LABEL: Record<string, string> = {
   fntienda: "Tienda diaria · se envía como regalo",
   wrcores: "Wild Cores", wrpaquetes: "Paquete", mrlattices: "Lattices · por UID",
   pgocoins: "Pokémonedas", pgopases: "Pase", pgoentradas: "Entrada",
-  gicristales: "Cristales de Génesis", giwelkin: "Bendición de la Luna Welkin",
+  gicristales: "Cristales de Génesis", gicrononucleos: "Crononúcleos", giwelkin: "Bendición de la Luna Welkin",
   hsresquirlas: "Esquirlas Oníricas", hsrpase: "Pase de Suministros del Expreso",
   zzzfotogramas: "Fotogramas", zzzpase: "Inter-Knot Membership",
   wwlunita: "Lunita · con su cuenta", wwpase: "Suscripción Mensual · con su cuenta",

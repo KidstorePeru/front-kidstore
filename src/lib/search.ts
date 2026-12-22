@@ -9,7 +9,7 @@ export const normalizeText = (s: string) =>
 const KEYWORDS: Record<string, string> = {
   "fortnite":           "pavos vbucks v-bucks tienda skins club pase",
   "roblox":             `robux premium ${SOLO_USUARIO.map((p) => p.robux).join(" ")}`, // «600 robux» también lo encuentra
-  "genshin-impact":     "cristales genesis primogemas welkin bendicion",
+  "genshin-impact":     "cristales genesis primogemas protogemas crononucleos chronal nexus miliastra welkin bendicion",
   "honkai-star-rail":   "hsr jade esquirlas oniricas expreso",
   "zenless-zone-zero":  "zzz monocromo fotogramas",
   "wuthering-waves":    "lunita astrita",

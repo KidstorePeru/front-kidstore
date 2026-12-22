@@ -11,7 +11,7 @@ import { InfoList, NoticeBox } from "@/components/purchase/PurchaseKit";
 import type { CheckKind } from "@/components/purchase/PlayerCheck";
 import { ALL_PLATFORMS as EPIC_PLATFORMS } from "./FortnitePurchaseParts";
 import type { GameKey } from "@/lib/paymentProof";
-import { CRISTALES, BENDICION } from "@/data/genshinimpact";
+import { CRISTALES, CRONONUCLEOS, BENDICION } from "@/data/genshinimpact";
 import { ESQUIRLAS, PASES as HSR_PASES } from "@/data/honkaistarrail";
 import { FOTOGRAMAS, PASES as ZZZ_PASES } from "@/data/zenlesszonezero";
 import { LUNITA, PASES as WW_PASES, type WWProduct } from "@/data/wutheringwaves";
@@ -216,8 +216,8 @@ const FIRST_DOUBLE = (what: L2): { q: L2; a: L2 } => ({
 });
 
 // ── HoYoverse (Genshin, Honkai: Star Rail, Zenless Zone Zero) ────────────────
-function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; name: L2; namePh: L2; currency: L2; done: L2; passDone: L2 }) {
-  return ({ group, sel, EN, viaChat }: Ctx, firstGroup: string): Plan => {
+function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; name: L2; namePh: L2; currency: L2; done: L2; passDone: L2; note?: (EN: boolean, tabs: string[]) => ReactNode }) {
+  return ({ group, sel, EN, viaChat, tabs }: Ctx, firstGroup: string): Plan => {
     const chip = o.servers ? serverChip(o.servers) : null;
     const coins = group === firstGroup;
     return {
@@ -227,7 +227,7 @@ function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; nam
         <NoticeBox color="#D97706" icon={<Globe2 size={17} />} title={T(EN, [`Solo servidor ${o.fixedServer[0]}`, `${o.fixedServer[1]} server only`])}>
           {T(EN, [`Esta recarga es para cuentas del servidor ${o.fixedServer[0]}.`, `This top-up is for accounts on the ${o.fixedServer[1]} server.`])}
         </NoticeBox>
-      ) : undefined,
+      ) : o.note?.(EN, tabs),
       field: nameField(o.name, o.namePh),
       server: o.fixedServer?.[0],
       rows: [
@@ -246,12 +246,28 @@ function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; nam
   };
 }
 
-const genshinPlan = hoyoPlan({
+const GENSHIN: { game: string; servers: L2[]; name: L2; namePh: L2 } = {
   game: "Genshin Impact",
   servers: [["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["HK/MO/TW", "HK/MO/TW"]],
   name: ["Tu nombre de viajero", "Your traveler name"], namePh: ["Tu nombre en Genshin Impact", "Your name in Genshin Impact"],
+};
+const genshinPlan = hoyoPlan({
+  ...GENSHIN,
   currency: ["Cristales", "Crystals"],
   done: ["Recibes tus Cristales", "Get your Crystals"], passDone: ["Recibes tu Bendición", "Get your Blessing"],
+});
+// Crononúcleos: mismo proceso que los Cristales. Se avisa para qué son, porque es fácil confundirlos.
+const nexusPlan = hoyoPlan({
+  ...GENSHIN,
+  currency: ["Crononúcleos", "Chronal Nexus"],
+  done: ["Recibes tus Crononúcleos", "Get your Chronal Nexus"], passDone: ["Recibes tus Crononúcleos", "Get your Chronal Nexus"],
+  note: (EN, tabs) => (
+    <div className="mt-4"><InfoList title={T(EN, ["¿Para qué sirven los Crononúcleos?", "What is Chronal Nexus for?"])} items={EN
+      ? ["Buying Miliastra Wonderland outfits in the in-game shop.", "Exchanging it for Arcane Keystones, for a chance at rare outfits in that mode.",
+         ...(tabs.includes("cristales") ? [<>Want Primogems to wish for characters, or an outfit for one of them? Then choose <Link href="/games/genshin-impact" className="font-bold underline" style={{ color:"var(--primary)" }}>Genesis Crystals</Link>.</>] : [])]
+      : ["Comprar vestuarios de Miliastra Wonderland en la tienda del juego.", "Canjearlos por Esquirlas arcanas, para probar suerte con vestuarios raros de ese modo.",
+         ...(tabs.includes("cristales") ? [<>¿Quieres Protogemas para conseguir personajes, o un vestuario para uno de ellos? Entonces elige <Link href="/games/genshin-impact" className="font-bold underline" style={{ color:"var(--primary)" }}>Cristales de Génesis</Link>.</>] : [])]} /></div>
+  ),
 });
 const hsrPlan = hoyoPlan({
   game: "Honkai: Star Rail",
@@ -410,12 +426,16 @@ export const GAME_DEFS = {
         section: ["Cristales de Génesis", "Genesis Crystals"],
         title: ["Recarga de Cristales de Génesis de Genshin Impact", "Genshin Impact Genesis Crystals top-up"],
         step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      { id: "crononucleos", tab: ["🔮 Crononúcleos", "🔮 Chronal Nexus"], items: CRONONUCLEOS.map(base),
+        section: ["Crononúcleos", "Chronal Nexus"],
+        title: ["Recarga de Crononúcleos de Genshin Impact", "Genshin Impact Chronal Nexus top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
       { id: "bendicion", tab: ["🌙 Bendición Welkin", "🌙 Welkin Blessing"], items: BENDICION.map(base),
         section: ["Bendición Welkin", "Welkin Blessing"],
         title: ["Bendición de la Luna Welkin de Genshin Impact", "Genshin Impact Blessing of the Welkin Moon"],
         step1: ["Elige la bendición", "Choose the blessing"], choose: ["Elige la bendición", "Choose the blessing"] },
     ],
-    plan: (c) => genshinPlan(c, "cristales"),
+    plan: (c) => (c.group === "crononucleos" ? nexusPlan(c, "crononucleos") : genshinPlan(c, "cristales")),
   },
   hsr: {
     slug: "honkai-star-rail", name: "Honkai: Star Rail", flow: "hsr",

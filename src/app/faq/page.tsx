@@ -28,7 +28,7 @@ interface FaqItem {
 const GAME_LINES: { slug: string; es: string; en: string }[] = [
   { slug: "fortnite",           es: "Fortnite (Pavos, paquetes, pases, Club y regalos de la tienda)", en: "Fortnite (V-Bucks, bundles, passes, Crew and Item Shop gifts)" },
   { slug: "roblox",             es: "Roblox (Robux, Roblox Plus)",                            en: "Roblox (Robux, Roblox Plus)" },
-  { slug: "genshin-impact",     es: "Genshin Impact (Cristales Génesis, Welkin)",             en: "Genshin Impact (Genesis Crystals, Welkin)" },
+  { slug: "genshin-impact",     es: "Genshin Impact (Cristales Génesis, Crononúcleos, Welkin)", en: "Genshin Impact (Genesis Crystals, Chronal Nexus, Welkin)" },
   { slug: "honkai-star-rail",   es: "Honkai: Star Rail (Esquirlas Oníricas, Pase del Expreso)", en: "Honkai: Star Rail (Oneiric Shards, Express Supply Pass)" },
   { slug: "zenless-zone-zero",  es: "Zenless Zone Zero (Fotogramas, Inter-Knot Membership)",   en: "Zenless Zone Zero (Monochrome, Inter-Knot Membership)" },
   { slug: "wuthering-waves",    es: "Wuthering Waves (Lunita, Suscripción Mensual)",          en: "Wuthering Waves (Lunite, Monthly Subscription)" },

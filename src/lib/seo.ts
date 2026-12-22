@@ -38,7 +38,7 @@ export const GROUP_PAGES: Record<string, Record<string, string>> = {
   "marvel-rivals":      { lattices: "/games/marvel-rivals" },
   "pokemon-go":         { coins: "/games/pokemon-go", pases: "/games/pokemon-go/pases", entradas: "/games/pokemon-go/entradas" },
   "roblox":             { usuario: "/games/roblox", cuenta: "/games/roblox/cuenta", plus: "/games/roblox/plus", grupo: "/games/roblox/grupo", gamepass: "/games/roblox/gamepass" },
-  "genshin-impact":     { cristales: "/games/genshin-impact", bendicion: "/games/genshin-impact/bendicion" },
+  "genshin-impact":     { cristales: "/games/genshin-impact", crononucleos: "/games/genshin-impact/crononucleos", bendicion: "/games/genshin-impact/bendicion" },
   "zenless-zone-zero":  { fotogramas: "/games/zenless-zone-zero", pases: "/games/zenless-zone-zero/pases" },
   "honkai-star-rail":   { esquirla: "/games/honkai-star-rail", pases: "/games/honkai-star-rail/pases" },
   "wuthering-waves":    { lunita: "/games/wuthering-waves", pases: "/games/wuthering-waves/pases" },

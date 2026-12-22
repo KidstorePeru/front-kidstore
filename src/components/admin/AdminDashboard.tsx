@@ -1354,7 +1354,7 @@ const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.wildrift, label: "Wild Rift",           what: "los Wild Cores y paquetes de Wild Rift" },
   { key: PROOF_FLOW_KEYS.marvelrivals, label: "Marvel Rivals",   what: "los Lattices de Marvel Rivals" },
   { key: PROOF_FLOW_KEYS.pokemongo, label: "Pokémon GO",         what: "las Pokémonedas, pases y entradas de Pokémon GO" },
-  { key: PROOF_FLOW_KEYS.genshin,  label: "Genshin Impact",      what: "los Cristales de Génesis y la Bendición Welkin" },
+  { key: PROOF_FLOW_KEYS.genshin,  label: "Genshin Impact",      what: "los Cristales de Génesis, los Crononúcleos y la Bendición Welkin" },
   { key: PROOF_FLOW_KEYS.hsr,      label: "Honkai: Star Rail",   what: "las Esquirlas Oníricas y el Pase del Expreso" },
   { key: PROOF_FLOW_KEYS.zzz,      label: "Zenless Zone Zero",   what: "los Fotogramas y la Inter-Knot Membership" },
   { key: PROOF_FLOW_KEYS.wuwa,     label: "Wuthering Waves",     what: "la Lunita y la Suscripción Mensual (por cuenta o por UID)" },

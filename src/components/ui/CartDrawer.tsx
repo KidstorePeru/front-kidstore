@@ -13,7 +13,7 @@ const REGION_EN: Record<string, string> = {
 };
 const TABLABEL_EN: Record<string, string> = {
   "Recarga de Pavos": "V-Bucks Recharge", "Paquetes": "Bundles", "Pases": "Passes",
-  "Wild Cores": "Wild Cores", "PokéCoins": "PokéCoins", "Cristales de Génesis": "Genesis Crystals",
+  "Wild Cores": "Wild Cores", "PokéCoins": "PokéCoins", "Cristales de Génesis": "Genesis Crystals", "Crononúcleos": "Chronal Nexus",
   "Fotogramas": "Monochrome", "Esquirlas Oníricas": "Oneiric Shards", "Lunita": "Lunite",
   "Lattice": "Lattice", "Tokens": "Tokens", "TFT Coins": "TFT Coins",
   "Nitro": "Nitro", "Mejoras": "Boosts", "Vía Cuenta": "Via Account", "Vía Grupo": "Via Group",

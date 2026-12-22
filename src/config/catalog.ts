@@ -87,7 +87,7 @@ export const CATALOG: CatalogGame[] = [
   },
   {
     slug: "genshin-impact", name: "Genshin Impact",
-    tabs: [{ id: "cristales", label: "Cristales de Génesis" }, { id: "bendicion", label: "Bendición Welkin" }],
+    tabs: [{ id: "cristales", label: "Cristales de Génesis" }, { id: "crononucleos", label: "Crononúcleos" }, { id: "bendicion", label: "Bendición Welkin" }],
     products: prods(ALL_GENSHIN_PRODUCTS, "cristales"),
   },
   {

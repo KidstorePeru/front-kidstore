@@ -1,6 +1,6 @@
 // src/data/genshinimpact.ts
 
-export type GenshinProductType = "cristales" | "bendicion";
+export type GenshinProductType = "cristales" | "crononucleos" | "bendicion";
 
 export interface GenshinProduct {
   id:            string;
@@ -36,8 +36,21 @@ export const CRISTALES: GenshinProduct[] = [
   { id:"gc6", name:"6.480 Cristales de Génesis", nameEN:"6,480 Genesis Crystals", amount:"6.480 + 6.480 (primera compra)", amountEN:"6,480 + 6,480 (first purchase)", priceOld:379.90, price:239.99, badge:"Mejor valor", img:"/genshin-impact/cristales-genesis-6480-v2.webp",  description:"La recarga más grande. Para coleccionistas y jugadores VIP.",                      descriptionEN:"The biggest top-up. For collectors and VIP players.",                         slug:"cristales-6480",  format:"Digital", region:"Global", tab:"cristales", tabLabel:"Cristales de Génesis", tabLabelEN:"Genesis Crystals", productType:"cristales", bonus:"6.480 extra en primera compra",  bonusEN:"6,480 extra on first purchase"  },
 ];
 
+/** Crononúcleos (Chronal Nexus, dic 2026): la moneda de Miliastra Wonderland, para vestuarios y Esquirlas arcanas.
+ *  Mismas cantidades, precios y entrega que los Cristales de Génesis: si cambias un precio allí, cambia también aquí. */
+export const CRONONUCLEOS: GenshinProduct[] = CRISTALES.map((c, i) => {
+  const n = c.slug.replace("cristales-", ""), es = c.name.split(" ")[0], en = c.nameEN.split(" ")[0]; // «1.980» / «1,980»
+  return {
+    ...c, id: `gn${i + 1}`, slug: `crononucleos-${n}`, name: `${es} Crononúcleos`, nameEN: `${en} Chronal Nexus`,
+    img: `/genshin-impact/crononucleos-${n}.webp`,
+    description: "Para vestuarios de Miliastra Wonderland: se usan en la tienda del juego o se canjean por Esquirlas arcanas.",
+    descriptionEN: "For Miliastra Wonderland outfits: use it in the in-game shop or exchange it for Arcane Keystones.",
+    tab: "crononucleos", tabLabel: "Crononúcleos", tabLabelEN: "Chronal Nexus", productType: "crononucleos",
+  };
+});
+
 export const BENDICION: GenshinProduct[] = [
   { id:"gb1", name:"Bendición de la Luna Welkin", nameEN:"Welkin Moon Blessing", subtitle:"90 días · 2.700 Gemas del Destino + 90 Primo diarios", subtitleEN:"90 days · 2,700 Intertwined Fate + 90 daily Primogems", priceOld:17.90, price:16.99, badge:"Popular", img:"/genshin-impact/bendicion-lunar-v2.webp", description:"La suscripción más rentable. Recibes 90 Primogemmas gratis cada día que inicies sesión, más 2.700 Gemas del Destino al activar.", descriptionEN:"The most cost-effective subscription. Receive 90 free Primogems every day you log in, plus 2,700 Intertwined Fate on activation.", slug:"bendicion-welkin", format:"Digital", region:"Global", tab:"bendicion", tabLabel:"Bendición Welkin", tabLabelEN:"Welkin Blessing", productType:"bendicion" },
 ];
 
-export const ALL_GENSHIN_PRODUCTS: GenshinProduct[] = [...CRISTALES, ...BENDICION];
+export const ALL_GENSHIN_PRODUCTS: GenshinProduct[] = [...CRISTALES, ...CRONONUCLEOS, ...BENDICION];
