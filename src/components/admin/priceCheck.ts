@@ -5,7 +5,7 @@
 // "distinto al catálogo de hoy" y no "manipulado").
 import type { CartItem } from "@/context/CartContext";
 import { currentOf } from "@/lib/cartRefresh";
-import { autoReadyText } from "@/lib/autoOrders";
+import { autoConfirmNote, type AutoTarget } from "@/lib/autoOrders";
 
 export interface PriceCheckItem { slug: string; name: string; price: number; quantity: number }
 export interface OrderPriceCheck {
@@ -44,14 +44,23 @@ export function catalogPrice(it: PriceCheckItem, at: number): number | null {
   return currentOf(base, false, at)?.price ?? null;
 }
 
+/** Robux comprados con solo el usuario que el equipo pasó a «Vía Cuenta»: conservan el precio que el cliente pagó. */
+function movedPrice(it: PriceCheckItem, at: number): number | null {
+  const n = it.slug.match(/^cuenta-(\d+)-robux$/)?.[1];
+  return n ? catalogPrice({ ...it, slug: `usuario-${n}-robux` }, at) : null;
+}
+
 /** Compara los precios de un pedido con el catálogo. `createdAt` = fecha del pedido (para los productos
- *  con fecha de fin: si se vendían ese día, se revisan con su precio de catálogo). */
-export function checkOrderPrices(items: PriceCheckItem[], total: number, currency: string, createdAt: string, method = ""): OrderPriceCheck {
+ *  con fecha de fin: si se vendían ese día, se revisan con su precio de catálogo). `paid` = pago ya confirmado: solo
+ *  entonces pudo pasar a «Vía Cuenta» (antes, ese precio más bajo sí sería raro). */
+export function checkOrderPrices(items: PriceCheckItem[], total: number, currency: string, createdAt: string, method = "", paid = false): OrderPriceCheck {
   const parsed = Date.parse(createdAt);
   const at = Number.isNaN(parsed) ? Date.now() : parsed;
   const catalog = items.map((it) => {
     const p = catalogPrice(it, at);
-    return p != null && Math.abs(p - it.price) > TOLERANCE ? p : null;
+    if (p == null || Math.abs(p - it.price) <= TOLERANCE) return null;
+    const moved = paid ? movedPrice(it, at) : null;
+    return moved != null && Math.abs(moved - it.price) <= TOLERANCE ? null : p;
   });
   const sum = items.reduce((a, i) => a + (i.price || 0) * (i.quantity || 0), 0);
   const totalMismatch = (currency || "PEN").toUpperCase() === "PEN"
@@ -67,8 +76,9 @@ function usdTotal(sum: number, method: string): number {
 }
 
 interface PayableOrder {
-  items: { slug?: string; name: string; price?: number; quantity: number }[];
-  total: number; currency: string; createdAt: string; paymentMethod: string; autoReady?: number;
+  items: { itemId?: number; slug?: string; name: string; price?: number; quantity: number }[];
+  total: number; currency: string; createdAt: string; paymentMethod: string; autoReady?: number; autoTargets?: AutoTarget[];
+  deliveredAt?: string | null; refundedAt?: string | null;
 }
 
 /** Lo que no cuadra en los precios de un pedido, en una frase (null = todo bien). */
@@ -83,11 +93,11 @@ export function priceWarning(o: PayableOrder): string | null {
 /** Pregunta antes de confirmar un pago con un solo toque: solo si algo no cuadra o si se va a comprar una recarga
  *  (no se puede deshacer). null = no hace falta preguntar. */
 export function confirmPaymentQuestion(o: PayableOrder, money: string): string | null {
-  const warn = priceWarning(o), ready = o.autoReady ?? 0;
-  if (!warn && !ready) return null;
+  const warn = priceWarning(o), auto = autoConfirmNote(o);
+  if (!warn && !auto) return null;
   return [
     `¿Confirmar el pago? Hazlo solo si ya viste ${money} en tu cuenta.`,
     warn && `⚠ Revisa el precio: ${warn}`,
-    ready > 0 && `⚡ Al confirmar, ${autoReadyText(ready, o.items.length)}. No se puede deshacer.`,
+    auto,
   ].filter(Boolean).join("\n\n");
 }

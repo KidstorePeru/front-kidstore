@@ -377,7 +377,7 @@ function SettingsCard({ settings: s, busy, onSave }: { settings: Settings; busy:
   const rows: { k: keyof typeof v; label: string; unit: string; help: string }[] = [
     { k: "rate", label: "Soles por dólar", unit: "S/", help: "Para calcular el costo. Pon lo que de verdad te cuesta cada dólar de saldo." },
     { k: "minMargin", label: "Ganancia mínima", unit: "%", help: "Si queda menos que esto, no se compra y te avisa." },
-    { k: "dailyLimitUsd", label: "Gasto máximo por día", unit: "US$", help: "Al llegar, lo demás se entrega a mano hasta mañana. Con 0 no se compra nada." },
+    { k: "dailyLimitUsd", label: "Gasto máximo por día", unit: "US$", help: "Al llegar, lo demás se entrega a mano hasta mañana. Una recarga que cueste más que esto nunca se compra sola. Con 0 no se compra nada." },
     { k: "lowBalanceUsd", label: "Avisar con poco saldo", unit: "US$", help: "Te llega un aviso cuando el saldo baja de aquí." },
   ];
   return (

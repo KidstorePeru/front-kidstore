@@ -22,7 +22,7 @@ import { games } from "@/data";
 import TabTemporada from "@/components/admin/TabTemporada";
 import TabEntregas from "@/components/admin/TabEntregas";
 import AutoBox from "@/components/admin/AutoBox";
-import { AUTO_TAG, autoReadyText, autoStage, needsHands, type AutoRow } from "@/lib/autoOrders";
+import { AUTO_FIXED_EVENT, AUTO_TAG, autoConfirmNote, autoStage, needsHands, type AutoFixed, type AutoRow, type AutoTarget } from "@/lib/autoOrders";
 import TabResenas from "@/components/admin/TabResenas";
 import AdminGuide from "@/components/admin/AdminGuide";
 import { useAdminPush, AdminPushButton, AdminPushBanner, AdminPushHelp } from "@/components/admin/AdminPush";
@@ -69,6 +69,7 @@ interface Order {
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
   auto: AutoRow[];                        // recargas automáticas de este pedido
   autoReady: number;                      // productos que se comprarán solos al confirmar el pago
+  autoTargets: AutoTarget[];              // …y a qué ID iría cada uno
   autoOff: boolean;                       // el servidor no tiene la clave: nadie consulta lo que quedó en curso
   deliveredAt?: string | null;            // última vez que se marcó Entregado (también si luego se reabrió)
 }
@@ -235,7 +236,7 @@ interface ApiOrder {
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
   chatState?: string | null; chatProblem?: boolean; refundAmount?: number | null; refundedAt?: string | null;
   clubChoice?: "code" | "access" | null; clubCodeSent?: boolean;
-  auto?: AutoRow[]; autoReady?: number; autoOff?: boolean; deliveredAt?: string | null;
+  auto?: AutoRow[]; autoReady?: number; autoTargets?: AutoTarget[]; autoOff?: boolean; deliveredAt?: string | null;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -303,6 +304,7 @@ async function fetchOrders(): Promise<Order[] | null> {
         clubCodeSent: !!o.clubCodeSent,
         auto: Array.isArray(o.auto) ? o.auto : [],
         autoReady: o.autoReady ?? 0,
+        autoTargets: Array.isArray(o.autoTargets) ? o.autoTargets : [],
         autoOff: !!o.autoOff,
         deliveredAt: o.deliveredAt ?? null,
       };
@@ -396,11 +398,13 @@ function askStatusChange(o: Order, to: string): { note?: string } | null {
   if (to === "entregado") {
     return window.confirm(`¿Marcar el pedido #${o.id} como Entregado?\n\nAl cliente le llega un aviso de que ya lo tiene.`) ? {} : null;
   }
+  // Confirmar el pago puede comprar algo (también al volver atrás desde Cancelado).
+  const buys = to === "procesando" ? autoConfirmNote(o) : "";
   if ((STEP[to] ?? 0) < (STEP[o.status] ?? 0)) {
-    return window.confirm(`¿Regresar el pedido #${o.id} de «${STATUS[o.status]?.label ?? o.status}» a «${STATUS[to]?.label ?? to}»?\n\nLos pedidos normalmente solo avanzan: hazlo solo para corregir un error.`) ? {} : null;
+    return window.confirm(`¿Regresar el pedido #${o.id} de «${STATUS[o.status]?.label ?? o.status}» a «${STATUS[to]?.label ?? to}»?\n\nLos pedidos normalmente solo avanzan: hazlo solo para corregir un error.${buys ? `\n\n${buys}` : ""}`) ? {} : null;
   }
   if (to === "procesando") {
-    return window.confirm(`¿Confirmar el pago del pedido #${o.id} (${money1(o.total, o.currency)} por ${paymentInfo(o.paymentMethod).label})?\n\nHazlo solo si ya viste el dinero en tu cuenta.${o.autoReady ? `\n\n⚡ Al confirmar, ${autoReadyText(o.autoReady, o.items.length)}. No se puede deshacer.` : ""}`) ? {} : null;
+    return window.confirm(`¿Confirmar el pago del pedido #${o.id} (${money1(o.total, o.currency)} por ${paymentInfo(o.paymentMethod).label})?\n\nHazlo solo si ya viste el dinero en tu cuenta.${buys ? `\n\n${buys}` : ""}`) ? {} : null;
   }
   return {};
 }
@@ -676,8 +680,18 @@ export default function AdminDashboard() {
       }));
       reload();
     };
+    // Lo mismo con un ID recién corregido: si se confirma enseguida, la pregunta ya muestra el bueno.
+    const onFixed = (e: Event) => {
+      const d = (e as CustomEvent<AutoFixed>).detail;
+      if (!d?.dbId) return;
+      appliedSeq.current = reqSeq.current + 1;
+      setOrders((os) => os.map((o) => o.dbId !== d.dbId ? o
+        : { ...o, autoTargets: o.autoTargets.map((t) => (d.items.includes(t.item) ? { ...t, uid: d.uid, server: d.server, raw: d.uid } : t)) }));
+      reload();
+    };
     window.addEventListener(STATUS_EVENT, onStatus);
-    return () => window.removeEventListener(STATUS_EVENT, onStatus);
+    window.addEventListener(AUTO_FIXED_EVENT, onFixed);
+    return () => { window.removeEventListener(STATUS_EVENT, onStatus); window.removeEventListener(AUTO_FIXED_EVENT, onFixed); };
   }, [reload]);
 
   // ── Notificaciones ───────────────────────────────────────────
@@ -1468,7 +1482,7 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
 
   // Precios de cada pedido comparados con el catálogo de hoy (los pedidos llegan por una API pública).
   const priceChecks = useMemo(() => new Map(orders.map(o =>
-    [o.dbId, checkOrderPrices(o.items, o.total, o.currency, o.createdAt, o.paymentMethod)] as const)), [orders]);
+    [o.dbId, checkOrderPrices(o.items, o.total, o.currency, o.createdAt, o.paymentMethod, !["pendiente", "verificar", "rechazado"].includes(o.status))] as const)), [orders]);
 
   const filtered = orders
     .filter(o => {

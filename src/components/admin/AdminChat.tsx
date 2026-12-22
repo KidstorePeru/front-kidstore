@@ -20,7 +20,7 @@ import {
   CHAT_MAX_TEXT, CHAT_OPEN, chatTime, lastId, mergeMessages, refundMoney, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
-import { AUTO_TAG, autoStage, type AutoRow } from "@/lib/autoOrders";
+import { AUTO_TAG, autoStage, type AutoRow, type AutoTarget } from "@/lib/autoOrders";
 import AutoBox from "@/components/admin/AutoBox";
 import { confirmPaymentQuestion, priceWarning } from "@/components/admin/priceCheck";
 
@@ -49,6 +49,7 @@ export interface ChatOrder {
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
   auto?: AutoRow[];          // recargas automáticas de este pedido
   autoReady?: number;        // productos que se comprarán solos al confirmar el pago
+  autoTargets?: AutoTarget[]; // …y a qué ID iría cada uno
   autoOff?: boolean;         // el servidor no tiene la clave: nadie consulta lo que quedó en curso
   deliveredAt?: string | null; // última vez que se marcó Entregado (también si luego se reabrió)
   refundedAt?: string | null;

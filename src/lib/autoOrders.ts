@@ -7,6 +7,10 @@ export interface AutoRow {
   item: number;  // línea del pedido (order_items.id)
 }
 
+/** Lo que se comprará solo al confirmar el pago, y a qué cuenta iría. uid null = lo que escribió el cliente (`raw`) no vale ·
+ *  many = demasiadas unidades del mismo producto: se queda para el equipo. */
+export interface AutoTarget { item: number; game: string; uid: string | null; server: string | null; raw: string; many?: boolean }
+
 const RUNNING: AutoStatus[] = ["queued", "sending", "processing"];
 const STUCK: AutoStatus[] = ["failed", "held"];
 const SLOW_MS = 10 * 60_000;
@@ -70,16 +74,43 @@ const ID_NAMES: Record<string, { the: string; short: string }> = {
 };
 export const autoIdName = (game: string) => ID_NAMES[game] ?? { the: "el ID", short: "ID" };
 
-/** Respuesta de un botón: `error` = no se hizo, y por qué · `note` = se hizo, pero hay algo que saber. */
-export interface AutoReply { error?: string; note?: string }
+/** «• 240 Tokens → ID 123456789» por cada producto que se comprará solo: para ver a quién irá ANTES de confirmar. */
+export function autoTargetLines(targets: AutoTarget[] | undefined, items: { itemId?: number; name: string; quantity: number }[]): string {
+  return (targets ?? []).map((t) => {
+    const it = items.find((i) => i.itemId === t.item);
+    const id = autoIdName(t.game).short;
+    return `• ${it?.name ?? "Recarga"}${(it?.quantity ?? 1) > 1 ? ` ×${it!.quantity}` : ""} → ${t.uid ? `${id} ${t.uid}${t.server ? ` (${t.server})` : ""}` : `⚠ «${t.raw || "vacío"}» no es válido: no se comprará`}${t.many ? " (son más de 5 unidades: va a mano)" : ""}`;
+  }).join("\n");
+}
+/** De lo que se compra solo, cuántos productos saldrían de verdad (sin un dato válido, o con demasiadas unidades, quedan para el equipo). */
+export const autoValid = (o: { autoReady?: number; autoTargets?: AutoTarget[] }) =>
+  o.autoTargets?.length ? o.autoTargets.filter((t) => t.uid && !t.many).length : o.autoReady ?? 0;
+/** Aviso antes de confirmar un pago que compra algo ("" = no se compra nada solo). */
+export function autoConfirmNote(o: { autoReady?: number; autoTargets?: AutoTarget[]; deliveredAt?: string | null; refundedAt?: string | null; items: { itemId?: number; name: string; quantity: number }[] }): string {
+  if (!o.autoReady || o.deliveredAt || o.refundedAt) return ""; // lo ya entregado o reembolsado no se compra otra vez
+  const lines = autoTargetLines(o.autoTargets, o.items), valid = autoValid(o);
+  if (!valid) return o.autoTargets?.some((t) => !t.uid)
+    ? `⚠ No se comprará sola: el dato del cliente no es válido.\n\n${lines}\n\nMejor cancela, pídeselo al cliente y corrígelo en el pedido antes de confirmar.`
+    : `🖐️ No se comprará sola: son demasiadas unidades y va a mano.\n\n${lines}`;
+  return `⚡ Al confirmar, ${autoReadyText(valid, o.items.length)}. No se puede deshacer.${lines ? `\n\nIrá a:\n${lines}\n\nSi el cliente te dio otro dato, cancela y corrígelo primero en el pedido.` : ""}`;
+}
 
-async function post(dbId: string, action: "retry" | "manual" | "via-account", body: object): Promise<AutoReply> {
+/** Respuesta de un botón: `error` = no se hizo, y por qué · `note` = se hizo, pero hay algo que saber. */
+export interface AutoReply { error?: string; note?: string; fixed?: AutoFixed }
+/** Un ID recién corregido: el panel lo muestra al instante, sin esperar a recargar los pedidos. */
+export interface AutoFixed { dbId: string; items: number[]; uid: string; server: string | null }
+export const AUTO_FIXED_EVENT = "ks:auto-fixed";
+
+async function post(dbId: string, action: "retry" | "target" | "manual" | "via-account", body: object): Promise<AutoReply> {
   try {
     const res = await fetch(`/api/admin-auto/orders/${encodeURIComponent(dbId)}/${action}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => null);
-    if (res.ok && json?.success) return typeof json.note === "string" ? { note: json.note } : {};
+    if (res.ok && json?.success) {
+      return { ...(typeof json.note === "string" ? { note: json.note } : {}),
+        ...(Array.isArray(json.items) && typeof json.uid === "string" ? { fixed: { dbId, items: json.items, uid: json.uid, server: json.server ?? null } } : {}) };
+    }
     return { error: typeof json?.error === "string" ? json.error : `No se pudo completar (error ${res.status}).` };
   } catch {
     return { error: "No se pudo conectar con el servidor. Inténtalo de nuevo." };
@@ -89,6 +120,12 @@ async function post(dbId: string, action: "retry" | "manual" | "via-account", bo
 /** Vuelve a intentar lo que no se compró o falló. `row`: solo esa recarga; con `uid`, corrigiendo antes el ID. Sin nada:
  *  TODO lo que el pedido tenga por comprar solo (usarlo únicamente cuando aún no se pidió ninguna). */
 export const retryAuto = (dbId: string, o: { row?: number; uid?: string; server?: string } = {}) => post(dbId, "retry", o);
+/** Corrige el ID de un producto que aún no se compró (y de los demás del pedido que iban a esa misma cuenta). No compra nada. */
+export async function correctTarget(dbId: string, item: number, uid: string, server?: string): Promise<AutoReply> {
+  const r = await post(dbId, "target", { item, uid, ...(server ? { server } : {}) });
+  if (r.fixed) window.dispatchEvent(new CustomEvent<AutoFixed>(AUTO_FIXED_EVENT, { detail: r.fixed }));
+  return r.error ? r : { note: `Guardado.${r.note ? ` ${r.note}` : ""}` };
+}
 /** Esa recarga ya la hizo el equipo: no se vuelve a comprar. Si era lo último, el pedido pasa a Entregado. */
 export const markAutoManual = (dbId: string, row: number) => post(dbId, "manual", { row });
 /** Robux que no se pudieron enviar con solo el usuario: el pedido pasa a «Vía Cuenta» y al cliente le sale el botón seguro. */
