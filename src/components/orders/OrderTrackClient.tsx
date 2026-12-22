@@ -15,7 +15,7 @@ import { useAuthModal } from "@/components/auth/AuthModal";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
 import { type ChatOrderState, type OrderRefund, refundMoney } from "@/lib/orderChat";
-import { deliveryKind, directMode, hasShopGift } from "@/lib/paymentProof";
+import { deliveryKind, directMode, netInviteKind } from "@/lib/paymentProof";
 import type { ClubState } from "@/lib/club";
 import OrderChat from "./OrderChat";
 import OrderPushOptIn from "./OrderPushOptIn";
@@ -105,7 +105,7 @@ export default function OrderTrackClient() {
           )}
           {state === "ok" && order && (
             <OrderView order={order} isNew={isNew} EN={EN} accessSent={accessSent} club={club} token={token}
-              chat={order.hasProof ? <OrderChat token={token} EN={EN} shopGift={hasShopGift(order.items.map((i) => i.id))} onState={onChatState} onAccessSent={setAccessSent} onClub={setClub} /> : null} />
+              chat={order.hasProof ? <OrderChat token={token} EN={EN} invite={netInviteKind(order.items.map((i) => i.id))} onState={onChatState} onAccessSent={setAccessSent} onClub={setClub} /> : null} />
           )}
         </div>
       </main>

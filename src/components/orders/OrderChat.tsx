@@ -5,19 +5,19 @@
 // asesor y se borra solo al terminar el pedido (o a las 24 h).
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Check, CheckCircle2, Clock, Copy, ExternalLink, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircleWarning, PartyPopper,
+  AlertTriangle, Check, CheckCircle2, Clock, Copy, ExternalLink, Eye, EyeOff, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircleWarning, PartyPopper,
   SendHorizontal, Star, Ticket, Undo2, UserPlus, X, XCircle, Zap,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import { whatsappLink } from "@/config/site";
-import { type DeliveryKind, type DirectMode, accessGameName, needsAccess, prepareProof } from "@/lib/paymentProof";
+import { type DeliveryKind, type DirectMode, type NetInviteKind, accessGameName, needsAccess, prepareProof } from "@/lib/paymentProof";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderRefund, type OrderReview, CHAT_MAX_TEXT, CHAT_OPEN,
   REVIEW_MAX_COMMENT, chatTime, lastId, mergeMessages, refundMoney, statusLine,
 } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
 import { NITRO_RULES, NITRO_STEPS } from "@/lib/activationLink";
-import { NET_INVITE, showNetInvite } from "@/lib/netInvite";
+import { NET_INVITE, NET_INVITE_LINK, showNetInvite } from "@/lib/netInvite";
 import { netUrl } from "@/components/purchase/NetPromo";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { openingLabel } from "@/lib/serviceHours";
@@ -47,11 +47,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Imágenes que se envían de una vez (pegadas, arrastradas o elegidas). */
 const MAX_AT_ONCE = 6;
 
-export default function OrderChat({ token, EN, shopGift = false, onState, onAccessSent, onClub }: {
+export default function OrderChat({ token, EN, invite = null, onState, onAccessSent, onClub }: {
   token: string;
   EN: boolean;
-  /** Regalo de la tienda de Fortnite: al terminar se le invita a pedir el próximo en kidstoreperu.net. */
-  shopGift?: boolean;
+  /** Regalo de la tienda, pavos, paquete o Club: al terminar se le invita a kidstoreperu.net para la próxima vez. */
+  invite?: NetInviteKind | null;
   /** El chat también trae el estado del pedido: así la página se actualiza al instante. */
   onState: (s: ChatOrderState) => void;
   /** Avisa si el acceso a la cuenta ya se envió (para el avance de la página). */
@@ -336,7 +336,7 @@ export default function OrderChat({ token, EN, shopGift = false, onState, onAcce
               refund={refund} onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()}
               onClubCode={clubPick ? () => chooseClub("code") : undefined} />)}
 
-      {loaded && showNetInvite({ shopGift, status, chat, delivery, messages }) && <NetInvite EN={EN} />}
+      {loaded && invite && showNetInvite({ invite, codePending: club?.codePending, status, chat, delivery, messages }) && <NetInvite EN={EN} kind={invite} />}
 
       <div ref={listRef} className="px-3 sm:px-4 py-4 space-y-2.5 overflow-y-auto" style={{ minHeight:200, maxHeight:"min(440px, 58vh)", background:"var(--bg)" }}>
         {!loaded && (
@@ -662,11 +662,14 @@ function NitroLinkCard({ url, EN }: { url: string; EN: boolean }) {
 }
 
 /**
- * Regalo de la tienda ya recibido: invitación a pedir el próximo en la web automática (lib/netInvite.ts decide cuándo).
+ * Pedido ya recibido (regalo de la tienda, pavos, paquete o Club): invitación a comprar la próxima vez en la web
+ * automática (lib/netInvite.ts decide cuándo).
  * Va debajo de la reseña y con colores suaves, para que «Enviar reseña» siga siendo lo principal.
  */
-function NetInvite({ EN }: { EN: boolean }) {
-  const t = EN ? NET_INVITE.EN : NET_INVITE.ES;
+function NetInvite({ EN, kind }: { EN: boolean; kind: NetInviteKind }) {
+  const t = NET_INVITE[EN ? "EN" : "ES"][kind];
+  const link = NET_INVITE_LINK[kind];
+  const warn = kind === "club"; // si compra otro con uno activo, lo pierde: es un aviso, no una ventaja
   return (
     <aside className="px-4 sm:px-5 py-3.5 flex items-start gap-3"
       style={{ borderBottom:"1px solid var(--border)", background:"var(--card)" }}>
@@ -676,9 +679,10 @@ function NetInvite({ EN }: { EN: boolean }) {
         <p className="text-sm font-bold leading-snug" style={{ color:"var(--text)" }}>{t.title}</p>
         <p className="text-xs leading-relaxed mt-0.5" style={{ color:"var(--text-muted)" }}>{t.text}</p>
         <p className="text-xs leading-relaxed mt-1.5 font-semibold flex items-start gap-1.5" style={{ color:"var(--text)" }}>
-          <Check size={14} className="mt-[3px] flex-shrink-0" style={{ color:"#059669" }} /> {t.friend}
+          {warn ? <AlertTriangle size={14} className="mt-[3px] flex-shrink-0" style={{ color:"#D97706" }} />
+            : <Check size={14} className="mt-[3px] flex-shrink-0" style={{ color:"#059669" }} />} {t.point}
         </p>
-        <a href={netUrl("/store", "pedido-entregado")} target="_blank" rel="noopener"
+        <a href={netUrl(link.path, link.campaign)} target="_blank" rel="noopener"
           className="mt-2.5 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold"
           style={{ border:"1px solid var(--border)", color:"var(--primary)" }}>
           {t.cta} <ExternalLink size={14} />

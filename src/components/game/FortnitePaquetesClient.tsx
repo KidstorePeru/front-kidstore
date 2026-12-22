@@ -238,7 +238,7 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
                 accessSlugs={cartSlug ? [cartSlug] : options.map((o) => o.slug)}
               />
-              <NetPromo variant="card" campaign="fortnite-paquete-ficha" />
+              {region !== "ua" && <NetPromo variant="card" path="/packs" campaign="fortnite-paquete-ficha" />}
             </div>
           </div>
         </div>

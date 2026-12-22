@@ -152,12 +152,24 @@ export function deliveryKind(all: string[]): DeliveryKind {
   return "access";
 }
 
+const FN_GROUPS = ["pavos", "paquetes", "club", "pases", "fntienda"];
+
 /**
- * ¿Se entrega como regalo y lleva algo de la tienda diaria de Fortnite? Entonces el cliente ya es amigo de uno de
- * nuestros bots y se le invita a pedir el próximo en kidstoreperu.net (lib/netInvite.ts). Con pavos, paquetes o Club
- * no: ahí entramos a su cuenta y puede no tener ningún bot. Igual en el back: lib/paymentProof.js.
+ * Al terminar el pedido, a qué parte de la web automática (kidstoreperu.net) se le invita la próxima vez; null = a
+ * ninguna (lib/netInvite.ts). "gift": regalo de la tienda diaria, ya es amigo de uno de nuestros bots. Con pavos,
+ * paquetes o Club entramos a su cuenta y puede no tener ningún bot: por eso cada uno lleva su texto. Los pases solos
+ * no (esa web no los vende), ni los pedidos con otros juegos o para cuentas de región Ucrania (sin confirmar allí).
+ * Igual en el back: lib/paymentProof.js.
  */
-export const hasShopGift = (all: string[]) => deliveryKind(all) === "gift" && all.some((s) => productGroup(s) === "fntienda");
+export type NetInviteKind = "gift" | "pavos" | "packs" | "club";
+export function netInviteKind(all: string[]): NetInviteKind | null {
+  const groups = all.map((s) => productGroup(s) ?? "");
+  if (all.some(isUkraineItem) || !groups.every((g) => FN_GROUPS.includes(g))) return null;
+  if (groups.includes("pavos")) return "pavos";
+  if (groups.includes("paquetes")) return "packs";
+  if (groups.includes("club")) return "club";
+  return groups.includes("fntienda") ? "gift" : null;
+}
 
 /** En los pedidos sin acceso: cómo se entrega. */
 export function directMode(all: string[]): DirectMode | null {

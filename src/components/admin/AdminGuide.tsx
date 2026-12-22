@@ -55,8 +55,12 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   },
   {
     icon: <Gift size={17} />, color: "#F472B6", title: "Regalos de Fortnite (pases y «Regalos de la tienda»)",
-    body: <>No se necesita contraseña. El cliente agrega como amigo a uno de nuestros bots (<b>KIDSTORE0001</b> al <b>KIDSTORE0020</b>) y Epic exige <b>48 h de amistad</b> antes de poder regalar. Si aún no te agregó, usa <b>«Agrega un bot»</b>; si ya lo hizo, <b>«Ya nos agregaste»</b>. Cuando se cumplan las 48 h envía el regalo y marca Entregado.
-      <br /><br />Si era un regalo de la tienda, el correo de entrega y su pedido (cuando confirma que lo recibió, o a las 48 h si no escribió nada) <b>lo invitan solos</b> a pedir el próximo en <b>kidstoreperu.net</b>: no tienes que enviarle nada. Si te pide otro regalo, usa el atajo <b>«⚡ Otro regalo»</b> (también puedes copiarlo a WhatsApp); si prefiere comprarlo aquí, atiéndelo como siempre. No lo uses si tiene un problema sin resolver, y no le prometas que es al instante: con Yape o Plin a veces revisamos la recarga en nuestro horario.</>,
+    body: <>No se necesita contraseña. El cliente agrega como amigo a uno de nuestros bots (<b>KIDSTORE0001</b> al <b>KIDSTORE0020</b>) y Epic exige <b>48 h de amistad</b> antes de poder regalar. Si aún no te agregó, usa <b>«Agrega un bot»</b>; si ya lo hizo, <b>«Ya nos agregaste»</b>. Cuando se cumplan las 48 h envía el regalo y marca Entregado.</>,
+  },
+  {
+    icon: <Zap size={17} />, color: "#F7E463", title: "Invitación a kidstoreperu.net (regalos de la tienda, pavos, paquetes y Club)",
+    body: <>El correo de entrega y la página del pedido (cuando el cliente confirma que lo recibió, o a las 48 h si no escribió nada) <b>lo invitan solos</b> a comprar la próxima vez en la web automática: no tienes que enviarle nada. Si te pide algo más, usa el atajo <b>«⚡ Otro regalo»</b>, <b>«⚡ Más pavos»</b>, <b>«⚡ Otro paquete»</b> o <b>«⚡ Renovar el Club»</b> (sale el que toca; también puedes copiarlo a WhatsApp). Si prefiere comprarlo aquí, atiéndelo como siempre. No lo uses si tiene un problema sin resolver. No sale en pedidos de solo pases, de Región Ucrania o con productos de otros juegos; y si entregaste un <b>código del Club</b>, el correo le recuerda canjearlo en vez de invitarlo.
+      <br /><br /><b>Para todo:</b> necesita saldo cargado en esa web; con Yape o Plin a veces revisamos la recarga en nuestro horario. <b>Regalos:</b> con saldo y uno de nuestros bots agregado hace 48 h o más, son inmediatos y, pagando con Yape, Plin o banco peruano, cuestan lo mismo que aquí. <b>Pavos, paquetes y Club:</b> allí los precios pueden ser distintos. <b>Club:</b> recuérdale que espere a que termine el suyo; si compra otro antes, pierde el nuevo y no hay reembolso.</>,
   },
   {
     icon: <Ticket size={17} />, color: "#FBBF24", title: "Con link de activación (prueba de Discord Nitro de 3 meses)",

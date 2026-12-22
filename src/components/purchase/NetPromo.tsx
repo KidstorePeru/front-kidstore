@@ -1,6 +1,7 @@
 "use client";
-// Aviso de la web automática de Fortnite (kidstoreperu.net): pavos, packs y regalos con
-// entrega automática 24/7, sin contactar a nadie y sin dar la contraseña.
+// Aviso de la web automática de Fortnite (kidstoreperu.net), antes de comprar. `banner`: regalos de la tienda
+// (inmediatos solo si ya tiene a uno de nuestros bots hace 48 h; son los mismos en las dos webs). `card`: pavos y
+// paquetes, que van directo a su cuenta sin bot (no se muestra con Región Ucrania: esa web no dice si la atiende).
 // Los enlaces llevan utm_* para ver en las estadísticas de .net cuántos llegan desde aquí.
 import { ArrowUpRight, Zap } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -22,10 +23,10 @@ export default function NetPromo({ variant = "banner", path = "/", campaign }: {
   const EN = lang === "EN";
   const href = netUrl(path, campaign);
 
-  const title = EN ? "Want it instantly, any time?" : "¿Lo quieres al instante y a cualquier hora?";
+  const title = EN ? "Added one of our bots at least 48 h ago? Get your gift right away" : "¿Ya tienes a uno de nuestros bots como amigo hace 48 h o más? Recíbelo al instante";
   const text = EN
-    ? "On KidStorePeru.net, V-Bucks, packs and gifts are delivered automatically 24/7 — no waiting for anyone and no password."
-    : "En KidStorePeru.net los pavos, packs y regalos se entregan solos, 24/7: sin esperar a nadie y sin dar tu contraseña.";
+    ? "They're the same bots on KidStorePeru.net, our automatic store: with your balance loaded, delivery is immediate, at any hour and with no password. Haven't added one yet? Do it today: Epic requires 48 h of friendship before gifting."
+    : "Son los mismos bots en KidStorePeru.net, nuestra web automática: con saldo cargado, la entrega es inmediata, a cualquier hora y sin dar tu contraseña. ¿Aún no tienes ninguno? Agrégalo hoy: Epic exige 48 h de amistad antes de regalar.";
   const cta = EN ? "Go to KidStorePeru.net" : "Ir a KidStorePeru.net";
 
   if (variant === "card") {
@@ -40,8 +41,8 @@ export default function NetPromo({ variant = "banner", path = "/", campaign }: {
             {EN ? "Automatic delivery 24/7" : "Entrega automática 24/7"}
           </span>
           <span className="block text-xs mt-0.5 leading-relaxed" style={{ color:"var(--text-muted)" }}>
-            {EN ? "Buy on KidStorePeru.net without waiting and without giving your password."
-                : "Compra en KidStorePeru.net sin esperar y sin dar tu contraseña."}
+            {EN ? "On KidStorePeru.net, once your balance is loaded, you can buy at any hour without giving your password."
+                : "En KidStorePeru.net, con saldo cargado, compras a cualquier hora y sin dar tu contraseña."}
           </span>
           <span className="inline-flex items-center gap-1 text-xs font-bold mt-1.5 group-hover:underline" style={{ color:"var(--primary)" }}>
             {cta} <ArrowUpRight size={14} />

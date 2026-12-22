@@ -14,6 +14,8 @@ export interface ClubState {
   choice: "code" | "access" | null;
   /** Ya le enviamos al menos un código. */
   codeSent: boolean;
+  /** Se lo activa él con un código (enviado o por enviar) y no se sabe si ya lo canjeó. */
+  codePending?: boolean;
 }
 
 // KS- y de 2 a 6 grupos de letras y números (hoy: KS-5P7P-KTCB-V0PQ).

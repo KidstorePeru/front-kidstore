@@ -233,7 +233,7 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
                 accessSlugs={cartSlug ? [cartSlug] : options.map((o) => o.slug)}
               />
-              <NetPromo variant="card" campaign="fortnite-pavos-ficha" />
+              {region !== "ua" && <NetPromo variant="card" path="/pavos" campaign="fortnite-pavos-ficha" />}
             </div>
           </div>
         </div>
