@@ -100,6 +100,11 @@ test("atajos de un pedido con varias entregas sin contraseña: salen los de cada
   assert.equal(new Set(mix.replies.map((r) => r.id)).size, mix.replies.length);
   assert.ok(!ids(["tokens-240"]).replies.some((r) => r.id.startsWith("rbx") || r.id.startsWith("key")));
   assert.equal(ids(["usuario-500-robux"]).title, "Roblox · solo con su usuario");
+  // Junto a algo que sí pide su cuenta también salen, menos «sin contraseña»
+  const both = ids(["pavos-1000", "usuario-500-robux", "tokens-240"]);
+  for (const id of ["acc-button", "rbxu-other", "uid-confirm"]) assert.ok(both.replies.some((r) => r.id === id), id);
+  assert.ok(!both.replies.some((r) => r.id.endsWith("nopass")));
+  assert.match(both.replies.find((r) => r.id === "uid-confirm").text, /de Honor of Kings\?/);
   // «Ofrecer Vía Cuenta» pregunta primero y nunca pide la contraseña por el chat
   assert.match(mix.replies.find((r) => r.id === "rbxu-other").text, /nunca escribas tu contraseña en el chat.*te devolvemos tu dinero/);
 });

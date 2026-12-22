@@ -8,6 +8,7 @@ import { AUTO_LABEL, AUTO_SERVERS, autoIdName, autoReadyText, isRunning, isStuck
 
 const TWICE = "Si ya la hiciste a mano, cancela: el cliente la recibiría dos veces.";
 const CLOSED = "Este pedido ya se había entregado o reembolsado antes: cómprala solo si de verdad falta.";
+const CLOSED_ROBUX = "Este pedido ya se había entregado o reembolsado antes: revisa primero si los Robux de verdad faltan.";
 
 export default function AutoBox({ order, status, now }: { order: ChatOrder; status: string; now: number }) {
   const rows = order.auto ?? [];
@@ -31,7 +32,8 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
   // El resto del pedido, que no se compra solo.
   const byHand = paid && rows.length ? order.items.filter((i) => i.itemId != null && !rows.some((r) => r.item === i.itemId && !moved(r))) : [];
   // Robux con solo el usuario que faltan y no se están comprando: se puede ofrecer cargarlos entrando a su cuenta.
-  const toAccount = paid && order.status === "procesando" && !missing && order.items.some((i) => {
+  // (Recién confirmado, sin ninguna pedida todavía, no: la compra está por salir.)
+  const toAccount = paid && order.status === "procesando" && (rows.length > 0 || !ready) && order.items.some((i) => {
     if (!/^usuario-\d+-robux$/.test(i.slug ?? "")) return false;
     const mine = rows.filter((r) => r.item === i.itemId);
     return !mine.some(isRunning) && (!mine.length || mine.some((r) => isStuck(r) || r.status === "cancelled"));
@@ -148,9 +150,9 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
       )}
       {toAccount && (
         <div className="flex items-center gap-2 flex-wrap">
-          <span style={dim}>{rows.length ? "¿Roblox no acepta su usuario?" : "Envía los Robux a su usuario. ¿Roblox no lo acepta?"}</span>
+          <span style={dim}>{reopened ? CLOSED_ROBUX : rows.length ? "¿Roblox no acepta su usuario?" : "Envía los Robux a su usuario. ¿Roblox no lo acepta?"}</span>
           <button type="button" disabled={busy} className={act1} style={soft}
-            onClick={() => { if (window.confirm("¿Pasar los Robux de este pedido a «Vía Cuenta»?\n\nAl cliente le llega un aviso con el botón seguro para enviarte su acceso, y tú los cargas entrando a su cuenta, al mismo precio. Pregúntale antes si está de acuerdo.")) void act(() => moveToAccount(order.dbId)); }}>Pasar a Vía Cuenta</button>
+            onClick={() => { if (window.confirm(`¿Pasar los Robux que faltan de este pedido a «Vía Cuenta»?\n\n${reopened ? `${CLOSED_ROBUX}\n\n` : ""}Al cliente le llega un aviso con el botón seguro para enviarte su acceso, y tú los cargas entrando a su cuenta, al mismo precio. Pregúntale antes si está de acuerdo.`)) void act(() => moveToAccount(order.dbId)); }}>Pasar a Vía Cuenta</button>
         </div>
       )}
       {paid && stuck.length > 1 && (

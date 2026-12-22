@@ -22,7 +22,8 @@ interface Result extends Info { status: Status }
 interface Reply extends Info { success: boolean; enabled: boolean; status?: Exclude<Status, "off"> }
 
 const DEBOUNCE_MS = 700;
-// Al pulsar Comprar se espera la respuesta como mucho este tiempo (menos si aún no se sabe si este juego se comprueba).
+// Al pulsar Comprar se espera la respuesta como mucho este tiempo (menos con un Gamepass, si aún no se sabe si se comprueba).
+// Con una cuenta siempre se espera lo mismo: si no, quien pulsa muy rápido pagaría sin ver de quién es.
 const BUY_WAIT_MS = 6_000, FIRST_WAIT_MS = 2_500;
 
 export interface PlayerCheckState {
@@ -91,7 +92,7 @@ export function usePlayerCheck({ product, uid, server, min = 5, person = true }:
 
   const status = result?.status;
   useEffect(() => { if (status === "valid") seen.current.add(who); }, [status, who]);
-  const wait = on && status !== "unavailable" ? BUY_WAIT_MS : FIRST_WAIT_MS;
+  const wait = (on || person) && status !== "unavailable" ? BUY_WAIT_MS : FIRST_WAIT_MS;
   const confirm = useCallback(async () => {
     if (!key || skip) return "ok" as const;
     const known = !person || seen.current.has(who);

@@ -238,7 +238,11 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
   // En la PC se recuerda que se puede pegar una captura con Ctrl+V (el chat solo se dibuja en el navegador).
   const [wide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 640px)").matches);
 
-  const accessSent = messages.some((m) => m.kind === "access" && m.accessAvailable);
+  // Los Robux pasaron a «Vía Cuenta»: el acceso que envió antes era de otra cuenta, así que falta el de Roblox.
+  const askedAgain = Math.max(0, ...messages.filter((m) => m.auto === "via_account").map((m) => m.id));
+  const accesses = messages.filter((m) => m.kind === "access" && m.accessAvailable);
+  const accessSent = accesses.some((m) => m.id > askedAgain);
+  const accessKind: DeliveryKind = askedAgain > 0 && !accessSent && accesses.length > 0 ? "roblox" : kind;
   const lastCustomer = [...messages].reverse().find((m) => m.from === "customer");
   const status = info.status;
   const hours = useServiceHours();
@@ -325,7 +329,7 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
 
       {/* Lo único que el cliente tiene que mirar: qué pasa ahora y qué debe hacer */}
       {loaded && (showAccess
-        ? <AccessForm EN={EN} base={base} kind={kind} onClose={() => setShowAccess(false)} />
+        ? <AccessForm EN={EN} base={base} kind={accessKind} onClose={() => setShowAccess(false)} />
         : status === "delivered"
           ? <DeliveredStep EN={EN} pass={!modes.includes("pass") ? null : kind === "uid" && mode === "pass" ? "only" : "some"} base={base} token={token} state={delivery} chat={chat} onChange={setDelivery}
               onChat={(c) => { setChat(c); setInfo((i) => ({ ...i, canWrite: !c.closed })); }}
@@ -336,7 +340,7 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
           : clubPick && club?.choice !== "access"
           ? <ClubStep EN={EN} choice={club?.choice ?? null} code={clubCode} busy={clubBusy} error={clubError}
               canSendAccess={info.canSendAccess} onChoose={chooseClub} />
-          : <NextStep EN={EN} status={status} kind={kind} mode={mode} accessSent={accessSent} canSendAccess={info.canSendAccess}
+          : <NextStep EN={EN} status={status} kind={accessKind} mode={mode} accessSent={accessSent} canSendAccess={info.canSendAccess}
               refund={refund} onAccess={() => setShowAccess(true)} onImage={() => fileRef.current?.click()}
               onClubCode={clubPick ? () => chooseClub("code") : undefined} />)}
 
