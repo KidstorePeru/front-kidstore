@@ -6,6 +6,7 @@
 // Cada forma de producto del carrito tiene aquí su regla (mismo slug, nombre y precio que pone su página).
 // Al crear una página con un carrito distinto, añadir su regla: lo que no se reconoce se quita del carrito.
 import type { CartItem } from "@/context/CartContext";
+import type { WishlistItem } from "@/context/WishlistContext";
 import { ALL_FORTNITE_PRODUCTS, PEN_PER_100_VBUCKS, isOnSale } from "@/data/fortnite";
 import { ALL_DISCORD_PRODUCTS } from "@/data/discord";
 import { ALL_GENSHIN_PRODUCTS } from "@/data/genshinimpact";
@@ -117,6 +118,16 @@ export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Curren
   const p = CATALOG.get(slug);
   if (!p || !isOnSale(p, now)) return null;
   return { name: nameOf(p, EN), price: p.price!, priceOld: p.priceOld ?? p.price! };
+}
+
+/** Lista de deseos con los precios de hoy y sin lo que ya no se vende. El Club vía Xbox queda como se guardó
+ *  (su precio depende de los meses, que la lista no guarda). */
+export function refreshWishes(items: WishlistItem[], now = Date.now()): WishlistItem[] {
+  return items.flatMap((it) => {
+    if (it.slug === "club-xbox") return [it];
+    const cur = currentOf({ ...it, slug: cartSlugForWish(it.slug), quantity: 1 }, false, now);
+    return cur ? [{ ...it, price: cur.price, priceOld: cur.priceOld }] : [];
+  });
 }
 
 /** Carrito con precios y nombres vigentes; quita lo que ya no se vende. */

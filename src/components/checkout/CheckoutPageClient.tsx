@@ -9,7 +9,7 @@ import {
   Trash2, Plus, Minus, ImagePlus,
 } from "lucide-react";
 import { useVisibility } from "@/context/VisibilityContext";
-import { cartNeedsProof, prepareProof, trackPath, type PreparedProof } from "@/lib/paymentProof";
+import { cartNeedsProof, fnRegion, prepareProof, trackPath, type PreparedProof } from "@/lib/paymentProof";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useCart, maxQuantity, lineKey } from "@/context/CartContext";
@@ -494,6 +494,8 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
     const od = item.orderData;
     const isShop = item.tabLabel === "Tienda"; // regalo de la tienda de Fortnite
     let line = `\u00B7 ${item.name} x${item.quantity} - S/ ${(item.price * item.quantity).toFixed(2)}`;
+    const region = fnRegion(item.slug); // pavos y paquetes de Fortnite: Global o Ucrania
+    if (region)       line += `\n   \uD83C\uDF0D ${isEN ? "Region" : "Regi\u00F3n"}: ${region === "ua" ? (isEN ? "Ukraine" : "Ucrania") : "Global"}`;
     if (od?.gameName) line += `\n   \uD83D\uDC64 ${L.ign}: ${od.gameName}`;
     if (od?.user)     line += `\n   \uD83C\uDFAE ${isShop ? L.epic : item.tabLabel === "Lattices" ? "UID" : L.account}: ${od.user}`; // Lattices: UID de Marvel Rivals
     if (od?.platform) line += `\n   \uD83D\uDCF1 ${L.platform}: ${platformLabel(od.platform, lang === "EN")}`;

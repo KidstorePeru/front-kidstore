@@ -1,6 +1,6 @@
 // Datos de un pedido en el panel (dic 2026): cómo se llama cada dato según el juego, el método de
 // pago y el resumen en texto. Lo usan el chat del pedido (AdminChat) y la pestaña Pedidos.
-import { GAMES, gameOf, isUkraineItem, productGroup } from "@/lib/paymentProof";
+import { GAMES, fnRegion, gameOf, productGroup } from "@/lib/paymentProof";
 
 export interface InfoItem {
   slug?: string;
@@ -85,14 +85,16 @@ const GROUP_LABEL: Record<string, string> = {
   dcnitro: "Nitro · con su cuenta", dcprueba: "Nitro de prueba 3 meses · se envía un link", dcmejoras: "Mejoras del servidor",
 };
 
-/** «Fortnite · Pavos (V-Bucks) · Región Ucrania»: juego, tipo y región del producto. */
-export function productKind(slug?: string): string {
+/** «Fortnite · Pavos (V-Bucks) · Región Global»: juego, tipo y región del producto (`region: false` = sin la región,
+ *  donde ya se ve en su etiqueta). */
+export function productKind(slug?: string, { region = true } = {}): string {
   if (!slug) return "";
   const group = productGroup(slug);
   if (!group) return "";
   const game = gameOf(slug);
   const parts = [game ? GAMES[game] : "Fortnite", GROUP_LABEL[group] ?? ""];
-  if (isUkraineItem(slug)) parts.push("Región Ucrania");
+  const r = region ? fnRegion(slug) : null;
+  if (r) parts.push(r === "ua" ? "Región Ucrania" : "Región Global");
   if (slug === "club-turquia") parts.push("Global · con código o su cuenta");
   if (slug === "club-xbox") parts.push("vía Xbox");
   return parts.filter(Boolean).join(" · ");

@@ -7,13 +7,14 @@ import {
   ArrowLeft, Check, CheckCheck, ChevronDown, ClipboardList, Copy, Eye, EyeOff, ImagePlus, Loader2, Lock, MessageCircle,
   PackageCheck, Search, SendHorizontal, ShieldCheck, Ticket, Undo2, X, XCircle, Zap,
 } from "lucide-react";
-import { CLUB_CODE_PRODUCT, directModes, isUkraineItem, prepareProof } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, directModes, fnRegion, prepareProof } from "@/lib/paymentProof";
 import { parseActivationLink } from "@/lib/activationLink";
 import { type ClubState, clubCodeText, clubMessageCode, parseClubCode } from "@/lib/club";
 import {
   deliveryFields, differentAccounts, itemDetailsLine, limaDateTime, orderInfoText, paymentLabel, productKind, safeItemImg, waPhone,
 } from "./orderFields";
 import { ProductThumb } from "./ProductThumb";
+import { RegionTags } from "./RegionTag";
 import { type QuickReply, quickReplies, searchKey } from "./quickReplies";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, type OrderRefund,
@@ -214,6 +215,7 @@ export function TabChats({ orders, now, focusId, focusSeq = 0, onSetStatus, onSe
                   </span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                     <Pill status={o.status} />
+                    <RegionTags items={o.items} />
                     {o.chatProblem && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap flex-shrink-0" title="El cliente reportó un problema y sigue sin resolverse"
                         style={{ background: "rgba(248,113,113,0.14)", color: "#FCA5A5", border: "1px solid rgba(248,113,113,0.35)" }}>⚠️ Problema</span>
@@ -649,15 +651,19 @@ export function ChatPanel({ order, now, onSetStatus, onBack }: {
               #{order.id} · {money(order.total, order.currency)} · {paymentLabel(order.paymentMethod)} · {order.items.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}
             </p>
           </div>
-          <Pill status={status} />
+          <span className="flex flex-col sm:flex-row items-end sm:items-center gap-1 sm:gap-1.5 flex-shrink-0">
+            <RegionTags items={order.items} />
+            <Pill status={status} />
+          </span>
         </div>
       </div>
       <div className="flex-1 min-h-0 flex">
         <div className="flex-1 min-w-0 flex flex-col">
           <div className="min-h-0 flex-shrink overflow-y-auto overscroll-contain px-3 sm:px-4 pb-2 space-y-2">
-            {order.items.some((i) => i.slug && isUkraineItem(i.slug)) && (
+            {order.items.some((i) => fnRegion(i.slug) === "ua") && (
               <p className="text-[11px] sm:text-[12px] font-bold leading-snug" style={{ color: "#FDE68A" }}>
                 ⚠️ Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.
+                {order.items.some((i) => fnRegion(i.slug) === "global") && " Ojo: este pedido también lleva productos de Región Global, mira la etiqueta de cada uno."}
               </p>
             )}
             {perItem && (
@@ -1310,7 +1316,11 @@ function OrderInfo({ order, className = "" }: { order: ChatOrder; className?: st
                     {/* Los precios de los productos siempre se guardan en soles. */}
                     {i.price != null && <span className="flex-shrink-0 font-bold" style={{ color: "#C4B5FD" }}>{money(i.price * i.quantity, "PEN")}</span>}
                   </div>
-                  {kind && <p className="mt-0.5 text-[11px] font-semibold leading-snug" style={{ color: "#A5B4FC" }}>{kind}</p>}
+                  {kind && (
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold leading-snug" style={{ color: "#A5B4FC" }}>
+                      {productKind(i.slug, { region: false })} <RegionTags items={[i]} long />
+                    </p>
+                  )}
                   <p className="mt-0.5 text-[11px] break-all" style={{ color: DIM }}>
                     {i.quantity} × {i.price != null ? money(i.price, "PEN") : "—"}
                     {code && <span className="font-mono" title="Código del producto"> · {code}</span>}

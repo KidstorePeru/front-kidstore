@@ -36,9 +36,13 @@ const nextConfig: NextConfig = {
       ["pase-sendero-leyendas", "pase-sendero-leyendas-plus"].map((slug) => ({
         source: `/games/pokemon-go/${slug}`, destination: "/games/pokemon-go?tab=pases", permanent: true,
       })),
-      // Paquetes retirados (nov 2026): llevan a la página de paquetes.
-      ["pack-dia-del-juicio", "pack-leyendas-de-anime", "operation-brite-starter-pack"].map((slug) => ({
+      // Paquetes retirados (desde nov 2026): llevan a la página de paquetes.
+      ["pack-dia-del-juicio", "pack-leyendas-de-anime", "operation-brite-starter-pack", "mainframe-break-pack"].map((slug) => ({
         source: `/games/fortnite/${slug}`, destination: "/games/fortnite/paquetes", permanent: true,
+      })),
+      // Pases de Fortnite retirados (dic 2026): llevan a la página de pases.
+      ["pase-og", "pase-musical"].map((slug) => ({
+        source: `/games/fortnite/${slug}`, destination: "/games/fortnite/pases", permanent: true,
       })),
     ).concat([
       // Las pestañas de pavos, paquetes y pases ahora son páginas propias (dic 2026).

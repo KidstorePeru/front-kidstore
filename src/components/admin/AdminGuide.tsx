@@ -178,8 +178,10 @@ export default function AdminGuide() {
 
         <section className="rounded-2xl p-5 space-y-3 text-[13px] leading-relaxed [&_b]:text-white" style={{ ...card, color: "rgba(255,255,255,0.72)" }}>
           <h2 className="text-lg font-black text-white flex items-center gap-2"><ImageIcon size={18} style={{ color: "#A5B4FC" }} /> Datos del pedido</h2>
-          <p>Cada producto tiene su <b>imagen</b> (tócala para verla en grande), el <b>juego y tipo</b> (por ejemplo «Fortnite · Tienda diaria · se envía como regalo»
-            o «Región Ucrania»), el precio y su <b>código</b>. Así distingues productos que se llaman igual.</p>
+          <p>Cada producto tiene su <b>imagen</b> (tócala para verla en grande), el <b>juego y tipo</b> (por ejemplo «Fortnite · Tienda diaria · se envía como regalo»),
+            el precio y su <b>código</b>. Así distingues productos que se llaman igual.</p>
+          <p>Los <b>pavos y paquetes de Fortnite</b> llevan además una etiqueta con su región, también en las listas: <b>Global</b> (sirve para cualquier cuenta) o
+            <b> Ucrania</b> (se compra en grivnas desde la PC, solo para cuentas con esa región).</p>
           <h3 className="text-[15px] font-black text-white flex items-center gap-2 pt-1"><Undo2 size={16} style={{ color: "#F9A8D4" }} /> Reembolsar</h3>
           <p>1) Devuelve el dinero desde tu Yape, Plin o banco. 2) En el chat pulsa <b>Reembolsar</b>: escribe cuánto devolviste (el total o una parte), el motivo
             y sube la <b>captura</b> (obligatoria). El cliente lo ve en su pedido y en el chat, y le llega un correo.</p>

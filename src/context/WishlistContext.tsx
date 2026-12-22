@@ -4,6 +4,7 @@ import {
   createContext, useContext, useState, useCallback, useMemo,
   useEffect, ReactNode,
 } from "react";
+import { refreshWishes } from "@/lib/cartRefresh";
 
 export interface WishlistItem {
   slug:     string;
@@ -44,13 +45,15 @@ function save(items: WishlistItem[]) {
 const WishlistContext = createContext<WishlistContextType | null>(null);
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
-  const [items, setItems]       = useState<WishlistItem[]>([]);
+  // `stored`: lo guardado en el navegador. `items`: lo que se muestra, con el precio de hoy y sin lo retirado.
+  const [stored, setItems]      = useState<WishlistItem[]>([]);
+  const items = useMemo(() => refreshWishes(stored), [stored]);
   const [hydrated, setHydrated] = useState(false);
 
   // Carga inicial desde localStorage (solo en el cliente, tras la hidratación).
   // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial desde localStorage
   useEffect(() => { setItems(load()); setHydrated(true); }, []);
-  useEffect(() => { if (hydrated) save(items); }, [items, hydrated]);
+  useEffect(() => { if (hydrated) save(stored); }, [stored, hydrated]);
 
   const addItem    = useCallback((item: WishlistItem) => {
     setItems(prev => prev.some(i => i.slug === item.slug) ? prev : [...prev, item]);

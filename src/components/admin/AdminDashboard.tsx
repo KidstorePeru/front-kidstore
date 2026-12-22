@@ -15,6 +15,7 @@ import { useAdminAuth } from "@/context/AdminAuthContext";
 import { TabChats, REJECT_REASONS, type StatusOpts } from "./AdminChat";
 import { deliveryFields, differentAccounts, itemDetailsLine, orderInfoText, productKind, waPhone } from "./orderFields";
 import { ProductThumb } from "./ProductThumb";
+import { RegionTags } from "./RegionTag";
 import { useVisibility } from "@/context/VisibilityContext";
 import { gameKey, tabKey, productKey, isVisible as isVisibleBase } from "@/config/visibility";
 import { CATALOG } from "@/config/catalog";
@@ -27,7 +28,7 @@ import TabResenas from "@/components/admin/TabResenas";
 import AdminGuide from "@/components/admin/AdminGuide";
 import { useAdminPush, AdminPushButton, AdminPushBanner, AdminPushHelp } from "@/components/admin/AdminPush";
 import { onPushOpen } from "@/lib/push";
-import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, flowOn, regionsText } from "@/lib/paymentProof";
 import { checkOrderPrices, confirmPaymentQuestion } from "@/components/admin/priceCheck";
 import Link from "next/link";
 
@@ -739,7 +740,7 @@ export default function AdminDashboard() {
     playChime(audioRef);
     if (!pushOn.current) {
       systemNotify(`🛒 Nuevo pedido #${latest.id}`, {
-        body: `${latest.customerName} — ${money1(latest.total, latest.currency)}`,
+        body: [`${latest.customerName} — ${money1(latest.total, latest.currency)}`, regionsText(latest.items), latest.items.map(i => i.name).join(", ")].filter(Boolean).join(" · "),
         icon: "/brand/kidstore-isotipo.png",
       });
     }
@@ -807,8 +808,16 @@ export default function AdminDashboard() {
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-white/70">🔔 Nuevo pedido #{toast.id}{toast.status === "verificar" ? " · pago por verificar" : ""}</p>
-              <p className="text-sm font-bold text-white truncate">{toast.customerName}</p>
-              <p className="text-xs text-white/50">{money1(toast.total, toast.currency)}</p>
+              <p className="flex gap-2 text-sm font-bold text-white">
+                <span className="truncate">{toast.customerName}</span>
+                <span className="flex-shrink-0">{money1(toast.total, toast.currency)}</span>
+              </p>
+              <div className="flex items-center gap-1.5 text-xs text-white/70">
+                {regionsText(toast.items) && (
+                  <span className="flex gap-1 rounded-md flex-shrink-0" style={{ background: "rgba(10,8,24,0.72)" }}><RegionTags items={toast.items} /></span>
+                )}
+                <span className="truncate">{toast.items.map(i => i.name).join(", ")}</span>
+              </div>
             </div>
             <button onClick={() => { setToast(null); if (toast.hasProof) openChat(toast.dbId); else setTab("pedidos"); }}
               className="text-[10px] px-3 py-1.5 rounded-lg font-bold text-white flex-shrink-0" style={{ background: "rgba(255,255,255,0.2)" }}>
@@ -820,7 +829,7 @@ export default function AdminDashboard() {
       )}
 
       {chatToast && (
-        <div className="fixed left-3 right-3 sm:left-auto sm:right-4 z-[100]" style={{ top: toast ? 104 : 16, animation: "fadeSlideIn 0.3s ease" }}>
+        <div className="fixed left-3 right-3 sm:left-auto sm:right-4 z-[100]" style={{ top: toast ? 124 : 16, animation: "fadeSlideIn 0.3s ease" }}>
           <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl shadow-2xl sm:min-w-[300px]"
             style={{ background: chatToast.problems ? "#7F1D1D" : "#14532D", border: "1px solid rgba(255,255,255,0.15)" }}>
             {chatToast.problems ? <MessageCircleWarning size={18} className="text-white flex-shrink-0" /> : <MessageCircle size={18} className="text-white flex-shrink-0" />}
@@ -1216,6 +1225,7 @@ function OrderRow({ order, onOpen }: { order: Order; onOpen: () => void }) {
         <div className="flex items-center gap-2 flex-wrap mb-0.5">
           <span className="text-[13px] font-black text-white">#{order.id}</span>
           <StatusPill status={order.status} />
+          <RegionTags items={order.items} />
           <span className="text-[10px]" style={{ color: "rgba(255,255,255,0.6)" }}>{relativeTime(order.createdAt)}</span>
         </div>
         <p className="text-[11px] truncate" style={{ color: "rgba(255,255,255,0.7)" }}>
@@ -1592,6 +1602,7 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <span className="text-[14px] font-black text-white">#{order.id}</span>
                       <StatusPill status={order.status} />
+                      <RegionTags items={order.items} />
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: pm.color, background: pm.bg }}>{pm.label}</span>
                       <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>{relativeTime(order.createdAt)}</span>
                       {auto && (
@@ -1708,7 +1719,11 @@ function TabPedidos({ orders, initialStatus = "todos", onOpenChat }: {
                               <ProductThumb src={item.img} name={item.name} size={52} detail={[kind, `×${item.quantity}`].filter(Boolean).join(" · ")} />
                               <div className="flex-1 min-w-0">
                                 <p className="text-[13px] font-semibold text-white break-words leading-snug">{item.name}</p>
-                                {kind && <p className="text-[11px] font-semibold" style={{ color: "#A5B4FC" }}>{kind}</p>}
+                                {kind && (
+                                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-semibold" style={{ color: "#A5B4FC" }}>
+                                    {productKind(item.slug, { region: false })} <RegionTags items={[item]} long />
+                                  </p>
+                                )}
                                 {/* Los precios de los productos siempre se guardan en soles (también en pedidos en dólares). */}
                                 <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.6)" }}>
                                   {item.quantity} × {money1(item.price, "PEN")}
@@ -1971,6 +1986,7 @@ function TabClientes({ clientes, orders }: { clientes: Cliente[]; orders: Order[
                             <div key={o.dbId} className="flex items-center gap-3 px-3 py-2 rounded-xl" style={cardInner}>
                               <span className="text-[12px] font-bold text-white">#{o.id}</span>
                               <StatusPill status={o.status} />
+                              <RegionTags items={o.items} />
                               <span className="text-[11px] flex-1 truncate" style={{ color: "rgba(255,255,255,0.5)" }}>{o.items.map(i => i.name).join(", ")}</span>
                               <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.5)" }}>{relativeTime(o.createdAt)}</span>
                               <span className="text-[12px] font-black flex-shrink-0" style={{ color: "var(--primary)" }}>{money1(o.total, o.currency)}</span>
