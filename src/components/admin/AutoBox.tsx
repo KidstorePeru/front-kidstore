@@ -52,6 +52,10 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
     return out;
   });
 
+  /** ¿El pedido se entregó o se reembolsó DESPUÉS de pedir esta recarga (y luego se reabrió)? Pudo hacerse a mano. */
+  const closed = (r: AutoRow) => [order.deliveredAt, order.refundedAt].some((t) => !!t && Date.parse(t) > Date.parse(r.since));
+  const sure = (r: AutoRow) => !closed(r) || window.confirm(`¿Comprar ahora «${nameOf(r)}»?\n\n${CLOSED} ${TWICE}`);
+
   const openFix = (r: AutoRow) => { setError(null); setFix({ row: r.id, uid: r.uid ?? "", server: AUTO_SERVERS[r.game]?.find((s) => s.id === r.server)?.label ?? "" }); };
   const itemOf = (r: AutoRow) => order.items.find((i) => i.itemId === r.item) ?? order.items.find((i) => i.slug === r.product);
   const nameOf = (r: AutoRow) => {
@@ -92,7 +96,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
                 {r.status === "completed" && r.charged != null ? <> · costó ${Number(r.charged).toFixed(2)}</> : null}
                 {r.reason ? <span className="block" style={dim}>{r.reason}</span> : null}
                 {paid && isStuck(r) && (fix?.row === r.id ? (
-                  <form className={actions} onSubmit={(e) => { e.preventDefault(); void act(() => retryAuto(order.dbId, { row: r.id, uid: fix.uid, ...(fix.server ? { server: fix.server } : {}) })); }}>
+                  <form className={actions} onSubmit={(e) => { e.preventDefault(); if (sure(r)) void act(() => retryAuto(order.dbId, { row: r.id, uid: fix.uid, ...(fix.server ? { server: fix.server } : {}) })); }}>
                     <input autoFocus inputMode="numeric" aria-label="ID correcto del jugador" placeholder="ID correcto" value={fix.uid}
                       onChange={(e) => setFix({ ...fix, uid: e.target.value })} className="h-8 px-2 rounded-lg w-36 text-base sm:text-[13px]" style={input} />
                     {AUTO_SERVERS[r.game] && (
@@ -108,7 +112,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
                   </form>
                 ) : (
                   <span className={actions}>
-                    <button type="button" disabled={busy} onClick={() => void retryEach([r])} className={act1} style={amber}>Reintentar</button>
+                    <button type="button" disabled={busy} onClick={() => { if (sure(r)) void retryEach([r]); }} className={act1} style={amber}>Reintentar</button>
                     <button type="button" disabled={busy} onClick={() => openFix(r)} className={act1} style={soft}>Corregir el ID</button>
                     {manualButton(r)}
                   </span>
@@ -136,11 +140,12 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
       {paid && stuck.length > 1 && (
         <button type="button" disabled={busy} className={act1} style={amber}
           onClick={() => {
-            if (window.confirm(`¿Reintentar estas ${stuck.length} recargas?\n\n${stuck.map((r) => `• ${nameOf(r)}${r.uid ? ` · ID ${r.uid}` : ""}`).join("\n")}\n\nSi alguna ya la hiciste a mano, cancela y márcala primero con «Ya la hice a mano»: si no, el cliente la recibiría dos veces.`)) void retryEach(stuck);
+            if (window.confirm(`¿Reintentar estas ${stuck.length} recargas?\n\n${stuck.map((r) => `• ${nameOf(r)}${r.uid ? ` · ID ${r.uid}` : ""}`).join("\n")}\n\n${stuck.some(closed) ? "Este pedido ya se había entregado o reembolsado antes. " : ""}Si alguna ya la hiciste a mano, cancela y márcala primero con «Ya la hice a mano»: si no, el cliente la recibiría dos veces.`)) void retryEach(stuck);
           }}>
           Reintentar las {stuck.length}
         </button>
       )}
+      {paid && stuck.some(closed) && <p className="font-semibold" style={{ color: "#FDE68A" }}>Este pedido ya se había entregado o reembolsado antes: revisa si la recarga ya se hizo a mano.</p>}
       {paid && stuck.length > 0 && !several && <p style={dim}>También puedes hacerla a mano y marcar el pedido como Entregado.</p>}
       {byHand.length > 0 && <p style={dim}>No se compra solo, va a mano: <b className="text-white">{byHand.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}</b>.</p>}
       {note && <p role="status" className="font-semibold" style={{ color: "#FDE68A" }}>{note}</p>}

@@ -14,6 +14,7 @@ interface Recent {
   id: string; dbId: string; orderId: string; orderStatus: string; customer: string | null; product: string; unit: number; quantity: number;
   uid: string | null; server: string | null; player: string | null; pack: string | null; status: AutoStatus; reason: string | null;
   charged: number | null; max: number; reference: string; supplierId: string | null; simulated: boolean; createdAt: string; last: boolean;
+  closed?: boolean; // el pedido se entregó o reembolsó después de pedirla: se decide en su chat
 }
 interface Data {
   success: boolean; mode: "off" | "sim" | "live"; settings: Settings; balance: number | null; balanceError: string | null; spentToday: number;
@@ -171,7 +172,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
           <ul className="mt-3 space-y-2">
             {data.recent.map((r) => {
               const l = AUTO_LABEL[r.status];
-              const canRetry = r.last && r.orderStatus === "processing" && (r.status === "held" || r.status === "failed");
+              const canRetry = r.last && r.orderStatus === "processing" && (r.status === "held" || r.status === "failed") && !r.closed;
               return (
                 <li key={r.id} className="rounded-xl px-3.5 py-3 text-[13px] flex gap-3 flex-wrap items-start" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.8)" }}>
                   <div className="flex-1 min-w-[230px]">
