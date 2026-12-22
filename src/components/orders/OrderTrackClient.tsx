@@ -314,6 +314,8 @@ function OrderView({ order, isNew, EN, chat, accessSent, club, token }: {
   const uid = kind === "uid";
   const mode = directMode(ids);
   const directStep = mode === "group" ? (EN ? "Sent from the group" : "Envío desde el grupo")
+    : mode === "user" ? (EN ? "Sent to your username" : "Envío a tu usuario")
+    : mode === "pass" ? (EN ? "We buy your Gamepass" : "Compra de tu Gamepass")
     : mode === "key" ? (EN ? "Your activation link" : "Tu link de activación")
     : mode === "server" ? (EN ? "Server boosts" : "Mejoras al servidor")
     : (EN ? "Top-up to your ID" : "Recarga a tu ID");

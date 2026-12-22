@@ -323,7 +323,7 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
       {loaded && (showAccess
         ? <AccessForm EN={EN} base={base} kind={kind} onClose={() => setShowAccess(false)} />
         : status === "delivered"
-          ? <DeliveredStep EN={EN} base={base} token={token} state={delivery} chat={chat} onChange={setDelivery}
+          ? <DeliveredStep EN={EN} pass={mode === "pass"} base={base} token={token} state={delivery} chat={chat} onChange={setDelivery}
               onChat={(c) => { setChat(c); setInfo((i) => ({ ...i, canWrite: !c.closed })); }}
               onProblem={() => {
                 setText(EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: ");
@@ -421,16 +421,21 @@ function NextStep({ EN, status, kind, mode, accessSent, canSendAccess, refund, o
       text: EN ? "If you haven't yet, add KIDSTORE0001 (or any bot from the \"Add Bots\" tab) as a friend in Fortnite. After 48 h of friendship (Epic's rule) we send you the gift. If you added us earlier, it's today."
                : "Si aún no lo hiciste, agrega como amigo a KIDSTORE0001 (o a cualquier bot de la pestaña «Agregar Bots») en Fortnite. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. Si ya nos tenías agregados, te llega hoy." };
   } else if (status === "processing" && kind === "uid") {
-    // Sin contraseña ni acceso (UID, ID de jugador, grupo de Roblox, código o servidor de Discord):
+    // Sin contraseña ni acceso (UID, ID de jugador, usuario, Gamepass o grupo de Roblox, código o servidor de Discord):
     // el cliente no tiene que hacer nada.
     st = { icon: <Gamepad2 size={18} />, tone: "var(--primary)",
       title: mode === "group" ? (EN ? "We're sending your Robux from the group" : "Estamos enviando tus Robux desde el grupo")
+        : mode === "user" ? (EN ? "We're sending your Robux to your username" : "Estamos enviando los Robux a tu usuario")
+        : mode === "pass" ? (EN ? "We're buying your Gamepass" : "Estamos comprando tu Gamepass")
         : mode === "key" ? (EN ? "We're getting your activation link ready" : "Estamos preparando tu link de activación")
         : mode === "server" ? (EN ? "We're boosting your server" : "Estamos aplicando las mejoras a tu servidor")
         : (EN ? "We're loading your top-up to your ID" : "Estamos cargando tu recarga a tu ID"),
       text: mode === "key"
         ? (EN ? "You don't need to send anything. We'll leave the link here to activate your Nitro: it's valid for 24 hours, so activate it as soon as you get it. You'll need an active payment method (Discord charges US$0.99 and refunds it right away)."
               : "No tienes que enviarnos nada. Te dejamos aquí el link para activar tu Nitro: vale 24 horas, así que actívalo apenas lo recibas. Necesitarás un método de pago activo (Discord te cobra 0.99 US$ y te los reembolsa de inmediato).")
+        : mode === "pass"
+        ? (EN ? "Keep it on sale and don't change its price until we tell you. After the purchase, Roblox credits the Robux in about 5 days."
+              : "Déjalo a la venta y no le cambies el precio hasta que te avisemos. Después de la compra, Roblox te acredita los Robux en unos 5 días.")
         : (EN ? "You don't need to send anything: no password or access. We'll let you know here when it's done."
               : "No tienes que enviarnos nada: ni contraseña ni acceso. Te avisamos aquí cuando esté listo.") };
   } else if (status === "processing" && !accessSent) {
@@ -697,8 +702,8 @@ function NetInvite({ EN, kind }: { EN: boolean; kind: NetInviteKind }) {
  * Pedido entregado: 1) el cliente confirma que lo recibió (o avisa de un problema), 2) deja una
  * reseña con estrellas, comentario opcional y la captura de la entrega, 3) gracias.
  */
-function DeliveredStep({ EN, base, token, state, chat, onChange, onChat, onProblem }: {
-  EN: boolean; base: string; token: string; state: ChatDeliveryState; chat: ChatInfo;
+function DeliveredStep({ EN, pass, base, token, state, chat, onChange, onChat, onProblem }: {
+  EN: boolean; /** Robux por Gamepass: al entregar solo están pendientes; llegan en unos 5 días. */ pass: boolean; base: string; token: string; state: ChatDeliveryState; chat: ChatInfo;
   onChange: (s: ChatDeliveryState) => void; onChat: (c: ChatInfo) => void; onProblem: () => void;
 }) {
   const green = "#059669";
@@ -776,15 +781,18 @@ function DeliveredStep({ EN, base, token, state, chat, onChange, onChat, onProbl
   // 1) ¿Lo recibió? (si el chat ya se cerró por tiempo, se pasa directo a la reseña)
   if (!state.received && !chat.closed) {
     return wrap(<>
-      {head(<PartyPopper size={18} />, green, EN ? "Order delivered! Did you get it?" : "¡Pedido entregado! ¿Ya lo recibiste?",
-        EN ? "Check your account and confirm it here." : "Revisa tu cuenta y confírmanoslo aquí.")}
+      {pass
+        ? head(<PartyPopper size={18} />, green, EN ? "We bought your Gamepass! Can you see it?" : "¡Compramos tu Gamepass! ¿Ya lo ves?",
+            EN ? "The Robux show as pending on Roblox (Transactions) and are credited in about 5 days." : "En Roblox (Transacciones) los Robux aparecen como pendientes y se acreditan en unos 5 días.")
+        : head(<PartyPopper size={18} />, green, EN ? "Order delivered! Did you get it?" : "¡Pedido entregado! ¿Ya lo recibiste?",
+            EN ? "Check your account and confirm it here." : "Revisa tu cuenta y confírmanoslo aquí.")}
       {error && <p className="text-xs" style={{ color:"#DC2626" }}>{error}</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <button onClick={markReceived} disabled={busy}
           className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold disabled:opacity-60"
           style={{ background: green, color:"#fff" }}>
           {busy ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-          {EN ? "Yes, I got it" : "Sí, ya lo recibí"}
+          {pass ? (EN ? "Yes, I see it" : "Sí, ya lo veo") : EN ? "Yes, I got it" : "Sí, ya lo recibí"}
         </button>
         <button onClick={reportProblem} disabled={busy}
           className="inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold disabled:opacity-60"

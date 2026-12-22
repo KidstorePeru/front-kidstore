@@ -106,6 +106,19 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
         { id: "rbx-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas tu usuario de Roblox tal como aparece? A ese usuario te enviamos los Robux." },
         { id: "rbx-nopass", label: "🔒 Sin contraseña", text: "Para esta entrega no necesitamos tu contraseña: te enviamos los Robux desde el grupo. No tienes que hacer nada más 🙌" },
       );
+    } else if (mode === "user") {
+      game.push(
+        { id: "rbxu-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas tu usuario de Roblox? Es el que empieza con @ en tu perfil, no tu nombre para mostrar. A ese usuario te enviamos los Robux." },
+        { id: "rbxu-reqs", label: "📋 Requisitos", text: "Para recibir los Robux, tu cuenta de Roblox debe ser de mayor de 18 años y tener activada la verificación en dos pasos. ¿Nos confirmas que la tuya cumple?" },
+        { id: "rbxu-other", label: "🔁 Ofrecer Vía Cuenta", text: "Roblox no nos dejó enviar los Robux a tu usuario 😕 ¿Quieres que te los carguemos entrando a tu cuenta? Nos envías el acceso con el botón seguro, que va cifrado." },
+        { id: "rbxu-nopass", label: "🔒 Sin contraseña", text: "Para esta entrega no necesitamos tu contraseña, solo tu usuario de Roblox. No tienes que hacer nada más 🙌" },
+      );
+    } else if (mode === "pass") {
+      game.push(
+        { id: "rbxp-price", label: "💲 Precio del Gamepass", text: "Tu Gamepass no tiene el precio exacto. ¿Se lo cambias en Roblox y nos avisas aquí? El precio que debe tener está en la página donde lo compraste." },
+        { id: "rbxp-sale", label: "🏷️ Ponlo en venta", text: "Tu Gamepass no está a la venta o tu juego está privado 😕 ¿Lo pones en venta, con el juego público, y nos avisas aquí?" },
+        { id: "rbxp-wait", label: "⏳ 5 días", text: "Ya compramos tu Gamepass 🙌 Roblox deja los Robux como pendientes y te los acredita en unos 5 días." },
+      );
     } else if (mode === "key") {
       // Prueba de Discord Nitro (3 meses): se envía un link de activación.
       game.push(
@@ -178,6 +191,8 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
 
   const gameTitle = kind === "gift" ? "Fortnite · regalo"
     : mode === "group" ? "Roblox · desde el grupo"
+    : mode === "user" ? "Roblox · solo con su usuario"
+    : mode === "pass" ? "Roblox · comprando su Gamepass"
     : mode === "key" ? `${gameName} · con link de activación`
     : mode === "server" ? `${gameName} · en su servidor`
     : kind === "uid" ? `${gameName} · por ${slugs.some((s) => gameOf(s) === "hok") ? "ID de jugador" : "UID"}`

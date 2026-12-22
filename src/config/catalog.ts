@@ -4,8 +4,8 @@
  * Fuente única para el panel `/admin` → "Visibilidad" (Fase 2) y para saber
  * qué claves de visibilidad son válidas. Los productos se derivan de los
  * catálogos reales de `@/data/*`; las pestañas se listan a mano porque algunas
- * no tienen productos en los datos (tienda en vivo de Fortnite, Game Pass de
- * Roblox — una calculadora, Paquetes vacíos, etc.).
+ * no tienen productos en los datos (tienda en vivo de Fortnite, Paquetes
+ * vacíos, etc.).
  *
  * Los `id` de pestaña coinciden con los de cada `<Game>PageClient` (`TABS`).
  */
@@ -14,7 +14,7 @@ import { ALL_FORTNITE_PRODUCTS }      from "@/data/fortnite";
 import { ALL_WILDRIFT_PRODUCTS }      from "@/data/wildrift";
 import { ALL_MARVEL_RIVALS_PRODUCTS } from "@/data/marvelrivals";
 import { ALL_POKEMON_GO_PRODUCTS }    from "@/data/pokemongo";
-import { ALL_ROBLOX_PRODUCTS }        from "@/data/roblox";
+import { ROBLOX_CATALOG }             from "@/data/roblox";
 import { ALL_GENSHIN_PRODUCTS }       from "@/data/genshinimpact";
 import { ALL_ZZZ_PRODUCTS }           from "@/data/zenlesszonezero";
 import { ALL_HSR_PRODUCTS }           from "@/data/honkaistarrail";
@@ -77,12 +77,13 @@ export const CATALOG: CatalogGame[] = [
   {
     slug: "roblox", name: "Roblox",
     tabs: [
+      { id: "usuario",  label: "Solo tu usuario" },
       { id: "cuenta",   label: "Vía Cuenta" },
       { id: "plus",     label: "Roblox Plus" },
       { id: "grupo",    label: "Vía Grupo" },
-      { id: "gamepass", label: "Game Pass (calculadora)" },
+      { id: "gamepass", label: "Vía Gamepass" },
     ],
-    products: prods(ALL_ROBLOX_PRODUCTS, "cuenta"),
+    products: prods(ROBLOX_CATALOG, "usuario"),
   },
   {
     slug: "genshin-impact", name: "Genshin Impact",

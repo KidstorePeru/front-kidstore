@@ -4,14 +4,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, Loader2, MessageCircle, OctagonPause, Play, RefreshCw, RotateCcw, Wallet, Zap } from "lucide-react";
 import { catalogPrice } from "@/components/admin/priceCheck";
-import { AUTO_LABEL, retryAuto, type AutoStatus } from "@/lib/autoOrders";
+import { AUTO_LABEL, autoIdName, retryAuto, type AutoStatus } from "@/lib/autoOrders";
 
 interface Pack { id: string; name: string; price_usd: number; available: boolean }
 interface Product { slug: string; label: string; saved: { id: string; name: string } | null; changed: boolean; suggested: string | null }
 interface Game { id: string; name: string; on: boolean; loading: boolean; error: string | null; pricesAt: number | null; packs: Pack[]; products: Product[] }
 interface Settings { paused: boolean; rate: number; minMargin: number; dailyLimitUsd: number; lowBalanceUsd: number }
 interface Recent {
-  id: string; dbId: string; orderId: string; orderStatus: string; customer: string | null; product: string; unit: number; quantity: number;
+  id: string; game: string; dbId: string; orderId: string; orderStatus: string; customer: string | null; product: string; unit: number; quantity: number;
   uid: string | null; server: string | null; player: string | null; pack: string | null; status: AutoStatus; reason: string | null;
   charged: number | null; max: number; reference: string; supplierId: string | null; simulated: boolean; createdAt: string; last: boolean;
   closed?: boolean; // el pedido se entregó o reembolsó después de pedirla: se decide en su chat
@@ -179,7 +179,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
                     <p><b className="text-white">#{r.orderId}</b> · {r.product}{r.quantity > 1 ? ` (${r.unit} de ${r.quantity})` : ""} · {r.customer ?? "Cliente"} <span style={{ color: dim }}>· {time(r.createdAt)}</span></p>
                     <p className="mt-0.5"><b style={{ color: l.color }}>{l.text}</b>
                       {r.charged != null && r.status !== "failed" ? <> · {usd(r.charged)}</> : null}
-                      {r.uid ? <> · ID {r.uid}{r.server ? ` (${r.server})` : ""}</> : null}{r.player ? <> · {r.player}</> : null}
+                      {r.uid ? <> · {autoIdName(r.game).short} {r.uid}{r.server ? ` (${r.server})` : ""}</> : null}{r.player && r.player !== r.uid ? <> · {r.player}</> : null}
                       {r.simulated ? <span style={{ color: "#93C5FD" }}> · prueba</span> : null}</p>
                     {r.reason && <p className="mt-0.5" style={{ color: dim }}>{r.reason}</p>}
                     {(r.status === "processing" || r.status === "sending" || r.status === "failed") && (
@@ -300,7 +300,7 @@ function GameCard({ game: g, settings, busy, onSave }: {
         </ul>
       )}
       {ready && g.pricesAt && <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>
-        Precios de EyadStore leídos a las {new Date(g.pricesAt).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit" })}. Si al comprar cuesta más de lo permitido, no se compra y te avisa.</p>}
+        Precios de EyadStore leídos a las {new Date(g.pricesAt).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} h. Si al comprar cuesta más de lo permitido, no se compra y te avisa.</p>}
     </section>
   );
 }

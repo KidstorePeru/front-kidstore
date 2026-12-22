@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { ChatOrder } from "@/components/admin/AdminChat";
-import { AUTO_LABEL, AUTO_SERVERS, autoReadyText, isRunning, isStuck, markAutoManual, retryAuto, type AutoReply, type AutoRow } from "@/lib/autoOrders";
+import { AUTO_LABEL, AUTO_SERVERS, autoIdName, autoReadyText, isRunning, isStuck, markAutoManual, retryAuto, type AutoReply, type AutoRow } from "@/lib/autoOrders";
 
 const TWICE = "Si ya la hiciste a mano, cancela: el cliente la recibiría dos veces.";
 const CLOSED = "Este pedido ya se había entregado o reembolsado antes: cómprala solo si de verdad falta.";
@@ -86,18 +86,19 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
       {rows.length > 0 && (
         <ul className="space-y-1.5">
           {rows.map((r) => {
+            const id = autoIdName(r.game);
             const l = orphan && isRunning(r) ? { text: "Enviada, sin confirmar", color: "#FDE68A" } : AUTO_LABEL[r.status];
             return (
               <li key={r.id}>
                 <span className="font-semibold">{nameOf(r)}</span>
                 {": "}<span className="font-bold" style={{ color: l.color }}>{l.text}</span>
-                {r.uid ? <> · ID <span className="break-all">{r.uid}</span></> : null}
-                {r.player ? <> · jugador <b className="text-white break-all">{r.player}</b></> : null}
+                {r.uid ? <> · {id.short} <span className="break-all">{r.uid}</span></> : null}
+                {r.player && r.player !== r.uid ? <> · jugador <b className="text-white break-all">{r.player}</b></> : null}
                 {r.status === "completed" && r.charged != null ? <> · costó ${Number(r.charged).toFixed(2)}</> : null}
                 {r.reason ? <span className="block" style={dim}>{r.reason}</span> : null}
                 {paid && isStuck(r) && (fix?.row === r.id ? (
                   <form className={actions} onSubmit={(e) => { e.preventDefault(); if (sure(r)) void act(() => retryAuto(order.dbId, { row: r.id, uid: fix.uid, ...(fix.server ? { server: fix.server } : {}) })); }}>
-                    <input autoFocus inputMode="numeric" aria-label="ID correcto del jugador" placeholder="ID correcto" value={fix.uid}
+                    <input autoFocus inputMode={id.short === "ID" ? "numeric" : "text"} aria-label={`${id.short} correcto`} placeholder={`${id.short} correcto`} value={fix.uid}
                       onChange={(e) => setFix({ ...fix, uid: e.target.value })} className="h-8 px-2 rounded-lg w-36 text-base sm:text-[13px]" style={input} />
                     {AUTO_SERVERS[r.game] && (
                       <select aria-label="Servidor del jugador" value={fix.server} onChange={(e) => setFix({ ...fix, server: e.target.value })} className="h-8 px-2 rounded-lg text-base sm:text-[13px]" style={input}>
@@ -113,7 +114,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
                 ) : (
                   <span className={actions}>
                     <button type="button" disabled={busy} onClick={() => { if (sure(r)) void retryEach([r]); }} className={act1} style={amber}>Reintentar</button>
-                    <button type="button" disabled={busy} onClick={() => openFix(r)} className={act1} style={soft}>Corregir el ID</button>
+                    <button type="button" disabled={busy} onClick={() => openFix(r)} className={act1} style={soft}>Corregir {id.the}</button>
                     {manualButton(r)}
                   </span>
                 ))}
@@ -140,7 +141,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
       {paid && stuck.length > 1 && (
         <button type="button" disabled={busy} className={act1} style={amber}
           onClick={() => {
-            if (window.confirm(`¿Reintentar estas ${stuck.length} recargas?\n\n${stuck.map((r) => `• ${nameOf(r)}${r.uid ? ` · ID ${r.uid}` : ""}`).join("\n")}\n\n${stuck.some(closed) ? "Este pedido ya se había entregado o reembolsado antes. " : ""}Si alguna ya la hiciste a mano, cancela y márcala primero con «Ya la hice a mano»: si no, el cliente la recibiría dos veces.`)) void retryEach(stuck);
+            if (window.confirm(`¿Reintentar estas ${stuck.length} recargas?\n\n${stuck.map((r) => `• ${nameOf(r)}${r.uid ? ` · ${autoIdName(r.game).short} ${r.uid}` : ""}`).join("\n")}\n\n${stuck.some(closed) ? "Este pedido ya se había entregado o reembolsado antes. " : ""}Si alguna ya la hiciste a mano, cancela y márcala primero con «Ya la hice a mano»: si no, el cliente la recibiría dos veces.`)) void retryEach(stuck);
           }}>
           Reintentar las {stuck.length}
         </button>

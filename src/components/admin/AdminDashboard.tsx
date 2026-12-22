@@ -1361,7 +1361,7 @@ const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.hok,      label: "Honor of Kings",      what: "los Tokens de Honor of Kings (por ID de jugador)" },
   { key: PROOF_FLOW_KEYS.tft,      label: "Teamfight Tactics",   what: "las TFT Coins" },
   { key: PROOF_FLOW_KEYS.rocketleague, label: "Rocket League",   what: "los Créditos de Rocket League" },
-  { key: PROOF_FLOW_KEYS.roblox,   label: "Roblox",              what: "los Robux (por cuenta y por grupo) y Roblox Plus" },
+  { key: PROOF_FLOW_KEYS.roblox,   label: "Roblox",              what: "los Robux (por usuario, por cuenta, por grupo y por Gamepass) y Roblox Plus" },
   { key: PROOF_FLOW_KEYS.discord,  label: "Discord",             what: "Discord Nitro y las mejoras de servidor" },
 ];
 

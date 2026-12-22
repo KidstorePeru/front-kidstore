@@ -84,11 +84,13 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     return o ? (typeof o.label === "string" ? o.label : o.label[0]) : undefined;
   };
   const server = plan.chips.some((c) => c.key === "server") ? chipLabel("server") : plan.server;
-  // Compras por ID: se busca al jugador cuando ya está todo elegido (en los juegos que se recargan solos).
-  const byId = plan.field?.key === "uid";
+  // Compras por ID (o usuario, o Gamepass): se busca cuando ya está todo elegido, en los juegos que se recargan solos.
+  const kind = plan.field?.check ?? (plan.field?.key === "uid" ? "id" : null);
+  const byId = kind !== null;
   const needsServer = plan.chips.some((c) => c.key === "server");
-  const idName = def.slug === "honor-of-kings" ? (EN ? "Player ID" : "ID") : "UID";
-  const check = usePlayerCheck({ product: byId && (!needsServer || server) ? cartSlug : null, uid: byId ? field : "", server });
+  const idName = kind === "roblox" ? (EN ? "username" : "usuario") : kind === "pass" ? "Gamepass"
+    : def.slug === "honor-of-kings" ? (EN ? "Player ID" : "ID") : "UID";
+  const check = usePlayerCheck({ product: byId && (!needsServer || server) ? cartSlug : null, uid: byId ? field : "", server, min: kind === "roblox" ? 3 : 5 });
   const busy = useRef(false); // un solo clic a la vez mientras se comprueba al jugador
   if (hidden) return null;
 
@@ -99,7 +101,9 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     if (next === selected) return;
     setSelected(next);
     setAdded(false);
-    setConfirmed(false);
+    // La casilla se marca otra vez solo si los requisitos de esa opción son otros.
+    const other = def.plan({ group: g.id, item: options.find((o) => o.slug === next) ?? null, sel, EN, viaChat }).confirm;
+    if (other?.label[0] !== plan.confirm?.label[0]) setConfirmed(false);
     setErrors((prev) => ({ ...prev, option: false, ...(byId ? { field: false } : {}) })); // el ID se comprueba otra vez
     setNotice(null);
     window.history.replaceState(null, "", `/games/${def.slug}/${next}`);
@@ -153,7 +157,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     busy.current = false;
     if (r !== "bad") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
     setErrors((prev) => ({ ...prev, field: true }));
-    setNotice(playerCheckError(EN, idName, needsServer));
+    setNotice(playerCheckError(EN, idName, needsServer, kind ?? "id"));
     fieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     return false;
   }
@@ -294,7 +298,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
                       onChange={(v) => { setFields((prev) => ({ ...prev, [plan.field!.key]: v })); setErrors((prev) => ({ ...prev, field: false })); setNotice(null); }}
                       error={errors.field ? (byId && field.trim() ? (EN ? `Check your ${idName}` : `Revisa tu ${idName}`) : L(plan.field.error)) : undefined}
                       hint={plan.field.hint ? L(plan.field.hint) : undefined} />
-                    {byId && <PlayerCheck check={check} EN={EN} idName={idName} hasServer={needsServer} />}
+                    {kind && <PlayerCheck check={check} EN={EN} idName={idName} hasServer={needsServer} kind={kind} />}
                     {plan.field.help}
                   </div>
                 )}

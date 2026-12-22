@@ -44,8 +44,9 @@ export const FN_PASES = ["pase-batalla", "pase-og", "pase-musical", "pase-lego"]
 export const PGO_PASES = ["pase-go-deluxe", "pase-go-deluxe-plus", "pase-iniciacion"];
 export type ProofFlowGroup = keyof typeof PROOF_FLOW_KEYS;
 
-/** Sin acceso a la cuenta: UID / ID de jugador, Robux desde nuestro grupo, código, o servidor de Discord. */
-export type DirectMode = "uid" | "group" | "key" | "server";
+/** Sin acceso a la cuenta: UID / ID de jugador, Robux (con su usuario, comprando su Gamepass o desde nuestro grupo),
+ *  código, o servidor de Discord. */
+export type DirectMode = "uid" | "user" | "pass" | "group" | "key" | "server";
 interface GroupDef { id: string; game?: GameKey; test?: RegExp; list?: string[]; mode?: DirectMode }
 const GROUPS: GroupDef[] = [
   { id: "pavos", test: /^pavos-\d+$/ },
@@ -74,6 +75,8 @@ const GROUPS: GroupDef[] = [
   { id: "hoktokens", game: "hok", test: /^tokens-\d+$/, mode: "uid" },
   { id: "tftcoins", game: "tft", test: /^tft-coins-\d+$/ },
   { id: "rlcreditos", game: "rocketleague", test: /^creditos-\d+$/ },
+  { id: "rbxusuario", game: "roblox", test: /^usuario-\d+-robux$/, mode: "user" },
+  { id: "rbxpass", game: "roblox", test: /^gamepass-\d+$/, mode: "pass" },
   { id: "rbxrobux", game: "roblox", test: /^cuenta-\d+-robux$/ },
   { id: "rbxplus", game: "roblox", test: /^roblox-plus(-\d+)?$/ },
   { id: "rbxgrupo", game: "roblox", test: /^grupo-\d+-robux$/, mode: "group" },

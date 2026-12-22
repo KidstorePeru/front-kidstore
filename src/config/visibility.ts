@@ -26,7 +26,7 @@ export type VisibilityOverrides = Record<string, boolean>;
 export const DEFAULT_VISIBILITY: Record<string, boolean> = {
   "rocket-league:bulk-credits":  false, // oculto desde 2026-08 (no se puede surtir por ahora)
   "rocket-league:tab:paquetes":  true,
-  "roblox:tab:gamepass":         false, // oculto desde 2026-08 (código y calculadora intactos)
+  "roblox:tab:gamepass":         false, // oculto: EyadStore lo tiene en pausa (dic 2026). Al mostrarlo, revisar antes su precio
   "roblox:tab:plus":             true,
 };
 

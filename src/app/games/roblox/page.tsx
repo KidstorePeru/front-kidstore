@@ -1,13 +1,13 @@
 import GameBuyClient from "@/components/game/GameBuyClient";
 import { pageMetadata } from "@/lib/seo";
 
-// Página de Roblox: primera pestaña, en una página y sin nada elegido (plantilla de compra).
+// Página de Roblox: primera pestaña (solo con el usuario), en una página y sin nada elegido (plantilla de compra).
 export const metadata = pageMetadata({
   title: "Robux — Roblox — KidStore",
-  description: "Robux para tu cuenta de Roblox al mejor precio. Pago seguro.",
+  description: "Robux con solo tu usuario de Roblox, sin contraseña. Llegan en minutos y pagas con Yape, Plin, PayPal o Binance Pay.",
   path: "/games/roblox",
 });
 
 export default function RobloxPage() {
-  return <GameBuyClient game="roblox" group="cuenta" slug={null} />;
+  return <GameBuyClient game="roblox" group="usuario" slug={null} />;
 }

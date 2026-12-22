@@ -59,10 +59,16 @@ export const AUTO_LABEL: Record<AutoStatus, { text: string; color: string }> = {
 export const autoReadyText = (ready: number, items: number) =>
   ready < items ? "una parte de este pedido se compra y se entrega sola; el resto es a mano" : "la recarga se compra y se entrega sola";
 
-/** Servidores que se pueden elegir al corregir una recarga (con el mismo nombre que en la tienda). */
-export const AUTO_SERVERS: Record<string, { id: string; label: string }[]> = {
-  wuwa: [{ id: "america", label: "América" }, { id: "europe", label: "Europa" }, { id: "asia", label: "Asia" }, { id: "sea", label: "SEA" }],
+/** Servidores que se pueden elegir al corregir una recarga (con el mismo nombre que en la tienda). Hoy ningún juego de
+ *  los que se entregan solos lo pide: al sumar uno, van aquí. */
+export const AUTO_SERVERS: Record<string, { id: string; label: string }[]> = {};
+
+/** Cómo se llama el dato del cliente en cada juego: «Corregir el ID», «ID correcto», «ID 123». */
+const ID_NAMES: Record<string, { the: string; short: string }> = {
+  roblox: { the: "el usuario", short: "Usuario" },
+  robloxpass: { the: "el enlace", short: "Gamepass" },
 };
+export const autoIdName = (game: string) => ID_NAMES[game] ?? { the: "el ID", short: "ID" };
 
 /** Respuesta de un botón: `error` = no se hizo, y por qué · `note` = se hizo, pero hay algo que saber. */
 export interface AutoReply { error?: string; note?: string }

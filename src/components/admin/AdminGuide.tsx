@@ -2,7 +2,7 @@
 // Panel → Guía rápida (dic 2026): cómo se atiende un pedido, qué significa cada estado y las reglas
 // de la casa. Pensada para cualquier administrador nuevo: sin términos técnicos.
 import type { ReactNode } from "react";
-import {
+import { AtSign,
   BadgeCheck, Ban, Bell, CheckCircle, Clock, Eye, Gift, Hash, ImageIcon, Keyboard, KeyRound, Link2, MessageCircle, Receipt, RotateCcw,
   ShieldCheck, Smartphone, Star, Ticket, ToggleRight, Truck, Undo2, Users, XCircle, Zap,
 } from "lucide-react";
@@ -53,6 +53,11 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
     icon: <Zap size={17} />, color: "#93C5FD", title: "Recargas que se entregan solas",
     body: <>En los juegos encendidos en <b>Entregas automáticas</b>, al pulsar <b>Confirmar pago</b> la recarga se compra sola con el saldo de EyadStore; cuando llega (normalmente en pocos minutos), el pedido pasa a <b>Entregado</b> y se le avisa al cliente. Por eso, <b>confirma solo si ya viste el dinero</b>.
       <br /><br />El pedido muestra cómo va. Si dice <b>«No se compró»</b> o <b>«Falló»</b>, ahí está el motivo (ID que no existe, sin saldo, precio que subió…): si fue el ID, pulsa <b>Corregir el ID</b>; si no, resuélvelo y pulsa <b>Reintentar</b>, o haz la recarga a mano y marca el pedido Entregado. Si el pedido tiene varias recargas y haces una a mano, márcala con <b>Ya la hice a mano</b> para que no se compre otra vez; si era lo último que faltaba, el pedido pasa solo a Entregado. Si dice <b>«Anulada»</b>, cambiaste el pedido antes de que se comprara: si todavía falta, pulsa <b>Comprar ahora</b>. Si dice <b>«Recargando…»</b>, <b>espera</b>: si la haces a mano, el cliente la recibe dos veces. Para detener todo: <b>Pausar todo</b>.</>,
+  },
+  {
+    icon: <AtSign size={17} />, color: "#FBBF24", title: "Robux con solo el usuario de Roblox",
+    body: <>Es la opción principal de Roblox: se envían a su usuario y no hace falta contraseña. Con Roblox encendido en <b>Entregas automáticas</b> se compran solos. Su cuenta debe ser de <b>mayor de 18 años</b> y tener la <b>verificación en dos pasos</b> (el cliente lo confirma antes de pagar).
+      <br /><br />Si dice <b>«Falló»</b>, no se cobró: Roblox pudo no aceptar esa cuenta. Usa <b>Corregir el usuario</b> si estaba mal, u ofrécele cargarlos entrando a su cuenta (atajo <b>«Ofrecer Vía Cuenta»</b>) y márcala con <b>Marcar entregado</b> al terminar. Los Robux enviados a otra cuenta no se pueden recuperar.</>,
   },
   {
     icon: <Users size={17} />, color: "#34D399", title: "Robux desde el grupo de Roblox",

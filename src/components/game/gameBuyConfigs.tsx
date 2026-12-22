@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { ChevronDown, Globe2, ShieldCheck } from "lucide-react";
 import { InfoList, NoticeBox } from "@/components/purchase/PurchaseKit";
+import type { CheckKind } from "@/components/purchase/PlayerCheck";
 import { ALL_PLATFORMS as EPIC_PLATFORMS } from "./FortnitePurchaseParts";
 import type { GameKey } from "@/lib/paymentProof";
 import { CRISTALES, BENDICION } from "@/data/genshinimpact";
@@ -16,7 +17,7 @@ import { LUNITA, PASES as WW_PASES, type WWProduct } from "@/data/wutheringwaves
 import { TOKENS } from "@/data/honorofkings";
 import { TFT_COINS } from "@/data/tft";
 import { CREDITOS } from "@/data/rocketleague";
-import { VIA_CUENTA, ROBLOX_PLUS, VIA_GRUPO, GRUPOS, plusTierBenefits } from "@/data/roblox";
+import { SOLO_USUARIO, VIA_CUENTA, ROBLOX_PLUS, VIA_GRUPO, VIA_GAMEPASS, GRUPOS, gamepassPrice, plusTierBenefits, robuxNumber } from "@/data/roblox";
 import { NITRO, MEJORAS } from "@/data/discord";
 
 type L2 = readonly [string, string];
@@ -33,6 +34,8 @@ export interface BuyItem {
   alt?: { price: number; priceOld: number };
   /** Tiempo de entrega propio. */
   delivery?: L2;
+  /** Precio que debe tener el Gamepass, en Robux. */
+  pass?: number;
   /** Qué incluye (Roblox Plus). */
   bullets?: { es: string[]; en: string[] };
   /** Discord: se entrega con un link de activación (prueba de Nitro de 3 meses). */
@@ -46,6 +49,8 @@ interface Chip {
 interface Field {
   key: "gameName" | "uid" | "link"; label: L2; placeholder: L2; hint?: L2; error: L2;
   help?: ReactNode; valid?: (v: string) => boolean;
+  /** Se comprueba antes de pagar si ese producto se entrega solo (un `uid` siempre). */
+  check?: CheckKind;
 }
 export interface Plan {
   chips: Chip[];
@@ -274,6 +279,88 @@ const wwItem = (p: WWProduct): BuyItem => ({
 const ROBLOX_DELIVERY = (p: { deliveryTime?: string; deliveryTimeEN?: string }): L2 | undefined =>
   p.deliveryTime ? [p.deliveryTime, p.deliveryTimeEN || p.deliveryTime] : undefined;
 
+/** Robux con solo el usuario (dic 2026): los requisitos y tiempos son los del proveedor. */
+function robloxUserPlan(EN: boolean, viaChat: boolean, item: BuyItem | null): Plan {
+  return {
+    chips: [], access: null, step2: ["Requisitos de tu cuenta", "Account requirements"],
+    notices: (
+      <div className="mt-1">
+        <InfoList tone="warn" title={T(EN, ["Revisa esto antes de comprar", "Check this before you buy"])} items={EN
+          ? ["Your Roblox account must be 18+ and have 2-step verification turned on.",
+             "Roblox limits how many Robux an account can receive: a new or restricted account may not be able to get large amounts.",
+             "Doesn't your account meet this? Buy with the Via Account or Via Group tab."]
+          : ["Tu cuenta de Roblox debe ser de mayor de 18 años y tener activada la verificación en dos pasos.",
+             "Roblox limita cuántos Robux puede recibir una cuenta: una cuenta nueva o con restricciones puede no recibir cantidades grandes.",
+             "¿Tu cuenta no cumple? Compra en la pestaña Vía Cuenta o Vía Grupo."]} />
+      </div>
+    ),
+    confirm: {
+      label: ["Mi cuenta de Roblox es de mayor de 18 años y tiene la verificación en dos pasos activada.", "My Roblox account is 18+ and has 2-step verification turned on."],
+      error: ["Confirma que tu cuenta cumple los requisitos (paso 2).", "Confirm your account meets the requirements (step 2)."],
+    },
+    field: {
+      key: "gameName", check: "roblox", label: ["Tu usuario de Roblox", "Your Roblox username"], placeholder: ["Ej: Juan_123", "e.g. John_123"],
+      hint: ["Tu usuario (el que lleva @), no tu nombre para mostrar.", "Your username (the one with @), not your display name."],
+      error: ["Escribe tu usuario de Roblox", "Enter your Roblox username"],
+      help: <Help title={T(EN, ["¿Cuál es mi usuario?", "Which one is my username?"])}
+        steps={EN ? ["Open your profile on Roblox.", "Your display name is the big one at the top.", "Your username is right below it and starts with @. Type it here without the @."]
+                  : ["Abre tu perfil en Roblox.", "Arriba, en grande, está tu nombre para mostrar.", "Justo debajo está tu usuario, que empieza con @. Escríbelo aquí sin la @."]} />,
+    },
+    rows: [row(EN, DELIVERY, item?.delivery ?? MINUTES)],
+    how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu usuario de Roblox", " and enter your Roblox username"],
+      work: ["Revisamos la captura y enviamos los Robux a tu usuario. No necesitas darnos tu contraseña.", "We check the screenshot and send the Robux to your username. You don't need to give us your password."],
+      done: ["Recibes tus Robux", "Get your Robux"],
+      doneText: ["Normalmente llegan en pocos minutos después de confirmar tu pago; a veces tardan hasta 30.", "They usually arrive a few minutes after we confirm your payment; sometimes it takes up to 30."],
+      faqs: [
+        { q: ["¿Y si escribo mal mi usuario?", "What if I mistype my username?"],
+          a: ["Antes de pagar te mostramos la cuenta que encontramos: revisa que sea la tuya. Los Robux enviados a otra cuenta no se pueden recuperar.",
+              "Before you pay we show you the account we found: check that it's yours. Robux sent to another account can't be recovered."] },
+        { q: ["¿Qué hago si mi cuenta es de menor de edad?", "What if my account is under 18?"],
+          a: ["Usa la pestaña Vía Cuenta (entramos a tu cuenta para cargarlos) o Vía Grupo (debes llevar 14 días en el grupo).",
+              "Use the Via Account tab (we sign in to your account to load them) or Via Group (you must have been in the group for 14 days)."] },
+      ] }),
+  };
+}
+
+/** Robux por Gamepass (dic 2026): crea el pase con el precio exacto, pega el enlace y se le compra. */
+function robloxPassPlan(EN: boolean, viaChat: boolean, item: BuyItem | null): Plan {
+  const n = item?.pass && robuxNumber(item.pass, EN);
+  const price: L2 = n ? [`exactamente ${n} Robux`, `exactly ${n} Robux`] : ["el precio que verás al elegir la cantidad", "the price you'll see once you choose the amount"];
+  return {
+    chips: [], access: null, step2: ["Prepara tu Gamepass", "Get your Gamepass ready"],
+    notices: (
+      <div className="space-y-3">
+        <InfoList tone="warn" title={n ? T(EN, [`Tu Gamepass debe costar ${n} Robux`, `Your Gamepass must cost ${n} Robux`]) : T(EN, ["Antes de comprar", "Before you buy"])} items={EN
+          ? ["Roblox keeps 30% of every sale: that's why the Gamepass costs more than the Robux you get.",
+             "It must be on sale and your experience must be public.",
+             "Roblox holds the Robux as pending and credits them in about 5 days."]
+          : ["Roblox se queda con el 30 % de cada venta: por eso el Gamepass cuesta más que los Robux que recibes.",
+             "Debe estar a la venta y tu juego debe ser público.",
+             "Roblox deja los Robux como pendientes y te los acredita en unos 5 días."]} />
+        <Help title={T(EN, ["¿Cómo creo un Gamepass?", "How do I create a Gamepass?"])}
+          steps={EN
+            ? ["Go to roblox.com, tap Create and open the Creator Hub. You need a published experience.", "Under Creations, choose that experience.", "Go to Monetization → Passes and create a pass. Any image and name will do.",
+               `Put it on sale for ${price[1]}.`, "Copy the pass link and paste it here."]
+            : ["Entra a roblox.com, toca Crear y abre el Creator Hub. Necesitas tener un juego publicado.", "En Creations, elige ese juego.", "Ve a Monetization → Passes y crea un pase. La imagen y el nombre dan igual.",
+               `Ponlo a la venta por ${price[0]}.`, "Copia el enlace del pase y pégalo aquí."]} />
+      </div>
+    ),
+    field: {
+      key: "link", check: "pass", label: ["Enlace de tu Gamepass", "Your Gamepass link"], placeholder: ["https://www.roblox.com/game-pass/…", "https://www.roblox.com/game-pass/…"],
+      hint: ["Sin contraseña: solo el enlace del pase.", "No password: just the pass link."],
+      error: ["Pega el enlace de tu Gamepass", "Paste your Gamepass link"],
+    },
+    rows: [
+      ...(n ? [row(EN, ["Precio de tu Gamepass", "Your Gamepass price"], `${n} Robux`)] : []),
+      row(EN, DELIVERY, item?.delivery ?? ["Robux en unos 5 días", "Robux in about 5 days"]),
+    ],
+    how: directHow(EN, viaChat, { what: ["cuántos Robux recibes", "how many Robux you get"], ask: [", pega el enlace de tu Gamepass", ", paste your Gamepass link"],
+      work: ["Revisamos la captura y compramos tu Gamepass. No necesitas darnos tu contraseña.", "We check the screenshot and buy your Gamepass. You don't need to give us your password."],
+      done: ["Roblox te acredita los Robux", "Roblox credits your Robux"],
+      doneText: ["Tras la compra los ves como pendientes; Roblox te los acredita en unos 5 días.", "After the purchase they show as pending; Roblox credits them in about 5 days."] }),
+  };
+}
+
 // ── Juegos ────────────────────────────────────────────────────────────────────
 export const GAME_DEFS = {
   genshin: {
@@ -469,6 +556,11 @@ export const GAME_DEFS = {
     slug: "roblox", name: "Roblox", flow: "roblox",
     line: ["Robux y Roblox Plus · Pago seguro", "Robux and Roblox Plus · Secure payment"],
     groups: [
+      { id: "usuario", tab: ["⚡ Solo tu usuario", "⚡ Username only"],
+        items: SOLO_USUARIO.map((p) => ({ ...base(p), delivery: ROBLOX_DELIVERY(p) })),
+        section: ["Robux con tu usuario", "Robux with your username"],
+        title: ["Robux con solo tu usuario de Roblox", "Robux with just your Roblox username"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
       { id: "cuenta", tab: ["👤 Vía Cuenta", "👤 Via Account"],
         items: VIA_CUENTA.map((p) => ({ ...base(p), delivery: ROBLOX_DELIVERY(p) })),
         section: ["Robux vía cuenta", "Robux via account"],
@@ -485,8 +577,16 @@ export const GAME_DEFS = {
         section: ["Robux vía grupo", "Robux via group"],
         title: ["Robux vía grupo (sin contraseña)", "Robux via group (no password)"],
         step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      // Oculta (config/visibility.ts) mientras el proveedor la tenga en pausa.
+      { id: "gamepass", tab: ["🎟️ Vía Gamepass", "🎟️ Via Gamepass"],
+        items: VIA_GAMEPASS.map((p) => ({ ...base(p), delivery: ROBLOX_DELIVERY(p), pass: gamepassPrice(p.robux) })),
+        section: ["Robux por Gamepass", "Robux via Gamepass"],
+        title: ["Robux por Gamepass (sin contraseña)", "Robux via Gamepass (no password)"],
+        step1: ["Elige cuántos Robux recibes", "Choose how many Robux you get"], choose: ["Elige una cantidad", "Choose an amount"] },
     ],
     plan: ({ group, item, EN, viaChat }) => {
+      if (group === "usuario") return robloxUserPlan(EN, viaChat, item);
+      if (group === "gamepass") return robloxPassPlan(EN, viaChat, item);
       const userField: Field = {
         key: "gameName", label: ["Tu usuario de Roblox", "Your Roblox username"], placeholder: ["TuUsuarioDeRoblox", "YourRobloxUsername"],
         hint: group === "grupo" ? ["Sin contraseña: solo tu nombre de usuario.", "No password: just your username."]

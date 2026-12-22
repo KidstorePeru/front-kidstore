@@ -1,6 +1,6 @@
 // src/data/roblox.ts
 
-export type RobloxProductType = "cuenta" | "grupo" | "gamepass" | "plus";
+export type RobloxProductType = "usuario" | "cuenta" | "grupo" | "gamepass" | "plus";
 
 export interface RobloxProduct {
   id:             string;
@@ -31,6 +31,24 @@ const DT_ES    = "10 min – 7 horas";
 const DT_EN    = "10 min – 7 hours";
 const PLUS_DT_ES = "Activación en 10 min – 2 horas";
 const PLUS_DT_EN = "Activation in 10 min – 2 hours";
+
+// ── SOLO TU USUARIO — la opción principal (dic 2026) ──
+// Sin contraseña y con la cantidad exacta: los envía el proveedor (EyadStore, back: lib/autoProducts.js). Mismos precios
+// que Vía Cuenta. El proveedor vende de 100 en 100 hasta 5.000 (más 10–100 de 10 en 10): 10.000 solo va por Vía Cuenta.
+export const SOLO_USUARIO: RobloxProduct[] = ([
+  [80,   "80",    "80",     6.90,   9.90],
+  [500,  "500",   "500",    18.90,  24.90],
+  [1000, "1.000", "1,000",  37.90,  49.90],
+  [2000, "2.000", "2,000",  75.90,  99.90],
+  [5000, "5.000", "5,000",  189.90, 249.90],
+] as const).map(([robux, es, en, price, priceOld]) => ({
+  id: `ru${robux}`, slug: `usuario-${robux}-robux`, name: `${es} Robux`, nameEN: `${en} Robux`, robux,
+  badge: robux === 1000 ? "Popular" : "", img: IMG,
+  description: `${es} Robux con solo tu usuario de Roblox, sin contraseña.`,
+  descriptionEN: `${en} Robux with just your Roblox username, no password.`,
+  price, priceOld, format: "Digital", region: "Global", tab: "usuario", tabLabel: "Solo tu usuario", tabLabelEN: "Username only",
+  productType: "usuario", deliveryTime: "En minutos", deliveryTimeEN: "In minutes",
+}));
 
 // ── VÍA CUENTA — solo Robux (Roblox Plus tiene su propia pestaña) ──
 export const VIA_CUENTA: RobloxProduct[] = [
@@ -139,18 +157,30 @@ export const VIA_GRUPO: RobloxProduct[] = [
     deliveryTime:"Inmediato (cumpliendo 14 días)", deliveryTimeEN:"Immediate (with 14-day requirement met)" },
 ];
 
-// ── GAME PASS (pestaña oculta desde config/visibility.ts — código intacto) ──
-export const GAMEPASS_PRICE_PER_1000 = 26.99;
-export const GAMEPASS_MIN_ROBUX      = 1000;
-export const GAMEPASS_TAX_RATE       = 0.30;
-export const GAMEPASS_STEP           = 10;
+// ── GAMEPASS — oculto desde config/visibility.ts ──
+// El cliente crea un Gamepass con el precio exacto, pega el enlace y el proveedor lo compra (dic 2026). Roblox se queda con
+// el 30 %, así que el pase cuesta más que los Robux que recibe, y se los acredita unos 5 días después.
+// Está oculto porque EyadStore lo tiene en pausa: antes de mostrarlo, revisar el precio con el costo real del panel.
+/** Precio por cada 1.000 Robux que cuesta el pase (el mismo que tenía la calculadora anterior). */
+const GAMEPASS_PRICE_PER_1000 = 26.99;
+/** Precio que debe tener el Gamepass para que su dueño reciba esos Robux. */
+export const gamepassPrice = (robux: number) => Math.ceil((robux * 100) / 70);
+/** «1.429» en español, como el resto de la página de Roblox (es-ES no pone punto con cuatro cifras). */
+export const robuxNumber = (n: number, EN: boolean) => n.toLocaleString(EN ? "en-US" : "de-DE");
 
-export function calcGamePassPrice(robux: number): number {
-  return Math.ceil((robux / 1000) * GAMEPASS_PRICE_PER_1000 * 100) / 100;
-}
+export const VIA_GAMEPASS: RobloxProduct[] = ([[500, "500", "500"], [1000, "1.000", "1,000"], [2000, "2.000", "2,000"], [5000, "5.000", "5,000"]] as const)
+  .map(([robux, es, en]) => {
+    const price = Math.ceil((gamepassPrice(robux) / 1000) * GAMEPASS_PRICE_PER_1000 * 10) / 10;
+    return {
+      id: `rgp${robux}`, slug: `gamepass-${robux}`, name: `${es} Robux por Gamepass`, nameEN: `${en} Robux via Gamepass`, robux, badge: "", img: IMG,
+      description: `${es} Robux: compramos tu Gamepass y Roblox te los acredita en unos 5 días.`,
+      descriptionEN: `${en} Robux: we buy your Gamepass and Roblox credits them in about 5 days.`,
+      price, priceOld: price, format: "Digital", region: "Global", tab: "gamepass", tabLabel: "Vía Gamepass", tabLabelEN: "Via Gamepass",
+      productType: "gamepass", deliveryTime: "Compra en minutos · Robux en unos 5 días", deliveryTimeEN: "Bought in minutes · Robux in about 5 days",
+    };
+  });
 
-export function calcRobuxAfterTax(robux: number): number {
-  return Math.floor(robux * (1 - GAMEPASS_TAX_RATE));
-}
-
-export const ALL_ROBLOX_PRODUCTS: RobloxProduct[] = [...VIA_CUENTA, ...ROBLOX_PLUS, ...VIA_GRUPO];
+/** Lo que se vende hoy (sin el Gamepass, que está oculto y no debe contar en las tarjetas ni en el buscador). */
+export const ALL_ROBLOX_PRODUCTS: RobloxProduct[] = [...SOLO_USUARIO, ...VIA_CUENTA, ...ROBLOX_PLUS, ...VIA_GRUPO];
+/** Todo, también el Gamepass: para sus páginas, el carrito y el panel. */
+export const ROBLOX_CATALOG: RobloxProduct[] = [...ALL_ROBLOX_PRODUCTS, ...VIA_GAMEPASS];

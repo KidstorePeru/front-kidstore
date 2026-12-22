@@ -80,6 +80,7 @@ const GROUP_LABEL: Record<string, string> = {
   wwlunita: "Lunita · con su cuenta", wwpase: "Suscripción Mensual · con su cuenta",
   wwlunitauid: "Lunita · por UID", wwpaseuid: "Suscripción Mensual · por UID",
   hoktokens: "Tokens · por ID de jugador", tftcoins: "TFT Coins", rlcreditos: "Créditos",
+  rbxusuario: "Robux · solo con su usuario", rbxpass: "Robux · comprando su Gamepass",
   rbxrobux: "Robux · con su cuenta", rbxplus: "Roblox Plus", rbxgrupo: "Robux · desde el grupo",
   dcnitro: "Nitro · con su cuenta", dcprueba: "Nitro de prueba 3 meses · se envía un link", dcmejoras: "Mejoras del servidor",
 };
@@ -87,7 +88,6 @@ const GROUP_LABEL: Record<string, string> = {
 /** «Fortnite · Pavos (V-Bucks) · Región Ucrania»: juego, tipo y región del producto. */
 export function productKind(slug?: string): string {
   if (!slug) return "";
-  if (isGamePass(slug)) return "Roblox · Game Pass";
   const group = productGroup(slug);
   if (!group) return "";
   const game = gameOf(slug);
@@ -103,7 +103,7 @@ function nameLabel(slug?: string): string {
   if (!slug) return "Nombre en el juego";
   const game = gameOf(slug);
   if (game === "pokemongo") return "Nombre de entrenador";
-  if (game === "roblox" || isGamePass(slug)) return "Usuario de Roblox";
+  if (game === "roblox") return "Usuario de Roblox";
   if (!game && productGroup(slug)) return "Epic ID"; // Fortnite
   return "Nombre en el juego";
 }
@@ -115,7 +115,7 @@ export function detailLabel(key: string, slug?: string): string {
     case "gameName": return nameLabel(slug);
     case "uid":      return game === "hok" ? "ID de jugador" : "UID";
     case "server":   return "Servidor";
-    case "link":     return game === "discord" ? "Invitación de Discord" : "Enlace";
+    case "link":     return game === "discord" ? "Invitación de Discord" : isGamePass(slug) ? "Enlace del Gamepass" : "Enlace";
     case "platform": return "Inicia sesión con";
     case "user":     return isGamePass(slug) ? "Enlace del Game Pass" : "Cuenta del juego";
     default:         return key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());

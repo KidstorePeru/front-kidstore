@@ -13,7 +13,7 @@ import { ALL_HSR_PRODUCTS } from "@/data/honkaistarrail";
 import { ALL_HOK_PRODUCTS } from "@/data/honorofkings";
 import { ALL_MARVEL_RIVALS_PRODUCTS } from "@/data/marvelrivals";
 import { ALL_POKEMON_GO_PRODUCTS } from "@/data/pokemongo";
-import { ALL_ROBLOX_PRODUCTS, calcGamePassPrice, calcRobuxAfterTax } from "@/data/roblox";
+import { ROBLOX_CATALOG } from "@/data/roblox";
 import { ALL_ROCKET_LEAGUE_PRODUCTS, BULK_PRICES } from "@/data/rocketleague";
 import { ALL_TFT_PRODUCTS } from "@/data/tft";
 import { ALL_WILDRIFT_PRODUCTS } from "@/data/wildrift";
@@ -37,7 +37,7 @@ const nameOf = (p: Named, EN: boolean) =>
 const CATALOG = new Map<string, Named>();
 for (const list of [
   ALL_FORTNITE_PRODUCTS, ALL_DISCORD_PRODUCTS, ALL_GENSHIN_PRODUCTS, ALL_HSR_PRODUCTS, ALL_HOK_PRODUCTS,
-  ALL_MARVEL_RIVALS_PRODUCTS, ALL_POKEMON_GO_PRODUCTS, ALL_ROBLOX_PRODUCTS, ALL_ROCKET_LEAGUE_PRODUCTS,
+  ALL_MARVEL_RIVALS_PRODUCTS, ALL_POKEMON_GO_PRODUCTS, ROBLOX_CATALOG, ALL_ROCKET_LEAGUE_PRODUCTS,
   ALL_TFT_PRODUCTS, ALL_WILDRIFT_PRODUCTS, ALL_ZZZ_PRODUCTS,
 ] as Named[][]) {
   for (const p of list) if (typeof p.price === "number" && !CATALOG.has(p.slug)) CATALOG.set(p.slug, p);
@@ -111,17 +111,6 @@ export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Curren
     const row = BULK_PRICES.find((b) => b.credits === credits);
     if (!row) return null;
     return { name: EN ? `${credits} RL Credits (Bulk)` : `${credits} RL Créditos (Granel)`, price: row.price, priceOld: row.priceOld };
-  }
-
-  // Roblox Game Pass: "gamepass-<robux>", precio por fórmula.
-  const gp = slug.match(/^gamepass-(\d+)$/);
-  if (gp) {
-    const robux = Number(gp[1]);
-    const price = calcGamePassPrice(robux);
-    return {
-      name: `${robux.toLocaleString()} Robux (Game Pass) → ${calcRobuxAfterTax(robux).toLocaleString()} net`,
-      price, priceOld: Math.ceil(price * 1.4 * 100) / 100,
-    };
   }
 
   // Resto: el producto tal cual, con su slug.
