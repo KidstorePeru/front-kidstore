@@ -9,7 +9,7 @@ import {
   Menu, AlertCircle, Eye, EyeOff, CheckCircle, XCircle,
   RotateCcw, Copy, CheckCheck, ExternalLink,
   Phone, Mail, Calendar, Hash, MessageCircle, Sparkles,
-  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper, Undo2, Ticket,
+  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper, Undo2, Ticket, MessageCircleWarning,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { TabChats, REJECT_REASONS, type StatusOpts } from "./AdminChat";
@@ -58,6 +58,7 @@ interface Order {
   reviewStatus?: "pending" | "approved" | "hidden" | "private" | null; // reseña del cliente (si dejó una)
   receivedAt?: string | null; // el cliente confirmó que recibió el pedido
   chatState?: string | null;  // 'open' = avisó de un problema o reabriste el chat
+  chatProblem: boolean;       // avisó de un problema y sigue sin resolverse
   refundAmount?: number | null; // reembolsado: cuánto se devolvió
   refundedAt?: string | null;
   clubChoice?: "code" | "access" | null; // Club de Fortnite Global: cómo eligió activarlo
@@ -223,7 +224,7 @@ interface ApiOrder {
   hasProof?: boolean; statusNote?: string | null; trackUrl?: string | null;
   chatUnread?: number; chatLastAt?: string | null;
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
-  chatState?: string | null; refundAmount?: number | null; refundedAt?: string | null;
+  chatState?: string | null; chatProblem?: boolean; refundAmount?: number | null; refundedAt?: string | null;
   clubChoice?: "code" | "access" | null; clubCodeSent?: boolean;
 }
 interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
@@ -285,6 +286,7 @@ async function fetchOrders(): Promise<Order[] | null> {
         reviewStatus: o.reviewStatus ?? null,
         receivedAt: o.receivedAt ?? null,
         chatState: o.chatState ?? null,
+        chatProblem: !!o.chatProblem,
         refundAmount: o.refundAmount ?? null,
         refundedAt: o.refundedAt ?? null,
         clubChoice: o.clubChoice ?? null,
@@ -446,12 +448,51 @@ function WhatsAppButton({ order, compact }: { order: Order; compact?: boolean })
 // Todo el pedido en texto (el mismo resumen que "Copiar todo" en el chat).
 const orderSummaryText = (o: Order) => orderInfoText(o, STATUS[o.status]?.label ?? o.status);
 
+/** Aviso del sistema. En Android `new Notification` lanza un error: ahí lo muestra /sw.js. */
+function systemNotify(title: string, options: NotificationOptions) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try { new Notification(title, options); }
+  catch { navigator.serviceWorker?.getRegistration("/").then((r) => r?.showNotification(title, options)).catch(() => {}); }
+}
+
+type AudioRef = { current: AudioContext | null };
+function getAudio(ref: AudioRef) {
+  if (!ref.current) {
+    const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    try { if (Ctx) ref.current = new Ctx(); } catch {}
+  }
+  return ref.current;
+}
+/** Dos pitidos cortos: pedido, mensaje o problema nuevo. */
+function playChime(ref: AudioRef) {
+  // Recién iniciada la sesión basta con haber pulsado «Entrar»: no hace falta tocar nada más en el panel.
+  if (!ref.current && navigator.userActivation?.hasBeenActive === false) return;
+  const ctx = getAudio(ref);
+  if (!ctx) return;
+  try {
+    ctx.resume();
+    const beep = (freq: number, at: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const t0 = ctx.currentTime + at;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+      osc.start(t0); osc.stop(t0 + 0.42);
+    };
+    beep(880, 0); beep(1174, 0.16);
+  } catch {}
+}
+
 /** Lo que falta por hacer (el número del Inicio y de la pestaña del navegador). */
 function countTodo(orders: Order[], now: number) {
   return orders.filter(o => needsAction(o, now)).length
     + orders.filter(o => o.status === "procesando").length
     + orders.filter(o => o.reviewStatus === "pending").length
-    + orders.filter(o => o.hasProof && o.chatUnread > 0).length;
+    + orders.filter(o => o.hasProof && (o.chatUnread > 0 || o.chatProblem)).length;
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -475,9 +516,18 @@ export default function AdminDashboard() {
   // Chat abierto desde otra pestaña ("Revisar comprobante", avisos, "Abrir chat"). `seq` cambia en cada
   // apertura: así un aviso abre su chat aunque la pestaña Chats ya esté montada o sea el mismo chat.
   const [chatFocus, setChatFocus] = useState<{ id: string; seq: number } | null>(null);
+  // Mensaje nuevo o problema reportado (problems = cuántos clientes; 0 = es un mensaje).
+  const [chatToast, setChatToast] = useState<{ order: Order; problems: number } | null>(null);
+  useEffect(() => {
+    if (!chatToast) return;
+    const t = setTimeout(() => setChatToast(null), chatToast.problems ? 60_000 : 20_000);
+    return () => clearTimeout(t);
+  }, [chatToast]);
+  const closeChatToast = useCallback((dbId: string) => setChatToast((t) => (t?.order.dbId === dbId ? null : t)), []); // ya lo estás viendo
   const openChat = (dbId: string) => {
     setChatFocus((f) => ({ id: dbId, seq: (f?.seq ?? 0) + 1 }));
     setTabState("chats"); setSidebar(false);
+    closeChatToast(dbId);
   };
 
   // Avisos push: /admin?chat=<id> abre ese chat; /admin?tab=<pestaña> abre la pestaña.
@@ -489,6 +539,7 @@ export default function AdminDashboard() {
       if (chat && /^\d{1,12}$/.test(chat)) {
         setChatFocus((f) => ({ id: chat, seq: (f?.seq ?? 0) + 1 }));
         setTabState("chats"); setSidebar(false);
+        closeChatToast(chat);
       }
       else if (t && NAV.some((n) => n.id === t)) { setOrdersFilter("todos"); setTabState(t); setSidebar(false); }
     };
@@ -497,7 +548,7 @@ export default function AdminDashboard() {
       window.history.replaceState(null, "", "/admin");
     }
     return onPushOpen(go);
-  }, []);
+  }, [closeChatToast]);
 
   useEffect(() => { if (!loading && !admin) router.push("/admin/login"); }, [admin, loading, router]);
 
@@ -595,7 +646,7 @@ export default function AdminDashboard() {
       appliedSeq.current = reqSeq.current + 1;
       setOrders((os) => os.map((o) => o.dbId !== d.dbId ? o : {
         ...o, status: d.ui, updatedAt: at,
-        ...(d.ui !== o.status ? { chatState: null } : {}),
+        ...(d.ui !== o.status ? { chatState: null, chatProblem: false } : {}),
         ...(["rechazado", "cancelado", "reembolsado"].includes(d.ui) ? { statusNote: d.note || undefined } : {}),
         ...(d.ui === "reembolsado" ? { refundAmount: d.amount ?? o.total, refundedAt: at } : {}),
       }));
@@ -611,15 +662,10 @@ export default function AdminDashboard() {
   const newestKnown = useRef(0); // fecha del pedido más reciente que ya conocíamos
   const firstLoad = useRef(true);
   const [toast, setToast] = useState<Order | null>(null);
-  const [chatToast, setChatToast] = useState<Order | null>(null);
-  // Temporizadores de los avisos: uno nuevo reemplaza al anterior (si no, el viejo cerraría el nuevo).
+  // Temporizador del aviso: uno nuevo reemplaza al anterior (si no, el viejo cerraría el nuevo).
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const chatToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    if (chatToastTimer.current) clearTimeout(chatToastTimer.current);
-  }, []);
-  const knownUnread = useRef<Map<string, number> | null>(null);
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+  const knownChats = useRef<Map<string, { unread: number; problem: boolean }> | null>(null);
   const push = useAdminPush();
   // Con los avisos push activos en este dispositivo, el aviso del sistema lo muestra /sw.js (sin duplicar).
   const pushOn = useRef(false);
@@ -627,38 +673,11 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     // Desbloquear el audio con la primera interacción (política de autoplay).
-    const unlock = () => {
-      if (!audioRef.current) {
-        const Ctx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        try { if (Ctx) audioRef.current = new Ctx(); } catch {}
-      }
-      audioRef.current?.resume().catch(() => {});
-    };
+    const unlock = () => { getAudio(audioRef)?.resume().catch(() => {}); };
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
     return () => { window.removeEventListener("pointerdown", unlock); window.removeEventListener("keydown", unlock); };
   }, []);
-
-  function playChime() {
-    const ctx = audioRef.current;
-    if (!ctx) return;
-    try {
-      ctx.resume();
-      const beep = (freq: number, at: number) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.type = "sine";
-        osc.frequency.value = freq;
-        const t0 = ctx.currentTime + at;
-        gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
-        osc.start(t0); osc.stop(t0 + 0.42);
-      };
-      beep(880, 0); beep(1174, 0.16);
-    } catch {}
-  }
 
   useEffect(() => {
     if (!lastSync) return; // aún sin la primera respuesta buena
@@ -679,9 +698,9 @@ export default function AdminDashboard() {
     if (fresh.length === 0) return;
 
     const latest = [...fresh].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
-    playChime();
-    if (!pushOn.current && "Notification" in window && Notification.permission === "granted") {
-      new Notification(`🛒 Nuevo pedido #${latest.id}`, {
+    playChime(audioRef);
+    if (!pushOn.current) {
+      systemNotify(`🛒 Nuevo pedido #${latest.id}`, {
         body: `${latest.customerName} — ${money1(latest.total, latest.currency)}`,
         icon: "/brand/kidstore-isotipo.png",
       });
@@ -692,21 +711,25 @@ export default function AdminDashboard() {
   }, [orders, lastSync]);
 
   // Mensajes nuevos de clientes en el chat (sonido + aviso). Un pedido recién llegado ya avisa arriba.
+  // Un problema reportado avisa aunque ya no haya nada sin leer: con ese chat a la vista se marca leído al
+  // instante.
   useEffect(() => {
     if (!lastSync) return;
-    const prev = knownUnread.current;
-    knownUnread.current = new Map(orders.map(o => [o.dbId, o.chatUnread]));
+    const prev = knownChats.current;
+    knownChats.current = new Map(orders.map(o => [o.dbId, { unread: o.chatUnread, problem: o.chatProblem }]));
     if (!prev) return;
-    const grew = orders.filter(o => prev.has(o.dbId) && o.chatUnread > (prev.get(o.dbId) ?? 0));
-    if (grew.length === 0) return;
-    const o = grew[0];
-    playChime();
-    if (!pushOn.current && "Notification" in window && Notification.permission === "granted") {
-      new Notification(`💬 Mensaje nuevo · pedido #${o.id}`, { body: o.customerName, icon: "/brand/kidstore-isotipo.png" });
+    const problems = orders.filter(o => o.chatProblem && prev.get(o.dbId)?.problem === false);
+    const o = problems[0] ?? orders.find(o => o.chatUnread > (prev.get(o.dbId)?.unread ?? Infinity));
+    if (!o) return;
+    playChime(audioRef);
+    // Un problema a la vista no lo tapa un mensaje normal; si llega otro problema, se suman.
+    setChatToast((t) => t?.problems
+      ? (problems.length ? { order: t.order, problems: t.problems + problems.length } : t)
+      : { order: o, problems: problems.length });
+    if (!pushOn.current) {
+      if (problems.length) problems.forEach(p => systemNotify(`⚠️ Problema con el pedido #${p.id}`, { body: p.customerName, icon: "/brand/kidstore-isotipo.png" }));
+      else systemNotify(`💬 Mensaje nuevo · pedido #${o.id}`, { body: o.customerName, icon: "/brand/kidstore-isotipo.png" });
     }
-    setChatToast(o);
-    if (chatToastTimer.current) clearTimeout(chatToastTimer.current);
-    chatToastTimer.current = setTimeout(() => setChatToast(null), 20000);
   }, [orders, lastSync]);
 
   // Pestaña del navegador: "(3) Panel — KidStore" mientras haya cosas por hacer.
@@ -723,7 +746,8 @@ export default function AdminDashboard() {
   );
 
   const pending = orders.filter(o => needsAction(o, now)).length;
-  const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? o.chatUnread : 0), 0);
+  // Mensajes sin leer; un problema sin resolver cuenta aunque ya hayas leído el chat.
+  const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? Math.max(o.chatUnread, o.chatProblem ? 1 : 0) : 0), 0);
   const pendingReviews = orders.filter(o => o.reviewStatus === "pending").length;
   const todo = countTodo(orders, now);
   // Desde el chat: puede llevar capturas de la entrega o del reembolso y devuelve el error del servidor.
@@ -760,13 +784,16 @@ export default function AdminDashboard() {
       {chatToast && (
         <div className="fixed left-3 right-3 sm:left-auto sm:right-4 z-[100]" style={{ top: toast ? 104 : 16, animation: "fadeSlideIn 0.3s ease" }}>
           <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 sm:py-4 rounded-2xl shadow-2xl sm:min-w-[300px]"
-            style={{ background: "#14532D", border: "1px solid rgba(255,255,255,0.15)" }}>
-            <MessageCircle size={18} className="text-white flex-shrink-0" />
+            style={{ background: chatToast.problems ? "#7F1D1D" : "#14532D", border: "1px solid rgba(255,255,255,0.15)" }}>
+            {chatToast.problems ? <MessageCircleWarning size={18} className="text-white flex-shrink-0" /> : <MessageCircle size={18} className="text-white flex-shrink-0" />}
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-white/70">💬 Mensaje nuevo · pedido #{chatToast.id}</p>
-              <p className="text-sm font-bold text-white truncate">{chatToast.customerName}</p>
+              <p className="text-xs font-bold text-white/80">
+                {chatToast.problems > 1 ? `⚠️ ${chatToast.problems} clientes reportaron un problema`
+                  : `${chatToast.problems ? "⚠️ Reportó un problema" : "💬 Mensaje nuevo"} · pedido #${chatToast.order.id}`}
+              </p>
+              <p className="text-sm font-bold text-white truncate">{chatToast.order.customerName}{chatToast.problems > 1 ? ` y ${chatToast.problems - 1} más` : ""}</p>
             </div>
-            <button onClick={() => { setChatToast(null); openChat(chatToast.dbId); }}
+            <button onClick={() => { setChatToast(null); openChat(chatToast.order.dbId); }}
               className="text-[10px] px-3 py-1.5 rounded-lg font-bold text-white flex-shrink-0" style={{ background: "rgba(255,255,255,0.2)" }}>
               Abrir
             </button>
@@ -889,7 +916,7 @@ export default function AdminDashboard() {
           {tab === "dashboard"   && <AdminPushBanner push={push} />}
           {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} now={now} synced={!!lastSync} onChangeTab={setTab} onOpenChat={openChat} />}
           {tab === "pedidos"     && <TabPedidos key={ordersFilter} initialStatus={ordersFilter} orders={orders} onOpenChat={openChat} />}
-          {tab === "chats"       && <TabChats orders={orders} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} />}
+          {tab === "chats"       && <TabChats orders={orders} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} onSelect={closeChatToast} />}
           {tab === "resenas"     && <TabResenas onOpenChat={openChat} onChanged={reload} />}
           {tab === "clientes"    && <TabClientes clientes={clientes} orders={orders} />}
           {tab === "visibilidad" && <TabVisibilidad />}
@@ -950,13 +977,17 @@ function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpen
 
   const oldest = (list: Order[]) => [...list].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())[0];
   const toVerify = orders.filter(o => o.status === "verificar");
-  const unread = orders.filter(o => o.hasProof && o.chatUnread > 0)
-    .sort((a, b) => new Date(a.chatLastAt || a.createdAt).getTime() - new Date(b.chatLastAt || b.createdAt).getTime());
+  const byWait = (a: Order, b: Order) => new Date(a.chatLastAt || a.createdAt).getTime() - new Date(b.chatLastAt || b.createdAt).getTime();
+  // Un problema sigue aquí hasta que se cierra el chat o el cliente confirma que lo recibió, aunque ya lo hayas leído.
+  const problems = orders.filter(o => o.hasProof && o.chatProblem).sort(byWait);
+  const unread = orders.filter(o => o.hasProof && o.chatUnread > 0 && !o.chatProblem).sort(byWait);
   const waiting = orders.filter(o => o.status === "pendiente" && !isStalePending(o, now));
   const reviews = orders.filter(o => o.reviewStatus === "pending");
   // Club de Fortnite Global: eligieron activarlo con un código y aún no se lo enviamos.
   const clubCodes = orders.filter(o => o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent);
   const TASKS = [
+    { n: problems.length, color: "#F87171", icon: <MessageCircleWarning size={20} />, title: "Clientes con un problema",
+      help: "Resuélvelo por el chat. Se quita cuando el cliente confirme o pulses «Resuelto: cerrar chat».", cta: "Atender", go: () => onOpenChat(problems[0].dbId) },
     { n: toVerify.length, color: STATUS.verificar.color, icon: <Receipt size={20} />, title: "Pagos por verificar",
       help: "Revisa la captura y confirma o rechaza el pago.", cta: "Revisar el más antiguo", go: () => onOpenChat(oldest(toVerify).dbId) },
     { n: clubCodes.length, color: "#34D399", icon: <Ticket size={20} />, title: "Códigos del Club por enviar",

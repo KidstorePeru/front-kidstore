@@ -23,8 +23,10 @@ self.addEventListener("push", (event) => {
 
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    // Si esa pantalla está abierta y a la vista, ella misma avisa (sonido / mensaje en el chat).
-    const onScreen = !d.test && wins.some((w) => w.focused && w.visibilityState === "visible" && sameScreen(w.url, url));
+    // Si esa pantalla está abierta y a la vista, ella misma avisa (sonido / mensaje en el chat). El inicio de sesión
+    // del panel no avisa de nada (la sesión caduca sola), y un aviso urgente (un problema) se muestra siempre.
+    const onScreen = !d.test && !d.urgent && wins.some((w) => w.focused && w.visibilityState === "visible"
+      && sameScreen(w.url, url) && !new URL(w.url).pathname.startsWith("/admin/login"));
     if (onScreen && !MUST_SHOW) return;
     await self.registration.showNotification(d.title || "KidStore", {
       body: d.body || "",

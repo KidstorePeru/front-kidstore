@@ -189,13 +189,14 @@ export default function AdminGuide() {
         <h2 className="text-lg font-black text-white flex items-center gap-2"><Bell size={18} style={{ color: "#F59E0B" }} /> Avisos en tu celular o PC</h2>
         <p className="mt-1">Actívalos en cada dispositivo que uses con el botón <b>Activar avisos</b> (arriba a la derecha). Te avisan al instante, aunque el panel esté cerrado, de:
           pedidos nuevos, pagos por verificar, mensajes de clientes, accesos recibidos, clientes con un problema y reseñas para revisar o de 1–2 estrellas.
-          Al tocar el aviso se abre el chat de ese pedido; los avisos de reseñas abren <b>Reseñas</b> y los de pedidos por WhatsApp (sin captura) abren <b>Pedidos</b>. Usa <b>Enviar aviso de prueba</b> para comprobarlo.</p>
+          Al tocar el aviso se abre el chat de ese pedido; los avisos de reseñas por revisar abren <b>Reseñas</b> y los de pedidos por WhatsApp (sin captura) abren <b>Pedidos</b>. Usa <b>Enviar aviso de prueba</b> para comprobarlo.</p>
         <ul className="mt-3 grid gap-2 md:grid-cols-3">
           <li className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)" }}><b>PC (Chrome o Edge):</b> pulsa Activar avisos y elige «Permitir».</li>
           <li className="rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,0.03)" }}><b>Android (Chrome):</b> abre el panel, pulsa Activar avisos y «Permitir». Funciona con el celular bloqueado.</li>
           <li className="rounded-xl px-3 py-2.5 flex gap-2" style={{ background: "rgba(255,255,255,0.03)" }}><Smartphone size={16} className="flex-shrink-0 mt-0.5" style={{ color: "#60A5FA" }} />
             <span><b>iPhone:</b> en Safari, Compartir → «Añadir a pantalla de inicio». Abre el panel desde ese ícono y activa los avisos (iOS 16.4 o más).</span></li>
         </ul>
+        <p className="mt-3"><b>Si un cliente reporta un problema</b>, además del aviso queda en <b>Inicio</b> como «Clientes con un problema» y el primero en <b>Chats</b>, aunque ya lo hayas leído. Se quita cuando el cliente confirma que está todo bien o cuando pulsas <b>«Resuelto: cerrar chat»</b>.</p>
         <p className="mt-3">El cliente también recibe avisos (si los activa en la página de su pedido) cuando confirmas el pago, le escribes o entregas; si no, le llega un correo.</p>
       </section>
 

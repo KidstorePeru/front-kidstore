@@ -738,8 +738,8 @@ function DeliveredStep({ EN, base, token, state, chat, onChange, onChat, onProbl
     </div>
   );
 
-  // 3) Ya dejó su reseña
-  if (state.review) {
+  // 3) Ya dejó su reseña (si se lo volvimos a entregar después, primero se le pregunta si ahora sí lo recibió)
+  if (state.review && (state.received || chat.closed)) {
     const r = state.review;
     return wrap(head(<CheckCircle2 size={18} />, green, EN ? "Thanks for your review! 💜" : "¡Gracias por tu reseña! 💜", (
       <>

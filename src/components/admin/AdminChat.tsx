@@ -40,6 +40,7 @@ export interface ChatOrder {
   chatLastAt?: string | null;
   trackUrl?: string;
   chatState?: string | null; // 'open' = el cliente avisó de un problema o lo reabriste
+  chatProblem?: boolean;     // avisó de un problema y sigue sin resolverse
   clubChoice?: "code" | "access" | null; // Club de Fortnite Global: cómo eligió activarlo
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
 }
@@ -94,12 +95,14 @@ function Pill({ status }: { status: string }) {
 // ══════════════════════════════════════════════════════════════
 // Pestaña "Chats"
 // ══════════════════════════════════════════════════════════════
-export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
+export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus, onSelect }: {
   orders: ChatOrder[];
   focusId?: string | null;
   /** Cambia en cada "abrir este chat" (aviso, botón): así se abre aunque la pestaña ya esté montada. */
   focusSeq?: number;
   onSetStatus: SetStatus;
+  /** Eligió un chat de la lista (se cierra su aviso en pantalla). */
+  onSelect?: (dbId: string) => void;
 }) {
   const [filter, setFilter] = useState<"activos" | "todos">("activos");
   const [selected, setSelected] = useState<string | null>(focusId ?? null);
@@ -119,6 +122,7 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
       : filter === "todos" || ACTIVE.includes(o.status) || o.chatUnread > 0 || o.dbId === selected
         || ((o.status === "entregado" || o.status === "reembolsado") && o.chatState === "open")))
     .sort((a, b) =>
+      (b.chatProblem ? 1 : 0) - (a.chatProblem ? 1 : 0) ||
       (b.chatUnread > 0 ? 1 : 0) - (a.chatUnread > 0 ? 1 : 0) ||
       new Date(b.chatLastAt ?? b.createdAt).getTime() - new Date(a.chatLastAt ?? a.createdAt).getTime()),
   [orders, filter, selected, q]);
@@ -131,7 +135,7 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
     e.preventDefault();
     const at = chats.findIndex((c) => c.dbId === selected);
     const next = at < 0 ? 0 : Math.max(0, Math.min(chats.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)));
-    setSelected(chats[next].dbId);
+    setSelected(chats[next].dbId); onSelect?.(chats[next].dbId);
   });
   useEffect(() => {
     const h = (e: KeyboardEvent) => onAltArrow(e);
@@ -175,7 +179,7 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
           {chats.map((o) => {
             const active = o.dbId === selected;
             return (
-              <button key={o.dbId} onClick={() => setSelected(o.dbId)}
+              <button key={o.dbId} onClick={() => { setSelected(o.dbId); onSelect?.(o.dbId); }}
                 className="w-full text-left px-4 py-3 flex items-start gap-3 transition-all"
                 style={{ background: active ? "rgba(124,104,214,0.12)" : "transparent", borderBottom: "1px solid rgba(255,255,255,0.04)" }}>
                 <span className="w-9 h-9 rounded-full flex items-center justify-center text-[12px] font-black flex-shrink-0"
@@ -198,6 +202,10 @@ export function TabChats({ orders, focusId, focusSeq = 0, onSetStatus }: {
                   </span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
                     <Pill status={o.status} />
+                    {o.chatProblem && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap flex-shrink-0" title="El cliente reportó un problema y sigue sin resolverse"
+                        style={{ background: "rgba(248,113,113,0.14)", color: "#FCA5A5", border: "1px solid rgba(248,113,113,0.35)" }}>⚠️ Problema</span>
+                    )}
                     {o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent && (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md whitespace-nowrap flex-shrink-0" title="Eligió activar el Club con un código: envíaselo"
                         style={{ background: "rgba(52,211,153,0.14)", color: "#6EE7B7", border: "1px solid rgba(52,211,153,0.3)" }}>🎟️ Código</span>
