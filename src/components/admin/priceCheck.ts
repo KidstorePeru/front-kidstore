@@ -18,6 +18,9 @@ export interface OrderPriceCheck {
 }
 
 const TOLERANCE = 0.05;
+/** Quien abre la ventana de pago conserva ese precio aunque la oferta termine mientras paga: se acepta también el
+ *  precio de media hora antes del pedido. */
+const PAYING_MS = 30 * 60_000;
 
 /** Regalos de la tienda diaria de Fortnite (id "v2:/…" de fortnite-api.com): su precio sale de la
  *  tienda del día, no del catálogo, así que no se revisan. */
@@ -58,9 +61,10 @@ export function checkOrderPrices(items: PriceCheckItem[], total: number, currenc
   const at = Number.isNaN(parsed) ? Date.now() : parsed;
   const catalog = items.map((it) => {
     const p = catalogPrice(it, at);
-    if (p == null || Math.abs(p - it.price) <= TOLERANCE) return null;
+    const ok = (q: number | null) => q != null && Math.abs(q - it.price) <= TOLERANCE;
+    if (p == null || ok(p) || ok(catalogPrice(it, at - PAYING_MS))) return null;
     const moved = paid ? movedPrice(it, at) : null;
-    return moved != null && Math.abs(moved - it.price) <= TOLERANCE ? null : p;
+    return ok(moved) ? null : p;
   });
   const sum = items.reduce((a, i) => a + (i.price || 0) * (i.quantity || 0), 0);
   const totalMismatch = (currency || "PEN").toUpperCase() === "PEN"

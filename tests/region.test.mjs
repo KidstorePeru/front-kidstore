@@ -75,3 +75,25 @@ test("un carrito guardado: sale lo retirado, el Club baja de precio y Vibras tra
     ["pack-vibras-tranquilas-ua", "Pack de Vibras tranquilas · Región Ucrania", 20.9],
   ]);
 });
+
+test("oferta con fecha: el carrito, la lista de deseos y el control de precios del panel la siguen", async () => {
+  const { checkOrderPrices } = await import("../src/components/admin/priceCheck.ts");
+  const START = Date.UTC(2026, 11, 22, 22), END = Date.UTC(2027, 0, 7, 0), G = "pack-dorado-tactico", UA = `${G}-ua`;
+  const it = (slug) => ({ slug, name: "x", price: 1, priceOld: 1, img: "", region: "Global", format: "Digital", quantity: 1, tabLabel: "Paquetes" });
+  const at = (now) => refreshCart([it(G), it(UA)], false, now).map((x) => [x.price, x.priceOld]);
+  assert.deepEqual(at(START - 1), [[47.9, 56.68], [44.9, 56.68]]);
+  assert.deepEqual(at(START), [[23.95, 47.9], [22.45, 44.9]]);
+  assert.deepEqual(at(END - 1), [[23.95, 47.9], [22.45, 44.9]]);
+  assert.deepEqual(at(END), [[47.9, 56.68], [44.9, 56.68]]);
+  // Un carrito con el precio rebajado vuelve solo al normal.
+  assert.equal(refreshCart(refreshCart([it(G)], false, END - 1), false, END)[0].price, 47.9);
+  const wish = { ...it(G), game: "Fortnite", gameSlug: "fortnite" };
+  assert.deepEqual([START, END].map((now) => refreshWishes([wish], now)[0].price), [23.95, 47.9]);
+  // Cada pedido se revisa con el precio del momento en que se hizo.
+  const flagged = (price, at, slug = G) => checkOrderPrices([{ slug, name: "x", price, quantity: 1 }], price, "PEN", new Date(at).toISOString()).flagged;
+  assert.deepEqual([flagged(47.9, START - 1), flagged(23.95, START + 1), flagged(22.45, START + 1, UA), flagged(23.95, END - 1), flagged(47.9, END)], [0, 0, 0, 0, 0]);
+  assert.deepEqual([flagged(23.95, START - 1), flagged(23.95, START + 1, UA), flagged(10, START + 1)], [1, 1, 1]);
+  // Abrió la ventana de pago antes del final y confirmó después: es el precio que le mostró la web. Más tarde ya no.
+  const MIN = 60_000;
+  assert.deepEqual([flagged(23.95, END + 5 * MIN), flagged(22.45, END + 29 * MIN, UA), flagged(23.95, END + 31 * MIN), flagged(47.9, START + 5 * MIN)], [0, 0, 1, 0]);
+});

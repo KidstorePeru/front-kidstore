@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import { PAQUETES, isOnSale } from "@/data/fortnite";
+import { PAQUETES, isOnSale, productAt } from "@/data/fortnite";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
@@ -20,22 +20,24 @@ import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import {
   getTabs, AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, PlatformChips,
-  RegionPicker, regionName, regionPrice, type FnRegion,
+  RegionPicker, regionName, regionPrice, regionPriceOld, type FnRegion,
 } from "@/components/game/FortnitePurchaseParts";
 import NetPromo from "@/components/purchase/NetPromo";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
+import { limaDateTime } from "@/lib/limaDate";
 import { HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step } from "@/components/purchase/PurchaseKit";
 
 const SLUG = "fortnite";
 const BASE = `/games/${SLUG}/paquetes`;
 
-export default function FortnitePaquetesClient({ slug }: { slug: string | null }) {
+/** `clock`: hora con la que el servidor generó la página (para que ya salga con las ofertas de ese momento). */
+export default function FortnitePaquetesClient({ slug, clock: serverClock }: { slug: string | null; clock: number }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
   const badge = useBadge();
   const router = useRouter();
-  const clock = useFortniteClock();
+  const clock = useFortniteClock(serverClock);
   const { addItem, isInCart } = useCart();
   const { toggle: toggleWish, isWished } = useWishlist();
 
@@ -43,14 +45,15 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
   const { overrides } = useVisibility();
   const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.paquetes); // acceso por el chat del pedido (no WhatsApp)
   const TABS = getTabs(lang, vis.tabVisible);
-  // Solo los que se venden ahora (los retirados por fecha desaparecen a su hora).
-  const allOptions = vis.filterProducts(PAQUETES).filter((o) => isOnSale(o, clock));
+  // Solo los que se venden ahora (los retirados por fecha desaparecen a su hora), con su oferta si está en marcha.
+  const allOptions = vis.filterProducts(PAQUETES).filter((o) => isOnSale(o, clock)).map((o) => productAt(o, clock));
   // Región de la cuenta: Global (cualquier cuenta) o Ucrania (solo cuentas con esa región, más barato).
   // En Ucrania solo se muestran los paquetes que tienen precio para esa región.
   const [region, setRegion] = useState<FnRegion>("global");
   const hasUA = allOptions.some((o) => o.priceUA != null);
   const options = region === "ua" ? allOptions.filter((o) => o.priceUA != null) : allOptions;
   const [selected, setSelected] = useState<string | null>(slug);
+  const offerEnd = options.find((o) => o.offerEnd != null)?.offerEnd;
   const p = options.find((o) => o.slug === selected) ?? null;
   const price = p ? regionPrice(p, region) : null;
   const cartSlug = p ? (region === "ua" ? uaSlug(p.slug) : p.slug) : null;
@@ -125,7 +128,7 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
     if (!p || price == null || !cartSlug) return;
     addItem({
       slug: cartSlug, name: region === "ua" ? `${title} · ${EN ? "Ukraine region" : "Región Ucrania"}` : title, img: p.img,
-      price, priceOld: p.priceOld,
+      price, priceOld: regionPriceOld(p, region),
       region: region === "ua" ? "Ucrania" : p.region, format: p.format, tabLabel: p.tabLabel,
       orderData: { platform: platform ?? undefined },
     }, { bump });
@@ -178,10 +181,16 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
                     selected={p?.slug ?? null}
                     onSelect={choose}
                     options={options.map((o) => ({
-                      id: o.slug, img: o.img, price: regionPrice(o, region) ?? o.price, priceOld: o.priceOld, title: name(o),
+                      id: o.slug, img: o.img, price: regionPrice(o, region) ?? o.price, priceOld: regionPriceOld(o, region), title: name(o),
                       badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
                     }))}
                   />
+                  {offerEnd != null && (
+                    <p className="text-xs mt-3" style={{ color:"var(--text-muted)" }}>
+                      {EN ? <>Bundles marked <b>Sale</b> keep that price until {limaDateTime(offerEnd, true)} (Peru time).</>
+                          : <>Los paquetes con la etiqueta <b>Oferta</b> tienen ese precio hasta el {limaDateTime(offerEnd, false)} (hora de Perú).</>}
+                    </p>
+                  )}
                   {errors.pack && <p className="text-xs mt-2" style={{ color:"#DC2626" }}>{chooseText}</p>}
                 </Step>
               </div>
@@ -233,7 +242,7 @@ export default function FortnitePaquetesClient({ slug }: { slug: string | null }
                   { label: EN ? "Region" : "Región", value: regionName(region, EN) },
                   { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },
                 ]}
-                price={price} priceOld={p?.priceOld ?? null}
+                price={price} priceOld={p ? regionPriceOld(p, region) : null}
                 inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
                 onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
                 accessSlugs={cartSlug ? [cartSlug] : options.map((o) => o.slug)}

@@ -965,7 +965,7 @@ function CheckoutForm({ onOpenModal, onMethodChange, proofRequired = false }: {
 // ── MAIN ───────────────────────────────────────────────────────
 export default function CheckoutPageClient() {
   const { rates, lang } = usePreferences();
-  const { items, totalPrice, clearCart } = useCart();
+  const { items, totalPrice, clearCart, holdCart } = useCart();
   const t = useT();
   const router = useRouter();
   const { overrides } = useVisibility();
@@ -992,6 +992,9 @@ export default function CheckoutPageClient() {
     }
   }
   const [modal,          setModal]          = useState<PaymentId | null>(null);
+  // Al abrir la ventana de pago se congela el carrito (onOpenModal); al cerrarla o salir de la página, se suelta.
+  useEffect(() => { if (modal === null) holdCart(null); }, [modal, holdCart]);
+  useEffect(() => () => holdCart(null), [holdCart]);
   const [selectedMethod, setSelectedMethod] = useState<PaymentId>("yape");
   const [success,        setSuccess]        = useState(false);
   const [paidWith,       setPaidWith]       = useState<PaymentId>("yape");
@@ -1221,6 +1224,7 @@ export default function CheckoutPageClient() {
               setContact(c);
               setOrderNumber(genOrderNumber());
               setSaveError("");
+              holdCart(items); // mientras paga, el total no cambia aunque termine una oferta
               setModal(m);
             }}/>
             <div className="lg:sticky lg:top-[90px]">

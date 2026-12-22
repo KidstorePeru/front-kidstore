@@ -2,8 +2,11 @@ import { notFound } from "next/navigation";
 import FortnitePavosClient from "@/components/game/FortnitePavosClient";
 import FortnitePaquetesClient from "@/components/game/FortnitePaquetesClient";
 import FortnitePasesClient from "@/components/game/FortnitePasesClient";
-import { ALL_FORTNITE_PRODUCTS } from "@/data/fortnite";
+import { ALL_FORTNITE_PRODUCTS, fortniteClock } from "@/data/fortnite";
 import { productMetadata } from "@/lib/seo";
+
+// Se regenera cada hora: así los paquetes salen ya con las ofertas y los retiros del momento.
+export const revalidate = 3600;
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -31,6 +34,6 @@ export default async function FortniteProductPage({ params }: Props) {
   const product = ALL_FORTNITE_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   if (product.productType === "pavos") return <FortnitePavosClient slug={slug} />;
-  if (product.productType === "paquete") return <FortnitePaquetesClient slug={slug} />;
+  if (product.productType === "paquete") return <FortnitePaquetesClient slug={slug} clock={fortniteClock()} />;
   return <FortnitePasesClient slug={slug} />;
 }

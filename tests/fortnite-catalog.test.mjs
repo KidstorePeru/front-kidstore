@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 
-const { ALL_FORTNITE_PRODUCTS, isOnSale } = await import("../src/data/fortnite.ts");
+const { ALL_FORTNITE_PRODUCTS, FORTNITE_CHANGES, fortniteClock, isOnSale, productAt } = await import("../src/data/fortnite.ts");
 const bySlug = (slug) => ALL_FORTNITE_PRODUCTS.find((x) => x.slug === slug);
 const lima = (y, mo, d, h = 0, mi = 0) => Date.UTC(y, mo - 1, d, h + 5, mi);
 
@@ -39,4 +39,35 @@ test("lo retirado redirige a su página y el producto nuevo no", async () => {
   assert.equal(to["/games/fortnite/pase-musical"], "/games/fortnite/pases");
   assert.equal(to["/games/fortnite/pase-og"], "/games/fortnite/pases");
   for (const p of ALL_FORTNITE_PRODUCTS) assert.equal(to[`/games/fortnite/${p.slug}`], undefined, p.slug);
+});
+
+test("Dorado táctico y Leyendas glaciales: a la mitad en las dos regiones hasta el 6 de enero a las 7:00 pm de Lima", () => {
+  const offers = ALL_FORTNITE_PRODUCTS.filter((p) => p.offer);
+  assert.deepEqual(offers.map((p) => p.slug).sort(), ["pack-dorado-tactico", "pack-leyendas-glaciales"]);
+  for (const p of offers) {
+    const before = productAt(p, p.offer.start - 1), on = productAt(p, lima(2027, 1, 6, 18, 59)), after = productAt(p, lima(2027, 1, 6, 19, 0));
+    assert.equal(before, p); assert.equal(after, p);
+    assert.deepEqual([p.price, p.priceUA, p.priceOld], [47.9, 44.9, 56.68]);
+    assert.deepEqual([on.price, on.priceOld, on.priceUA, on.priceOldUA, on.badge], [23.95, 47.9, 22.45, 44.9, "Oferta"]);
+    assert.equal(on.price * 2, p.price); assert.equal(on.priceUA * 2, p.priceUA); // justo la mitad
+  }
+});
+
+test("el reloj de la página basta para saber el precio de cada momento", () => {
+  for (const at of [lima(2026, 11, 1), lima(2026, 12, 22, 16, 59), lima(2026, 12, 22, 17), lima(2026, 12, 31), lima(2027, 1, 6, 18, 59), lima(2027, 1, 6, 19), lima(2027, 3, 1)]) {
+    const clock = fortniteClock(at);
+    for (const p of ALL_FORTNITE_PRODUCTS) {
+      assert.deepEqual(productAt(p, clock), productAt(p, at), `${p.slug} ${new Date(at).toISOString()}`);
+      assert.equal(isOnSale(p, clock), isOnSale(p, at), p.slug);
+    }
+  }
+  assert.ok(FORTNITE_CHANGES.includes(lima(2027, 1, 6, 19)));
+});
+
+test("la fecha del aviso se escribe igual en todas partes", async () => {
+  const { limaDateTime } = await import("../src/lib/limaDate.ts");
+  assert.equal(limaDateTime(lima(2027, 1, 6, 19), false), "6 de enero, 7:00 p. m.");
+  assert.equal(limaDateTime(lima(2027, 1, 6, 19), true), "January 6, 7:00 PM");
+  assert.equal(limaDateTime(lima(2026, 12, 31, 0, 5), false), "31 de diciembre, 12:05 a. m.");
+  assert.equal(limaDateTime(lima(2026, 12, 31, 12), true), "December 31, 12:00 PM");
 });

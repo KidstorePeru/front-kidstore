@@ -5,6 +5,7 @@ import {
   useEffect, ReactNode,
 } from "react";
 import { refreshWishes } from "@/lib/cartRefresh";
+import { useFortniteClock } from "@/hooks/useFortniteClock";
 
 export interface WishlistItem {
   slug:     string;
@@ -47,7 +48,8 @@ const WishlistContext = createContext<WishlistContextType | null>(null);
 export function WishlistProvider({ children }: { children: ReactNode }) {
   // `stored`: lo guardado en el navegador. `items`: lo que se muestra, con el precio de hoy y sin lo retirado.
   const [stored, setItems]      = useState<WishlistItem[]>([]);
-  const items = useMemo(() => refreshWishes(stored), [stored]);
+  const clock = useFortniteClock(); // al empezar o terminar una oferta se recalcula
+  const items = useMemo(() => { void clock; return refreshWishes(stored); }, [stored, clock]);
   const [hydrated, setHydrated] = useState(false);
 
   // Carga inicial desde localStorage (solo en el cliente, tras la hidratación).

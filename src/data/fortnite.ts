@@ -38,7 +38,11 @@ export interface FortniteProduct {
   monthOptions?:  ClubXboxOption[];
   /** Se deja de vender solo a partir de este instante (ms). Sin fecha: siempre a la venta. */
   availableUntil?: number;
+  /** Precio rebajado entre `start` y `end` (ms). Fuera de esas fechas vale `price` / `priceUA`: vuelve solo. */
+  offer?: FortniteOffer;
 }
+
+export interface FortniteOffer { price: number; priceUA?: number; start: number; end: number }
 
 /** Tienda diaria (regalos): S/1.30 cada 100 pavos. Precio fijo por decisión del dueño: NO cambia
  *  cuando suben o bajan los pavos. Lo usan la tienda y el carrito. */
@@ -54,10 +58,14 @@ export const PAVOS: FortniteProduct[] = [
 // Sale de la tienda de Epic el sábado 5 de diciembre a las 7:00 pm de Lima (00:00 UTC).
 const RETIRE_MOMIA = Date.UTC(2026, 11, 6, 0);
 
+// Epic los tiene al 50 % hasta el miércoles 6 de enero de 2027 a las 7:00 pm de Lima (00:00 UTC): aquí, la mitad del
+// precio normal de cada región hasta esa misma hora.
+const EPIC_50: FortniteOffer = { price: 23.95, priceUA: 22.45, start: Date.UTC(2026, 11, 22, 22), end: Date.UTC(2027, 0, 7, 0) };
+
 export const PAQUETES: FortniteProduct[] = [
   { id:"pk15", name:"Pack de inicio de Cuervo tormentoso",  nameEN:"Storm Wild Raven Starter Pack",  amount:"Traje LEGO® + Lote de decoración (7 objetos)", amountEN:"LEGO® Outfit + Decor Bundle (7 items)", priceOld:14.99, price:12.90, priceUA:11.90, badge:"Nuevo", img:"/fortnite/paquete-cuervo-tormentoso.webp", description:"Traje Cuervo tormentoso (estilo LEGO®) y 7 objetos de decoración para LEGO® Fortnite.", descriptionEN:"Storm Wild Raven Outfit (LEGO® Style) and 7 decor items for LEGO® Fortnite.", slug:"pack-inicio-cuervo-tormentoso",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
-  { id:"pk14", name:"Pack de Dorado táctico",  nameEN:"Tactical Gold Pack",  amount:"3 trajes LEGO® + 3 mochilas + 3 picos", amountEN:"3 LEGO® Outfits + 3 Back Blings + 3 Pickaxes", priceOld:56.68, price:47.90, priceUA:44.90, badge:"Nuevo", img:"/fortnite/paquete-dorado-tactico-v2.webp", description:"Aura atesorada, Límite lujoso y Foco dorada (con estilo LEGO®), cada uno con su mochila y su pico.", descriptionEN:"Three golden Outfits (with LEGO® Style), each with its own Back Bling and Pickaxe.", slug:"pack-dorado-tactico",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
-  { id:"pk13", name:"Pack de Leyendas glaciales",  nameEN:"Frozen Legends Pack",  amount:"3 trajes LEGO® + 3 mochilas", amountEN:"3 LEGO® Outfits + 3 Back Blings", priceOld:56.68, price:47.90, priceUA:44.90, badge:"Nuevo", img:"/fortnite/paquete-leyendas-glaciales-v2.webp", description:"Cuervo, Dama roja y Montaraz amoroso en versión glacial (con estilo LEGO®), cada uno con su mochila.", descriptionEN:"Frozen Raven, Red Knight and Love Ranger (with LEGO® Style), each with its Back Bling.", slug:"pack-leyendas-glaciales",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
+  { id:"pk14", name:"Pack de Dorado táctico",  nameEN:"Tactical Gold Pack",  amount:"3 trajes LEGO® + 3 mochilas + 3 picos", amountEN:"3 LEGO® Outfits + 3 Back Blings + 3 Pickaxes", priceOld:56.68, price:47.90, priceUA:44.90, badge:"Nuevo", img:"/fortnite/paquete-dorado-tactico-v2.webp", description:"Aura atesorada, Límite lujoso y Foco dorada (con estilo LEGO®), cada uno con su mochila y su pico.", descriptionEN:"Three golden Outfits (with LEGO® Style), each with its own Back Bling and Pickaxe.", slug:"pack-dorado-tactico", offer: EPIC_50,  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
+  { id:"pk13", name:"Pack de Leyendas glaciales",  nameEN:"Frozen Legends Pack",  amount:"3 trajes LEGO® + 3 mochilas", amountEN:"3 LEGO® Outfits + 3 Back Blings", priceOld:56.68, price:47.90, priceUA:44.90, badge:"Nuevo", img:"/fortnite/paquete-leyendas-glaciales-v2.webp", description:"Cuervo, Dama roja y Montaraz amoroso en versión glacial (con estilo LEGO®), cada uno con su mochila.", descriptionEN:"Frozen Raven, Red Knight and Love Ranger (with LEGO® Style), each with its Back Bling.", slug:"pack-leyendas-glaciales", offer: EPIC_50,  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
   { id:"pk12", name:"Pack de Misiones de Conejita Momia",  nameEN:"Bunny Mummy Quest Pack",  amount:"Traje LEGO® + Mochila + Pico + Envoltorio + hasta 800 paVos", amountEN:"LEGO® Outfit + Back Bling + Pickaxe + Wrap + up to 800 V-Bucks", priceOld:26.32, price:20.90, badge:"Nuevo", img:"/fortnite/paquete-conejita-momia-v2.webp", description:"Traje Conejita embalsamada (con estilo LEGO®) con mochila, pico y envoltorio. Gana hasta 800 paVos con misiones.", descriptionEN:"Bunnybone Outfit (with LEGO® Style) with Back Bling, Pickaxe and Wrap. Earn up to 800 V-Bucks with quests.", slug:"pack-misiones-conejita-momia", availableUntil: RETIRE_MOMIA,  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
   { id:"pk16", name:"Pack de Vibras tranquilas",  nameEN:"Chill Vibez Pack",  amount:"Traje LEGO® + Mochila + Pico + Papel + 800 paVos", amountEN:"LEGO® Outfit + Back Bling + Pickaxe + Wrap + 800 V-Bucks", priceOld:26.32, price:22.90, priceUA:20.90, badge:"Nuevo", img:"/fortnite/paquete-vibras-tranquilas.webp", description:"Traje Reverie (con estilo LEGO®) con mochila, pico y papel, más 800 paVos.", descriptionEN:"Reverie Outfit (with LEGO® Style) with Back Bling, Pickaxe and Wrap, plus 800 V-Bucks.", slug:"pack-vibras-tranquilas",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
 ];
@@ -85,6 +93,22 @@ export function isOnSale(p: { availableUntil?: number }, now: number): boolean {
   return p.availableUntil == null || now < p.availableUntil;
 }
 
-/** Instantes en que algún producto se retira (para actualizar la página abierta). */
-export const FORTNITE_RETIREMENTS: number[] = ALL_FORTNITE_PRODUCTS
-  .flatMap((p) => (p.availableUntil ? [p.availableUntil] : []));
+interface Offerable { price?: number; priceUA?: number; priceOld?: number; badge?: string; offer?: FortniteOffer }
+
+/** El producto como se vende en este instante. Con una oferta en marcha: su precio rebajado y, tachado, el precio normal
+ *  de la tienda (así el descuento es real); `priceOldUA` es el tachado de la región Ucrania. */
+export function productAt<T extends Offerable>(p: T, now: number): T & { priceOldUA?: number; offerEnd?: number } {
+  const o = p.offer;
+  if (!o || now < o.start || now >= o.end) return p;
+  const ua = o.priceUA != null ? { priceUA: o.priceUA, priceOldUA: p.priceUA } : {};
+  return { ...p, price: o.price, priceOld: p.price, ...ua, badge: "Oferta", offerEnd: o.end };
+}
+
+/** Instantes en que algún producto se retira o empieza o termina su oferta (para actualizar la página abierta). */
+export const FORTNITE_CHANGES: number[] = ALL_FORTNITE_PRODUCTS
+  .flatMap((p) => [p.availableUntil, p.offer?.start, p.offer?.end]).filter((t) => t != null);
+
+/** El último de esos instantes que ya pasó (0 si ninguno): basta con él para saber qué se vende y a cuánto. */
+export function fortniteClock(now = Date.now()): number {
+  return Math.max(0, ...FORTNITE_CHANGES.filter((t) => t <= now));
+}

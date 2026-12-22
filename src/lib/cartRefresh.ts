@@ -7,7 +7,7 @@
 // Al crear una página con un carrito distinto, añadir su regla: lo que no se reconoce se quita del carrito.
 import type { CartItem } from "@/context/CartContext";
 import type { WishlistItem } from "@/context/WishlistContext";
-import { ALL_FORTNITE_PRODUCTS, PEN_PER_100_VBUCKS, isOnSale } from "@/data/fortnite";
+import { ALL_FORTNITE_PRODUCTS, PEN_PER_100_VBUCKS, isOnSale, productAt, type FortniteOffer } from "@/data/fortnite";
 import { ALL_DISCORD_PRODUCTS } from "@/data/discord";
 import { ALL_GENSHIN_PRODUCTS } from "@/data/genshinimpact";
 import { ALL_HSR_PRODUCTS } from "@/data/honkaistarrail";
@@ -24,7 +24,7 @@ import { baseSlug, isUkraineItem } from "@/lib/paymentProof";
 
 interface Named {
   slug: string; name?: string; nameEN?: string; amount?: string; amountEN?: string;
-  price?: number; priceOld?: number; availableUntil?: number;
+  price?: number; priceUA?: number; priceOld?: number; availableUntil?: number; offer?: FortniteOffer;
 }
 type Current = Pick<CartItem, "name" | "price" | "priceOld">;
 
@@ -86,9 +86,11 @@ export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Curren
 
   // Fortnite región Ucrania: "<slug>-ua", con el precio de esa región (si ya no lo tiene, sale del carrito).
   if (isUkraineItem(slug)) {
-    const p = CATALOG.get(baseSlug(slug)) as (Named & { priceUA?: number }) | undefined;
-    if (!p || p.priceUA == null || !isOnSale(p, now)) return null;
-    return { name: `${nameOf(p, EN)} · ${EN ? "Ukraine region" : "Región Ucrania"}`, price: p.priceUA, priceOld: p.priceOld ?? p.priceUA };
+    const base = CATALOG.get(baseSlug(slug));
+    if (!base || !isOnSale(base, now)) return null;
+    const p = productAt(base, now);
+    if (p.priceUA == null) return null;
+    return { name: `${nameOf(p, EN)} · ${EN ? "Ukraine region" : "Región Ucrania"}`, price: p.priceUA, priceOld: p.priceOldUA ?? p.priceOld ?? p.priceUA };
   }
 
   // Wuthering Waves: "<slug>-cuenta" o "<slug>-uid", con precio distinto según el método.
@@ -114,9 +116,10 @@ export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Curren
     return { name: EN ? `${credits} RL Credits (Bulk)` : `${credits} RL Créditos (Granel)`, price: row.price, priceOld: row.priceOld };
   }
 
-  // Resto: el producto tal cual, con su slug.
-  const p = CATALOG.get(slug);
-  if (!p || !isOnSale(p, now)) return null;
+  // Resto: el producto tal cual, con su slug (y su oferta, si está en marcha).
+  const base = CATALOG.get(slug);
+  if (!base || !isOnSale(base, now)) return null;
+  const p = productAt(base, now);
   return { name: nameOf(p, EN), price: p.price!, priceOld: p.priceOld ?? p.price! };
 }
 

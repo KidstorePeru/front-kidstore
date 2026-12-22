@@ -6,6 +6,7 @@ import {
 } from "react";
 import { usePreferences } from "@/context/PreferencesContext";
 import { refreshCart } from "@/lib/cartRefresh";
+import { useFortniteClock } from "@/hooks/useFortniteClock";
 
 // ── Types ──────────────────────────────────────────────────────
 export interface CartItem {
@@ -48,6 +49,8 @@ interface CartContextType {
   removeItem:  (key: string) => void;
   updateQty:   (key: string, qty: number) => void;
   clearCart:   () => void;
+  /** Al abrir la ventana de pago: el carrito que vio el cliente no cambia hasta cerrarla (null = soltarlo). */
+  holdCart:    (items: CartItem[] | null) => void;
   isInCart:    (slug: string) => boolean;
 }
 
@@ -107,7 +110,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // `stored`: lo guardado en el navegador. `items`: lo que se muestra y se cobra, siempre con el precio y
   // el nombre vigentes del catálogo (lo que ya no se vende no aparece). Ver lib/cartRefresh.
   const [stored, setItems] = useState<CartItem[]>([]);
-  const items = useMemo(() => refreshCart(stored, EN), [stored, EN]);
+  // Se recalcula también cuando empieza o termina una oferta (`clock`).
+  const clock = useFortniteClock();
+  const live = useMemo(() => { void clock; return refreshCart(stored, EN); }, [stored, EN, clock]);
+  // Con la ventana de pago abierta se queda como estaba al abrirla (`held`), aunque termine una oferta aquí o en otra
+  // pestaña: a quien ya está pagando no le cambia el total. Si el carrito se vacía (ya se compró), manda lo vacío.
+  const [held, holdCart] = useState<CartItem[] | null>(null);
+  const items = held && stored.length > 0 ? held : live;
   const [hydrated, setHydrated] = useState(false);
 
   // Cargar desde localStorage al montar (solo existe en el cliente; leerlo en el primer render
@@ -177,7 +186,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   return (
     <CartContext.Provider value={{
       items, totalItems, totalPrice,
-      addItem, removeItem, updateQty, clearCart, isInCart,
+      addItem, removeItem, updateQty, clearCart, holdCart, isInCart,
     }}>
       {children}
     </CartContext.Provider>

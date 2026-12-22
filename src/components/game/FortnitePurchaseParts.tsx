@@ -158,6 +158,11 @@ export function regionPrice(p: { price: number; priceUA?: number }, region: FnRe
   return region === "ua" ? (p.priceUA ?? null) : p.price;
 }
 
+/** Precio tachado en esa región (en una oferta, cada región tiene el suyo). */
+export function regionPriceOld(p: { priceOld: number; priceOldUA?: number }, region: FnRegion): number {
+  return region === "ua" ? (p.priceOldUA ?? p.priceOld) : p.priceOld;
+}
+
 export const regionName = (region: FnRegion, EN: boolean) => (region === "ua" ? (EN ? "Ukraine" : "Ucrania") : "Global");
 
 /** Bandera de Ucrania dibujada (los emojis de banderas no se ven en Windows). */

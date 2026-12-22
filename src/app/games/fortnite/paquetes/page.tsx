@@ -1,5 +1,9 @@
 import FortnitePaquetesClient from "@/components/game/FortnitePaquetesClient";
+import { fortniteClock } from "@/data/fortnite";
 import { pageMetadata } from "@/lib/seo";
+
+// Se regenera cada hora: así sale ya con las ofertas y los retiros del momento.
+export const revalidate = 3600;
 
 // Página de la pestaña "Paquetes": todos los paquetes, sin ninguno elegido.
 export const metadata = pageMetadata({
@@ -9,5 +13,5 @@ export const metadata = pageMetadata({
 });
 
 export default function FortnitePaquetesPage() {
-  return <FortnitePaquetesClient slug={null} />;
+  return <FortnitePaquetesClient slug={null} clock={fortniteClock()} />;
 }
