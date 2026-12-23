@@ -66,6 +66,8 @@ const nextConfig: NextConfig = {
     ]);
   },
   images: {
+    // 90: dibujos de productos (con 75 se notan los bordes dentados en las tarjetas); 75: todo lo demás.
+    qualities: [75, 90],
     // Solo imágenes de la tienda de Fortnite (el optimizador no procesa imágenes de otros sitios).
     remotePatterns: [
       {

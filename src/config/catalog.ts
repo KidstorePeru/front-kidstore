@@ -20,6 +20,10 @@ import { ALL_ZZZ_PRODUCTS }           from "@/data/zenlesszonezero";
 import { ALL_HSR_PRODUCTS }           from "@/data/honkaistarrail";
 import { ALL_WW_PRODUCTS }            from "@/data/wutheringwaves";
 import { ALL_HOK_PRODUCTS }           from "@/data/honorofkings";
+import { ALL_FREE_FIRE_PRODUCTS }      from "@/data/freefire";
+import { ALL_BLOOD_STRIKE_PRODUCTS }   from "@/data/bloodstrike";
+import { ALL_MOBILE_LEGENDS_PRODUCTS } from "@/data/mobilelegends";
+import { ALL_STUMBLE_GUYS_PRODUCTS }   from "@/data/stumbleguys";
 import { ALL_TFT_PRODUCTS }           from "@/data/tft";
 import { ALL_DISCORD_PRODUCTS }       from "@/data/discord";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "@/data/rocketleague";
@@ -109,6 +113,26 @@ export const CATALOG: CatalogGame[] = [
     slug: "honor-of-kings", name: "Honor of Kings",
     tabs: [{ id: "tokens", label: "Tokens" }],
     products: prods(ALL_HOK_PRODUCTS, "tokens"),
+  },
+  {
+    slug: "free-fire", name: "Free Fire",
+    tabs: [{ id: "diamantes", label: "Diamantes" }],
+    products: prods(ALL_FREE_FIRE_PRODUCTS, "diamantes"),
+  },
+  {
+    slug: "blood-strike", name: "Blood Strike",
+    tabs: [{ id: "oro", label: "Oro" }],
+    products: prods(ALL_BLOOD_STRIKE_PRODUCTS, "oro"),
+  },
+  {
+    slug: "mobile-legends", name: "Mobile Legends",
+    tabs: [{ id: "diamantes", label: "Diamantes" }, { id: "pases", label: "Pase Semanal" }],
+    products: prods(ALL_MOBILE_LEGENDS_PRODUCTS, "diamantes"),
+  },
+  {
+    slug: "stumble-guys", name: "Stumble Guys",
+    tabs: [{ id: "gemas", label: "Gemas" }],
+    products: prods(ALL_STUMBLE_GUYS_PRODUCTS, "gemas"),
   },
   {
     slug: "team-fight-tactics", name: "Teamfight Tactics",

@@ -9,7 +9,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useT } from "@/i18n";
 
 const REGION_EN: Record<string, string> = {
-  "Turquía": "Turkey", "Ucrania": "Ukraine", "Global": "Global", "América": "America", "LAN / LAS": "LAN / LAS",
+  "Turquía": "Turkey", "Ucrania": "Ukraine", "Global": "Global", "América": "America", "Latinoamérica": "Latin America", "LAN / LAS": "LAN / LAS",
 };
 const TABLABEL_EN: Record<string, string> = {
   "Recarga de Pavos": "V-Bucks Recharge", "Paquetes": "Bundles", "Pases": "Passes",
@@ -20,6 +20,7 @@ const TABLABEL_EN: Record<string, string> = {
   "Solo tu usuario": "Username only", "Vía Gamepass": "Via Gamepass",
   "Bendición Welkin": "Welkin Blessing",
   "Créditos": "Credits",
+  "Diamantes": "Diamonds", "Oro": "Gold", "Pase Semanal": "Weekly Pass", "Gemas": "Gems",
 };
 
 interface CartDrawerProps {

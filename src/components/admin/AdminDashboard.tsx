@@ -9,7 +9,7 @@ import {
   Menu, AlertCircle, Eye, EyeOff, CheckCircle, XCircle,
   RotateCcw, Copy, CheckCheck, ExternalLink,
   Phone, Mail, Calendar, Hash, MessageCircle, Sparkles,
-  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper, Undo2, Ticket, MessageCircleWarning, Zap,
+  ShieldCheck, Receipt, Star, BookOpen, ToggleRight, ArrowRight, Truck, PartyPopper, Undo2, Ticket, MessageCircleWarning, Zap, BookMarked,
 } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { TabChats, REJECT_REASONS, type StatusOpts } from "./AdminChat";
@@ -25,6 +25,7 @@ import TabEntregas from "@/components/admin/TabEntregas";
 import AutoBox from "@/components/admin/AutoBox";
 import { AUTO_FIXED_EVENT, AUTO_TAG, autoConfirmNote, autoStage, needsHands, type AutoFixed, type AutoRow, type AutoTarget } from "@/lib/autoOrders";
 import TabResenas from "@/components/admin/TabResenas";
+import TabReclamos, { type ComplaintDrafts } from "@/components/admin/TabReclamos";
 import AdminGuide from "@/components/admin/AdminGuide";
 import { useAdminPush, AdminPushButton, AdminPushBanner, AdminPushHelp } from "@/components/admin/AdminPush";
 import { onPushOpen } from "@/lib/push";
@@ -209,6 +210,7 @@ const NAV_GROUPS: { title: string; items: { id: string; icon: React.ReactNode; l
     { id: "chats",       icon: <MessageCircle size={17} />,   label: "Chats",             desc: "Habla con el cliente, confirma y entrega" },
     { id: "pedidos",     icon: <ShoppingBag size={17} />,     label: "Pedidos",           desc: "Todos los pedidos y su estado" },
     { id: "resenas",     icon: <Star size={17} />,            label: "Reseñas",           desc: "Se publican solas; revisa las retenidas" },
+    { id: "reclamos",    icon: <BookMarked size={17} />,      label: "Reclamos",          desc: "Libro de Reclamaciones: 15 días hábiles para responder" },
   ] },
   { title: "Tienda", items: [
     { id: "clientes",    icon: <Users size={17} />,           label: "Clientes",          desc: "Quién compró y quién tiene cuenta" },
@@ -517,6 +519,8 @@ function playChime(ref: AudioRef) {
 }
 
 /** Lo que falta por hacer (el número del Inicio y de la pestaña del navegador). */
+interface ComplaintsSummary { open: number; soon: number; overdue: number; supplierComplete: boolean }
+
 function countTodo(orders: Order[], now: number) {
   return orders.filter(o => needsAction(o, now)).length
     + orders.filter(o => needsHands(o, now)).length // lo que se está recargando solo y va a tiempo no es una tarea
@@ -538,6 +542,22 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [lastSync, setLastSync] = useState<Date | null>(null);
+  // Libro de Reclamaciones: cuántas hojas faltan responder (null = aún no se sabe).
+  const [complaints, setComplaints] = useState<ComplaintsSummary | null>(null);
+  const [complaintDrafts, setComplaintDrafts] = useState<ComplaintDrafts>({ openId: null, replies: {} });
+  const loadComplaints = useCallback(async () => {
+    const res = await fetch("/api/admin-complaints?summary=1", { cache: "no-store" }).catch(() => null);
+    const json = res?.ok ? await res.json().catch(() => null) : null;
+    if (json?.success) setComplaints(json);
+  }, []);
+  useEffect(() => {
+    if (!admin) return;
+    let alive = true;
+    const run = () => { if (alive) void loadComplaints(); };
+    run();
+    const iv = setInterval(run, 60_000);
+    return () => { alive = false; clearInterval(iv); };
+  }, [admin, loadComplaints]);
   // Última carga fallida (servidor caído): se conservan los datos anteriores y se muestra un aviso.
   const [syncError, setSyncError] = useState(false);
   // Hora de referencia para "hoy", los pedidos viejos, etc. (se actualiza con cada intento de carga).
@@ -687,7 +707,7 @@ export default function AdminDashboard() {
       if (!d?.dbId) return;
       appliedSeq.current = reqSeq.current + 1;
       setOrders((os) => os.map((o) => o.dbId !== d.dbId ? o
-        : { ...o, autoTargets: o.autoTargets.map((t) => (d.items.includes(t.item) ? { ...t, uid: d.uid, server: d.server, raw: d.uid } : t)) }));
+        : { ...o, autoTargets: o.autoTargets.map((t) => (d.items.includes(t.item) ? { ...t, uid: d.uid, server: d.server, raw: d.uid, noServer: t.noServer && !d.server } : t)) }));
       reload();
     };
     window.addEventListener(STATUS_EVENT, onStatus);
@@ -773,9 +793,9 @@ export default function AdminDashboard() {
 
   // Pestaña del navegador: "(3) Panel — KidStore" mientras haya cosas por hacer.
   useEffect(() => {
-    const n = countTodo(orders, now);
+    const n = countTodo(orders, now) + (complaints?.open ?? 0);
     document.title = n > 0 ? `(${n}) Panel — KidStore` : "Panel — KidStore";
-  }, [orders, now]);
+  }, [orders, now, complaints]);
 
   if (loading || !admin) return (
     <div data-theme="dark" className="min-h-screen flex items-center justify-center" style={{ background: "var(--bg)" }}>
@@ -788,7 +808,7 @@ export default function AdminDashboard() {
   // Mensajes sin leer; un problema sin resolver cuenta aunque ya hayas leído el chat.
   const unreadChats = orders.reduce((n, o) => n + (o.hasProof ? Math.max(o.chatUnread, o.chatProblem ? 1 : 0) : 0), 0);
   const pendingReviews = orders.filter(o => o.reviewStatus === "pending").length;
-  const todo = countTodo(orders, now);
+  const todo = countTodo(orders, now) + (complaints?.open ?? 0);
   // Desde el chat: puede llevar capturas de la entrega o del reembolso y devuelve el error del servidor.
   // La lista se actualiza al instante (aviso STATUS_EVENT) y se recarga detrás, sin hacer esperar.
   const setStatusFromChat = (dbId: string, ui: string, opts?: StatusOpts) => pushStatus(dbId, ui, opts);
@@ -886,7 +906,8 @@ export default function AdminDashboard() {
                   const badge = item.id === "dashboard" ? todo
                     : item.id === "pedidos" ? pending
                     : item.id === "chats" ? unreadChats
-                    : item.id === "resenas" ? pendingReviews : 0;
+                    : item.id === "resenas" ? pendingReviews
+                    : item.id === "reclamos" ? complaints?.open ?? 0 : 0;
                   return (
                     <button key={item.id} onClick={() => { setTab(item.id); setSidebar(false); }}
                       aria-current={active ? "page" : undefined}
@@ -961,10 +982,12 @@ export default function AdminDashboard() {
             </div>
           )}
           {tab === "dashboard"   && <AdminPushBanner push={push} />}
-          {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} now={now} synced={!!lastSync} onChangeTab={setTab} onOpenChat={openChat} />}
+          {tab === "dashboard"   && <TabDashboard name={admin.name} orders={orders} clientes={clientes} now={now} synced={!!lastSync} complaints={complaints} onChangeTab={setTab} onOpenChat={openChat} />}
           {tab === "pedidos"     && <TabPedidos key={ordersFilter} initialStatus={ordersFilter} orders={orders} onOpenChat={openChat} />}
           {tab === "chats"       && <TabChats orders={orders} now={now} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} onSelect={closeChatToast} />}
           {tab === "resenas"     && <TabResenas onOpenChat={openChat} onChanged={reload} />}
+          {tab === "reclamos"    && <TabReclamos drafts={complaintDrafts} setDrafts={setComplaintDrafts} onOpenChat={openChat} onChanged={loadComplaints}
+            findOrder={(ref, email) => orders.find(o => o.hasProof && o.id === ref && o.email.toLowerCase() === email.toLowerCase())?.dbId ?? null} />}
           {tab === "clientes"    && <TabClientes clientes={clientes} orders={orders} />}
           {tab === "visibilidad" && <TabVisibilidad />}
           {tab === "temporada"   && <TabTemporada />}
@@ -981,8 +1004,8 @@ export default function AdminDashboard() {
 // ══════════════════════════════════════════════════════════════
 // RESUMEN
 // ══════════════════════════════════════════════════════════════
-function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpenChat }: {
-  name: string; orders: Order[]; clientes: Cliente[]; now: number; synced: boolean;
+function TabDashboard({ name, orders, clientes, now, synced, complaints, onChangeTab, onOpenChat }: {
+  name: string; orders: Order[]; clientes: Cliente[]; now: number; synced: boolean; complaints: ComplaintsSummary | null;
   onChangeTab: (t: string, filter?: string) => void; onOpenChat: (dbId: string) => void;
 }) {
   // Primero los comprobantes por verificar (el cliente ya pagó), luego los pendientes.
@@ -1040,7 +1063,11 @@ function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpen
   const toDeliver = processing.filter(o => needsHands(o, now) && !autoHelp.includes(o) && !autoLate.includes(o));
   // Los pedidos por WhatsApp (sin captura) no tienen chat: se ven en Pedidos.
   const openOrder = (o: Order) => (o.hasProof ? onOpenChat(o.dbId) : onChangeTab("pedidos", "procesando"));
+  const lawTask = { n: complaints?.open ?? 0, color: complaints?.soon ? "#F87171" : "#93C5FD", icon: <BookMarked size={20} />, title: "Reclamos por responder",
+    help: complaints?.overdue ? "Hay hojas con el plazo vencido: respóndelas ya." : complaints?.soon ? "Alguna vence en 3 días hábiles o menos: respóndela hoy." : "Libro de Reclamaciones: la ley te da 15 días hábiles para responder.",
+    cta: "Ver reclamos", go: () => onChangeTab("reclamos") };
   const TASKS = [
+    ...(complaints?.soon ? [lawTask] : []), // por vencer: va primero
     { n: problems.length, color: "#F87171", icon: <MessageCircleWarning size={20} />, title: "Clientes con un problema",
       help: "Resuélvelo por el chat. Se quita cuando el cliente confirme o pulses «Resuelto: cerrar chat».", cta: "Atender", go: () => onOpenChat(problems[0].dbId) },
     { n: toVerify.length, color: STATUS.verificar.color, icon: <Receipt size={20} />, title: "Pagos por verificar",
@@ -1059,6 +1086,9 @@ function TabDashboard({ name, orders, clientes, now, synced, onChangeTab, onOpen
       help: "Pedidos sin captura de las últimas 48 h: escríbeles por WhatsApp.", cta: "Ver cuáles", go: () => onChangeTab("pedidos", "pendiente") },
     { n: reviews.length, color: "#FBBF24", icon: <Star size={20} />, title: "Reseñas por revisar",
       help: "Retenidas por posibles insultos o datos personales: publícalas u ocúltalas.", cta: "Ir a reseñas", go: () => onChangeTab("resenas") },
+    ...(complaints?.soon ? [] : [lawTask]),
+    { n: complaints && !complaints.supplierComplete ? 1 : 0, color: "#FBBF24", icon: <BookMarked size={20} />, title: "Libro de Reclamaciones sin tus datos",
+      help: "Pon tu razón social, RUC y dirección: la ley pide que salgan en cada hoja.", cta: "Completarlos", go: () => onChangeTab("reclamos") },
   ];
   const open = TASKS.filter(t => t.n > 0);
   const hour = Number(new Date().toLocaleString("en-US", { timeZone: "America/Lima", hour: "numeric", hour12: false }));
@@ -1383,6 +1413,10 @@ const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.zzz,      label: "Zenless Zone Zero",   what: "los Fotogramas y la Inter-Knot Membership" },
   { key: PROOF_FLOW_KEYS.wuwa,     label: "Wuthering Waves",     what: "la Lunita y la Suscripción Mensual (por cuenta o por UID)" },
   { key: PROOF_FLOW_KEYS.hok,      label: "Honor of Kings",      what: "los Tokens de Honor of Kings (por ID de jugador)" },
+  { key: PROOF_FLOW_KEYS.freefire, label: "Free Fire",           what: "los Diamantes de Free Fire (por ID de jugador)" },
+  { key: PROOF_FLOW_KEYS.bloodstrike, label: "Blood Strike",     what: "el Oro de Blood Strike (por ID de jugador)" },
+  { key: PROOF_FLOW_KEYS.mlbb,     label: "Mobile Legends",      what: "los Diamantes y el Pase Semanal de Mobile Legends (por ID y Zone ID)" },
+  { key: PROOF_FLOW_KEYS.stumbleguys, label: "Stumble Guys",     what: "las Gemas de Stumble Guys (por ID de usuario)" },
   { key: PROOF_FLOW_KEYS.tft,      label: "Teamfight Tactics",   what: "las TFT Coins" },
   { key: PROOF_FLOW_KEYS.rocketleague, label: "Rocket League",   what: "los Créditos de Rocket League" },
   { key: PROOF_FLOW_KEYS.roblox,   label: "Roblox",              what: "los Robux (por usuario, por cuenta, por grupo y por Gamepass) y Roblox Plus" },

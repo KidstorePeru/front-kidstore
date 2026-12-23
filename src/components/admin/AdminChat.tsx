@@ -743,7 +743,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack }: {
           </div>
           <div className="flex-shrink-0 px-3 sm:px-4 pt-1 pb-2.5 space-y-2" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
             {/* Acciones: una fila (en el celular se desliza de lado si no cabe) */}
-            <div className="flex items-center gap-2 overflow-x-auto @min-[680px]/chat:flex-wrap @min-[680px]/chat:overflow-visible pb-0.5 -mx-1 px-1" style={{ scrollbarWidth: "thin" }}>
+            <div className="flex items-center gap-2 overflow-x-auto @min-[680px]/chat:flex-wrap @min-[680px]/chat:overflow-visible pb-1.5 @min-[680px]/chat:pb-0.5 -mx-1 px-1">
               {(status === "verificar" || status === "pendiente" || status === "rechazado") && (
                 <button disabled={busy} onClick={confirmPayment} className={btn} style={green}>
                   {busy && !sheet ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Confirmar pago
@@ -835,7 +835,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack }: {
                   </div>
                 </div>
               )}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "thin" }}>
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1.5">
                 <button type="button" onClick={openMenu} title="Todos los atajos de este pedido (también escribiendo «/» en la caja)"
                   className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg whitespace-nowrap"
                   style={{ background: "rgba(251,191,36,0.12)", border: "1px solid rgba(251,191,36,0.32)", color: "#FCD34D" }}>

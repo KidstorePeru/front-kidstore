@@ -1,6 +1,6 @@
 // Datos de un pedido en el panel (dic 2026): cómo se llama cada dato según el juego, el método de
 // pago y el resumen en texto. Lo usan el chat del pedido (AdminChat) y la pestaña Pedidos.
-import { GAMES, fnRegion, gameOf, productGroup } from "@/lib/paymentProof";
+import { GAMES, fnRegion, gameOf, idNameOf, productGroup, usesZone } from "@/lib/paymentProof";
 
 export interface InfoItem {
   slug?: string;
@@ -79,7 +79,8 @@ const GROUP_LABEL: Record<string, string> = {
   zzzfotogramas: "Fotogramas", zzzpase: "Inter-Knot Membership",
   wwlunita: "Lunita · con su cuenta", wwpase: "Suscripción Mensual · con su cuenta",
   wwlunitauid: "Lunita · por UID", wwpaseuid: "Suscripción Mensual · por UID",
-  hoktokens: "Tokens · por ID de jugador", tftcoins: "TFT Coins", rlcreditos: "Créditos",
+  hoktokens: "Tokens · por ID de jugador", ffdiamantes: "Diamantes · por ID de jugador", bsoro: "Oro · por ID de jugador",
+  mldiamantes: "Diamantes · por ID y Zone ID", mlsemanal: "Pase Semanal · por ID y Zone ID", sggemas: "Gemas · por ID de usuario", tftcoins: "TFT Coins", rlcreditos: "Créditos",
   rbxusuario: "Robux · solo con su usuario", rbxpass: "Robux · comprando su Gamepass",
   rbxrobux: "Robux · con su cuenta", rbxplus: "Roblox Plus", rbxgrupo: "Robux · desde el grupo",
   dcnitro: "Nitro · con su cuenta", dcprueba: "Nitro de prueba 3 meses · se envía un link", dcmejoras: "Mejoras del servidor",
@@ -115,8 +116,8 @@ export function detailLabel(key: string, slug?: string): string {
   const game = slug ? gameOf(slug) : undefined;
   switch (key) {
     case "gameName": return nameLabel(slug);
-    case "uid":      return game === "hok" ? "ID de jugador" : "UID";
-    case "server":   return "Servidor";
+    case "uid":      return idNameOf(slug);
+    case "server":   return usesZone(slug) ? "Zone ID" : "Servidor";
     case "link":     return game === "discord" ? "Invitación de Discord" : isGamePass(slug) ? "Enlace del Gamepass" : "Enlace";
     case "platform": return "Inicia sesión con";
     case "user":     return isGamePass(slug) ? "Enlace del Game Pass" : "Cuenta del juego";

@@ -195,6 +195,13 @@ export default function ContactPage() {
             </div>
           </div>
 
+          <p className="mt-8 text-center text-xs leading-relaxed" style={{ color: "var(--text-muted)" }}>
+            {isEN ? "Want to file a formal complaint? Use our " : "¿Quieres dejar un reclamo formal? Usa nuestro "}
+            <Link href="/libro-de-reclamaciones" className="font-semibold underline" style={{ color: "var(--primary)" }}>
+              {isEN ? "Complaints Book" : "Libro de Reclamaciones"}
+            </Link>.
+          </p>
+
         </div>
       </main>
       <Footer/>

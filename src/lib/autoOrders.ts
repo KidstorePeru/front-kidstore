@@ -8,8 +8,9 @@ export interface AutoRow {
 }
 
 /** Lo que se comprará solo al confirmar el pago, y a qué cuenta iría. uid null = lo que escribió el cliente (`raw`) no vale ·
- *  many = demasiadas unidades del mismo producto: se queda para el equipo. */
-export interface AutoTarget { item: number; game: string; uid: string | null; server: string | null; raw: string; many?: boolean }
+ *  noServer = falta su servidor o su Zone ID (o no vale): no se compraría · many = demasiadas unidades del mismo producto:
+ *  se queda para el equipo. */
+export interface AutoTarget { item: number; game: string; uid: string | null; server: string | null; raw: string; many?: boolean; noServer?: boolean }
 
 const RUNNING: AutoStatus[] = ["queued", "sending", "processing"];
 const STUCK: AutoStatus[] = ["failed", "held"];
@@ -67,6 +68,9 @@ export const autoReadyText = (ready: number, items: number) =>
  *  los que se entregan solos lo pide: al sumar uno, van aquí. */
 export const AUTO_SERVERS: Record<string, { id: string; label: string }[]> = {};
 
+/** Juegos con Zone ID (Mobile Legends): se corrige junto con el ID y viaja en `server`. */
+export const AUTO_ZONES: string[] = ["mlbb"];
+
 /** Cómo se llama el dato del cliente en cada juego: «Corregir el ID», «ID correcto», «ID 123». */
 const ID_NAMES: Record<string, { the: string; short: string }> = {
   roblox: { the: "el usuario", short: "Usuario" },
@@ -79,17 +83,17 @@ export function autoTargetLines(targets: AutoTarget[] | undefined, items: { item
   return (targets ?? []).map((t) => {
     const it = items.find((i) => i.itemId === t.item);
     const id = autoIdName(t.game).short;
-    return `• ${it?.name ?? "Recarga"}${(it?.quantity ?? 1) > 1 ? ` ×${it!.quantity}` : ""} → ${t.uid ? `${id} ${t.uid}${t.server ? ` (${t.server})` : ""}` : `⚠ «${t.raw || "vacío"}» no es válido: no se comprará`}${t.many ? " (son más de 5 unidades: va a mano)" : ""}`;
+    return `• ${it?.name ?? "Recarga"}${(it?.quantity ?? 1) > 1 ? ` ×${it!.quantity}` : ""} → ${t.uid ? `${id} ${t.uid}${t.server ? ` (${t.server})` : ""}${t.noServer ? ` ⚠ falta su ${AUTO_ZONES.includes(t.game) ? "Zone ID" : "servidor"}: no se comprará` : ""}` : `⚠ «${t.raw || "vacío"}» no es válido: no se comprará`}${t.many ? " (son más de 5 unidades: va a mano)" : ""}`;
   }).join("\n");
 }
 /** De lo que se compra solo, cuántos productos saldrían de verdad (sin un dato válido, o con demasiadas unidades, quedan para el equipo). */
 export const autoValid = (o: { autoReady?: number; autoTargets?: AutoTarget[] }) =>
-  o.autoTargets?.length ? o.autoTargets.filter((t) => t.uid && !t.many).length : o.autoReady ?? 0;
+  o.autoTargets?.length ? o.autoTargets.filter((t) => t.uid && !t.many && !t.noServer).length : o.autoReady ?? 0;
 /** Aviso antes de confirmar un pago que compra algo ("" = no se compra nada solo). */
 export function autoConfirmNote(o: { autoReady?: number; autoTargets?: AutoTarget[]; deliveredAt?: string | null; refundedAt?: string | null; items: { itemId?: number; name: string; quantity: number }[] }): string {
   if (!o.autoReady || o.deliveredAt || o.refundedAt) return ""; // lo ya entregado o reembolsado no se compra otra vez
   const lines = autoTargetLines(o.autoTargets, o.items), valid = autoValid(o);
-  if (!valid) return o.autoTargets?.some((t) => !t.uid)
+  if (!valid) return o.autoTargets?.some((t) => !t.uid || t.noServer)
     ? `⚠ No se comprará sola: el dato del cliente no es válido.\n\n${lines}\n\nMejor cancela, pídeselo al cliente y corrígelo en el pedido antes de confirmar.`
     : `🖐️ No se comprará sola: son demasiadas unidades y va a mano.\n\n${lines}`;
   return `⚡ Al confirmar, ${autoReadyText(valid, o.items.length)}. No se puede deshacer.${lines ? `\n\nIrá a:\n${lines}\n\nSi el cliente te dio otro dato, cancela y corrígelo primero en el pedido.` : ""}`;

@@ -18,6 +18,10 @@ export const GAMES = {
   zzz: "Zenless Zone Zero",
   wuwa: "Wuthering Waves",
   hok: "Honor of Kings",
+  freefire: "Free Fire",
+  bloodstrike: "Blood Strike",
+  mlbb: "Mobile Legends",
+  stumbleguys: "Stumble Guys",
   tft: "Teamfight Tactics",
   rocketleague: "Rocket League",
   roblox: "Roblox",
@@ -77,6 +81,11 @@ const GROUPS: GroupDef[] = [
   { id: "wwlunitauid", game: "wuwa", test: /^lunita-\d+-uid$/, mode: "uid" },
   { id: "wwpaseuid", game: "wuwa", list: ["pase-mensual-uid"], mode: "uid" },
   { id: "hoktokens", game: "hok", test: /^tokens-\d+$/, mode: "uid" },
+  { id: "ffdiamantes", game: "freefire", test: /^ff-\d+-diamantes$/, mode: "uid" },
+  { id: "bsoro", game: "bloodstrike", test: /^bs-\d+-oro$/, mode: "uid" },
+  { id: "mldiamantes", game: "mlbb", test: /^ml-\d+-diamantes$/, mode: "uid" },
+  { id: "mlsemanal", game: "mlbb", list: ["ml-pase-semanal"], mode: "uid" },
+  { id: "sggemas", game: "stumbleguys", test: /^sg-\d+-gemas$/, mode: "uid" },
   { id: "tftcoins", game: "tft", test: /^tft-coins-\d+$/ },
   { id: "rlcreditos", game: "rocketleague", test: /^creditos-\d+$/ },
   { id: "rbxusuario", game: "roblox", test: /^usuario-\d+-robux$/, mode: "user" },
@@ -122,6 +131,19 @@ const groupOf = (s: string) => { const g = productGroup(s); return g ? BY_ID[g] 
 /** Juego del producto fuera de Fortnite. */
 export const gameOf = (s: string): GameKey | undefined => groupOf(s)?.game;
 const modeOf = (s: string) => groupOf(s)?.mode;
+
+/** Cómo se llama el ID en ese juego, para el equipo («Corregir el ID de jugador», «Confirma tu UID»). */
+const ID_NAMES: Partial<Record<GameKey, string>> = {
+  hok: "ID de jugador", freefire: "ID de jugador", bloodstrike: "ID de jugador", mlbb: "ID de usuario", stumbleguys: "ID de usuario",
+};
+export const idNameOf = (s?: string) => { const g = s ? gameOf(s) : undefined; return (g && ID_NAMES[g]) || "UID"; };
+/** Mobile Legends pide además su Zone ID, que se guarda en el dato `server`: no se llama «Servidor». Igual en el back. */
+export const usesZone = (s?: string) => !!s && gameOf(s) === "mlbb";
+/** Zone ID (con o sin paréntesis) o null si no vale. Igual en el back: lib/autoProducts.js. */
+export function cleanZone(raw: string): string | null {
+  const v = raw.replace(/[\s()[\]\u200b-\u200f\u2060\ufeff]/g, "");
+  return /^\d{2,6}$/.test(v) ? v : null;
+}
 
 /** Interruptor que manda en ese producto (null = ninguno). */
 export function proofFlowKeyFor(slug: string): string | null {

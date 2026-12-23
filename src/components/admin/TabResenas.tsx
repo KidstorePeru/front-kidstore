@@ -26,6 +26,7 @@ const GAME_NAMES: Record<string, string> = {
   fortnite: "Fortnite", "wild-rift": "Wild Rift", "marvel-rivals": "Marvel Rivals", "pokemon-go": "Pokémon GO",
   roblox: "Roblox", "genshin-impact": "Genshin Impact", "zenless-zone-zero": "Zenless Zone Zero",
   "honkai-star-rail": "Honkai: Star Rail", "wuthering-waves": "Wuthering Waves", "honor-of-kings": "Honor of Kings",
+  "free-fire": "Free Fire", "blood-strike": "Blood Strike", "mobile-legends": "Mobile Legends", "stumble-guys": "Stumble Guys",
   "team-fight-tactics": "Teamfight Tactics", discord: "Discord", "rocket-league": "Rocket League",
 };
 

@@ -1,4 +1,4 @@
-import { Game, Product } from "@/types";
+import type { Game, Product } from "@/types";
 
 import { ALL_FORTNITE_PRODUCTS, isOnSale } from "./fortnite";
 import { ALL_WILDRIFT_PRODUCTS }      from "./wildrift";
@@ -10,6 +10,10 @@ import { ALL_ZZZ_PRODUCTS }           from "./zenlesszonezero";
 import { ALL_HSR_PRODUCTS }           from "./honkaistarrail";
 import { ALL_WW_PRODUCTS }            from "./wutheringwaves";
 import { ALL_HOK_PRODUCTS }           from "./honorofkings";
+import { ALL_FREE_FIRE_PRODUCTS }      from "./freefire";
+import { ALL_BLOOD_STRIKE_PRODUCTS }   from "./bloodstrike";
+import { ALL_MOBILE_LEGENDS_PRODUCTS } from "./mobilelegends";
+import { ALL_STUMBLE_GUYS_PRODUCTS }   from "./stumbleguys";
 import { ALL_TFT_PRODUCTS }           from "./tft";
 import { ALL_DISCORD_PRODUCTS }       from "./discord";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "./rocketleague";
@@ -162,5 +166,33 @@ export const games: Game[] = [
     popular: true,
     offer: { label: "Oferta", labelEN: "Deal", description: "Descuento en créditos", descriptionEN: "Discount on credits" },
     products: summarize(ALL_ROCKET_LEAGUE_PRODUCTS),
+  },
+  {
+    id: "14", name: "Free Fire", slug: "free-fire",
+    image: "/games/free-fire.jpg", banner: "/games/free-fire.jpg",
+    category: "battle-royale", tags: ["Battle Royale", "Nuevo"],
+    popular: true,
+    products: summarize(ALL_FREE_FIRE_PRODUCTS),
+  },
+  {
+    id: "15", name: "Mobile Legends", slug: "mobile-legends",
+    image: "/games/mobile-legends.jpg", banner: "/games/mobile-legends.jpg",
+    category: "moba", tags: ["MOBA", "Nuevo"],
+    popular: true,
+    products: summarize(ALL_MOBILE_LEGENDS_PRODUCTS),
+  },
+  {
+    id: "16", name: "Blood Strike", slug: "blood-strike",
+    image: "/games/blood-strike.jpg", banner: "/games/blood-strike.jpg",
+    category: "battle-royale", tags: ["Battle Royale", "Nuevo"],
+    popular: false,
+    products: summarize(ALL_BLOOD_STRIKE_PRODUCTS),
+  },
+  {
+    id: "17", name: "Stumble Guys", slug: "stumble-guys",
+    image: "/games/stumble-guys.jpg", banner: "/games/stumble-guys.jpg",
+    category: "otros", tags: ["Nuevo"],
+    popular: false,
+    products: summarize(ALL_STUMBLE_GUYS_PRODUCTS),
   },
 ];

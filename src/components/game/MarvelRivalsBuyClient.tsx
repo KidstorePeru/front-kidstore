@@ -25,7 +25,7 @@ import ReviewBadge from "@/components/reviews/ReviewBadge";
 import {
   HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, PurchaseCrumbs, PurchaseHeader, Step, TextField,
 } from "@/components/purchase/PurchaseKit";
-import { PlayerCheck, lookNotice, playerCheckError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
+import { PlayerCheck, lookNotice, playerCheckError, regionError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 
 const SLUG = "marvel-rivals";
 
@@ -133,8 +133,8 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
     const r = await check.confirm();
     busy.current = false;
     if (r === "ok" || r === "stale") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
-    if (r === "bad") setErrors((prev) => ({ ...prev, uid: true }));
-    setNotice(r === "look" ? lookNotice(EN) : playerCheckError(EN, "UID"));
+    if (r === "bad" || r === "region") setErrors((prev) => ({ ...prev, uid: true }));
+    setNotice(r === "look" ? lookNotice(EN) : r === "region" ? regionError(EN, "UID") : playerCheckError(EN, "UID"));
     uidRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     return false;
   }
@@ -219,10 +219,10 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
                   ]}
                   faqs={EN ? [
                     { q:"Which regions does it work for?", a:"Accounts from any region (Global)." },
-                    { q:"What if I typed the wrong UID?", a:`Lattices are loaded to the UID you enter, so check it before paying. If you notice a mistake, message us right away ${viaChat ? "in your order chat" : "on WhatsApp"}.` },
+                    { q:"What if I typed the wrong UID?", a:`Lattices are loaded to the UID you enter, so check it before paying. If you notice a mistake, message us right away ${viaChat ? "in your order chat" : "on WhatsApp"}: once loaded to another UID, they can't be recovered.` },
                   ] : [
                     { q:"¿Para qué regiones sirve?", a:"Para cuentas de cualquier región (Global)." },
-                    { q:"¿Y si escribí mal mi UID?", a:`Los Lattices se cargan al UID que escribas, así que revísalo antes de pagar. Si notas un error, escríbenos de inmediato ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"}.` },
+                    { q:"¿Y si escribí mal mi UID?", a:`Los Lattices se cargan al UID que escribas, así que revísalo antes de pagar. Si notas un error, escríbenos de inmediato ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"}: si ya se cargaron a otro UID, no se pueden recuperar.` },
                   ]}
                 />
               </div>

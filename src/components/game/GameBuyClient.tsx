@@ -17,7 +17,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, cleanZone, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
@@ -26,7 +26,7 @@ import {
   AccessNotice, AllAmounts, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary,
   PurchaseCrumbs, PurchaseHeader, PurchaseTabs, Step, TextField,
 } from "@/components/purchase/PurchaseKit";
-import { PlayerCheck, lookNotice, playerCheckError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
+import { PlayerCheck, lookNotice, playerCheckError, regionError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 import { GAME_DEFS, type BuyGameId, type GameDef, type Sel, groupHref } from "./gameBuyConfigs";
 
 export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; group: string; slug: string | null }) {
@@ -86,13 +86,16 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     const o = c?.options.find((x) => x.id === sel[key]);
     return o ? (typeof o.label === "string" ? o.label : o.label[0]) : undefined;
   };
-  const server = plan.chips.some((c) => c.key === "server") ? chipLabel("server") : plan.server;
+  // Mobile Legends: el Zone ID va en `server`, solo cuando ya está bien escrito.
+  const zone = fields.zone ?? "";
+  const server = plan.zone ? cleanZone(zone) ?? undefined : plan.chips.some((c) => c.key === "server") ? chipLabel("server") : plan.server;
   // Compras por ID (o usuario, o Gamepass): se busca cuando ya está todo elegido, en los juegos que se recargan solos.
-  const kind = plan.field?.check ?? (plan.field?.key === "uid" ? "id" : null);
+  const kind = plan.field?.check !== undefined ? plan.field.check : plan.field?.key === "uid" ? "id" : null;
   const byId = kind !== null;
-  const needsServer = plan.chips.some((c) => c.key === "server");
+  const needsServer = !!plan.zone || plan.chips.some((c) => c.key === "server");
+  const place = plan.zone ? "zone" : needsServer ? "server" : undefined;
   const idName = kind === "roblox" ? (EN ? "username" : "usuario") : kind === "pass" ? "Gamepass"
-    : def.slug === "honor-of-kings" ? (EN ? "Player ID" : "ID") : "UID";
+    : def.idName ? L(def.idName) : "UID";
   const check = usePlayerCheck({ product: byId && (!needsServer || server) ? cartSlug : null, uid: byId ? field : "", server, min: kind === "roblox" ? 3 : 5, person: kind !== "pass" });
   const busy = useRef(false); // un solo clic a la vez mientras se comprueba al jugador
   if (hidden) return null;
@@ -126,6 +129,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     if (!p) e.option = true;
     for (const c of plan.chips) if (!sel[c.key]) e[c.key] = true;
     if (plan.field && !(plan.field.valid ?? ((v: string) => v.trim().length > 0))(field)) e.field = true;
+    if (plan.zone && !server) e.zone = true;
     if (plan.confirm && !confirmed) e.confirm = true;
     setErrors(e);
     if (e.option) {
@@ -146,10 +150,10 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
       confirmRef.current?.querySelector("input")?.focus({ preventScroll: true });
       return false;
     }
-    if (e.field && plan.field) {
-      setNotice(L(plan.field.error));
+    if ((e.field && plan.field) || (e.zone && plan.zone)) {
+      setNotice(e.field && plan.field ? L((field.trim() && plan.field.wrong) || plan.field.error) : L(plan.zone!.error));
       fieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      fieldRef.current?.querySelector("input")?.focus({ preventScroll: true });
+      fieldRef.current?.querySelectorAll("input")[e.field ? 0 : 1]?.focus({ preventScroll: true });
       return false;
     }
     setNotice(null);
@@ -164,8 +168,8 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     const r = await check.confirm();
     busy.current = false;
     if (r === "ok" || r === "stale") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
-    if (r === "bad") setErrors((prev) => ({ ...prev, field: true }));
-    setNotice(r === "look" ? lookNotice(EN) : playerCheckError(EN, idName, needsServer, kind ?? "id"));
+    if (r === "bad" || r === "region") setErrors((prev) => ({ ...prev, field: true }));
+    setNotice(r === "look" ? lookNotice(EN) : r === "region" ? regionError(EN, idName, place) : playerCheckError(EN, idName, place, kind ?? "id"));
     fieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     return false;
   }
@@ -312,12 +316,25 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
               >
                 {plan.field && (
                   <div ref={fieldRef} className="space-y-3 scroll-mt-40">
-                    <TextField id={`${game}-${plan.field.key}`} label={L(plan.field.label)} value={field} autoComplete="off"
-                      placeholder={L(plan.field.placeholder)}
-                      onChange={(v) => { setFields((prev) => ({ ...prev, [plan.field!.key]: v })); setErrors((prev) => ({ ...prev, field: false })); setNotice(null); }}
-                      error={errors.field ? (byId && field.trim() ? (EN ? `Check your ${idName}` : `Revisa tu ${idName}`) : L(plan.field.error)) : undefined}
-                      hint={plan.field.hint ? L(plan.field.hint) : undefined} />
-                    {kind && <PlayerCheck check={check} EN={EN} idName={idName} hasServer={needsServer} kind={kind} />}
+                    <div className={plan.zone ? "grid grid-cols-[minmax(0,1fr)_112px] gap-2.5 items-start" : undefined}>
+                      <TextField id={`${game}-${plan.field.key}`} label={L(plan.field.label)} value={field} autoComplete="off"
+                        placeholder={L(plan.field.placeholder)}
+                        onChange={(v) => {
+                          // «123456789 (2345)», tal como se copia del juego: cada número a su casilla.
+                          const both = plan.zone ? /^\s*(\d{5,20})\s*[([]\s*(\d{2,6})\s*[)\]]\s*$/.exec(v) : null;
+                          setFields((prev) => ({ ...prev, [plan.field!.key]: both ? both[1] : v, ...(both ? { zone: both[2] } : {}) }));
+                          setErrors((prev) => ({ ...prev, field: false, ...(both ? { zone: false } : {}) })); setNotice(null);
+                        }}
+                        error={errors.field ? (byId && field.trim() ? (EN ? `Check your ${idName}` : `Revisa tu ${idName}`) : L((field.trim() && plan.field.wrong) || plan.field.error)) : undefined}
+                        hint={plan.field.hint ? L(plan.field.hint) : undefined} />
+                      {plan.zone && (
+                        <TextField id={`${game}-zone`} label={L(plan.zone.label)} value={zone} autoComplete="off"
+                          placeholder={L(plan.zone.placeholder)}
+                          onChange={(v) => { setFields((prev) => ({ ...prev, zone: v })); setErrors((prev) => ({ ...prev, zone: false, field: false })); setNotice(null); }}
+                          error={errors.zone ? (zone.trim() ? (EN ? "Check it" : "Revísalo") : EN ? "Missing" : "Falta") : undefined} />
+                      )}
+                    </div>
+                    {kind && <PlayerCheck check={check} EN={EN} idName={idName} place={place} kind={kind} />}
                     {plan.field.help}
                   </div>
                 )}

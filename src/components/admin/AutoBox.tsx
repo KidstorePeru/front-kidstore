@@ -5,7 +5,7 @@ import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { ChatOrder } from "@/components/admin/AdminChat";
-import { AUTO_LABEL, AUTO_SERVERS, autoIdName, autoReadyText, autoTargetLines, autoValid, correctTarget, isRunning, isStuck, markAutoManual, moveToAccount, retryAuto, type AutoReply, type AutoRow, type AutoTarget } from "@/lib/autoOrders";
+import { AUTO_LABEL, AUTO_SERVERS, AUTO_ZONES, autoIdName, autoReadyText, autoTargetLines, autoValid, correctTarget, isRunning, isStuck, markAutoManual, moveToAccount, retryAuto, type AutoReply, type AutoRow, type AutoTarget } from "@/lib/autoOrders";
 
 const TWICE = "Si ya la hiciste a mano, cancela: el cliente la recibiría dos veces.";
 const CLOSED = "Este pedido ya se había entregado o reembolsado antes: cómprala solo si de verdad falta.";
@@ -54,7 +54,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
     const k = `${t.game}|${t.uid ?? `?${t.raw}`}|${t.server ?? ""}`;
     groups.set(k, [...(groups.get(k) ?? []), t]);
   }
-  const badTarget = [...groups.values()].some(([t]) => !t.uid);
+  const badTarget = [...groups.values()].some(([t]) => !t.uid || t.noServer);
   const color = stuck.length || cancelled || missing || orphan || badTarget ? "251,191,36" : running || awaiting ? "96,165,250" : "52,211,153";
 
   async function act(what: () => Promise<AutoReply>) {
@@ -75,7 +75,8 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
   const closed = (r: AutoRow) => [order.deliveredAt, order.refundedAt].some((t) => !!t && Date.parse(t) > Date.parse(r.since));
   const sure = (r: AutoRow) => !closed(r) || window.confirm(`¿Comprar ahora «${nameOf(r)}»?\n\n${CLOSED} ${TWICE}`);
 
-  const openFix = (key: string, r: { game: string; uid: string | null; server: string | null }) => { setError(null); setFix({ key, uid: r.uid ?? "", server: AUTO_SERVERS[r.game]?.find((s) => s.id === r.server)?.label ?? "" }); };
+  const hasZone = (game: string) => AUTO_ZONES.includes(game);
+  const openFix = (key: string, r: { game: string; uid: string | null; server: string | null }) => { setError(null); setFix({ key, uid: r.uid ?? "", server: (hasZone(r.game) ? r.server : AUTO_SERVERS[r.game]?.find((s) => s.id === r.server)?.label) ?? "" }); };
   const itemOf = (r: AutoRow) => order.items.find((i) => i.itemId === r.item) ?? order.items.find((i) => i.slug === r.product);
   const nameOf = (r: AutoRow) => {
     const it = itemOf(r), n = it?.quantity ?? 1;
@@ -99,7 +100,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
   /** Formulario para corregir el ID (y el servidor, si el juego lo pide). `save` = lo que hace al enviarlo. */
   const fixForm = (game: string, label: string, save: (uid: string, server?: string) => void, hint?: string) => fix && (
     <form className={actions} onSubmit={(e) => { e.preventDefault(); save(fix.uid, fix.server || undefined); }}>
-      <input autoFocus inputMode={autoIdName(game).short === "ID" ? "numeric" : "text"} aria-label={`${autoIdName(game).short} correcto`} placeholder={`${autoIdName(game).short} correcto`} value={fix.uid}
+      <input autoFocus inputMode={autoIdName(game).short === "ID" && game !== "stumbleguys" ? "numeric" : "text"} aria-label={`${autoIdName(game).short} correcto`} placeholder={`${autoIdName(game).short} correcto`} value={fix.uid}
         onChange={(e) => setFix({ ...fix, uid: e.target.value })} className="h-8 px-2 rounded-lg w-36 text-base sm:text-[13px]" style={input} />
       {AUTO_SERVERS[game] && (
         <select aria-label="Servidor del jugador" value={fix.server} onChange={(e) => setFix({ ...fix, server: e.target.value })} className="h-8 px-2 rounded-lg text-base sm:text-[13px]" style={input}>
@@ -107,7 +108,11 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
           {AUTO_SERVERS[game].map((s) => <option key={s.id} value={s.label}>{s.label}</option>)}
         </select>
       )}
-      <button type="submit" disabled={busy || !fix.uid.trim() || (!!AUTO_SERVERS[game] && !fix.server)} className="h-8 px-2.5 rounded-lg font-bold disabled:opacity-50"
+      {hasZone(game) && (
+        <input inputMode="numeric" aria-label="Zone ID correcto" placeholder="Zone ID" value={fix.server}
+          onChange={(e) => setFix({ ...fix, server: e.target.value })} className="h-8 px-2 rounded-lg w-24 text-base sm:text-[13px]" style={input} />
+      )}
+      <button type="submit" disabled={busy || !fix.uid.trim() || ((!!AUTO_SERVERS[game] || hasZone(game)) && !fix.server.trim())} className="h-8 px-2.5 rounded-lg font-bold disabled:opacity-50"
         style={{ background: "#FBBF24", color: "#261a04" }}>{label}</button>
       <button type="button" onClick={() => setFix(null)} className="h-8 px-2 font-semibold" style={{ color: "rgba(255,255,255,0.7)" }}>Cancelar</button>
       {hint && <span className="basis-full" style={dim}>{hint}</span>}
@@ -129,7 +134,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
               <li key={r.id}>
                 <span className="font-semibold">{nameOf(r)}</span>
                 {": "}<span className="font-bold" style={{ color: l.color }}>{l.text}</span>
-                {r.uid ? <> · {id.short} <span className="break-all">{r.uid}</span></> : null}
+                {r.uid ? <> · {id.short} <span className="break-all">{r.uid}</span>{hasZone(r.game) && r.server ? ` (${r.server})` : ""}</> : null}
                 {r.player && r.player !== r.uid ? <> · jugador <b className="text-white break-all">{r.player}</b></> : null}
                 {r.status === "completed" && r.charged != null ? <> · costó ${Number(r.charged).toFixed(2)}</> : null}
                 {r.reason ? <span className="block" style={dim}>{r.reason}</span> : null}
@@ -168,7 +173,8 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
         return (
           <div key={k}>
             {list.map((x) => { const it = order.items.find((i) => i.itemId === x.item); return `${it?.name ?? "Recarga"}${(it?.quantity ?? 1) > 1 ? ` ×${it!.quantity}` : ""}`; }).join(", ")}
-            {" → "}{id.short} <b className="text-white break-all">{t.uid ?? (t.raw || "vacío")}</b>
+            {" → "}{id.short} <b className="text-white break-all">{t.uid ?? (t.raw || "vacío")}{hasZone(t.game) && t.server ? ` (${t.server})` : ""}</b>
+            {t.uid && t.noServer && <span className="block font-semibold" style={{ color: "#FDE68A" }}>Falta su {hasZone(t.game) ? "Zone ID (el número entre paréntesis junto al ID)" : "servidor"}: así no se comprará. Pídeselo al cliente y corrígelo.</span>}
             {!t.uid && <span className="block font-semibold" style={{ color: "#FDE68A" }}>Ese dato no es válido: así no se comprará. Pídeselo al cliente y corrígelo.</span>}
             {list.some((x) => x.many) && <span className="block font-semibold" style={{ color: "#FDE68A" }}>Son más de 5 unidades: por seguridad no se compran solas, van a mano.</span>}
             {fix?.key === key ? fixForm(t.game, "Guardar", (uid, server) => void act(() => correctTarget(order.dbId, t.item, uid, server)), "Solo lo guarda en el pedido: todavía no compra nada.")

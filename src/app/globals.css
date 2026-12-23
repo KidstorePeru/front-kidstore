@@ -76,6 +76,7 @@
   --text:            #171B2A;
   --text-muted:      #5E6578;
   --text-subtle:     #767C90;
+  --error:           #C81E1E;
   --navbar-bg:       rgba(255,255,255,0.96);
   /* Superficie de marca para cabeceras destacadas (texto blanco en ambos temas). */
   --brand-panel:     linear-gradient(135deg, #7C68D6 0%, #6846C5 100%);
@@ -102,6 +103,7 @@
   --text:            #F3F5FB;
   --text-muted:      #B4BDCF;
   --text-subtle:     #7E879C;
+  --error:           #FCA5A5;
   --navbar-bg:       rgba(16,18,28,0.94);
   --brand-panel:     linear-gradient(135deg, #7C68D6 0%, #6846C5 100%);
   --hero-bg:         #161020;
@@ -157,8 +159,9 @@
   html::-webkit-scrollbar-thumb:active, body::-webkit-scrollbar-thumb:active { background: var(--primary); }
 
   /* Firefox no soporta ::-webkit-scrollbar: usa los estándar (solo se aplican ahí para no
-     anular los estilos de arriba en Chrome) */
+     anular los estilos de arriba en Chrome: con `scrollbar-width: thin` sale la barra blanca de Windows) */
   @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: var(--text-muted) transparent; }
     html { scrollbar-width: auto; scrollbar-color: var(--brand) var(--bg); }
   }
 }
@@ -305,4 +308,12 @@
     opacity: 1 !important;
     transform: none !important;
   }
+}
+/* ─── Imprimir una hoja del Libro de Reclamaciones (components/complaints/ComplaintSheet.tsx) ─── */
+.print-sheet { display: none; }
+@media print {
+  body:has(> .print-sheet) { background: #fff !important; }
+  body:has(> .print-sheet) > *:not(.print-sheet) { display: none !important; }
+  .print-sheet { display: block; }
+  .print-sheet article { border: 0 !important; border-radius: 0 !important; }
 }

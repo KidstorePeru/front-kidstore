@@ -15,8 +15,9 @@ interface Info {
   name?: string;
   /** Roblox: nombre para mostrar y foto de la cuenta. */
   display?: string; avatar?: string | null;
-  /** Gamepass: por qué no sirve; con "price", cuesta `now` Robux y debe costar `need`. */
-  why?: "missing" | "sale" | "price"; now?: number; need?: number;
+  /** Gamepass: por qué no sirve; con "price", cuesta `now` Robux y debe costar `need`. "region": esa cuenta es de otra
+   *  región y la recarga no le sirve. */
+  why?: "missing" | "sale" | "price" | "region"; now?: number; need?: number;
 }
 interface Result extends Info { status: Status }
 interface Reply extends Info { success: boolean; enabled: boolean; status?: Exclude<Status, "off"> }
@@ -36,10 +37,10 @@ export interface PlayerCheckState {
   confirming: boolean;
   /** Pulsó Comprar antes de ver qué cuenta es: el recuadro le pide mirarla y pulsar otra vez. */
   look: boolean;
-  /** Al pulsar Comprar: termina la comprobación. «ok» = seguir · «bad» = ese ID no sirve · «look» = existe, pero todavía no
+  /** Al pulsar Comprar: termina la comprobación. «ok» = seguir · «bad» = ese ID no sirve · «region» = es de otra región · «look» = existe, pero todavía no
    *  había visto de quién es: que lo mire y pulse otra vez · «stale» = mientras tanto cambió los datos o salió de la
    *  página: no seguir (se llevaría los de antes). */
-  confirm: () => Promise<"ok" | "bad" | "look" | "stale">;
+  confirm: () => Promise<"ok" | "bad" | "region" | "look" | "stale">;
 }
 
 /** `product` null = aún no hay nada que comprobar (falta elegir la cantidad, el servidor o el método).
@@ -73,7 +74,7 @@ export function usePlayerCheck({ product, uid, server, min = 5, person = true }:
       else if (data) setManual((prev) => ({ ...prev, [(JSON.parse(k) as { product: string }).product]: true }));
       setResults((prev) => ({ ...prev, [k]: r }));
       // Lo que no se pudo comprobar, o un Gamepass que puede corregir ahora mismo, se vuelve a preguntar la próxima vez.
-      if (r.status === "unavailable" || r.why) pending.current.delete(k);
+      if (r.status === "unavailable" || (r.why && r.why !== "region")) pending.current.delete(k);
       return r;
     });
     pending.current.set(k, run);
@@ -101,6 +102,7 @@ export function usePlayerCheck({ product, uid, server, min = 5, person = true }:
     const r = await Promise.race([ask(key), new Promise<Result>((ok) => setTimeout(() => ok({ status: "unavailable" }), wait))]);
     setConfirming(false);
     if (current.current !== key) return "stale" as const;
+    if (r.why === "region") return "region" as const;
     if (r.status === "invalid" || r.status === "format") return "bad" as const;
     if (r.status !== "valid" || known) return "ok" as const;
     setLook(who);
@@ -117,13 +119,20 @@ export function usePlayerCheck({ product, uid, server, min = 5, person = true }:
 /** Aviso junto al botón cuando aún no había visto de quién es la cuenta. */
 export const lookNotice = (EN: boolean) => EN ? "Check that this is your account and tap the button again." : "Revisa que esta sea tu cuenta y vuelve a pulsar el botón.";
 
+/** Con el ID va además su servidor o su Zone ID (Mobile Legends): también se le pide revisarlo. */
+export type CheckPlace = "server" | "zone";
 /** Texto del error al pulsar Comprar con un ID que no sirve. */
-export function playerCheckError(EN: boolean, idName: string, hasServer = false, kind: CheckKind = "id"): string {
+export function playerCheckError(EN: boolean, idName: string, place?: CheckPlace, kind: CheckKind = "id"): string {
   if (kind === "pass") return EN ? "Fix your Gamepass before paying: see the message below the link." : "Corrige tu Gamepass antes de pagar: mira el aviso debajo del enlace.";
   if (kind === "roblox") return EN ? "We can't find a Roblox account with that username. Check it before paying." : "No existe una cuenta de Roblox con ese usuario. Revísalo antes de pagar.";
-  return EN ? `We can't find a player with that ${idName}. Check it${hasServer ? " and the server" : ""} before paying.`
-    : `No encontramos un jugador con ese ${idName}. Revísalo${hasServer ? ", junto con el servidor," : ""} antes de pagar.`;
+  return EN ? `We can't find a player with that ${idName}. Check it${place ? ` and the ${place === "zone" ? "Zone ID" : "server"}` : ""} before paying.`
+    : `No encontramos un jugador con ese ${idName}. Revísalo${place ? `, junto con el ${place === "zone" ? "Zone ID" : "servidor"},` : ""} antes de pagar.`;
 }
+
+/** La cuenta es de una región a la que esta recarga no llega (con un ID mal escrito el proveedor también dice esto). */
+export const regionError = (EN: boolean, idName: string, place?: CheckPlace) => EN
+  ? `This top-up doesn't work for that account: it's on another region, or the ${idName} is wrong. Check it${place === "zone" ? " and the Zone ID" : ""}; if it's right, message us before buying.`
+  : `Esta recarga no sirve para esa cuenta: es de otra región o el ${idName} está mal escrito. Revísalo${place === "zone" ? ", junto con el Zone ID" : ""}; si está bien, escríbenos antes de comprar.`;
 
 /** Qué decir cuando el dato está mal escrito. */
 const formatError = (EN: boolean, idName: string, kind: CheckKind) => kind === "pass"
@@ -148,8 +157,8 @@ const SEARCHING: Record<CheckKind, [string, string]> = {
   pass: ["Revisando tu Gamepass…", "Checking your Gamepass…"],
 };
 
-export function PlayerCheck({ check, EN, idName, hasServer = false, kind = "id" }: {
-  check: PlayerCheckState; EN: boolean; idName: string; hasServer?: boolean; kind?: CheckKind;
+export function PlayerCheck({ check, EN, idName, place, kind = "id" }: {
+  check: PlayerCheckState; EN: boolean; idName: string; place?: CheckPlace; kind?: CheckKind;
 }) {
   const { view: v, info } = check;
   const box = (color: string, icon: React.ReactNode, text: React.ReactNode) => (
@@ -189,7 +198,7 @@ export function PlayerCheck({ check, EN, idName, hasServer = false, kind = "id" 
         <button type="button" onClick={check.recheck} className="block mt-1.5 font-semibold underline underline-offset-2">
           {EN ? "Done, check again" : "Ya lo corregí, revisar otra vez"}
         </button>
-      </> : playerCheckError(EN, idName, hasServer, kind))}
+      </> : info.why === "region" ? regionError(EN, idName, place) : playerCheckError(EN, idName, place, kind))}
       {v === "format" && box("#DC2626", <TriangleAlert size={17} />, formatError(EN, idName, kind))}
       {v === "unavailable" && box("#D97706", <CircleHelp size={17} />, EN
         ? `We couldn't check this ${idName} right now. You can still buy: double-check it's correct.`

@@ -74,7 +74,7 @@ export default function CustomerReviews({ EN, game, gameName }: { EN: boolean; g
         </p>
       )}
 
-      <div className="mt-4 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1" style={{ scrollbarWidth: "thin" }}>
+      <div className="mt-4 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1">
         {data.reviews.map((r) => (
           <ReviewCard key={r.id} r={r} EN={EN} onZoom={setZoom} className="snap-start flex-shrink-0 w-[260px] sm:w-[280px]" />
         ))}

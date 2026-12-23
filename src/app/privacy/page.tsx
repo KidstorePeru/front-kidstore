@@ -6,7 +6,7 @@ import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
 import {
   ShieldCheck, Database, Eye, CreditCard, Cookie,
-  UserCheck, Mail, AlertTriangle, ArrowRight, Lock,
+  UserCheck, Mail, AlertTriangle, ArrowRight, Lock, ClipboardCheck, Share2,
 } from "lucide-react";
 import { SeasonSky } from "@/seasons/decor";
 
@@ -42,7 +42,7 @@ export default function PrivacyPage() {
               {isEN ? "Your privacy is important to us" : "Tu privacidad es importante para nosotros"}
             </p>
             <p className="text-sm text-white/50 mt-2">
-              {isEN ? "Last updated: December 7, 2026" : "Última actualización: 7 de diciembre de 2026"}
+              {isEN ? "Last updated: December 23, 2026" : "Última actualización: 23 de diciembre de 2026"}
             </p>
           </div>
         </div>
@@ -85,6 +85,7 @@ export default function PrivacyPage() {
                     <>If you create an account: <strong>username, email and password</strong> (stored encrypted)</>,
                     <><strong>Purchase and recharge history</strong></>,
                     <><strong>Payment method used</strong> (we do not store card or bank data)</>,
+                    <>If you file a complaint in our <strong>Complaints Book</strong>: name, ID document, address, phone, email and what you tell us (and your parent&apos;s or representative&apos;s contact details if you&apos;re a minor). We only use it to handle your complaint and keep it for at least 2 years, as the law requires</>,
                   ]
                 : [
                     <><strong>Datos del pedido</strong>: tu nombre, correo y tel&eacute;fono / WhatsApp</>,
@@ -97,6 +98,7 @@ export default function PrivacyPage() {
                     <>Si creas una cuenta: <strong>usuario, correo y contrase&ntilde;a</strong> (guardada cifrada)</>,
                     <><strong>Historial de compras y recargas</strong></>,
                     <><strong>M&eacute;todo de pago utilizado</strong> (no almacenamos datos de tarjetas ni bancarios)</>,
+                    <>Si registras un reclamo en nuestro <strong>Libro de Reclamaciones</strong>: nombre, documento, domicilio, tel&eacute;fono, correo y lo que nos cuentas (y los datos de contacto de tu padre, madre o representante si eres menor de edad). Solo los usamos para atender tu reclamo y los guardamos al menos 2 a&ntilde;os, como pide la ley</>,
                   ]
               }/>
             </Section>
@@ -139,10 +141,33 @@ export default function PrivacyPage() {
               </P>
             </Section>
 
+            <Section icon={<Share2 size={18}/>} title={isEN ? "Who we share it with" : "Con qui\u00e9n la compartimos"}>
+              <Bullets items={isEN
+                ? [
+                    <><strong>Automatic top-ups</strong>: we send the supplier that loads them only what&apos;s needed to check your account exists and deliver, which is your player ID or username, your server or Zone ID if required, the product and a reference with your order number. We don&apos;t send it your name, email, phone or payment screenshot</>,
+                    <><strong>Services that keep the website running</strong> (hosting, email and browser notifications): they process your information only to provide us with that service</>,
+                    <><strong>Authorities</strong>, when the law requires it</>,
+                  ]
+                : [
+                    <><strong>Recargas autom&aacute;ticas</strong>: enviamos al proveedor que las carga solo lo necesario para comprobar que tu cuenta existe y hacer la entrega, que es tu ID de jugador o usuario, tu servidor o Zone ID si hace falta, el producto y una referencia con tu n&uacute;mero de pedido. No le enviamos tu nombre, correo, tel&eacute;fono ni la captura de tu pago</>,
+                    <><strong>Servicios que hacen funcionar la web</strong> (alojamiento, correo y notificaciones del navegador): tratan tu informaci&oacute;n solo para darnos ese servicio</>,
+                    <><strong>Autoridades</strong>, cuando la ley lo exige</>,
+                  ]
+              }/>
+            </Section>
+
+            <Section icon={<ClipboardCheck size={18}/>} title={isEN ? "Accuracy of your data" : "Exactitud de tus datos"}>
+              <P>
+                {isEN
+                  ? <>You are responsible for giving us <strong>correct details that are yours</strong>, or that you have permission to use: your contact details and those of the game account that receives the order. If your email or phone is wrong, our messages and your order link may not reach you or may reach someone else. If you notice a mistake, ask us to correct it. See <Link href="/terms#datos" className="font-semibold underline" style={{ color: "var(--primary)" }}>what happens if a delivery detail is wrong</Link>.</>
+                  : <>Eres responsable de darnos <strong>datos correctos y tuyos</strong>, o que tengas permiso de usar: los de contacto y los de la cuenta de juego que recibe el pedido. Si tu correo o tel&eacute;fono est&aacute; mal escrito, nuestros avisos y el enlace de tu pedido pueden no llegarte o llegarle a otra persona. Si notas un error, p&iacute;denos corregirlo. Mira <Link href="/terms#datos" className="font-semibold underline" style={{ color: "var(--primary)" }}>qu&eacute; pasa si un dato de la entrega est&aacute; mal</Link>.</>}
+              </P>
+            </Section>
+
             <Section icon={<UserCheck size={18}/>} title={isEN ? "Your rights" : "Tus derechos"}>
               <Bullets items={isEN
-                ? [<>Under Ley N.° 29733 you have the <strong>ARCO rights</strong>: access, rectification, cancellation (deletion) and objection regarding your data. To exercise them, write to <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a></>, <>We do <strong>not sell or transfer</strong> your information to third parties</>]
-                : [<>Seg&uacute;n la Ley N.&deg; 29733 tienes los <strong>derechos ARCO</strong>: acceso, rectificaci&oacute;n, cancelaci&oacute;n y oposici&oacute;n sobre tus datos. Para ejercerlos, escr&iacute;benos a <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a></>, <><strong>No vendemos ni cedemos</strong> tu informaci&oacute;n a terceros</>]
+                ? [<>Under Ley N.° 29733 you have the <strong>ARCO rights</strong>: access, rectification, cancellation (deletion) and objection regarding your data. To exercise them, write to <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a></>, <>We do <strong>not sell</strong> your information</>]
+                : [<>Seg&uacute;n la Ley N.&deg; 29733 tienes los <strong>derechos ARCO</strong>: acceso, rectificaci&oacute;n, cancelaci&oacute;n y oposici&oacute;n sobre tus datos. Para ejercerlos, escr&iacute;benos a <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a></>, <><strong>No vendemos</strong> tu informaci&oacute;n</>]
               }/>
             </Section>
 

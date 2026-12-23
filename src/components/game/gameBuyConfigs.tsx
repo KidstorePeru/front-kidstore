@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, Globe2, ShieldCheck } from "lucide-react";
+import { CalendarDays, ChevronDown, Globe2, ShieldCheck } from "lucide-react";
 import { InfoList, NoticeBox } from "@/components/purchase/PurchaseKit";
 import type { CheckKind } from "@/components/purchase/PlayerCheck";
 import { ALL_PLATFORMS as EPIC_PLATFORMS } from "./FortnitePurchaseParts";
@@ -16,6 +16,10 @@ import { ESQUIRLAS, PASES as HSR_PASES } from "@/data/honkaistarrail";
 import { FOTOGRAMAS, PASES as ZZZ_PASES } from "@/data/zenlesszonezero";
 import { LUNITA, PASES as WW_PASES, type WWProduct } from "@/data/wutheringwaves";
 import { TOKENS } from "@/data/honorofkings";
+import { DIAMANTES_FF } from "@/data/freefire";
+import { ORO } from "@/data/bloodstrike";
+import { DIAMANTES_ML, PASES_ML } from "@/data/mobilelegends";
+import { GEMAS } from "@/data/stumbleguys";
 import { TFT_COINS } from "@/data/tft";
 import { CREDITOS } from "@/data/rocketleague";
 import { SOLO_USUARIO, VIA_CUENTA, ROBLOX_PLUS, VIA_GRUPO, VIA_GAMEPASS, GRUPOS, gamepassPrice, plusTierBenefits, robuxNumber } from "@/data/roblox";
@@ -54,8 +58,10 @@ interface Chip {
 interface Field {
   key: "gameName" | "uid" | "link"; label: L2; placeholder: L2; hint?: L2; error: L2;
   help?: ReactNode; valid?: (v: string) => boolean;
-  /** Se comprueba antes de pagar si ese producto se entrega solo (un `uid` siempre). */
-  check?: CheckKind;
+  /** Se comprueba antes de pagar si ese producto se entrega solo (un `uid` siempre, salvo null: no se puede comprobar). */
+  check?: CheckKind | null;
+  /** Aviso si escribió algo que no vale (sin esto, el mismo que si lo dejó vacío). */
+  wrong?: L2;
 }
 export interface Plan {
   chips: Chip[];
@@ -63,6 +69,8 @@ export interface Plan {
   access?: string | null;
   notices?: ReactNode;
   field?: Field;
+  /** Mobile Legends: segundo número junto al ID. Se guarda en el dato `server` del pedido. */
+  zone?: { label: L2; placeholder: L2; error: L2 };
   rows: { label: string; value: string }[];
   /** Servidor fijo (se guarda en el pedido aunque no se pregunte). */
   server?: string;
@@ -84,6 +92,8 @@ interface Ctx {
 }
 export interface GameDef {
   slug: string; name: string; flow: GameKey; line: L2; groups: Group[];
+  /** Cómo se llama el ID en ese juego (sin esto, «UID»). */
+  idName?: L2;
   defaults?: Sel;
   plan: (c: Ctx) => Plan;
   price?: (item: BuyItem, sel: Sel) => { price: number; priceOld: number } | undefined;
@@ -107,6 +117,24 @@ const base = (p: { slug: string; name: string; nameEN?: string; img: string; pri
   slug: p.slug, name: p.name, nameEN: p.nameEN, img: p.img, price: p.price, priceOld: p.priceOld, badge: p.badge,
   region: p.region, format: p.format, tabLabel: p.tabLabel, tabLabelEN: p.tabLabelEN,
   gets: p.amount ? [p.amount, p.amountEN || p.amount] : undefined,
+});
+
+/** Paquete con regalo: «Recibes 310 + 31 de regalo». */
+const withBonus = (p: Parameters<typeof base>[0] & { units: number; bonus?: number }): BuyItem => ({ ...base(p), gets: p.bonus
+  ? [`${p.units.toLocaleString("es-PE")} + ${p.bonus} de regalo`, `${p.units.toLocaleString("en-US")} + ${p.bonus} bonus`] : undefined });
+const BONUS = (what: L2, [n, extra]: [number, number]): { q: L2; a: L2 } => ({
+  q: [`¿El regalo de ${what[0]} ya está incluido?`, `Is the ${what[1]} bonus already included?`],
+  a: [`Sí. La cantidad que ves es el total que recibes: por ejemplo, ${n + extra} son ${n} + ${extra} de regalo.`,
+      `Yes. The amount shown is the total you get: for example, ${n + extra} is ${n} + ${extra} bonus.`],
+});
+const WHERE_ID: L2 = ["¿Dónde encuentro mi ID?", "Where do I find my ID?"];
+/** ID numérico del jugador (se comprueba antes de pagar si el juego se entrega solo). */
+const idField = (o: { label: L2; ph: string; help: ReactNode; hint?: L2 }): Field => ({
+  key: "uid", label: o.label, placeholder: [`Ej: ${o.ph}`, `e.g. ${o.ph}`], help: o.help,
+  hint: o.hint ?? ["Sin contraseña: solo necesitamos tu ID.", "No password: we only need your ID."],
+  error: [`Escribe ${o.label[0].replace(/^Tu /, "tu ")}`, `Enter ${o.label[1].replace(/^Your /, "your ")}`],
+  valid: (v) => /^\d{5,20}$/.test(v.replace(/\s/g, "")),
+  wrong: ["Revisa tu ID: solo lleva números. No es tu nombre.", "Check your ID: it only has numbers. It isn't your name."],
 });
 
 const serverChip = (servers: L2[], label: L2 = ["¿En qué servidor está tu cuenta?", "Which server is your account on?"]): Chip => ({
@@ -530,7 +558,7 @@ export const GAME_DEFS = {
     },
   },
   hok: {
-    slug: "honor-of-kings", name: "Honor of Kings", flow: "hok",
+    slug: "honor-of-kings", name: "Honor of Kings", flow: "hok", idName: ["ID", "Player ID"],
     line: ["Con tu ID de jugador · Sin contraseña · Entrega en minutos", "With your Player ID · No password · Delivery in minutes"],
     groups: [
       { id: "tokens", tab: ["🪙 Tokens", "🪙 Tokens"],
@@ -559,6 +587,145 @@ export const GAME_DEFS = {
         done: ["Recibes tus Tokens", "Get your Tokens"], doneText: ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."],
         faqs: [{ q: ["¿Qué son los Tokens de regalo?", "What are the bonus Tokens?"],
           a: ["Desde 800 Tokens, la recarga trae Tokens extra de regalo (por ejemplo, 800 + 30).", "From 800 Tokens up, the top-up comes with extra bonus Tokens (for example, 800 + 30)."] }] }),
+    }),
+  },
+  freefire: {
+    slug: "free-fire", name: "Free Fire", flow: "freefire", idName: ["ID", "Player ID"],
+    line: ["Con tu ID de jugador · Sin contraseña · Entrega en minutos", "With your Player ID · No password · Delivery in minutes"],
+    groups: [
+      { id: "diamantes", tab: ["💎 Diamantes", "💎 Diamonds"], items: DIAMANTES_FF.map(withBonus),
+        section: ["Diamantes", "Diamonds"],
+        title: ["Recarga de Diamantes de Free Fire", "Free Fire Diamonds top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+    ],
+    plan: ({ EN, viaChat }) => ({
+      chips: [],
+      access: null,
+      field: idField({
+        label: ["Tu ID de jugador", "Your Player ID"], ph: "123456789",
+        help: <Help title={T(EN, WHERE_ID)}
+          steps={EN ? ["Open Free Fire and tap your avatar (top left corner).", "Your ID is the UID number on your profile card.", "Tap the copy icon and paste it here."]
+                    : ["Abre Free Fire y toca tu avatar (esquina superior izquierda).", "Tu ID es el número UID de tu tarjeta de perfil.", "Toca el ícono de copiar y pégalo aquí."]}
+          img={{ src: "/free-fire/mi-id.webp", w: 1080, h: 627, alt: T(EN, ["Tu ID en el perfil de Free Fire", "Your ID on your Free Fire profile"]) }} />,
+      }),
+      rows: [row(EN, REGION, ["Latinoamérica", "Latin America"]), row(EN, DELIVERY, MINUTES)],
+      how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu ID de jugador", " and enter your Player ID"],
+        work: ["Revisamos la captura y cargamos tus Diamantes con tu ID de jugador.", "We check the screenshot and load your Diamonds with your Player ID."],
+        done: ["Recibes tus Diamantes", "Get your Diamonds"], doneText: ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."],
+        faqs: [
+          { q: ["¿Sirve para mi cuenta?", "Does it work for my account?"],
+            a: ["Es para cuentas de la región Latinoamérica. Si tu cuenta es de otra región (Brasil va aparte), escríbenos antes de comprar.",
+                "It's for accounts on the Latin America region. If your account is on another region (Brazil is separate), message us before buying."] },
+          BONUS(["Diamantes", "Diamonds"], [310, 31]),
+        ] }),
+    }),
+  },
+  bloodstrike: {
+    slug: "blood-strike", name: "Blood Strike", flow: "bloodstrike", idName: ["ID", "Player ID"],
+    line: ["Con tu ID de jugador · Sin contraseña · Entrega en minutos", "With your Player ID · No password · Delivery in minutes"],
+    groups: [
+      { id: "oro", tab: ["🪙 Oro", "🪙 Gold"], items: ORO.map(withBonus),
+        section: ["Oro", "Gold"],
+        title: ["Recarga de Oro de Blood Strike", "Blood Strike Gold top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+    ],
+    plan: ({ EN, viaChat }) => ({
+      chips: [],
+      access: null,
+      field: idField({
+        label: ["Tu ID de jugador", "Your Player ID"], ph: "583000111222",
+        help: <Help title={T(EN, WHERE_ID)}
+          steps={EN ? ["Open Blood Strike and tap the gear (Settings), top right.", "Go to Account.", "Tap the copy icon next to Account ID and paste it here."]
+                    : ["Abre Blood Strike y toca el engranaje (Configuración), arriba a la derecha.", "Entra a Cuenta.", "Toca el ícono de copiar junto a ID de cuenta y pégalo aquí."]}
+          img={{ src: "/blood-strike/mi-id.webp", w: 1080, h: 1080, alt: T(EN, ["Configuración, Cuenta, ID de cuenta en Blood Strike", "Settings, Account, Account ID in Blood Strike"]) }} />,
+      }),
+      rows: [row(EN, REGION, "Global"), row(EN, DELIVERY, MINUTES)],
+      how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu ID de jugador", " and enter your Player ID"],
+        work: ["Revisamos la captura y cargamos tu Oro con tu ID de jugador.", "We check the screenshot and load your Gold with your Player ID."],
+        done: ["Recibes tu Oro", "Get your Gold"], doneText: ["Llega a tu cuenta en pocos minutos.", "It arrives in your account within minutes."],
+        faqs: [BONUS(["Oro", "Gold"], [300, 20])] }),
+    }),
+  },
+  mlbb: {
+    slug: "mobile-legends", name: "Mobile Legends", flow: "mlbb", idName: ["ID", "User ID"],
+    line: ["Con tu ID y tu Zone ID · Sin contraseña · Entrega en minutos", "With your User ID and Zone ID · No password · Delivery in minutes"],
+    groups: [
+      { id: "diamantes", tab: ["💎 Diamantes", "💎 Diamonds"], items: DIAMANTES_ML.map(withBonus),
+        section: ["Diamantes", "Diamonds"],
+        title: ["Recarga de Diamantes de Mobile Legends", "Mobile Legends Diamonds top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      { id: "pases", tab: ["🎫 Pase Semanal", "🎫 Weekly Pass"],
+        items: PASES_ML.map((p) => ({ ...base(p), gets: ["80 al momento + 20 por día (7 días)", "80 now + 20 a day (7 days)"] as L2 })),
+        section: ["Pase Semanal", "Weekly Pass"],
+        title: ["Pase Semanal de Diamantes de Mobile Legends", "Mobile Legends Weekly Diamond Pass"],
+        step1: ["Elige el pase", "Choose the pass"], choose: ["Elige el pase", "Choose the pass"] },
+    ],
+    plan: ({ group, EN, viaChat }) => {
+      const pass = group === "pases";
+      return {
+        chips: [],
+        access: null,
+        notices: pass ? (
+          <NoticeBox color="#D97706" icon={<CalendarDays size={17} />} title={T(EN, ["Antes de comprar el pase", "Before buying the pass"])}>
+            {T(EN, ["Tu cuenta debe ser de nivel 5 o más. Si ya tienes un Pase Semanal activo, espera a que termine para comprar otro.",
+                    "Your account must be level 5 or higher. If you already have an active Weekly Pass, wait until it ends to buy another one."])}
+          </NoticeBox>
+        ) : undefined,
+        field: idField({
+          label: ["Tu ID de usuario", "Your User ID"], ph: "123456789",
+          hint: ["Pégalo como sale en el juego: 123456789 (2345).", "Paste it as shown in the game: 123456789 (2345)."],
+          help: <Help title={T(EN, ["¿Dónde encuentro mi ID y mi Zone ID?", "Where do I find my User ID and Zone ID?"])}
+            steps={EN ? ["Open Mobile Legends and tap your avatar (top left corner).", "In your profile you'll see something like 123456789 (2345).", "The first number is your User ID; the one in parentheses is your Zone ID."]
+                      : ["Abre Mobile Legends y toca tu avatar (esquina superior izquierda).", "En tu perfil verás algo como 123456789 (2345).", "El primer número es tu ID; el que está entre paréntesis es tu Zone ID."]}
+            img={{ src: "/mobile-legends/mi-id.webp", w: 440, h: 130, alt: T(EN, ["Tu ID y tu Zone ID en el perfil de Mobile Legends", "Your User ID and Zone ID on your Mobile Legends profile"]) }} />,
+        }),
+        zone: { label: ["Zone ID", "Zone ID"], placeholder: ["Ej: 2345", "e.g. 2345"],
+          error: ["Escribe tu Zone ID: es el número entre paréntesis junto a tu ID.", "Enter your Zone ID: it's the number in parentheses next to your User ID."] },
+        rows: [row(EN, REGION, "Global"), row(EN, DELIVERY, MINUTES)],
+        how: directHow(EN, viaChat, { what: pass ? ["el pase", "the pass"] : ["la cantidad", "the amount"],
+          ask: [", escribe tu ID y tu Zone ID", ", enter your User ID and Zone ID"],
+          work: ["Revisamos la captura y hacemos la recarga con tu ID y tu Zone ID.", "We check the screenshot and top up with your User ID and Zone ID."],
+          done: pass ? ["Recibes tu pase", "Get your pass"] : ["Recibes tus Diamantes", "Get your Diamonds"],
+          doneText: pass ? ["Los primeros 80 Diamantes llegan en pocos minutos; después, entra al juego cada día para recibir 20 más.", "The first 80 Diamonds arrive within minutes; then log in every day to get 20 more."]
+            : ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."],
+          faqs: [{ q: ["¿Sirve para mi cuenta?", "Does it work for my account?"],
+              a: ["Es para cuentas de la región Global de Mobile Legends. Algunas cuentas de otras regiones no aceptan esta recarga: si no estás seguro, escríbenos con tu ID y tu Zone ID antes de comprar y lo revisamos.",
+                  "It's for Mobile Legends accounts on the Global region. Some accounts from other regions don't accept this top-up: if you're not sure, message us with your User ID and Zone ID before buying and we'll check."] },
+            pass ? { q: ["¿Cuántos Diamantes recibo en total?", "How many Diamonds do I get in total?"],
+              a: ["220: 80 al activarse el pase y 20 cada día que entres al juego durante 7 días.", "220: 80 when the pass is activated and 20 each day you log in, for 7 days."] }
+            : BONUS(["Diamantes", "Diamonds"], [234, 23])] }),
+      };
+    },
+  },
+  stumbleguys: {
+    slug: "stumble-guys", name: "Stumble Guys", flow: "stumbleguys", idName: ["ID", "User ID"],
+    line: ["Con tu ID de usuario · Sin contraseña · Entrega en minutos", "With your User ID · No password · Delivery in minutes"],
+    groups: [
+      { id: "gemas", tab: ["💎 Gemas", "💎 Gems"], items: GEMAS.map((p) => ({ ...base(p) })),
+        section: ["Gemas", "Gems"],
+        title: ["Recarga de Gemas de Stumble Guys", "Stumble Guys Gems top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+    ],
+    plan: ({ EN, viaChat }) => ({
+      chips: [],
+      access: null,
+      field: {
+        ...idField({
+          label: ["Tu ID de usuario", "Your User ID"], ph: "",
+          help: <Help title={T(EN, WHERE_ID)}
+            steps={EN ? ["Open Stumble Guys and tap the pencil next to your name (main screen).", "Your User ID is on the right.", "Tap the copy icon and paste it here."]
+                      : ["Abre Stumble Guys y toca el lápiz junto a tu nombre (pantalla principal).", "Tu ID de usuario (User ID) aparece a la derecha.", "Toca el ícono de copiar y pégalo aquí."]} />,
+        }),
+        // El proveedor no puede comprobar este ID y no se confirmó si lleva letras: se aceptan, y se pide copiarlo.
+        placeholder: ["Pega aquí tu ID", "Paste your ID here"], check: null, valid: (v) => /^[a-z0-9]{4,40}$/i.test(v.trim()),
+        hint: ["Cópialo desde el juego y revísalo bien: este ID no se puede comprobar antes de pagar y una recarga a otra cuenta no se puede devolver.",
+               "Copy it from the game and double-check it: this ID can't be verified before paying, and a top-up sent to another account can't be reversed."],
+        wrong: ["Revisa tu ID: va sin espacios ni signos. No es tu nombre.", "Check your ID: it has no spaces or symbols. It isn't your name."],
+      },
+      rows: [row(EN, REGION, "Global"), row(EN, DELIVERY, MINUTES)],
+      how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu ID de usuario", " and enter your User ID"],
+        work: ["Revisamos la captura y cargamos tus Gemas con tu ID de usuario.", "We check the screenshot and load your Gems with your User ID."],
+        done: ["Recibes tus Gemas", "Get your Gems"], doneText: ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."] }),
     }),
   },
   tft: {

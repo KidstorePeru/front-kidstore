@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { AtSign,
   BadgeCheck, Ban, Bell, CheckCircle, Clock, Eye, Gift, Hash, ImageIcon, Keyboard, KeyRound, Link2, MessageCircle, Receipt, RotateCcw,
-  ShieldCheck, Smartphone, Star, Ticket, ToggleRight, Truck, Undo2, Users, XCircle, Zap,
+  ShieldCheck, Smartphone, Star, Ticket, ToggleRight, Truck, Undo2, Users, XCircle, Zap, BookMarked,
 } from "lucide-react";
 
 const card = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 16 };
@@ -47,7 +47,7 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   },
   {
     icon: <Hash size={17} />, color: "#A78BFA", title: "Por UID o ID de jugador",
-    body: <>Marvel Rivals, Honor of Kings y Wuthering Waves «por UID». No hace falta contraseña: el dato está en «Datos del pedido». Si dudas, usa <b>«Confirma tu UID»</b>. Haz la recarga y marca Entregado.</>,
+    body: <>Marvel Rivals, Honor of Kings, Free Fire, Blood Strike, Stumble Guys y Wuthering Waves «por UID»; en Mobile Legends, el ID y además el <b>Zone ID</b>. No hace falta contraseña: el dato está en «Datos del pedido». Si dudas, usa <b>«Confirma tu UID»</b>. Haz la recarga y marca Entregado.</>,
   },
   {
     icon: <Zap size={17} />, color: "#93C5FD", title: "Recargas que se entregan solas",
@@ -69,7 +69,7 @@ const KINDS: { icon: ReactNode; color: string; title: string; body: ReactNode }[
   },
   {
     icon: <Zap size={17} />, color: "#F7E463", title: "Invitación a kidstoreperu.net (regalos de la tienda, pavos, paquetes y Club)",
-    body: <>El correo de entrega y la página del pedido (cuando el cliente confirma que lo recibió, o a las 48 h si no escribió nada) <b>lo invitan solos</b> a comprar la próxima vez en la web automática: no tienes que enviarle nada. Si te pide algo más, usa el atajo <b>«⚡ Otro regalo»</b>, <b>«⚡ Más pavos»</b>, <b>«⚡ Otro paquete»</b> o <b>«⚡ Renovar el Club»</b> (sale el que toca; también puedes copiarlo a WhatsApp). Si prefiere comprarlo aquí, atiéndelo como siempre. No lo uses si tiene un problema sin resolver. No sale en pedidos de solo pases, de Región Ucrania o con productos de otros juegos; y si entregaste un <b>código del Club</b>, el correo le recuerda canjearlo en vez de invitarlo.
+    body: <>Al marcar <b>Entregado</b>, el mensaje automático del chat y el correo <b>lo invitan solos</b> a comprar la próxima vez en la web automática; la página de su pedido se lo recuerda cuando confirma que lo recibió (o a las 48 h si no escribió nada). No tienes que enviarle nada. Si te pide algo más, usa el atajo <b>«⚡ Otro regalo»</b>, <b>«⚡ Más pavos»</b>, <b>«⚡ Otro paquete»</b> o <b>«⚡ Renovar el Club»</b> (sale el que toca; también puedes copiarlo a WhatsApp). Si prefiere comprarlo aquí, atiéndelo como siempre. No lo uses si tiene un problema sin resolver. No sale en pedidos de solo pases, de Región Ucrania o con productos de otros juegos; y si entregaste un <b>código del Club</b>, el chat y el correo le recuerdan canjearlo en vez de invitarlo.
       <br /><br /><b>Para todo:</b> necesita saldo cargado en esa web; con Yape o Plin a veces revisamos la recarga en nuestro horario. <b>Regalos:</b> con saldo y uno de nuestros bots agregado hace 48 h o más, son inmediatos y, pagando con Yape, Plin o banco peruano, cuestan lo mismo que aquí. <b>Pavos, paquetes y Club:</b> allí los precios pueden ser distintos. <b>Club:</b> recuérdale que espere a que termine el suyo; si compra otro antes, pierde el nuevo y no hay reembolso.</>,
   },
   {
@@ -237,6 +237,8 @@ export default function AdminGuide() {
             <span><b>Chats:</b> todos los pedidos con captura. Los que tienen número verde tienen mensajes sin leer.</span></p>
           <p className="flex gap-2.5"><Clock size={17} className="flex-shrink-0 mt-0.5" style={{ color: "#F59E0B" }} />
             <span><b>Pedidos:</b> lista completa con buscador. Los pedidos por WhatsApp (sin captura) se atienden con el botón verde de WhatsApp.</span></p>
+          <p className="flex gap-2.5"><BookMarked size={17} className="flex-shrink-0 mt-0.5" style={{ color: "#F87171" }} />
+            <span><b>Reclamos:</b> las hojas del Libro de Reclamaciones de la web. Tienes <b>15 días hábiles</b> para responder cada una por escrito, desde ahí mismo; te llega un aviso al recibirla y otro cuando está por vencer.</span></p>
           <p className="flex gap-2.5"><Zap size={17} className="flex-shrink-0 mt-0.5" style={{ color: "#93C5FD" }} />
             <span><b>Entregas automáticas:</b> qué juegos se recargan solos, el saldo, lo que cuesta cada recarga y tu ganancia.</span></p>
           <p className="flex gap-2.5"><ToggleRight size={17} className="flex-shrink-0 mt-0.5" style={{ color: "#C084FC" }} />

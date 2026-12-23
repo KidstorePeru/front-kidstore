@@ -9,7 +9,7 @@ import {
   Trash2, Plus, Minus, ImagePlus,
 } from "lucide-react";
 import { useVisibility } from "@/context/VisibilityContext";
-import { cartNeedsProof, fnRegion, prepareProof, trackPath, type PreparedProof } from "@/lib/paymentProof";
+import { cartNeedsProof, fnRegion, prepareProof, trackPath, usesZone, type PreparedProof } from "@/lib/paymentProof";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useCart, maxQuantity, lineKey } from "@/context/CartContext";
@@ -87,7 +87,6 @@ const PAYMENT_INFO = {
     phone: null,
     fee: "paypal" as const,
     instructions: "Envía el pago a nuestra cuenta PayPal y adjunta el comprobante.",
-    paymentNote: "Estoy pagando por un servicio digital. Ya he recibido el producto y estoy satisfecho con el mismo. Autorizo este pago de forma voluntaria y no tengo intención de disputarlo.",
   },
   binance: {
     id: "binance",
@@ -501,7 +500,7 @@ function SuccessScreen({ total, paymentMethod, items, contact, orderNumber, curr
     if (od?.platform) line += `\n   \uD83D\uDCF1 ${L.platform}: ${platformLabel(od.platform, lang === "EN")}`;
     if (od?.months)   line += `\n   \uD83D\uDCC5 ${L.duration}: ${od.months} ${od.months === 1 ? L.month : L.months}`;
     if (od?.uid)      line += `\n   \uD83C\uDD94 ID: ${od.uid}`;
-    if (od?.server)   line += `\n   \uD83C\uDF0E ${L.server}: ${serverLabel(od.server, isEN)}`;
+    if (od?.server)   line += `\n   \uD83C\uDF0E ${usesZone(item.slug) ? "Zone ID" : L.server}: ${serverLabel(od.server, isEN)}`;
     if (od?.link)     line += `\n   \uD83D\uDD17 ${item.slug.startsWith("gamepass-") ? "Gamepass" : "Discord"}: ${od.link}`;
     return line;
   }).join("\n");
@@ -694,7 +693,7 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
                     {od.platform && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🎮 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel}:</strong> {platformLabel(od.platform, t.checkout.platformLabel === "Platform")}</p>}
                     {od.months   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>📅 <strong style={{ color:"var(--text)" }}>{t.checkout.durationLabel}:</strong> {od.months} {od.months === 1 ? t.checkout.month : t.checkout.months}</p>}
                     {od.uid      && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🆔 <strong style={{ color:"var(--text)" }}>ID:</strong> {od.uid}</p>}
-                    {od.server   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🌎 <strong style={{ color:"var(--text)" }}>{t.checkout.platformLabel === "Platform" ? "Server" : "Servidor"}:</strong> {serverLabel(od.server, t.checkout.platformLabel === "Platform")}</p>}
+                    {od.server   && <p className="text-[11px]" style={{ color:"var(--text-muted)" }}>🌎 <strong style={{ color:"var(--text)" }}>{usesZone(item.slug) ? "Zone ID" : t.checkout.platformLabel === "Platform" ? "Server" : "Servidor"}:</strong> {serverLabel(od.server, t.checkout.platformLabel === "Platform")}</p>}
                     {od.link     && <p className="text-[11px] break-all" style={{ color:"var(--text-muted)" }}>🔗 <strong style={{ color:"var(--text)" }}>{item.slug.startsWith("gamepass-") ? "Gamepass" : "Discord"}:</strong> {od.link}</p>}
                   </div>
                 )}
@@ -918,7 +917,8 @@ function CheckoutForm({ onOpenModal, onMethodChange, proofRequired = false }: {
         <div className="rounded-xl p-4 flex gap-3"
           style={{ background:"rgba(59,130,246,0.06)", border:"1px solid rgba(59,130,246,0.2)" }}>
           <AlertCircle size={15} className="text-blue-400 flex-shrink-0 mt-0.5"/>
-          <p className="text-xs" style={{ color:"var(--text-muted)" }}>
+          <p className="text-xs leading-relaxed" style={{ color:"var(--text-muted)" }}>
+            <strong style={{ color:"var(--text)" }}>{EN ? "Check your details before paying. " : "Revisa tus datos antes de pagar. "}</strong>
             {t.checkout.gameDataNote}
           </p>
         </div>
@@ -933,6 +933,18 @@ function CheckoutForm({ onOpenModal, onMethodChange, proofRequired = false }: {
           </p>
         </div>
       )}
+
+      {/* En otra pestaña: aquí se perdería lo que ya escribió. */}
+      <p className="text-xs text-center leading-relaxed" style={{ color:"var(--text-muted)" }}>
+        {EN ? "By placing your order you accept our " : "Al hacer tu pedido aceptas nuestros "}
+        <Link href="/terms" target="_blank" className="font-semibold underline underline-offset-2" style={{ color:"var(--primary)" }}>
+          {EN ? "Terms and Conditions" : "Términos y Condiciones"}
+        </Link>
+        {EN ? " and our " : " y nuestra "}
+        <Link href="/refunds" target="_blank" className="font-semibold underline underline-offset-2" style={{ color:"var(--primary)" }}>
+          {EN ? "Refund Policy" : "Política de Reembolsos"}
+        </Link>.
+      </p>
 
       <button
         onClick={() => { if (validate()) onOpenModal(currentMethod, { name: name.trim(), email: email.trim(), phone: phone.trim() }); }}

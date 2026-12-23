@@ -4,7 +4,7 @@ import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { usePreferences } from "@/context/PreferencesContext";
-import { Shield, FileText, CreditCard, Package, Truck, RefreshCw, Mail, AlertCircle, Gamepad2, UserCheck, ArrowRight } from "lucide-react";
+import { Shield, FileText, CreditCard, Package, Truck, RefreshCw, Mail, AlertCircle, Gamepad2, UserCheck, ArrowRight, ClipboardCheck } from "lucide-react";
 import { SeasonSky } from "@/seasons/decor";
 
 export default function TermsPage() {
@@ -36,7 +36,7 @@ export default function TermsPage() {
               {isEN ? "Terms & Conditions" : "T\u00e9rminos y Condiciones"}
             </h1>
             <p className="text-sm text-white/50">
-              {isEN ? "Last updated: December 7, 2026" : "\u00daltima actualizaci\u00f3n: 7 de diciembre de 2026"}
+              {isEN ? "Last updated: December 23, 2026" : "\u00daltima actualizaci\u00f3n: 23 de diciembre de 2026"}
             </p>
           </div>
         </div>
@@ -62,8 +62,8 @@ export default function TermsPage() {
             {/* 1 */}
             <Section icon={<Gamepad2 size={18}/>} title={isEN ? "1. What we offer" : "1. Qu\u00e9 ofrecemos"}>
               <P isEN={isEN}
-                en={<>KidStore is a <strong>digital store</strong> specializing in in-game currency top-ups and digital products for multiple games: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pokemon GO, Honor of Kings, Teamfight Tactics</strong> and <strong>Discord</strong>.</>}
-                es={<>KidStore es una <strong>tienda digital</strong> especializada en recargas de monedas in-game y productos digitales para m&uacute;ltiples juegos: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pokemon GO, Honor of Kings, Teamfight Tactics</strong> y <strong>Discord</strong>.</>}/>
+                en={<>KidStore is a <strong>digital store</strong> specializing in in-game currency top-ups and digital products for multiple games: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pok&eacute;mon GO, Honor of Kings, Free Fire, Blood Strike, Mobile Legends, Stumble Guys, Teamfight Tactics</strong> and <strong>Discord</strong>.</>}
+                es={<>KidStore es una <strong>tienda digital</strong> especializada en recargas de monedas in-game y productos digitales para m&uacute;ltiples juegos: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pok&eacute;mon GO, Honor of Kings, Free Fire, Blood Strike, Mobile Legends, Stumble Guys, Teamfight Tactics</strong> y <strong>Discord</strong>.</>}/>
             </Section>
 
             {/* 2 */}
@@ -148,22 +148,44 @@ export default function TermsPage() {
             {/* 8 */}
             <Section icon={<Truck size={18}/>} title={isEN ? "8. Delivery & contingencies" : "8. Entrega y contingencias"}>
               <P isEN={isEN}
-                en={<>Delivery times are <strong>estimated</strong> and may vary by product (typically <strong>5 minutes to 12 hours</strong>). Delivery times count <strong>during our business hours</strong> (Monday to Friday 9:00 AM &ndash; 11:00 PM; Saturday and Sunday 2:00 PM &ndash; 11:00 PM, Peru time): orders placed outside them are saved and handled when we open, and the website warns you about this before you pay. Delivery is considered complete when the product is credited to your game account. If delivery cannot be completed due to causes beyond KidStore&rsquo;s control, we offer <strong>retries, exchanges or store credit</strong>.</>}
-                es={<>Los tiempos de entrega son <strong>estimados</strong> y pueden variar seg&uacute;n el producto (t&iacute;picamente entre <strong>5 minutos y 12 horas</strong>). Los tiempos cuentan <strong>dentro de nuestro horario de atenci&oacute;n</strong> (lunes a viernes de 9:00 a.&nbsp;m. a 11:00 p.&nbsp;m.; s&aacute;bados y domingos de 2:00 p.&nbsp;m. a 11:00 p.&nbsp;m., hora de Per&uacute;): los pedidos hechos fuera de ese horario quedan registrados y se atienden al abrir, y la web te lo avisa antes de pagar. La entrega se considera completada cuando el producto se acredita en tu cuenta del juego. Si no puede completarse por causas ajenas a KidStore, ofrecemos <strong>reintentos, cambios o cr&eacute;dito en la tienda</strong>.</>}/>
+                en={<>Delivery times are <strong>estimated</strong> and may vary by product (typically <strong>5 minutes to 12 hours</strong>). Delivery times count <strong>during our business hours</strong> (Monday to Friday 9:00 AM &ndash; 11:00 PM; Saturday and Sunday 2:00 PM &ndash; 11:00 PM, Peru time): orders placed outside them are saved and handled when we open, and the website warns you about this before you pay. Delivery is considered complete when the product is credited to the account or server you gave us or, if it is delivered with a code or a link, when we send it to you in your order chat. If delivery cannot be completed due to causes beyond KidStore&rsquo;s control, we offer <strong>a retry, an exchange or your money back</strong> (or store credit, if you prefer). If we already delivered with a wrong detail you gave us, section 9 applies.</>}
+                es={<>Los tiempos de entrega son <strong>estimados</strong> y pueden variar seg&uacute;n el producto (t&iacute;picamente entre <strong>5 minutos y 12 horas</strong>). Los tiempos cuentan <strong>dentro de nuestro horario de atenci&oacute;n</strong> (lunes a viernes de 9:00 a.&nbsp;m. a 11:00 p.&nbsp;m.; s&aacute;bados y domingos de 2:00 p.&nbsp;m. a 11:00 p.&nbsp;m., hora de Per&uacute;): los pedidos hechos fuera de ese horario quedan registrados y se atienden al abrir, y la web te lo avisa antes de pagar. La entrega se considera completada cuando el producto se acredita en la cuenta o el servidor que nos indicaste o, si se entrega con un c&oacute;digo o un link, cuando te lo enviamos por el chat de tu pedido. Si no puede completarse por causas ajenas a KidStore, ofrecemos <strong>un reintento, un cambio o la devoluci&oacute;n de tu dinero</strong> (o cr&eacute;dito en la tienda, si lo prefieres). Si ya entregamos con un dato equivocado que nos diste, se aplica la secci&oacute;n 9.</>}/>
             </Section>
 
-            {/* 9 */}
-            <Section icon={<RefreshCw size={18}/>} title={isEN ? "9. Refunds" : "9. Reembolsos"}>
+            {/* 9 — Sin excluir los errores de KidStore: una cláusula así no vale (Ley N.° 29571, art. 50). */}
+            <Section id="datos" icon={<ClipboardCheck size={18}/>} title={isEN ? "9. Wrong details and liability" : "9. Datos mal escritos y responsabilidad"}>
               <P isEN={isEN}
-                en={<>Due to the digital nature of the products, <strong>all purchases are final</strong> once delivered. If there is a problem attributable to KidStore (non-delivery, wrong product, duplicate charge), we will resolve it with a retry, exchange or store credit. See our <Link href="/refunds" className="font-semibold underline" style={{ color: "var(--primary)" }}>Refund Policy</Link> for full details.</>}
-                es={<>Por la naturaleza digital de los productos, <strong>todas las compras son finales</strong> una vez entregadas. Si hay un problema atribuible a KidStore (no entrega, producto equivocado, cobro duplicado), lo resolveremos con un reintento, cambio o cr&eacute;dito. Consulta nuestra <Link href="/refunds" className="font-semibold underline" style={{ color: "var(--primary)" }}>Pol&iacute;tica de Reembolsos</Link> para m&aacute;s detalles.</>}/>
+                en={<>We deliver your order <strong>with the details you give us, exactly as you entered them</strong>: ID, UID, Zone ID, server, username, link, email, and the product, region and quantity you choose. Checking them before paying is <strong>your responsibility</strong>, even when the page shows you the name of the account it found.</>}
+                es={<>Entregamos tu pedido <strong>con los datos que nos das, tal como los escribiste</strong>: ID, UID, Zone ID, servidor, usuario, enlace, correo, y el producto, la regi&oacute;n y la cantidad que eliges. Revisarlos antes de pagar es <strong>tu responsabilidad</strong>, tambi&eacute;n cuando la p&aacute;gina te muestra el nombre de la cuenta que encontr&oacute;.</>}/>
+              <div className="mt-3">
+                <Bullets isEN={isEN}
+                  en={[
+                    <><strong>If we already delivered with a wrong detail you gave us</strong>, the order counts as delivered: KidStore <strong>is not liable</strong> for that mistake and there is no refund, exchange, store credit or new delivery. A top-up sent to another account can&rsquo;t be recovered</>,
+                    <><strong>If you notice it before delivery</strong>, message us right away in the chat on <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&ldquo;Track my order&rdquo;</Link> and we&rsquo;ll correct it; if you wanted a different product or quantity, we&rsquo;ll sort it out with you. Many top-ups are sent as soon as we confirm your payment, and after that they can&rsquo;t be stopped</>,
+                    <>We are also <strong>not liable</strong> for delays or failed deliveries caused by wrong or missing details, by not replying to our team, or by an account that doesn&rsquo;t meet the requirements shown on the product page. If the order hasn&rsquo;t been delivered yet, we&rsquo;ll ask you for what&rsquo;s missing to complete it; if it still can&rsquo;t be done, we cancel it and refund what you paid for whatever wasn&rsquo;t delivered</>,
+                    <><strong>If the mistake is ours</strong> (we deliver to a different account from the one you gave us, a different product, or with a detail you asked us in the chat to correct before we sent it), we take care of it. Nothing in this section limits the rights that Peru&rsquo;s Consumer Protection Code (Ley N.&deg; 29571) gives you</>,
+                  ]}
+                  es={[
+                    <><strong>Si ya entregamos con un dato equivocado que nos diste</strong>, el pedido cuenta como entregado: KidStore <strong>no se hace responsable</strong> de ese error y no corresponde reembolso, cambio, cr&eacute;dito de tienda ni un nuevo env&iacute;o. Una recarga enviada a otra cuenta no se puede recuperar</>,
+                    <><strong>Si lo notas antes de la entrega</strong>, escr&iacute;benos de inmediato por el chat de <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&laquo;Mi pedido&raquo;</Link> y lo corregimos; si quer&iacute;as otro producto u otra cantidad, lo vemos contigo. Muchas recargas se env&iacute;an apenas confirmamos tu pago, y despu&eacute;s ya no se pueden detener</>,
+                    <><strong>Tampoco nos hacemos responsables</strong> de los retrasos o entregas fallidas por datos incorrectos o incompletos, por no responder a nuestro equipo o porque tu cuenta no cumple los requisitos que indica la p&aacute;gina del producto. Si el pedido a&uacute;n no se entreg&oacute;, te pediremos lo que falte para completarlo; si aun as&iacute; no se puede, lo cancelamos y te devolvemos lo que pagaste por lo que no se entreg&oacute;</>,
+                    <><strong>Si el error es nuestro</strong> (entregamos a una cuenta distinta de la que nos diste, un producto distinto, o con un dato que nos pediste corregir por el chat antes de que lo envi&aacute;ramos), lo resolvemos nosotros. Nada de esta secci&oacute;n limita los derechos que te da el C&oacute;digo de Protecci&oacute;n y Defensa del Consumidor (Ley N.&deg; 29571)</>,
+                  ]}/>
+              </div>
             </Section>
 
             {/* 10 */}
-            <Section icon={<Mail size={18}/>} title={isEN ? "10. Contact" : "10. Contacto"}>
+            <Section icon={<RefreshCw size={18}/>} title={isEN ? "10. Refunds" : "10. Reembolsos"}>
               <P isEN={isEN}
-                en={<>If you already placed an order, message us in its chat on <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&ldquo;Track my order&rdquo;</Link>. For other inquiries, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>contact us</Link> through our support channels: <strong>WhatsApp, Discord, Instagram, Facebook</strong> or <strong>TikTok</strong>, or by email at <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a>.</>}
-                es={<>Si ya hiciste un pedido, escr&iacute;benos por su chat en <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&laquo;Mi pedido&raquo;</Link>. Para otras consultas, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>cont&aacute;ctanos</Link> por nuestros canales de soporte: <strong>WhatsApp, Discord, Instagram, Facebook</strong> o <strong>TikTok</strong>, o por correo a <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a>.</>}/>
+                en={<>Due to the digital nature of the products, <strong>all purchases are final</strong> once delivered. If there is a problem attributable to KidStore (non-delivery, wrong product, duplicate charge), we will resolve it with a retry, an exchange or your money back (or store credit, if you prefer). See our <Link href="/refunds" className="font-semibold underline" style={{ color: "var(--primary)" }}>Refund Policy</Link> for full details.</>}
+                es={<>Por la naturaleza digital de los productos, <strong>todas las compras son finales</strong> una vez entregadas. Si hay un problema atribuible a KidStore (no entrega, producto equivocado, cobro duplicado), lo resolveremos con un reintento, un cambio o la devoluci&oacute;n de tu dinero (o cr&eacute;dito en la tienda, si lo prefieres). Consulta nuestra <Link href="/refunds" className="font-semibold underline" style={{ color: "var(--primary)" }}>Pol&iacute;tica de Reembolsos</Link> para m&aacute;s detalles.</>}/>
+            </Section>
+
+            {/* 11 */}
+            <Section icon={<Mail size={18}/>} title={isEN ? "11. Contact and complaints" : "11. Contacto y reclamos"}>
+              <P isEN={isEN}
+                en={<>If you already placed an order, message us in its chat on <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&ldquo;Track my order&rdquo;</Link>. For other inquiries, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>contact us</Link> through our support channels: <strong>WhatsApp, Discord, Instagram, Facebook</strong> or <strong>TikTok</strong>, or by email at <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a>. You can also file a complaint at any time, without contacting us first, in our <Link href="/libro-de-reclamaciones" className="font-semibold underline" style={{ color: "var(--primary)" }}>Complaints Book (Libro de Reclamaciones)</Link>; we reply in writing within 15 working days at most.</>}
+                es={<>Si ya hiciste un pedido, escr&iacute;benos por su chat en <Link href="/mi-pedido" className="font-semibold underline" style={{ color: "var(--primary)" }}>&laquo;Mi pedido&raquo;</Link>. Para otras consultas, <Link href="/contact" className="font-semibold underline" style={{ color: "var(--primary)" }}>cont&aacute;ctanos</Link> por nuestros canales de soporte: <strong>WhatsApp, Discord, Instagram, Facebook</strong> o <strong>TikTok</strong>, o por correo a <a href="mailto:contacto@kidstoreperu.com" className="font-semibold underline" style={{ color: "var(--primary)" }}>contacto@kidstoreperu.com</a>. Tambi&eacute;n puedes registrar tu reclamo cuando quieras, sin necesidad de escribirnos antes, en nuestro <Link href="/libro-de-reclamaciones" className="font-semibold underline" style={{ color: "var(--primary)" }}>Libro de Reclamaciones</Link>; te respondemos por escrito en un m&aacute;ximo de 15 d&iacute;as h&aacute;biles.</>}/>
             </Section>
 
           </div>
@@ -198,9 +220,9 @@ export default function TermsPage() {
 }
 
 /* ── Reusable building blocks ── */
-function Section({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function Section({ id, icon, title, children }: { id?: string; icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl p-6 relative overflow-hidden"
+    <section id={id} className="rounded-2xl p-6 relative overflow-hidden scroll-mt-32 lg:scroll-mt-44"
       style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
       <div className="absolute -right-6 -top-6 w-20 h-20 rounded-full pointer-events-none"
         style={{ background: "radial-gradient(circle,rgba(124,104,214,0.04),transparent 70%)" }}/>

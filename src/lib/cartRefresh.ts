@@ -12,6 +12,10 @@ import { ALL_DISCORD_PRODUCTS } from "@/data/discord";
 import { ALL_GENSHIN_PRODUCTS } from "@/data/genshinimpact";
 import { ALL_HSR_PRODUCTS } from "@/data/honkaistarrail";
 import { ALL_HOK_PRODUCTS } from "@/data/honorofkings";
+import { ALL_FREE_FIRE_PRODUCTS } from "@/data/freefire";
+import { ALL_BLOOD_STRIKE_PRODUCTS } from "@/data/bloodstrike";
+import { ALL_MOBILE_LEGENDS_PRODUCTS } from "@/data/mobilelegends";
+import { ALL_STUMBLE_GUYS_PRODUCTS } from "@/data/stumbleguys";
 import { ALL_MARVEL_RIVALS_PRODUCTS } from "@/data/marvelrivals";
 import { ALL_POKEMON_GO_PRODUCTS } from "@/data/pokemongo";
 import { ROBLOX_CATALOG } from "@/data/roblox";
@@ -40,6 +44,7 @@ for (const list of [
   ALL_FORTNITE_PRODUCTS, ALL_DISCORD_PRODUCTS, ALL_GENSHIN_PRODUCTS, ALL_HSR_PRODUCTS, ALL_HOK_PRODUCTS,
   ALL_MARVEL_RIVALS_PRODUCTS, ALL_POKEMON_GO_PRODUCTS, ROBLOX_CATALOG, ALL_ROCKET_LEAGUE_PRODUCTS,
   ALL_TFT_PRODUCTS, ALL_WILDRIFT_PRODUCTS, ALL_ZZZ_PRODUCTS,
+  ALL_FREE_FIRE_PRODUCTS, ALL_BLOOD_STRIKE_PRODUCTS, ALL_MOBILE_LEGENDS_PRODUCTS, ALL_STUMBLE_GUYS_PRODUCTS,
 ] as Named[][]) {
   for (const p of list) if (typeof p.price === "number" && !CATALOG.has(p.slug)) CATALOG.set(p.slug, p);
 }

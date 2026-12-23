@@ -46,7 +46,7 @@ test("la lista de deseos muestra el precio de hoy y no lo retirado", () => {
 });
 
 test("todo lo que se puede guardar hoy sigue en la lista de deseos", async () => {
-  const mods = await Promise.all(["fortnite", "discord", "genshinimpact", "honkaistarrail", "honorofkings", "marvelrivals", "pokemongo", "roblox", "rocketleague", "tft", "wildrift", "wutheringwaves", "zenlesszonezero"]
+  const mods = await Promise.all(["fortnite", "discord", "genshinimpact", "honkaistarrail", "honorofkings", "freefire", "bloodstrike", "mobilelegends", "stumbleguys", "marvelrivals", "pokemongo", "roblox", "rocketleague", "tft", "wildrift", "wutheringwaves", "zenlesszonezero"]
     .map((f) => import(`../src/data/${f}.ts`)));
   const all = mods.flatMap((m) => Object.values(m).filter(Array.isArray).flat()).filter((p) => p?.slug && p.name && !(p.availableUntil < Date.now()));
   assert.ok(all.length > 120, `${all.length}`);

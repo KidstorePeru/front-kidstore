@@ -79,7 +79,8 @@ export function OptionGrid({ options, selected, onSelect, label, oneRow = false 
             }}>
             {o.img && (
               <div className="relative w-[72px] xl:w-full flex-shrink-0 overflow-hidden" style={{ aspectRatio:"3/4" }}>
-                <Image src={o.img} alt="" fill sizes="(max-width: 1280px) 72px, 200px"
+                {/* El corte es el de `xl:` (min-width): con max-width, a 1280 px exactos se pedía la chica y se veía pixelada. */}
+                <Image src={o.img} alt="" fill quality={90} sizes="(min-width: 1280px) 200px, 72px"
                   className={o.imgFit === "contain" ? "object-contain" : "object-cover"}
                   style={o.imgFit === "contain" ? { background:"color-mix(in srgb, var(--primary) 10%, var(--card))" } : undefined} />
               </div>
@@ -241,7 +242,7 @@ export function OrderSummary({ img, title, rows, price, priceOld, inCart, added,
       <div className="p-5 flex items-center gap-4" style={{ borderBottom:"1px solid var(--border)" }}>
         {img && (
           <div className="relative w-14 flex-shrink-0 rounded-lg overflow-hidden" style={{ aspectRatio:"3/4" }}>
-            <Image src={img} alt="" fill sizes="56px" className="object-cover" />
+            <Image src={img} alt="" fill quality={90} sizes="56px" className="object-cover" />
           </div>
         )}
         <div className="flex-1 min-w-0">

@@ -4,7 +4,7 @@
 // servidor de Discord). Los textos ya llevan el nombre del cliente, el total y sus datos.
 // Lo que dicen de cada juego es lo mismo que los mensajes automáticos del servidor
 // (back: lib/chatAuto.js): si cambias cómo se entrega un juego, cambia ambos.
-import { CLUB_CODE_PRODUCT, GAMES, type GameKey, deliveryKind, directMode, directModes, gameOf, isUkraineItem, netInviteKind, type NetInviteKind } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, GAMES, type GameKey, deliveryKind, directMode, directModes, gameOf, idNameOf, isUkraineItem, netInviteKind, type NetInviteKind, usesZone } from "@/lib/paymentProof";
 import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
 import { hoursText } from "@/lib/serviceHours";
 import { type InfoOrder, deliveryFields, money } from "./orderFields";
@@ -118,7 +118,8 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
 
   // ── Lo que va sin contraseña: un pedido puede llevar varias de estas entregas (o junto a algo que sí pide su cuenta) ──
   const byId = slugs.filter((s) => directModes([s])[0] === "uid");
-  const idName = byId.some((s) => gameOf(s) === "hok") ? "ID de jugador" : "UID";
+  const idNames = [...new Set(byId.map(idNameOf))];
+  const idName = `${idNames.length === 1 ? idNames[0] : "ID"}${byId.some(usesZone) ? " y tu Zone ID" : ""}`;
   const noPass = kind === "uid"; // «no necesitamos tu contraseña» solo si es verdad para todo el pedido
   if (modes.includes("group")) {
     game.push(
@@ -165,7 +166,7 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
   }
   if (modes.includes("uid")) {
     game.push(
-      { id: "uid-confirm", label: `🆔 Confirma tu ${idName}`, text: `¿Nos confirmas tu ${idName} de ${gamesOf(byId).join(" y ")}? Con ese número hacemos la recarga, revisa que esté bien escrito 🙏` },
+      { id: "uid-confirm", label: `🆔 Confirma tu ${idName}`, text: `¿Nos confirmas tu ${idName} de ${gamesOf(byId).join(" y ")}? Con ese dato hacemos la recarga, revisa que esté bien escrito 🙏` },
       ...(noPass ? [{ id: "uid-nopass", label: "🔒 Sin contraseña", text: `Para esta recarga no necesitamos tu contraseña ni ningún acceso, solo tu ${idName}. No tienes que hacer nada más 🙌` }] : []),
     );
   }
@@ -211,7 +212,7 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
     : mode === "key" ? `${gameName} · con link de activación`
     : mode === "server" ? `${gameName} · en su servidor`
     : mode === "mixed" ? `${gameName} · sin contraseña`
-    : kind === "uid" ? `${gameName} · por ${slugs.some((s) => gameOf(s) === "hok") ? "ID de jugador" : "UID"}`
+    : kind === "uid" ? `${gameName} · por ${idName.replace(" y tu ", " y ")}`
     : `${gameName} · entrando a su cuenta`;
   const gameGroup: ReplyGroup = { id: "game", title: gameTitle, color: "#60A5FA", replies: game };
   const payGroup: ReplyGroup = { id: "pay", title: "Pago", color: "#C084FC", replies: pay };

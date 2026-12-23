@@ -1014,12 +1014,14 @@ function Bubble({ m, EN, token, seen, first }: { m: ChatMessage; EN: boolean; to
 
 /** Mensaje del equipo: los enlaces (p. ej. el link de activación del Nitro) se pueden tocar. */
 function TeamText({ text }: { text: string }) {
-  const parts = text.split(/(https?:\/\/[^\s<>"]+)/g);
+  const parts = text.split(/(https?:\/\/[^\s<>"]+|\bkidstoreperu\.net\/[a-z]+)/g);
   return <>{parts.map((part, i) => {
     if (i % 2 === 0) return part;
     const [, url, tail] = part.match(/^(.*?)([.,;:!?)\]]*)$/) ?? [part, part, ""];
-    return <span key={i}><a href={url} target="_blank" rel="noopener noreferrer nofollow"
-      className="font-semibold underline underline-offset-2 break-all" style={{ color: "var(--primary)" }}>{url}</a>{tail}</span>;
+    const own = !url.startsWith("http"); // nuestra otra web se escribe sin https para que se lea mejor
+    const href = own ? `https://www.${url}?utm_source=chat` : url;
+    return <span key={i}><a href={href} target="_blank" rel="noopener noreferrer nofollow"
+      className={`font-semibold underline underline-offset-2 ${own ? "whitespace-nowrap" : "break-all"}`} style={{ color: "var(--primary)" }}>{url}</a>{tail}</span>;
   })}</>;
 }
 

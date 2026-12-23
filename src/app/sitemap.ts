@@ -76,7 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   pages.push(
-    ...["/faq", "/contact", "/terms", "/privacy", "/refunds"].map((p) => ({
+    ...["/faq", "/contact", "/terms", "/privacy", "/refunds", "/libro-de-reclamaciones"].map((p) => ({
       url: url(p), changeFrequency: "monthly" as const, priority: 0.4,
     })),
     // Solo categorías con algún juego visible (si no, la página dice "Próximamente").

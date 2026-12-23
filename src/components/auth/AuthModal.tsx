@@ -355,7 +355,7 @@ function AuthModal({
         {/* ══ PANEL IZQUIERDO ══ */}
         <div
           data-theme="dark"
-          className="hidden lg:flex flex-col justify-between p-10 relative overflow-hidden flex-shrink-0"
+          className="hidden lg:flex flex-col justify-between gap-6 px-10 py-8 relative overflow-hidden flex-shrink-0"
           style={{ width: isRegister ? 370 : 420, background:"var(--hero-bg)" }}
         >
           <SeasonSky variant="auth" />
@@ -399,7 +399,7 @@ function AuthModal({
           {/* Trust chips */}
           <div className="relative z-10 space-y-2">
             {[
-              { icon:<Zap size={13}/>,           color:"var(--accent)", bg:"rgba(206,116,58,0.1)",  bdr:"rgba(206,116,58,0.2)",  text: isEN ? "Guaranteed delivery in minutes" : "Entrega garantizada en minutos" },
+              { icon:<Zap size={13}/>,           color:"var(--accent)", bg:"rgba(206,116,58,0.1)",  bdr:"rgba(206,116,58,0.2)",  text: isEN ? "Fast delivery; if we can't deliver, we refund you" : "Entrega rápida; si no podemos entregar, te devolvemos tu dinero" },
               { icon:<Shield size={13}/>,         color:"#AA91FF", bg:"rgba(170,145,255,0.1)", bdr:"rgba(170,145,255,0.2)",  text: isEN ? "100% secure payment with SSL"  : "Pago 100% seguro con SSL" },
               { icon:<MessageCircle size={13}/>,  color:"#4ADE80", bg:"rgba(74,222,128,0.1)",  bdr:"rgba(74,222,128,0.2)", text: isEN ? "Real support via WhatsApp"     : "Soporte real por WhatsApp" },
               { icon:<span className="text-xs font-black">{gameCount}</span>, color:"#AA91FF", bg:"rgba(170,145,255,0.1)", bdr:"rgba(170,145,255,0.2)", text: isEN ? "games available" : "juegos disponibles" },

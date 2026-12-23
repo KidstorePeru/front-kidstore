@@ -13,6 +13,7 @@ import {
   Gamepad2, CreditCard, ArrowRight,
 } from "lucide-react";
 import { SeasonGreeting } from "@/seasons/decor";
+import BookNotice from "@/components/complaints/BookNotice";
 
 /* ── Payment logos from /public/*.png ── */
 const PAYMENTS = [
@@ -190,6 +191,10 @@ export default function Footer({ showExtras = false }: { showExtras?: boolean })
             <div className="lg:col-span-2">
               <FooterLinkCol title={t.footer.legal} links={t.footer.legalLinks}
                 hrefs={["/terms", "/privacy", "/refunds"]}/>
+              {/* Aviso obligatorio (Código de Consumo, art. 151): siempre visible y con enlace al libro. */}
+              <Link href="/libro-de-reclamaciones" aria-label={t.footer.complaintsBook} className="inline-block mt-5 rounded-lg transition-transform hover:-translate-y-0.5">
+                <BookNotice/>
+              </Link>
             </div>
 
             {/* ── Contact ── */}
@@ -236,7 +241,7 @@ export default function Footer({ showExtras = false }: { showExtras?: boolean })
             <p className="text-xs" style={{ color: "var(--text-subtle)" }} suppressHydrationWarning>
               © {new Date().getFullYear()} {t.footer.copyright}
             </p>
-            <div className="flex items-center gap-6 text-xs" style={{ color: "var(--text-subtle)" }}>
+            <div className="flex items-center justify-center flex-wrap gap-x-6 gap-y-2 text-xs" style={{ color: "var(--text-subtle)" }}>
               <Link href="/terms" className="transition-colors hover:opacity-80"
                 onMouseEnter={e => (e.currentTarget.style.color = "var(--primary)")}
                 onMouseLeave={e => (e.currentTarget.style.color = "var(--text-subtle)")}>
@@ -246,6 +251,11 @@ export default function Footer({ showExtras = false }: { showExtras?: boolean })
                 onMouseEnter={e => (e.currentTarget.style.color = "var(--primary)")}
                 onMouseLeave={e => (e.currentTarget.style.color = "var(--text-subtle)")}>
                 {t.footer.privacy}
+              </Link>
+              <Link href="/libro-de-reclamaciones" className="transition-colors hover:opacity-80"
+                onMouseEnter={e => (e.currentTarget.style.color = "var(--primary)")}
+                onMouseLeave={e => (e.currentTarget.style.color = "var(--text-subtle)")}>
+                {t.footer.complaintsBook}
               </Link>
             </div>
           </div>
