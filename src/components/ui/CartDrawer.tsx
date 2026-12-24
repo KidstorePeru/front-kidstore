@@ -20,7 +20,7 @@ const TABLABEL_EN: Record<string, string> = {
   "Solo tu usuario": "Username only", "Vía Gamepass": "Via Gamepass",
   "Bendición Welkin": "Welkin Blessing",
   "Créditos": "Credits",
-  "Diamantes": "Diamonds", "Oro": "Gold", "Pase Semanal": "Weekly Pass", "Gemas": "Gems",
+  "Diamantes": "Diamonds", "Oro": "Gold", "Pase Semanal": "Weekly Pass", "Gemas": "Gems", "Pases y tarjetas": "Passes & memberships",
 };
 
 interface CartDrawerProps {
@@ -185,7 +185,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                         <button
                           onClick={() => updateQty(lineKey(item), item.quantity + 1)}
                           disabled={item.quantity >= maxQuantity(item)}
-                          title={item.quantity >= maxQuantity(item) ? t.cart.maxOne : undefined}
+                          title={item.quantity >= maxQuantity(item) ? (item.tabLabel === "Tienda" ? t.cart.maxOne : t.cart.onePerAccount) : undefined}
                           className="w-6 h-6 rounded-lg flex items-center justify-center transition-all hover:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
                           style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text-muted)" }}>
                           <Plus size={11} />

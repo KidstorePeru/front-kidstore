@@ -36,7 +36,7 @@ const GAME_LINES: { slug: string; es: string; en: string }[] = [
   { slug: "wild-rift",          es: "Wild Rift (Wild Cores, paquetes)",                       en: "Wild Rift (Wild Cores, bundles)" },
   { slug: "pokemon-go",         es: "Pokémon GO (Pokémonedas, pases, entradas)",              en: "Pokémon GO (PokéCoins, passes, tickets)" },
   { slug: "honor-of-kings",     es: "Honor of Kings (Tokens)",                                en: "Honor of Kings (Tokens)" },
-  { slug: "free-fire",          es: "Free Fire (Diamantes)",                                  en: "Free Fire (Diamonds)" },
+  { slug: "free-fire",          es: "Free Fire (Diamantes, Pase Booyah, tarjetas semanal y mensual)", en: "Free Fire (Diamonds, Booyah Pass, weekly and monthly memberships)" },
   { slug: "blood-strike",       es: "Blood Strike (Oro)",                                     en: "Blood Strike (Gold)" },
   { slug: "mobile-legends",     es: "Mobile Legends (Diamantes, Pase Semanal)",               en: "Mobile Legends (Diamonds, Weekly Pass)" },
   { slug: "stumble-guys",       es: "Stumble Guys (Gemas)",                                   en: "Stumble Guys (Gems)" },

@@ -116,7 +116,7 @@ export const CATALOG: CatalogGame[] = [
   },
   {
     slug: "free-fire", name: "Free Fire",
-    tabs: [{ id: "diamantes", label: "Diamantes" }],
+    tabs: [{ id: "diamantes", label: "Diamantes" }, { id: "pases", label: "Pases y tarjetas" }],
     products: prods(ALL_FREE_FIRE_PRODUCTS, "diamantes"),
   },
   {

@@ -1413,7 +1413,7 @@ const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.zzz,      label: "Zenless Zone Zero",   what: "los Fotogramas y la Inter-Knot Membership" },
   { key: PROOF_FLOW_KEYS.wuwa,     label: "Wuthering Waves",     what: "la Lunita y la Suscripción Mensual (por cuenta o por UID)" },
   { key: PROOF_FLOW_KEYS.hok,      label: "Honor of Kings",      what: "los Tokens de Honor of Kings (por ID de jugador)" },
-  { key: PROOF_FLOW_KEYS.freefire, label: "Free Fire",           what: "los Diamantes de Free Fire (por ID de jugador)" },
+  { key: PROOF_FLOW_KEYS.freefire, label: "Free Fire",           what: "los Diamantes, el Pase Booyah y las tarjetas de Free Fire (por ID de jugador)" },
   { key: PROOF_FLOW_KEYS.bloodstrike, label: "Blood Strike",     what: "el Oro de Blood Strike (por ID de jugador)" },
   { key: PROOF_FLOW_KEYS.mlbb,     label: "Mobile Legends",      what: "los Diamantes y el Pase Semanal de Mobile Legends (por ID y Zone ID)" },
   { key: PROOF_FLOW_KEYS.stumbleguys, label: "Stumble Guys",     what: "las Gemas de Stumble Guys (por ID de usuario)" },

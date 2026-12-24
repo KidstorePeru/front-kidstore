@@ -82,6 +82,8 @@ const GROUPS: GroupDef[] = [
   { id: "wwpaseuid", game: "wuwa", list: ["pase-mensual-uid"], mode: "uid" },
   { id: "hoktokens", game: "hok", test: /^tokens-\d+$/, mode: "uid" },
   { id: "ffdiamantes", game: "freefire", test: /^ff-\d+-diamantes$/, mode: "uid" },
+  { id: "ffbooyah", game: "freefire", list: ["ff-pase-booyah"], mode: "uid" },
+  { id: "fftarjetas", game: "freefire", test: /^ff-tarjeta-(semanal|mensual)$/, mode: "uid" },
   { id: "bsoro", game: "bloodstrike", test: /^bs-\d+-oro$/, mode: "uid" },
   { id: "mldiamantes", game: "mlbb", test: /^ml-\d+-diamantes$/, mode: "uid" },
   { id: "mlsemanal", game: "mlbb", list: ["ml-pase-semanal"], mode: "uid" },

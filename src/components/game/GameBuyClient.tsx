@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import { useCart } from "@/context/CartContext";
+import { lineKey, maxQuantity, useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
@@ -36,7 +36,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   const L = (t: readonly [string, string]) => (EN ? t[1] : t[0]);
   const badge = useBadge();
   const router = useRouter();
-  const { addItem, isInCart } = useCart();
+  const { items: inCartNow, addItem, isInCart } = useCart();
   const { toggle: toggleWish, isWished } = useWishlist();
 
   const vis = useGameVisibility(def.slug);
@@ -174,31 +174,36 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     return false;
   }
 
-  function addToCart(bump = true) {
-    if (!p) return;
+  function cartLine(p: typeof options[number]) {
     const { price, priceOld } = priceOf(p);
     const cart = def.cart?.(p, sel, EN) ?? { slug: p.slug, name: title };
-    addItem({
+    return {
       slug: cart.slug, name: cart.name, img: p.img,
       price, priceOld,
       region: p.region, format: p.format, tabLabel: EN ? p.tabLabelEN || p.tabLabel : p.tabLabel,
       orderData: {
         platform: plan.chips.some((c) => c.key === "platform") ? sel.platform ?? undefined : undefined,
         server,
-        ...(plan.field ? { [plan.field.key]: field.trim() } : {}),
+        // Un ID con espacios («123 456») es el mismo jugador: sin ellos no abre otra línea.
+        ...(plan.field ? { [plan.field.key]: plan.field.key === "uid" ? field.replace(/\s/g, "") : field.trim() } : {}),
       },
-    }, { bump });
+    };
   }
 
   async function onBuy() {
     if (!(await ready()) || !p) return;
-    addToCart(false); // ya en el carrito: actualiza sus datos sin sumar otra unidad
+    addItem(cartLine(p), { bump: false }); // ya en el carrito: actualiza sus datos sin sumar otra unidad
     router.push("/checkout");
   }
 
   async function onAdd() {
-    if (!(await ready())) return;
-    addToCart();
+    if (!(await ready()) || !p) return;
+    const line = cartLine(p), key = lineKey(line);
+    if (inCartNow.some((i) => lineKey(i) === key && i.quantity >= maxQuantity(i))) {
+      setNotice(EN ? "It's already in your cart: one per account. For another account, change the ID." : "Ya está en tu carrito: es uno por cuenta. Para otra cuenta, cambia el ID.");
+      return;
+    }
+    addItem(line);
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
   }

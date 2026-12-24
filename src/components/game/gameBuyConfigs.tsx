@@ -16,7 +16,7 @@ import { ESQUIRLAS, PASES as HSR_PASES } from "@/data/honkaistarrail";
 import { FOTOGRAMAS, PASES as ZZZ_PASES } from "@/data/zenlesszonezero";
 import { LUNITA, PASES as WW_PASES, type WWProduct } from "@/data/wutheringwaves";
 import { TOKENS } from "@/data/honorofkings";
-import { DIAMANTES_FF } from "@/data/freefire";
+import { DIAMANTES_FF, PASES_FF } from "@/data/freefire";
 import { ORO } from "@/data/bloodstrike";
 import { DIAMANTES_ML, PASES_ML } from "@/data/mobilelegends";
 import { GEMAS } from "@/data/stumbleguys";
@@ -184,6 +184,45 @@ function Help({ title, steps, img }: { title: string; steps: string[]; img?: { s
         </div>
       )}
     </div>
+  );
+}
+
+// ── Free Fire: pase y tarjetas ────────────────────────────────────────────────
+const FF_GETS: Record<string, L2> = {
+  "ff-pase-booyah": ["Recompensas premium de esta temporada", "This season's premium rewards"],
+  "ff-tarjeta-semanal": ["60 Diamantes al momento + 40 por día (7 días)", "60 Diamonds now + 40 a day (7 days)"],
+  "ff-tarjeta-mensual": ["300 Diamantes al momento + 50 por día (30 días)", "300 Diamonds now + 50 a day (30 days)"],
+};
+const FF_CARDS: Record<string, { title: L2; text: L2 }> = {
+  "ff-tarjeta-semanal": { title: ["340 Diamantes en 7 días, no todos juntos", "340 Diamonds over 7 days, not all at once"],
+    text: ["Recibes 60 al activarse y 40 más cada día.", "You get 60 on activation and 40 more each day."] },
+  "ff-tarjeta-mensual": { title: ["1.800 Diamantes en 30 días, no todos juntos", "1,800 Diamonds over 30 days, not all at once"],
+    text: ["Recibes 300 al activarse y 50 más cada día.", "You get 300 on activation and 50 more each day."] },
+};
+const FF_REGION: { q: L2; a: L2 } = {
+  q: ["¿Sirve para mi cuenta?", "Does it work for my account?"],
+  a: ["Es para cuentas de la región Latinoamérica. Si tu cuenta es de otra región (Brasil va aparte), escríbenos antes de comprar.",
+      "It's for accounts on the Latin America region. If your account is on another region (Brazil is separate), message us before buying."],
+};
+/** Lo que haría perder dinero al cliente: repetir el pase (Garena solo da 10 tokens) o una tarjeta que sigue activa. */
+function FreeFireNotice({ slug, EN }: { slug?: string; EN: boolean }) {
+  const pass = !slug || slug === "ff-pase-booyah", card = slug !== "ff-pase-booyah";
+  return (
+    <>
+      {pass && (
+        <NoticeBox color="#D97706" icon={<CalendarDays size={17} />} title={T(EN, ["El Pase Booyah es solo de esta temporada", "The Booyah Pass is for this season only"])}>
+          {T(EN, ["La temporada cambia cada mes: mira en el juego cuántos días quedan. Si falta 1 día o menos, escríbenos antes de comprar: el pase vale para la temporada en la que lo cargamos. Si ya tienes el pase de esta temporada, no lo compres: Garena solo te daría 10 tokens FF.",
+                  "The season changes every month: check in the game how many days are left. If there's 1 day or less, message us before buying: the pass is for the season in which we load it. If you already have this season's pass, don't buy it: Garena would only give you 10 FF tokens."])}
+        </NoticeBox>
+      )}
+      {card && (
+        <NoticeBox color="#D97706" icon={<CalendarDays size={17} />} title={T(EN, (slug && FF_CARDS[slug]?.title) || ["Las tarjetas entregan Diamantes cada día", "Memberships give Diamonds every day"])}>
+          {T(EN, (slug && FF_CARDS[slug]?.text) || ["Recibes una parte al activarse y el resto poco a poco.", "You get part of them on activation and the rest little by little."])}{" "}
+          {T(EN, ["Los de cada día no llegan solos: entra al juego y recógelos. Si ya tienes una tarjeta activa, espera a que termine antes de comprar otra; si no, podrías recibir menos Diamantes.",
+                  "The daily ones aren't automatic: log in and collect them. If you already have an active membership, wait until it ends before buying another one; otherwise you could get fewer Diamonds."])}
+        </NoticeBox>
+      )}
+    </>
   );
 }
 
@@ -597,10 +636,16 @@ export const GAME_DEFS = {
         section: ["Diamantes", "Diamonds"],
         title: ["Recarga de Diamantes de Free Fire", "Free Fire Diamonds top-up"],
         step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      { id: "pases", tab: ["🎫 Pases y tarjetas", "🎫 Passes & memberships"],
+        items: PASES_FF.map((p) => ({ ...base(p), gets: FF_GETS[p.slug] })),
+        section: ["Pases y tarjetas", "Passes & memberships"],
+        title: ["Pase Booyah y tarjetas de Free Fire", "Free Fire Booyah Pass and memberships"],
+        step1: ["Elige tu pase o tarjeta", "Choose your pass or membership"], choose: ["Elige un pase o tarjeta", "Choose a pass or membership"] },
     ],
-    plan: ({ EN, viaChat }) => ({
+    plan: ({ group, item, EN, viaChat }) => ({
       chips: [],
       access: null,
+      ...(group === "pases" ? { step2: ["Antes de comprar", "Before you buy"] as L2, notices: <FreeFireNotice slug={item?.slug} EN={EN} /> } : {}),
       field: idField({
         label: ["Tu ID de jugador", "Your Player ID"], ph: "123456789",
         help: <Help title={T(EN, WHERE_ID)}
@@ -609,13 +654,30 @@ export const GAME_DEFS = {
           img={{ src: "/free-fire/mi-id.webp", w: 1080, h: 627, alt: T(EN, ["Tu ID en el perfil de Free Fire", "Your ID on your Free Fire profile"]) }} />,
       }),
       rows: [row(EN, REGION, ["Latinoamérica", "Latin America"]), row(EN, DELIVERY, MINUTES)],
-      how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu ID de jugador", " and enter your Player ID"],
+      how: group === "pases" ? directHow(EN, viaChat, { what: ["el pase o la tarjeta", "the pass or membership"], ask: [" y escribe tu ID de jugador", " and enter your Player ID"],
+        work: ["Revisamos la captura y hacemos la recarga con tu ID de jugador.", "We check the screenshot and top up with your Player ID."],
+        done: ["Lo recibes en tu cuenta", "Get it on your account"],
+        doneText: ["Se activa en pocos minutos. Si no lo ves, revisa el correo del juego. Con una tarjeta, entra cada día a recoger tus Diamantes.",
+                   "It's activated within minutes. If you don't see it, check the in-game mail. With a membership, log in every day to collect your Diamonds."],
+        faqs: [
+          FF_REGION,
+          { q: ["¿Cuántos Diamantes dan las tarjetas?", "How many Diamonds do the memberships give?"],
+            a: ["La Semanal, 340 en total: 60 al activarse y 40 cada día, por 7 días. La Mensual, 1.800: 300 al activarse y 50 cada día, por 30 días. Los de cada día no llegan solos: hay que entrar al juego y recogerlos.",
+                "Weekly, 340 in total: 60 on activation and 40 a day for 7 days. Monthly, 1,800: 300 on activation and 50 a day for 30 days. The daily ones aren't automatic: you have to log in and collect them."] },
+          { q: ["¿Y si un día no entro al juego?", "What if I miss a day?"],
+            a: ["Según Garena, puedes recuperar los Diamantes de ese día durante los 7 días siguientes, pagando con Oro del juego.",
+                "According to Garena, you can recover that day's Diamonds within the next 7 days by paying with in-game Gold."] },
+          { q: ["¿Las tarjetas cuentan para la recarga acumulada?", "Do memberships count towards accumulated top-up events?"],
+            a: ["No. Garena no cuenta las tarjetas en esos eventos.", "No. Garena doesn't count memberships in those events."] },
+          { q: ["¿El Pase Booyah trae niveles?", "Does the Booyah Pass include levels?"],
+            a: ["No. Desbloquea las recompensas premium de la temporada y los niveles los subes jugando. Los 50 niveles al instante son del Premium Plus, que es otro producto.",
+                "No. It unlocks the season's premium rewards and you level up by playing. The 50 instant levels come with Premium Plus, which is a different product."] },
+        ] })
+      : directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu ID de jugador", " and enter your Player ID"],
         work: ["Revisamos la captura y cargamos tus Diamantes con tu ID de jugador.", "We check the screenshot and load your Diamonds with your Player ID."],
         done: ["Recibes tus Diamantes", "Get your Diamonds"], doneText: ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."],
         faqs: [
-          { q: ["¿Sirve para mi cuenta?", "Does it work for my account?"],
-            a: ["Es para cuentas de la región Latinoamérica. Si tu cuenta es de otra región (Brasil va aparte), escríbenos antes de comprar.",
-                "It's for accounts on the Latin America region. If your account is on another region (Brazil is separate), message us before buying."] },
+          FF_REGION,
           BONUS(["Diamantes", "Diamonds"], [310, 31]),
         ] }),
     }),

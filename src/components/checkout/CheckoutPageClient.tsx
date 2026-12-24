@@ -673,7 +673,7 @@ function OrderSummary({ selectedMethod }: { selectedMethod: PaymentId }) {
                     <span className="text-xs font-bold w-5 text-center" style={{ color:"var(--text)" }}>{item.quantity}</span>
                     <button onClick={() => updateQty(lineKey(item), item.quantity + 1)}
                       disabled={item.quantity >= maxQuantity(item)}
-                      title={item.quantity >= maxQuantity(item) ? t.cart.maxOne : undefined}
+                      title={item.quantity >= maxQuantity(item) ? (item.tabLabel === "Tienda" ? t.cart.maxOne : t.cart.onePerAccount) : undefined}
                       className="w-7 h-7 rounded-lg flex items-center justify-center transition-all hover:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
                       style={{ background:"var(--surface)", border:"1px solid var(--border)", color:"var(--text-muted)" }}>
                       <Plus size={12}/>

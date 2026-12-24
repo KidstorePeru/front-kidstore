@@ -17,7 +17,7 @@ const KEYWORDS: Record<string, string> = {
   "wild-rift":          "lol league of legends wild cores",
   "pokemon-go":         "pokecoins pokemonedas entrada ticket area silvestre wild area",
   "honor-of-kings":     "hok tokens",
-  "free-fire":          "ff freefire garena diamantes",
+  "free-fire":          "ff freefire garena diamantes pase booyah pass tarjeta membresia semanal mensual",
   "blood-strike":       "bloodstrike oro gold",
   "mobile-legends":     "ml mlbb bang diamantes pase semanal",
   "stumble-guys":       "stumble gemas fichas",

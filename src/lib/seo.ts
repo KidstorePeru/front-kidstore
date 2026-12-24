@@ -43,7 +43,7 @@ export const GROUP_PAGES: Record<string, Record<string, string>> = {
   "honkai-star-rail":   { esquirla: "/games/honkai-star-rail", pases: "/games/honkai-star-rail/pases" },
   "wuthering-waves":    { lunita: "/games/wuthering-waves", pases: "/games/wuthering-waves/pases" },
   "honor-of-kings":     { tokens: "/games/honor-of-kings" },
-  "free-fire":          { diamantes: "/games/free-fire" },
+  "free-fire":          { diamantes: "/games/free-fire", pases: "/games/free-fire/pases" },
   "blood-strike":       { oro: "/games/blood-strike" },
   "mobile-legends":     { diamantes: "/games/mobile-legends", pases: "/games/mobile-legends/pases" },
   "stumble-guys":       { gemas: "/games/stumble-guys" },

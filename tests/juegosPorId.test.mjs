@@ -45,12 +45,21 @@ test("los 4 juegos: catálogo, páginas, carrito, comprobante e imágenes", () =
   }
 });
 
+test("Free Fire: pase y tarjetas con sus precios, su tipo en el panel y su pestaña", () => {
+  const ff = CATALOG.find((g) => g.slug === "free-fire");
+  assert.deepEqual(ff.products.filter((p) => p.tab === "pases").map((p) => p.slug), ["ff-pase-booyah", "ff-tarjeta-semanal", "ff-tarjeta-mensual"]);
+  const price = (slug) => currentOf({ slug, name: "x", price: 1, priceOld: 1, tabLabel: "x", quantity: 1 }, false).price;
+  assert.deepEqual(["ff-pase-booyah", "ff-tarjeta-semanal", "ff-tarjeta-mensual"].map(price), [11, 8, 35.9]);
+  assert.match(F.productKind("ff-pase-booyah"), /^Free Fire · Pase Booyah/);
+  assert.match(F.productKind("ff-tarjeta-mensual"), /^Free Fire · Tarjeta de Diamantes/);
+});
+
 test("Zone ID: se limpia, no se llama «Servidor» y su falta se ve antes de confirmar", () => {
   assert.equal(P.cleanZone(" (2345) "), "2345");
   for (const no of ["", "1", "América", "1234567", "12a4"]) assert.equal(P.cleanZone(no), null, no);
   assert.equal(F.detailLabel("server", "ml-257-diamantes"), "Zone ID");
   assert.equal(F.detailLabel("server", "lunita-60-uid"), "Servidor");
-  assert.deepEqual(["ml-pase-semanal", "ff-341-diamantes", "tokens-80", "lattices-100"].map((s) => F.detailLabel("uid", s)), ["ID de usuario", "ID de jugador", "ID de jugador", "UID"]);
+  assert.deepEqual(["ml-pase-semanal", "ff-pase-booyah", "tokens-80", "lattices-100"].map((s) => F.detailLabel("uid", s)), ["ID de usuario", "ID de jugador", "ID de jugador", "UID"]);
   const items = [{ itemId: 1, name: "257 Diamantes", quantity: 1 }];
   const t = { item: 1, game: "mlbb", uid: "123456789", server: "2345", raw: "123456789" };
   assert.match(autoConfirmNote({ autoReady: 1, autoTargets: [t], items }), /ID 123456789 \(2345\)/);

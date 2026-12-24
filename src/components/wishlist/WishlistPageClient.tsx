@@ -24,7 +24,7 @@ const TABLABEL_EN: Record<string, string> = {
   "Solo tu usuario": "Username only", "Vía Gamepass": "Via Gamepass",
   "Bendición Welkin": "Welkin Blessing",
   "Créditos": "Credits",
-  "Diamantes": "Diamonds", "Oro": "Gold", "Pase Semanal": "Weekly Pass", "Gemas": "Gems",
+  "Diamantes": "Diamonds", "Oro": "Gold", "Pase Semanal": "Weekly Pass", "Gemas": "Gems", "Pases y tarjetas": "Passes & memberships",
 };
 import { useState } from "react";
 import { SeasonSky } from "@/seasons/decor";

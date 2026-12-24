@@ -70,8 +70,11 @@ export function lineKey(item: Pick<CartItem, "slug" | "orderData" | "tabLabel">)
 
 // Los objetos de la tienda diaria de Fortnite (tabLabel "Tienda") se regalan de uno en uno:
 // una sola unidad por objeto. Para volver a comprarlo hay que cerrar antes ese pedido.
-export function maxQuantity(item: Pick<CartItem, "tabLabel">): number {
-  return item.tabLabel === "Tienda" ? 1 : Infinity;
+// Pase Booyah y tarjetas de Free Fire: uno por cuenta (repetidos en la misma, el segundo se pierde). Para otra cuenta se
+// agrega al carrito con su ID: es otra línea («Comprar ahora», en cambio, corrige el ID de la que ya está).
+const ONE_PER_ACCOUNT = /^ff-(pase-booyah|tarjeta-(semanal|mensual))$/;
+export function maxQuantity(item: Pick<CartItem, "tabLabel" | "slug">): number {
+  return item.tabLabel === "Tienda" || ONE_PER_ACCOUNT.test(item.slug) ? 1 : Infinity;
 }
 
 // Carritos guardados durante el Black Friday 2026 (en el navegador del cliente): al abrirlos,
