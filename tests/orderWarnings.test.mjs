@@ -156,6 +156,11 @@ test("dos ID distintos, letras invisibles y la misma captura en otro pedido", ()
   assert.deepEqual(again.map((w) => w.id), ["proof", "number", "guest"]);
   assert.deepEqual(again[0].orders, [{ id: "7", orderId: "8007" }]);
   assert.match(again[0].text, /ya se usó en otro pedido: #8007/);
+
+  const seen = (n) => orderWarnings(order([line("pavos-800", "800 V-Bucks", 22.9)], { proofSeenIn: Array.from({ length: n }, (_, i) => ({ id: i, orderId: 8000 + i })) }))[0];
+  assert.match(seen(3).text, /en otros 3 pedidos: #8000, #8001, #8002\.$/);
+  assert.match(seen(20).text, /en otros 20 pedidos: #8000, #8001, #8002 y 17 más\.$/);
+  assert.equal(seen(20).orders.length, 3);
 });
 
 test("los pedidos viejos no se llenan de avisos, pero al confirmar siempre se revisa", () => {

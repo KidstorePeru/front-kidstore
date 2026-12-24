@@ -170,8 +170,9 @@ export function orderWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderWarn
 
   if (o.proofSeenIn?.length) {
     const orders = o.proofSeenIn.map((p) => ({ id: String(p.id), orderId: String(p.orderId) }));
-    out.push({ id: "proof", tone: "danger", orders,
-      text: `Esta captura ya se usó en ${orders.length === 1 ? "otro pedido" : `otros ${orders.length} pedidos`}: ${orders.map((x) => `#${x.orderId}`).join(", ")}.` });
+    const some = orders.slice(0, 3), more = orders.length - some.length; // con más, la lista tapaba el chat
+    out.push({ id: "proof", tone: "danger", orders: some,
+      text: `Esta captura ya se usó en ${orders.length === 1 ? "otro pedido" : `otros ${orders.length} pedidos`}: ${some.map((x) => `#${x.orderId}`).join(", ")}${more ? ` y ${more} más` : ""}.` });
   }
 
   const prices = new Map<string, Set<number>>(); // de lo que no tiene precio conocido: cuántos precios distintos trae
