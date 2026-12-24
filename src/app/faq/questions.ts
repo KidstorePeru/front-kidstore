@@ -25,7 +25,7 @@ export const GAME_LINES: { slug: string; es: string; en: string }[] = [
   { slug: "marvel-rivals",      es: "Marvel Rivals (Lattices)",                               en: "Marvel Rivals (Lattices)" },
   { slug: "league-of-legends",  es: "League of Legends (RP, cuentas de LAN y LAS)",           en: "League of Legends (RP, LAN and LAS accounts)" },
   { slug: "wild-rift",          es: "Wild Rift (Wild Cores, paquetes)",                       en: "Wild Rift (Wild Cores, bundles)" },
-  { slug: "pokemon-go",         es: "Pokémon GO (Pokémonedas, pases, entradas)",                        en: "Pokémon GO (PokéCoins, passes, tickets)" },
+  { slug: "pokemon-go",         es: "Pokémon GO (Pokémonedas, pases)",                        en: "Pokémon GO (PokéCoins, passes)" },
   { slug: "honor-of-kings",     es: "Honor of Kings (Tokens)",                                en: "Honor of Kings (Tokens)" },
   { slug: "free-fire",          es: "Free Fire (Diamantes, Pase Booyah, tarjetas semanal y mensual)", en: "Free Fire (Diamonds, Booyah Pass, weekly and monthly memberships)" },
   { slug: "blood-strike",       es: "Blood Strike (Oro)",                                     en: "Blood Strike (Gold)" },

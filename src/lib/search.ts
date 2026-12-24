@@ -19,7 +19,7 @@ const KEYWORDS: Record<string, string> = {
   "wuthering-waves":    "lunita astrita",
   "marvel-rivals":      "lattice",
   "wild-rift":          "lol league of legends riot games wild cores",
-  "pokemon-go":         "pokecoins pokemonedas entrada ticket evento area silvestre wild area",
+  "pokemon-go":         "pokecoins pokemonedas",
   "honor-of-kings":     "hok tokens",
   "free-fire":          "ff freefire frifire garena diamantes pase booyah pass tarjeta membresia semanal mensual",
   "blood-strike":       "bloodstrike oro gold",
