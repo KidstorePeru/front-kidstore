@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  createContext, useContext, useState, useEffect,
+  createContext, useContext, useState, useEffect, useLayoutEffect,
   ReactNode, useCallback,
 } from "react";
 import { usePathname } from "next/navigation";
@@ -80,9 +80,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const setLang     = (l: Lang)     => { setLangRaw(l);     localStorage.setItem("kidstore_lang",     l); };
   const setCurrency = (c: Currency) => { setCurrencyRaw(c); localStorage.setItem("kidstore_currency", c); };
 
-  // La tienda y el panel guardan cada uno su tema: al pasar de una a otro se aplica el que toca.
+  // La tienda y el panel guardan cada uno su tema: al pasar de una a otro se aplica el que toca. Antes de pintar: cuando el
+  // servidor no pudo dar la página (producto que no existe), React crea el <html> en claro y sin los scripts del <head>.
   const admin = pathname?.startsWith("/admin") ?? false;
-  useEffect(() => { applyTheme(); }, [admin]);
+  useLayoutEffect(() => { applyTheme(); }, [admin]);
 
   useEffect(() => {
     document.documentElement.lang = lang === "EN" ? "en" : "es";

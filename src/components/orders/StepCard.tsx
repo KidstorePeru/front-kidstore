@@ -32,11 +32,11 @@ export const TAGS = {
 export function OffHoursLine({ EN }: { EN: boolean }) {
   const hours = useServiceHours();
   if (!hours || hours.open) return null;
-  const when = openingLabel(hours.next, EN);
+  const when = openingLabel(hours.next, EN).replace(/ (?=[ap]\. m\.|m\.|[AP]M)/g, "\u00a0"); // «a. m.» no se parte
   return (
-    <p role="note" className="flex items-start gap-2 rounded-xl bg-sunken px-3 py-2 text-[13px] leading-snug text-ink">
+    <p role="note" className="flex items-start gap-2 rounded-xl bg-sunken px-3 py-2 text-[13px] leading-snug text-ink [text-wrap:pretty]">
       <Moon size={16} aria-hidden className="mt-px flex-shrink-0 text-violet" />
-      {EN ? `We're closed right now: we'll handle it ${when} (Peru time).` : `Ahora estamos fuera de horario: lo atendemos ${when} (hora de Perú).`}
+      {EN ? `We're closed right now: we'll handle it ${when} (Peru time).` : `Ahora estamos fuera de horario: lo atendemos ${when} (hora de\u00a0Perú).`}
     </p>
   );
 }

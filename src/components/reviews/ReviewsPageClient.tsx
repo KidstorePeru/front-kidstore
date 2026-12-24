@@ -4,7 +4,7 @@
 //   ?estrellas=1..5   solo las de esas estrellas
 // Orden: destacadas por el equipo → más estrellas → con comentario o captura → más recientes.
 // La primera página (sin filtros) llega ya hecha del servidor (`initial`); los filtros se piden desde el navegador.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, ChevronRight, Loader2, MessageSquareHeart, RotateCw, ShieldCheck } from "lucide-react";
@@ -49,6 +49,8 @@ export default function ReviewsPageClient({ initial }: { initial: ReviewsRespons
   const [attempt, setAttempt] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [zoom, setZoom] = useState<PublicReview | null>(null);
+  const shown = useRef(key); // filtro en pantalla: si cambia mientras llega «Ver más», esa página ya no va aquí
+  useEffect(() => { shown.current = key; }, [key]);
   const failed = failedKey === key || !API_URL;
   const loading = loadedKey !== key && !failed;
 
@@ -73,7 +75,7 @@ export default function ReviewsPageClient({ initial }: { initial: ReviewsRespons
   function more() {
     setLoadingMore(true);
     query({ game, rating, offset: list.length })
-      .then((page) => { if (page) { setList((prev) => [...prev, ...page.reviews.filter((r) => !prev.some((x) => x.id === r.id))]); setTotal(page.total); } })
+      .then((page) => { if (page && shown.current === key) { setList((prev) => [...prev, ...page.reviews.filter((r) => !prev.some((x) => x.id === r.id))]); setTotal(page.total); } })
       .catch(() => {})
       .finally(() => setLoadingMore(false));
   }

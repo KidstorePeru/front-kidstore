@@ -66,7 +66,11 @@ const isGamePass = (slug?: string) => !!slug && /^gamepass-\d+$/.test(slug);
 /** Solo miniaturas de la propia web ("/…") o de fortnite-api.com (la tienda diaria). Lo demás no se muestra. */
 export function safeItemImg(src?: string | null): string | null {
   if (!src || /[\s\\\u0000-\u001f]/.test(src)) return null; // sin espacios, "\" ni caracteres de control
-  if (src.startsWith("/")) return src.startsWith("//") ? null : src;
+  if (src.startsWith("/")) {
+    // Con «/api/…» (también escondido en «/x/../api/…») el panel pediría una ruta interna con la sesión del administrador.
+    if (src.startsWith("//")) return null;
+    try { return /^\/(?:api|_next|admin)(?:\/|$)/i.test(decodeURI(new URL(src, "https://x").pathname)) ? null : src; } catch { return null; }
+  }
   try {
     const u = new URL(src);
     const host = u.hostname.toLowerCase();
@@ -135,7 +139,7 @@ export function detailLabel(key: string, slug?: string): string {
 }
 
 // Datos del formulario del pedido (form_data) → el dato equivalente de cada producto.
-const FORM_TO_DETAIL: Record<string, string> = {
+export const FORM_TO_DETAIL: Record<string, string> = {
   gameName: "gameName", epicUser: "gameName", gameAccount: "user", uid: "uid", server: "server", link: "link", platform: "platform",
 };
 // Orden en que se muestran (lo más útil para entregar primero).
@@ -199,7 +203,10 @@ export function itemDetailsLine(item: InfoItem): string {
     .join(" · ");
 }
 
-/** ¿Los productos van a cuentas distintas? (form_data solo guarda los datos del primero). */
+/** ¿El mismo dato (el usuario, el UID…) vale distinto en dos productos? */
+export const twoAccounts = (items: InfoItem[]) => [...new Set(items.flatMap((i) => Object.keys(i.details ?? {})))].some((k) => new Set(itemValues(items, k).map(key)).size > 1);
+
+/** ¿Cada producto lleva datos distintos? (form_data solo guarda los del primero). */
 export function differentAccounts(items: InfoItem[]): boolean {
   return new Set(items.map((i) => JSON.stringify(i.details ?? {}))).size > 1
     && items.filter((i) => i.details && Object.keys(i.details).length).length > 1;
@@ -222,6 +229,7 @@ export function orderInfoText(o: InfoOrder, statusLabel?: string): string {
     ...o.items.map((i) => ({ i, real: realItem(i, { at, paid: true }) })).flatMap(({ i, real }) => [
       `• ${real.name} ×${i.quantity}${i.price != null ? ` — ${money(i.price * i.quantity)}` : ""}${productKind(i.slug) ? ` (${productKind(i.slug)})` : ""}`,
       real.received ? `   ⚠ El cliente mandó otro nombre: «${real.received}»` : null,
+      real.kind === "unknown" ? "   ⚠ Ese código no existe en la web: revisa qué es antes de entregarlo" : null,
       perItem && itemDetailsLine(i) ? `   ${itemDetailsLine(i)}` : null,
     ]),
     `Total: ${money(o.total, o.currency)} (${paymentLabel(o.paymentMethod)})`,

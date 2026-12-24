@@ -1,3 +1,4 @@
+import { realNow } from "./clock";
 import { isOpenAt } from "./serviceHours";
 // Chat del pedido (dic 2026): tipos y textos compartidos entre la página "Mi pedido" y el panel.
 // Los mensajes nuevos llegan con "long polling": la consulta espera en el servidor hasta 25 s
@@ -14,6 +15,8 @@ export interface ChatMessage {
   note?: string;
   /** Primera imagen del chat: la captura del pago que subió el cliente. */
   proof?: boolean;
+  /** Otra captura del pago, enviada después de un rechazo. */
+  newProof?: boolean;
   hasImage?: boolean;
   /** Solo en mensajes "access": el acceso cifrado sigue guardado (aún no se borró). */
   accessAvailable?: boolean;
@@ -131,11 +134,13 @@ export const chatTime = (iso: string, EN = false) =>
 const DAYS = { es: ["dom.", "lun.", "mar.", "mié.", "jue.", "vie.", "sáb."], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
 const MONTHS = { es: ["ene.", "feb.", "mar.", "abr.", "may.", "jun.", "jul.", "ago.", "sep.", "oct.", "nov.", "dic."],
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] };
-const limaDay = (ms: number) => Math.floor((ms - 5 * 3_600_000) / 86_400_000);
+// Día del aparato, como la hora de cada mensaje (chatTime): a quien compra desde otro país, el día de Lima le partía la
+// charla a media mañana y ponía «Ayer» en lo de hace una hora.
+const localDay = (ms: number) => Math.floor((ms - new Date(ms).getTimezoneOffset() * 60_000) / 86_400_000);
 
-/** Separador de día del chat, en hora de Lima: «Hoy», «Ayer», «lun. 21 dic.». */
-export function chatDay(iso: string, EN = false, now = Date.now()): string {
-  const day = limaDay(Date.parse(iso)), ago = limaDay(now) - day;
+/** Separador de día del chat: «Hoy», «Ayer», «lun. 21 dic.». */
+export function chatDay(iso: string, EN = false, now = realNow()): string {
+  const day = localDay(Date.parse(iso)), ago = localDay(now) - day;
   if (ago === 0) return EN ? "Today" : "Hoy";
   if (ago === 1) return EN ? "Yesterday" : "Ayer";
   const d = new Date(day * 86_400_000), k = EN ? "en" : "es";
@@ -143,8 +148,8 @@ export function chatDay(iso: string, EN = false, now = Date.now()): string {
   return ago > 300 ? `${date}${k === "en" ? "," : ""} ${d.getUTCFullYear()}` : date;
 }
 
-/** ¿Estos dos mensajes caen en días distintos (hora de Lima)? */
-export const isNewDay = (prev: string | undefined, iso: string) => !prev || limaDay(Date.parse(prev)) !== limaDay(Date.parse(iso));
+/** ¿Estos dos mensajes caen en días distintos? */
+export const isNewDay = (prev: string | undefined, iso: string) => !prev || localDay(Date.parse(prev)) !== localDay(Date.parse(iso));
 
 /** Identificador de un mensaje al enviarlo: si se corta la señal y se reintenta, el servidor no lo guarda dos veces. */
 export const newClientId = () => {
@@ -153,6 +158,10 @@ export const newClientId = () => {
 };
 
 export const CHAT_MAX_TEXT = 1000;
+
+/** ¿No queda nada que se vea? (texto pegado hecho solo de caracteres invisibles: el servidor lo rechaza). Igual en el back: lib/cleanText.js. */
+export const isBlank = (text: string) =>
+  !text.replace(/[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u2028-\u202F\u205F-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0\u{E0000}-\u{E007F}]/gu, "").trim();
 
 /** ¿Estamos atendiendo? Horario en lib/serviceHours.ts (Lun–Vie 9–23 h, Sáb–Dom 14–23 h, hora de Perú). */
 export function isSupportOpen(date = new Date()) {

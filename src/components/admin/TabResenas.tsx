@@ -4,16 +4,20 @@
 // o datos personales. Sin su permiso queda privada. Cada reseña sale en la página del juego de su
 // pedido (y en /resenas). "Destacar" la pone primero; "Quitar de la web" la oculta.
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, Eye, EyeOff, Lock, MessageCircle, Pin, PinOff, RotateCcw, ShieldAlert, Star } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, Loader2, Lock, MessageCircle, Pin, PinOff, RotateCcw, ShieldAlert, Star } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import Stars from "@/components/reviews/Stars";
 import { RatingBars } from "@/components/reviews/ReviewParts";
 import { toneBox, type Tone } from "@/lib/tones";
+import { adminFetch } from "./panel/api";
 import { snack } from "./panel/ask";
 import { Tag } from "./panel/status";
 import { Chips, Empty, Help, LoadError, Loading } from "./panel/ui";
 
 type ReviewStatus = "pending" | "approved" | "hidden" | "private";
+type Dist = Record<1 | 2 | 3 | 4 | 5, number>;
+/** Cuentas de TODAS las reseñas (la lista puede traer solo las más recientes). Un servidor anterior no las manda. */
+interface Stats { total: number; byStatus: Record<ReviewStatus, number>; dist: Dist; avg: number }
 interface AdminReview {
   id: number; rating: number; comment: string; displayName: string; product: string | null;
   consent: boolean; status: ReviewStatus; createdAt: string; moderatedAt: string | null;
@@ -51,17 +55,28 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState<number | null>(null);
   const [game, setGame] = useState("todos");
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [adding, setAdding] = useState(false);
 
-  const load = useCallback(async () => {
+  /** Las primeras (las retenidas y las más recientes) o, desde `offset`, las que siguen. */
+  const load = useCallback(async (offset = 0) => {
     try {
-      const res = await fetch("/api/admin-reviews", { cache: "no-store" });
+      const res = await adminFetch(`/api/admin-reviews${offset ? `?offset=${offset}` : ""}`);
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
-      const reviews = json.reviews as AdminReview[];
-      setList(reviews); setFailed(false);
+      const reviews = json.reviews as AdminReview[], ids = new Set(reviews.map((r) => r.id));
+      setStats(json.stats ?? null); setFailed(false);
+      // Se conservan las antiguas que ya se habían traído.
+      setList((l) => { const rest = (l ?? []).filter((r) => !ids.has(r.id)); return !json.stats ? reviews : offset ? [...rest, ...reviews] : [...reviews, ...rest]; });
       setFilter((f) => f ?? (reviews.some((r) => r.status === "pending") ? "pending" : "approved"));
-    } catch { setFailed(true); } // se conserva lo que ya se veía
+      return true;
+    } catch { setFailed(true); return false; } // se conserva lo que ya se veía
   }, []);
+  async function loadMore() {
+    setAdding(true);
+    if (!(await load(list?.length ?? 0))) snack({ text: "No se pudieron traer las reseñas más antiguas. Inténtalo de nuevo.", ok: false });
+    setAdding(false);
+  }
 
   useEffect(() => {
     let alive = true;
@@ -74,7 +89,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
   async function setStatus(r: AdminReview, status: ReviewStatus) {
     setBusy(r.id);
     try {
-      const res = await fetch(`/api/admin-reviews/${r.id}`, {
+      const res = await adminFetch(`/api/admin-reviews/${r.id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }),
       });
       const json = await res.json().catch(() => ({}));
@@ -82,6 +97,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
       const next = (json.status as ReviewStatus) || status;
       setList((l) => l?.map((x) => (x.id === r.id ? { ...x, status: next, featured: next === "approved" && x.featured, moderatedAt: new Date().toISOString() } : x)) ?? l);
       snack({ text: next === "approved" ? "Reseña publicada en la web." : next === "hidden" ? "Reseña oculta: ya no sale en la web." : next === "private" ? "Reseña devuelta (privada: el cliente no aceptó publicarla)." : "Reseña devuelta a «Por revisar».", ok: true });
+      void load(); // el promedio y las cuentas
       onChanged?.();
     } catch (e) {
       snack({ text: e instanceof Error ? e.message : "No se pudo guardar.", ok: false });
@@ -93,7 +109,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
   async function setFeatured(r: AdminReview, featured: boolean) {
     setBusy(r.id);
     try {
-      const res = await fetch(`/api/admin-reviews/${r.id}`, {
+      const res = await adminFetch(`/api/admin-reviews/${r.id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ featured }),
       });
       const json = await res.json().catch(() => ({}));
@@ -110,11 +126,15 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
   const all = (list ?? []).filter((r) => game === "todos" || (game === "sin-juego" ? r.games.length === 0 : r.games.includes(game)));
   const shown = filter === "todas" || filter === null ? all : all.filter((r) => r.status === filter);
   const published = all.filter((r) => r.status === "approved");
-  const dist = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } as Record<1 | 2 | 3 | 4 | 5, number>;
-  for (const r of published) dist[r.rating as 1 | 2 | 3 | 4 | 5] += 1;
+  // Las cuentas son las del servidor (de todas las reseñas); por juego, las de la lista.
+  const real = game === "todos" ? stats : null, more = !!stats && !!list && list.length < stats.total;
+  const own: Dist = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  for (const r of published) own[r.rating as keyof Dist] += 1;
+  const dist = real?.dist ?? own;
+  const nPublished = real?.byStatus.approved ?? published.length;
   const gamesInList = [...new Set((list ?? []).flatMap((r) => r.games))].filter((g) => GAME_NAMES[g]);
-  const avg = published.length ? published.reduce((n, r) => n + r.rating, 0) / published.length : 0;
-  const count = (id: "todas" | ReviewStatus) => (id === "todas" ? all.length : all.filter((r) => r.status === id).length);
+  const avg = real?.avg ?? (published.length ? published.reduce((n, r) => n + r.rating, 0) / published.length : 0);
+  const count = (id: "todas" | ReviewStatus) => (id === "todas" ? real?.total ?? all.length : real?.byStatus[id] ?? all.filter((r) => r.status === id).length);
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-4">
@@ -127,10 +147,10 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
         <>
           <section className="panel grid items-center gap-x-10 gap-y-4 p-4 sm:grid-cols-[auto_minmax(0,1fr)] lg:p-5">
             <div className="flex items-center gap-4 sm:block sm:text-center">
-              <p className="text-[40px] font-bold leading-none tracking-tight text-ink">{published.length ? avg.toFixed(1) : "—"}</p>
-              <div className="sm:mt-2"><Stars value={Math.round(avg)} size={16} /><p className="mt-1 text-[13px] text-muted">{published.length === 1 ? "1 publicada" : `${published.length} publicadas`}</p></div>
+              <p className="text-[40px] font-bold leading-none tracking-tight text-ink">{nPublished ? avg.toFixed(1) : "—"}</p>
+              <div className="sm:mt-2"><Stars value={Math.round(avg)} size={16} /><p className="mt-1 text-[13px] text-muted">{nPublished === 1 ? "1 publicada" : `${nPublished} publicadas`}</p></div>
             </div>
-            <div className="min-w-0 max-w-xl"><RatingBars dist={dist} total={published.length} EN={false} /></div>
+            <div className="min-w-0 max-w-xl"><RatingBars dist={dist} total={nPublished} EN={false} /></div>
           </section>
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -143,6 +163,8 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
               </select>
             </label>
           </div>
+
+          {game !== "todos" && more && <p className="text-[13px] text-muted">Por juego se cuentan las {list.length} reseñas más recientes de {stats.total}.</p>}
 
           {!shown.length ? (
             <Empty Icon={Star} title={filter === "pending" ? "Nada por revisar" : "No hay reseñas aquí"} text={filter === "pending" ? "Todo lo que se podía publicar ya está en la web." : "Prueba con otro estado u otro juego."} />
@@ -187,6 +209,11 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
                   </article>
                 );
               })}
+            </div>
+          )}
+          {more && shown.length < (game === "todos" ? count(filter ?? "approved") : Infinity) && (
+            <div className="flex justify-center pt-2">
+              <button type="button" disabled={adding} onClick={() => void loadMore()} className="btn btn-secondary">{adding && <Loader2 size={16} aria-hidden className="animate-spin" />} Ver reseñas más antiguas</button>
             </div>
           )}
         </>

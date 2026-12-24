@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { realNow } from "@/lib/clock";
 import { type ChatMessage, newClientId } from "@/lib/orderChat";
 
 /** Mensaje que está saliendo de este aparato (o que no pudo salir). */
@@ -36,6 +37,17 @@ const store = {
   },
 };
 
+/** Por qué no salió, dicho para el cliente. El servidor lo explica en español; en inglés se traduce por el tipo de error. */
+function reason({ status, code, error }: { status: number; code?: string; error: string | null }, image: boolean, EN: boolean): string | undefined {
+  if (status === 0) return undefined; // sin señal: «No se envió» y se reintenta solo
+  if (!EN) return error ?? undefined;
+  if (code === "TOO_MANY") return "You're sending messages too fast. Wait a few minutes and retry.";
+  if (status === 429) return image ? "You've reached the image limit for this order. Write the details instead." : "This chat reached its message limit. Message us on WhatsApp.";
+  if (status === 409) return "This chat is closed. If you need help, message us on WhatsApp.";
+  if (image && (status === 400 || status === 413)) return "We couldn't open that image. Try another one or take a screenshot of it.";
+  return "It couldn't be sent. Try again.";
+}
+
 /**
  * Bandeja de salida: cada mensaje sale con su identificador, así que reintentar nunca lo duplica. Los que fallan se quedan
  * en el chat con «Reintentar» (y sobreviven a recargar la página); al volver la señal se mandan solos.
@@ -61,7 +73,7 @@ export function useOutbox({ token, EN, messages, online }: { token: string; EN: 
         body: JSON.stringify(kind === "image" ? { image: { data }, clientId } : { text, clientId }),
       });
       if (r.data?.success) change(clientId, { state: "sent", id: r.data.id, data: undefined });
-      else change(clientId, { state: "failed", net: r.status === 0, error: r.status === 0 ? undefined : (EN ? "The message wasn't accepted. Try again." : r.error ?? undefined) });
+      else change(clientId, { state: "failed", net: r.status === 0, error: reason(r, kind === "image", EN) });
     }
     busy.current = false;
   }, [token, EN, change]);
@@ -69,7 +81,7 @@ export function useOutbox({ token, EN, messages, online }: { token: string; EN: 
   const send = useCallback((list: { text?: string; image?: { data: string; preview: string } }[], after: number) => {
     commit((l) => [...l, ...list.map((m): OutItem => ({
       clientId: newClientId(), kind: m.image ? "image" : "text", text: m.text ?? "", data: m.image?.data, preview: m.image?.preview,
-      state: "queued", at: new Date().toISOString(), after,
+      state: "queued", at: new Date(realNow()).toISOString(), after,
     }))]);
     pump();
   }, [commit, pump]);

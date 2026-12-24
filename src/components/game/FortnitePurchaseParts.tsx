@@ -12,6 +12,7 @@ import { Bot, Check, ChevronDown, Coins, Copy, Gift, Globe2, Package, ShoppingBa
 import { FORTNITE_BOTS } from "@/data/fortniteBots";
 import { toneBox } from "@/lib/tones";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
+import { useCopied } from "@/components/purchase/useCopied";
 import { AccessNotice as KitAccessNotice, ChoiceChips, InfoList, NoticeBox, type PurchaseTab } from "@/components/purchase/PurchaseKit";
 
 export const FORTNITE = { slug: "fortnite", name: "Fortnite" };
@@ -62,8 +63,8 @@ export function GiftNotice({ viaChat, EN }: { viaChat: boolean; EN: boolean }) {
       title={EN ? "Sent as a gift — we don't need your password" : "Llega como regalo: no necesitamos tu contraseña"}>
       <p>
         {EN
-          ? "Epic Games requires 48 hours of friendship before sending gifts. If you added one of our bots more than 48 h ago, delivery is immediate; if not, add one now (the 48 h start when you add it)."
-          : "Epic Games exige 48 horas de amistad antes de enviar regalos. Si agregaste a uno de nuestros bots hace más de 48 h, la entrega es inmediata; si no, agrégalo ya (las 48 h empiezan a contar desde que lo agregas)."}
+          ? "Epic Games requires 48 hours of friendship before sending gifts. If you added one of our bots more than 48 h ago, we send it as soon as we confirm your payment; if not, add one now (the 48 h start when you add it)."
+          : "Epic Games exige 48 horas de amistad antes de enviar regalos. Si agregaste a uno de nuestros bots hace más de 48 h, te lo enviamos apenas confirmemos tu pago; si no, agrégalo ya (las 48 h empiezan a contar desde que lo agregas)."}
       </p>
       <p className="mt-1">
         {EN
@@ -75,15 +76,20 @@ export function GiftNotice({ viaChat, EN }: { viaChat: boolean; EN: boolean }) {
 }
 
 /** IDs de nuestros bots en Epic Games para copiar (se muestran 6; el resto, al tocar "Ver todos"). */
+/** Al copiar un Epic ID: se dice al lector de pantalla y, si el navegador no deja, a todos. */
+export function CopyStatus({ copied, failed, EN }: { copied: string | null; failed: string | null; EN: boolean }) {
+  return (
+    <p role="status" className={failed ? "mt-2 text-[13px] font-semibold text-ink" : "sr-only"}>
+      {copied ? (EN ? `${copied} copied` : `${copied} copiado`)
+        : failed ? (EN ? <>Couldn&apos;t copy it. Type it as is: <b className="select-all">{failed}</b></> : <>No se pudo copiar. Escríbelo tal cual: <b className="select-all">{failed}</b></>) : null}
+    </p>
+  );
+}
+
 export function BotList({ EN, showAll = false }: { EN: boolean; showAll?: boolean }) {
   const [all, setAll] = useState(showAll);
-  const [copied, setCopied] = useState<string | null>(null);
+  const { copied, failed, copy } = useCopied();
   const list = all ? FORTNITE_BOTS : FORTNITE_BOTS.slice(0, 6);
-  function copy(id: string) {
-    navigator.clipboard?.writeText(id).catch(() => {});
-    setCopied(id);
-    setTimeout(() => setCopied((c) => (c === id ? null : c)), 2000);
-  }
   return (
     <div>
       <p className="text-[15px] font-bold text-ink">
@@ -106,7 +112,7 @@ export function BotList({ EN, showAll = false }: { EN: boolean; showAll?: boolea
           );
         })}
       </div>
-      <p role="status" className="sr-only">{copied && (EN ? `${copied} copied` : `${copied} copiado`)}</p>
+      <CopyStatus copied={copied} failed={failed} EN={EN} />
       {!all && (
         <button type="button" onClick={() => setAll(true)} className="btn btn-ghost btn-sm mt-2 text-primary">
           {EN ? `See all ${FORTNITE_BOTS.length} bots` : `Ver los ${FORTNITE_BOTS.length} bots`} <ChevronDown size={15} aria-hidden />

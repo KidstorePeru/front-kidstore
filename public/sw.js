@@ -1,6 +1,5 @@
 // KidStore — avisos push (dic 2026). Solo muestra avisos: no guarda páginas en caché ni intercepta nada.
 // Los envía el servidor (back/src/lib/push.js) a los administradores (panel) y a los clientes (su pedido).
-/* eslint-disable no-restricted-globals */
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
@@ -8,6 +7,17 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 const UA = self.navigator.userAgent || "";
 // Safari (iPhone/Mac) exige mostrar SIEMPRE un aviso por cada push; si no, desactiva los avisos.
 const MUST_SHOW = /Safari/.test(UA) && !/Chrome|CriOS|Chromium|Edg|Firefox|FxiOS/.test(UA);
+
+// Al tocar un aviso solo se abren páginas de esta web. Se resuelve como lo hará el navegador, que quita tabuladores y
+// «./»: «/<tab>/otra.web» o «/.//otra.web» parecen rutas de aquí y son otra web.
+const ownPath = (raw) => {
+  if (typeof raw !== "string" || !raw.startsWith("/")) return "/";
+  try {
+    const u = new URL(raw, self.location.origin);
+    return u.origin === self.location.origin && !u.pathname.startsWith("//") ? u.pathname + u.search + u.hash : "/";
+  } catch { return "/"; }
+};
+const isLogin = (clientUrl) => new URL(clientUrl).pathname.startsWith("/admin/login");
 
 const sameScreen = (clientUrl, url) => {
   const a = new URL(clientUrl);
@@ -19,14 +29,15 @@ const sameScreen = (clientUrl, url) => {
 self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data ? event.data.text() : "" }; }
-  const url = typeof d.url === "string" && /^\/(?![\/\\])/.test(d.url) ? d.url : "/";
+  if (!d || typeof d !== "object") d = {};
+  const url = ownPath(d.url);
 
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     // Si esa pantalla está abierta y a la vista, ella misma avisa (sonido / mensaje en el chat). El inicio de sesión
     // del panel no avisa de nada (la sesión caduca sola), y un aviso urgente (un problema) se muestra siempre.
     const onScreen = !d.test && !d.urgent && wins.some((w) => w.focused && w.visibilityState === "visible"
-      && sameScreen(w.url, url) && !new URL(w.url).pathname.startsWith("/admin/login"));
+      && sameScreen(w.url, url) && !isLogin(w.url));
     if (onScreen && !MUST_SHOW) return;
     await self.registration.showNotification(d.title || "KidStore", {
       body: d.body || "",
@@ -44,10 +55,11 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/";
+  const url = ownPath(event.notification.data && event.notification.data.url); // un aviso de antes de esta versión también se revisa
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const win = wins.find((w) => sameScreen(w.url, url));
+    // Con la sesión del panel cerrada se abre la dirección del aviso: pide entrar y luego lleva justo ahí.
+    const win = wins.find((w) => sameScreen(w.url, url) && !isLogin(w.url));
     if (win) {
       // El panel abre el chat del aviso sin recargar; la página del pedido ya está al día.
       win.postMessage({ type: "kidstore-push-open", url });

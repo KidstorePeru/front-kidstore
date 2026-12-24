@@ -47,7 +47,9 @@ export default function MyOrdersStrip({ EN }: { EN: boolean }) {
   }, [userId]);
 
   if (!data || data.user !== userId) return null;
-  const running = data.orders.filter((o) => (o.unread ?? 0) > 0 || (RUNNING.has(o.status) && data.at - Date.parse(o.createdAt) < RECENT_MS)).slice(0, 2);
+  // Primero los que tienen mensajes sin leer: el aviso de la cabecera lleva a buscarlos aquí.
+  const running = data.orders.filter((o) => (o.unread ?? 0) > 0 || (RUNNING.has(o.status) && data.at - Date.parse(o.createdAt) < RECENT_MS))
+    .sort((a, b) => Number((b.unread ?? 0) > 0) - Number((a.unread ?? 0) > 0)).slice(0, 2);
   const products = storeProducts(clock);
   const again: StoreProduct[] = [];
   for (const o of data.orders) {
@@ -59,13 +61,16 @@ export default function MyOrdersStrip({ EN }: { EN: boolean }) {
     if (again.length >= 4) break;
   }
   if (!running.length && !again.length) return null;
+  const many = running.length > 1;
+  const title = running.some((o) => !RUNNING.has(o.status)) ? (EN ? "Your orders" : "Tus pedidos") // un entregado con mensajes nuevos
+    : EN ? (many ? "Your orders in progress" : "Your order in progress") : (many ? "Tus pedidos en curso" : "Tu pedido en curso");
 
   return (
     <section aria-label={EN ? "Your orders" : "Tus pedidos"} className="border-b border-line-soft">
       <div className={`mx-auto grid max-w-[1400px] gap-x-8 gap-y-6 px-4 py-6 lg:px-6 ${running.length && again.length ? "lg:grid-cols-2" : ""}`}>
         {running.length > 0 && (
           <div>
-            <h2 className="mb-3 text-base font-semibold text-ink">{running.length > 1 ? (EN ? "Your orders in progress" : "Tus pedidos en curso") : (EN ? "Your order in progress" : "Tu pedido en curso")}</h2>
+            <h2 className="mb-3 text-base font-semibold text-ink">{title}</h2>
             <div className="grid gap-2.5">
               {running.map((o) => {
                 const unread = o.unread ?? 0;
@@ -76,6 +81,7 @@ export default function MyOrdersStrip({ EN }: { EN: boolean }) {
                       <span className="block truncate text-[15px] font-semibold text-ink">{o.items[0]?.name}{o.items.length > 1 ? (EN ? ` and ${o.items.length - 1} more` : ` y ${o.items.length - 1} más`) : ""}</span>
                       <span className="mt-1.5 flex flex-wrap items-center gap-2">
                         <StatusPill status={o.status} EN={EN} />
+                        <span className="text-[13px] text-muted">#{o.orderId}</span>
                         {unread > 0 && (
                           <span className="pill bg-primary text-on-primary"><MessageCircle size={13} aria-hidden /> {unread} {EN ? (unread === 1 ? "new message" : "new messages") : (unread === 1 ? "mensaje nuevo" : "mensajes nuevos")}</span>
                         )}

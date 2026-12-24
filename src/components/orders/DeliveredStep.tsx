@@ -1,9 +1,11 @@
 "use client";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { CircleCheck, ExternalLink, Link2, Loader2, MessageCircleWarning, PartyPopper, Star } from "lucide-react";
 import Stars from "@/components/reviews/Stars";
+import { linkExpired } from "@/lib/activationLink";
 import { api } from "@/lib/api";
 import { type OrderReview, REVIEW_MAX_COMMENT } from "@/lib/orderChat";
+import { useMinute } from "@/lib/useServiceHours";
 import { imageUrl } from "./chat/Bubble";
 import type { OrderChatData } from "./chat/useOrderChat";
 import StepCard, { TAGS, TextLink } from "./StepCard";
@@ -22,7 +24,8 @@ export default function DeliveredStep({ EN, pass, base, token, chat, later, onLa
   /** Avisar de un problema (también después de decir «lo recibí», durante unas horas). */
   onProblem: () => void; problemBusy: boolean; problemError: string;
 }) {
-  const { info, received, review, canReopen, deliveryShot, activationLink, patch } = chat;
+  const { info, received, review, canReopen, deliveryShot, activationLink, activationAt, patch } = chat;
+  const now = useMinute() ?? 0;
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState("");
   const busy = saving || problemBusy, error = failed || problemError;
@@ -73,10 +76,13 @@ export default function DeliveredStep({ EN, pass, base, token, chat, later, onLa
 
   // 1) Prueba de Nitro: el link vence en 24 h, así que activarlo va antes que confirmar.
   if (!received && !info.closed && activationLink) {
+    const expired = linkExpired(activationAt, now);
     return (
-      <StepCard icon={Link2} tone="ok" tag={EN ? TAGS.turn.en : TAGS.turn.es} title={EN ? "Your Nitro link is ready: activate it now" : "Tu link de Nitro está listo: actívalo ya"}
-        text={EN ? "It's valid for 24 hours. The steps are in the chat." : "Vale 24 horas. Los pasos están en el chat."}>
-        <a href={activationLink} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-success w-full">{EN ? "Activate my Nitro" : "Activar mi Nitro"} <ExternalLink size={16} aria-hidden /></a>
+      <StepCard icon={Link2} tone="ok" tag={EN ? TAGS.turn.en : TAGS.turn.es}
+        title={expired ? (EN ? "Did you activate your Nitro?" : "¿Llegaste a activar tu Nitro?") : (EN ? "Your Nitro link is ready: activate it now" : "Tu link de Nitro está listo: actívalo ya")}
+        text={expired ? (EN ? "Your link was valid for 24 hours and they've passed. If you didn't make it, let us know." : "Tu link valía 24 horas y ya pasaron. Si no alcanzaste, avísanos.")
+          : (EN ? "It's valid for 24 hours. The steps are in the chat." : "Vale 24 horas. Los pasos están en el chat.")}>
+        {!expired && <a href={activationLink} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-success w-full">{EN ? "Activate my Nitro" : "Activar mi Nitro"} <ExternalLink size={16} aria-hidden /></a>}
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
           <button type="button" onClick={markReceived} disabled={busy} className="btn btn-secondary">
             {saving ? <Loader2 size={17} aria-hidden className="animate-spin" /> : <CircleCheck size={17} aria-hidden className="text-ok" />} {EN ? "Done, it's active" : "Listo, ya lo activé"}
@@ -142,13 +148,17 @@ function ReviewForm({ EN, base, token, shot, onDone, onLater }: {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const sending = useRef(false); // dos toques seguidos dejaban dos «Reseña enviada» en el chat
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (sending.current) return;
     if (!rating) { setError(EN ? "Choose from 1 to 5 stars." : "Elige de 1 a 5 estrellas."); return; }
+    sending.current = true;
     setBusy(true); setError("");
     const body = { rating, comment: comment.trim(), includeImage: !!shot && withImage, consent };
     const { data, error: err } = await api<{ success: boolean; status?: string }>(`${base}/review`, { method: "POST", body: JSON.stringify(body) });
+    sending.current = false;
     setBusy(false);
     // Si aceptó publicarla sale sola en la web (salvo que se retenga para revisarla).
     if (data?.success) onDone({ rating, comment: body.comment, consent, status: (data.status as OrderReview["status"] | undefined) ?? (consent ? "approved" : "private"), withImage: body.includeImage });

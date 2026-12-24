@@ -8,13 +8,15 @@ import { limaDay, orderMatches } from "./format";
 import { STATUS, STATUS_ORDER } from "./status";
 import { knownCustomers } from "./trust";
 import { isStalePending } from "./waiting";
-import { Chips, Empty, LoadError, Loading, More, SearchBox } from "./ui";
-import { ORDERS_VIEW, type Cliente, type Order, type OrdersView, type SetView } from "./types";
+import { Chips, Empty, LoadError, Loading, More, OldOnes, SearchBox } from "./ui";
+import { ORDERS_VIEW, type Cliente, type History, type Order, type OrdersView, type SetView } from "./types";
 
+/** Quien mandó otra captura tras el rechazo también está por verificar. */
+const isIn = (o: Order, status: string) => o.status === status || (status === "verificar" && o.newProof);
 const DAYS: Record<OrdersView["range"], number> = { todos: 0, hoy: 0, "7d": 7, "30d": 30 };
 
-export default function TabPedidos({ orders, clientes, now, synced, failed, view, setView, onOpenChat, onRetry }: {
-  orders: Order[]; clientes: Cliente[]; now: number; synced: boolean; failed: boolean;
+export default function TabPedidos({ orders, clientes, now, synced, failed, history, view, setView, onOpenChat, onRetry }: {
+  orders: Order[]; clientes: Cliente[]; now: number; synced: boolean; failed: boolean; history: History;
   view: OrdersView; setView: SetView<OrdersView>; onOpenChat: (dbId: string) => void; onRetry: () => void;
 }) {
   const { status, range, search, openId, limit } = view;
@@ -29,8 +31,8 @@ export default function TabPedidos({ orders, clientes, now, synced, failed, view
     const since = DAYS[range] ? Date.parse(`${today}T05:00:00Z`) - (DAYS[range] - 1) * 86_400_000 : 0; // desde las 00:00 de Lima
     return sorted.filter((o) => (range !== "hoy" || limaDay(o.createdAt) === today) && (!since || Date.parse(o.createdAt) >= since) && orderMatches(o, query));
   }, [sorted, range, today, query]);
-  const counts = useMemo(() => found.reduce<Record<string, number>>((m, o) => { m[o.status] = (m[o.status] ?? 0) + 1; return m; }, {}), [found]);
-  const list = useMemo(() => (status === "todos" ? found : found.filter((o) => o.status === status)), [found, status]);
+  const counts = useMemo(() => Object.fromEntries(STATUS_ORDER.map((s) => [s, found.filter((o) => isIn(o, s)).length])), [found]);
+  const list = useMemo(() => (status === "todos" ? found : found.filter((o) => isIn(o, status))), [found, status]);
   const abandoned = useMemo(() => orders.filter((o) => isStalePending(o, now)), [orders, now]);
   // El pedido abierto se ve aunque quede más abajo del corte.
   const at = openId ? list.findIndex((o) => o.dbId === openId) : -1;
@@ -59,8 +61,8 @@ export default function TabPedidos({ orders, clientes, now, synced, failed, view
           options={[{ id: "todos", label: "Siempre" }, { id: "hoy", label: "Hoy" }, { id: "7d", label: "7 días" }, { id: "30d", label: "30 días" }]} />
       </div>
       <Chips label="Estado" value={status} onChange={(s) => setView({ status: s, limit: 50 })}
-        options={[{ id: "todos", label: "Todos", n: found.length }, ...STATUS_ORDER.filter((s) => counts[s] || s === status || !["rechazado", "cancelado", "reembolsado"].includes(s))
-          .map((s) => ({ id: s, label: STATUS[s].label, n: counts[s] ?? 0, Icon: STATUS[s].Icon }))]} />
+        options={[{ id: "todos", label: "Todos", n: synced ? found.length : undefined }, ...STATUS_ORDER.filter((s) => counts[s] || s === status || !["rechazado", "cancelado", "reembolsado"].includes(s))
+          .map((s) => ({ id: s, label: STATUS[s].label, n: synced ? counts[s] : undefined, Icon: STATUS[s].Icon }))]} />
 
       {synced && abandoned.length > 0 && (status === "pendiente" || !filtering) && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3">
@@ -69,6 +71,8 @@ export default function TabPedidos({ orders, clientes, now, synced, failed, view
           <button type="button" onClick={() => setCleaning(true)} className="btn btn-secondary btn-sm max-sm:min-h-11">Revisar y cancelar</button>
         </div>
       )}
+
+      {synced && !!query.trim() && <OldOnes history={history} query={query} />}
 
       {!synced ? (failed ? <LoadError what="los pedidos" onRetry={onRetry} /> : <Loading label="Cargando los pedidos…" n={6} h={76} />)
         : !orders.length ? <Empty Icon={PackageSearch} title="Todavía no hay pedidos" text="Cuando alguien compre, su pedido sale aquí al instante." />
@@ -86,6 +90,7 @@ export default function TabPedidos({ orders, clientes, now, synced, failed, view
               ))}
             </div>
             <More shown={shown.length} total={list.length} onMore={() => setView({ limit: Math.max(limit, shown.length) + 50 })} />
+            {!query.trim() && range === "todos" && <OldOnes history={history} />}
           </>
         )}
       {cleaning && <AbandonedDialog orders={abandoned} now={now} onClose={() => setCleaning(false)} />}

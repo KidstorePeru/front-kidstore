@@ -8,8 +8,10 @@ const q = (label: string, text: string): QuickReply => ({ label, text });
 export const needsMore = (r: QuickReply) => r.text.endsWith(": ");
 
 /** Preguntas de cada paso, para no tener que escribirlas. */
-export function customerReplies({ EN, status, kind, mode, accessSent, club, problem, newProof, slugs }: {
-  EN: boolean; status: string; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; club: ClubState | null; problem: boolean; newProof: boolean; slugs: string[];
+export function customerReplies({ EN, status, kind, mode, accessSent, club, problem, newProof, reason, slugs }: {
+  EN: boolean; status: string; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; club: ClubState | null; problem: boolean; newProof: boolean;
+  /** Rechazado: ya se le dijo el motivo. */
+  reason: boolean; slugs: string[];
 }): QuickReply[] {
   // Con varios productos no se sabe de cuál habla: pregunta general.
   const id = idNameOf(slugs[0]), one = slugs.length === 1;
@@ -20,9 +22,11 @@ export function customerReplies({ EN, status, kind, mode, accessSent, club, prob
     : (EN ? q("I made a mistake", "I made a mistake in my order: ") : q("Me equivoqué en un dato", "Me equivoqué en un dato de mi pedido: "));
   const soon = EN ? q("How long will it take?", "Hi! How long will my order take?") : q("¿Cuánto falta?", "Hola, ¿cuánto falta para mi pedido?");
 
+  const other = EN ? q("Someone else paid", "The payment was made by another person. Their name is: ") : q("Pagó otra persona", "El pago lo hizo otra persona. Su nombre es: ");
+
   switch (status) {
     case "payment_review":
-      return [soon, wrong, EN ? q("Someone else paid", "The payment was made by another person. Their name is: ") : q("Pagó otra persona", "El pago lo hizo otra persona. Su nombre es: ")];
+      return [soon, wrong, other];
     case "processing":
       if (club?.option && club.choice !== "access" && !accessSent) {
         return club.codeSent
@@ -41,8 +45,8 @@ export function customerReplies({ EN, status, kind, mode, accessSent, club, prob
       return [soon, wrong];
     case "rejected":
       return newProof ? [soon] : [
-        EN ? q("Why wasn't it confirmed?", "Why couldn't you confirm my payment?") : q("¿Por qué no se confirmó?", "¿Por qué no pudieron confirmar mi pago?"),
-        EN ? q("Give the transaction number", "The transaction number is: ") : q("Dar el n.º de operación", "El número de operación es: ")];
+        ...(reason ? [] : [EN ? q("Why wasn't it confirmed?", "Why couldn't you confirm my payment?") : q("¿Por qué no se confirmó?", "¿Por qué no pudieron confirmar mi pago?")]),
+        EN ? q("Give the transaction number", "The transaction number is: ") : q("Dar el n.º de operación", "El número de operación es: "), other];
     case "delivered":
       return problem
         ? [EN ? q("I didn't get it", "I haven't received my order. My username is: ") : q("No me llegó", "No me llegó mi pedido. Mi usuario es: "),

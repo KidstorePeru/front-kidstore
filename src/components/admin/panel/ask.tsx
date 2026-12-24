@@ -14,6 +14,8 @@ export interface AskOptions {
   tone?: "primary" | "success" | "danger";
   /** Un campo para escribir (motivo). `required`: sin texto no se puede confirmar. */
   input?: { label: string; placeholder?: string; max?: number; required?: boolean };
+  /** Casilla que hay que marcar para poder seguir. */
+  check?: string;
   width?: number;
 }
 interface Request { options: AskOptions; done: (r: { text: string } | null) => void }
@@ -29,16 +31,16 @@ export function ask(options: AskOptions): Promise<{ text: string } | null> {
 
 export function AskHost() {
   const [req, setReq] = useState<Request | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(""), [checked, setChecked] = useState(false);
   const main = useRef<HTMLButtonElement>(null), field = useRef<HTMLTextAreaElement>(null);
   const id = useId();
   useEffect(() => {
-    show = (r) => { setText(""); setReq((prev) => { prev?.done(null); return r; }); };
+    show = (r) => { setText(""); setChecked(false); setReq((prev) => { prev?.done(null); return r; }); };
     return () => { show = null; };
   }, []);
   const o = req?.options;
   const close = (r: { text: string } | null) => { req?.done(r); setReq(null); };
-  const missing = !!o?.input?.required && !text.trim();
+  const missing = (!!o?.input?.required && !text.trim()) || (!!o?.check && !checked);
   return (
     <Dialog open={!!req} onClose={() => close(null)} title={o?.title ?? ""} header={<p aria-hidden className="py-1.5 text-base font-bold leading-snug text-ink font-readex">{o?.title}</p>} width={o?.width ?? 460} keepOnOutside={!!o?.input}
       initialFocus={o?.input ? field : o?.tone === "danger" ? undefined : main}
@@ -52,6 +54,12 @@ export function AskHost() {
       {o && (
         <div className="space-y-4 text-sm leading-relaxed text-muted">
           {typeof o.body === "string" ? <p className="whitespace-pre-line break-words">{o.body}</p> : o.body}
+          {o.check && (
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-line-strong bg-card p-3 font-semibold text-ink">
+              <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 accent-[var(--primary)]" />
+              <span>{o.check}</span>
+            </label>
+          )}
           {o.input && (
             <div>
               <label htmlFor={id} className="field-label">{o.input.label}</label>

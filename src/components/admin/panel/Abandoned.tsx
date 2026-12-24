@@ -12,6 +12,7 @@ export default function AbandonedDialog({ orders, now, onClose }: { orders: Orde
   const [list] = useState(() => [...orders].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)));
   const [off, setOff] = useState<ReadonlySet<string>>(new Set()); // los que se dejan como están
   const [note, setNote] = useState("No recibimos el pago del pedido.");
+  const [tell, setTell] = useState(true);
   const [result, setResult] = useState<Record<string, true | string>>({});
   const [running, setRunning] = useState(false);
   const picked = list.filter((o) => !off.has(o.dbId) && result[o.dbId] !== true);
@@ -21,7 +22,7 @@ export default function AbandonedDialog({ orders, now, onClose }: { orders: Orde
   async function run() {
     setRunning(true);
     for (const o of picked) { // de uno en uno: cada cancelación envía su aviso al cliente
-      const r = await pushStatus(o.dbId, "cancelado", { note: note.trim() || undefined, from: o.status });
+      const r = await pushStatus(o.dbId, "cancelado", { note: note.trim() || undefined, from: o.status, quiet: !tell });
       setResult((prev) => ({ ...prev, [o.dbId]: r }));
     }
     setRunning(false);
@@ -41,9 +42,13 @@ export default function AbandonedDialog({ orders, now, onClose }: { orders: Orde
         </div>
       )}>
       <div className="space-y-4">
-        <p className="text-sm text-muted">Son pedidos por WhatsApp que siguen esperando el pago. Desmarca los que todavía estés conversando. <b className="text-ink">A cada cliente le llega un aviso</b> de que su pedido se canceló.</p>
+        <p className="text-sm text-muted">Son pedidos por WhatsApp que siguen esperando el pago. Desmarca los que todavía estés conversando.</p>
+        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-sunken px-3.5 py-2.5 text-[13px]">
+          <input type="checkbox" checked={tell} disabled={running} onChange={(e) => setTell(e.target.checked)} className="h-5 w-5 flex-shrink-0 accent-[var(--primary)]" />
+          <span><b className="block text-sm text-ink">Avisar al cliente</b><span className="text-muted">{tell ? "A cada uno le llega un correo que dice que su pedido se canceló." : "No les llega nada; solo lo ven si abren la página de su pedido. Útil para pedidos de prueba, repetidos o muy viejos."}</span></span>
+        </label>
         <div>
-          <label htmlFor="ab-note" className="field-label">Motivo que verá el cliente (opcional)</label>
+          <label htmlFor="ab-note" className="field-label">{tell ? "Motivo que verá el cliente (opcional)" : "Motivo (opcional, sale en la página del pedido)"}</label>
           <input id="ab-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} disabled={running} className="field" />
         </div>
         {list.length > 1 && !running && !done && (

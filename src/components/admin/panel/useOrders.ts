@@ -1,9 +1,11 @@
 "use client";
-// Pedidos y clientes del panel, siempre al día: carga, novedades al instante y cambios hechos aquí mismo.
+// Pedidos y clientes del panel, siempre al día: carga (panel/orderSync.ts), novedades al instante y cambios hechos aquí mismo.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AUTO_FIXED_EVENT, type AutoFixed } from "@/lib/autoOrders";
-import { fetchOrders, fetchUsers, RELOAD_EVENT, STATUS_EVENT, type ApiUser, type StatusChange } from "./api";
-import type { Cliente, Order } from "./types";
+import { adminFetch, fetchOrders, fetchUsers, RELOAD_EVENT, STATUS_EVENT, toOrder, type ApiUser, type StatusChange } from "./api";
+import { createOrderSync, type OrdersSnapshot, type OrderSync } from "./orderSync";
+import { periodDays } from "./sales";
+import type { Cliente, History, Order } from "./types";
 
 /** Clientes = registrados + quienes compraron como invitados. */
 function buildClientes(registered: ApiUser[], orders: Order[]): Cliente[] {
@@ -25,24 +27,22 @@ function buildClientes(registered: ApiUser[], orders: Order[]): Cliente[] {
   return Array.from(map.values());
 }
 
-const GAP_MS = 2_000;      // varias novedades seguidas (un chat animado) son una sola recarga
-const USERS_MS = 120_000;  // la lista de cuentas cambia poco: no se pide con cada mensaje
+const USERS_MS = 120_000; // la lista de cuentas cambia poco: no se pide con cada mensaje
+/** Días de la carga normal: dos meses, y siempre el mes pasado entero (para que sus ventas salgan completas). */
+const windowDays = () => Math.max(60, Math.ceil((Date.now() - Date.parse(`${periodDays("anterior", Date.now()).from}T05:00:00Z`)) / 86_400_000));
+const EMPTY: OrdersSnapshot = { orders: [], lastSync: null, failed: false, history: "part", missing: 0 };
 
-/** `onLoad`: cada vez que el servidor trae pedidos distintos (para avisar de lo nuevo). */
-export function useOrders(onLoad: (orders: Order[]) => void) {
-  const [orders, setOrders] = useState<Order[]>([]);
+/** `onNews`: el servidor trajo pedidos distintos, para avisar de lo nuevo (`quiet`: solo es historial antiguo). */
+export function useOrders(onNews: (orders: Order[], quiet: boolean) => void) {
+  const [snap, setSnap] = useState(EMPTY);
   const [users, setUsers] = useState<ApiUser[] | null>(null);
   const [usersFailed, setUsersFailed] = useState(false);
-  const [lastSync, setLastSync] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false); // última carga fallida: se conserva lo anterior y se avisa
   const [now, setNow] = useState(() => Date.now()); // hora de referencia de toda la pantalla
-  const notify = useRef(onLoad);
-  useEffect(() => { notify.current = onLoad; });
+  const notify = useRef(onNews);
+  useEffect(() => { notify.current = onNews; });
+  const sync = useRef<OrderSync | null>(null);
 
-  const raw = useRef<string | null>(null); // última respuesta tal cual: si no cambia, nada se vuelve a dibujar
-  const asked = useRef(0), applied = useRef(0); // nº de carga pedida y aplicada (una respuesta más vieja se descarta)
   const usersAt = useRef(0);
-
   const loadUsers = useCallback(async (force: boolean) => {
     if (!force && Date.now() - usersAt.current < USERS_MS) return;
     usersAt.current = Date.now();
@@ -51,123 +51,91 @@ export function useOrders(onLoad: (orders: Order[]) => void) {
     if (list) setUsers(list); else usersAt.current = 0;
   }, []);
 
-  // Si el servidor falla se CONSERVA lo último bueno (una lista vacía haría creer que todo está al día, cerraría el chat
-  // abierto y luego avisaría «Nuevo pedido» de todos).
-  const refresh = useCallback(async (force: boolean) => {
-    const my = ++asked.current;
-    const r = await fetchOrders(raw.current);
-    if (my < applied.current) return;
-    applied.current = my;
-    setNow(Date.now());
-    if (!r) return setFailed(true);
-    if (r !== "same") { raw.current = r.raw; setOrders(r.orders); notify.current(r.orders); }
-    setLastSync(Date.now());
-    setFailed(false);
-    void loadUsers(force);
-  }, [loadUsers]);
-
-  // Recargar sin amontonar peticiones: si algo cambia mientras se carga, se vuelve a cargar al terminar (así nunca se queda
-  // con datos de antes del cambio).
-  const running = useRef<Promise<void> | null>(null), again = useRef(false), lastAt = useRef(0);
-  const later = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reload = useCallback((force = false): Promise<void> => {
-    if (running.current) { again.current = true; return running.current; }
-    running.current = (async () => {
-      try { do { again.current = false; await refresh(force); lastAt.current = Date.now(); } while (again.current); } finally { running.current = null; }
-    })();
-    return running.current;
-  }, [refresh]);
-  const reloadSoon = useCallback(() => {
-    later.current ??= setTimeout(() => { later.current = null; void reload(); }, Math.max(0, lastAt.current + GAP_MS - Date.now()));
-  }, [reload]);
-  useEffect(() => () => { if (later.current) { clearTimeout(later.current); later.current = null; } }, []);
-
-  // Novedades al instante: el servidor responde en cuanto cambia cualquier pedido (nuevo pedido, estado, mensaje del cliente,
-  // reseña…), también si el cambio lo hizo otro administrador u otro dispositivo.
-  const eventsOkAt = useRef(0);
   useEffect(() => {
     let alive = true;
-    let ctrl: AbortController | null = null;
+    const s = sync.current = createOrderSync({
+      fetchOrders, toOrder, days: windowDays,
+      onChange: (next) => { setSnap(next); setNow(Date.now()); if (next.lastSync && !next.failed) void loadUsers(false); },
+      onNews: (orders, quiet) => notify.current(orders, quiet),
+    });
+    void s.reload();
+
+    // Novedades al instante: el servidor responde en cuanto cambia cualquier pedido (nuevo pedido, estado, mensaje del cliente,
+    // reseña…) y dice cuáles, también si el cambio lo hizo otro administrador u otro dispositivo.
+    let okAt = 0, ctrl: AbortController | null = null, awake = false;
     (async () => {
-      let since = 0, fails = 0;
+      let since = 0, fails = 0, opening = true;
       while (alive) {
-        ctrl = new AbortController();
-        let data: { success?: boolean; changed?: boolean; at?: number } | null = null;
+        ctrl = new AbortController(); awake = false;
+        let data: { success?: boolean; changed?: boolean; at?: number; ids?: string[] } | null = null;
         try {
-          const res = await fetch(`/api/admin-orders/events${since ? `?since=${since}&wait=1` : ""}`, { cache: "no-store", signal: ctrl.signal });
+          const res = await adminFetch(`/api/admin-orders/events${since ? `?since=${since}&wait=1` : ""}`, { signal: ctrl.signal });
           if (res.ok) data = await res.json().catch(() => null);
         } catch { /* sin conexión o cortado a propósito */ }
         if (!alive) return;
         if (data?.success && typeof data.at === "number") {
           fails = 0;
-          eventsOkAt.current = Date.now();
-          if (since && data.changed) reloadSoon();
-          since = data.at;
-        } else {
+          okAt = Date.now();
+          if (!since) { since = data.at - 5_000; continue; } // 5 s atrás: por si algo cambió mientras llegaba la primera carga
+          if (data.changed) { if (Array.isArray(data.ids)) s.changed(data.ids.map(String)); else if (opening) void s.reload(); else s.changed(); }
+          since = data.at; opening = false;
+        } else if (!awake) {
           fails += 1;
-          eventsOkAt.current = 0;
+          okAt = 0;
           await new Promise((r) => setTimeout(r, Math.min(30_000, 2000 * fails)));
         }
       }
     })();
-    // Al volver a la pestaña o recuperar la conexión: recarga y retoma la espera de inmediato.
-    const wake = () => { if (document.visibilityState === "visible") { ctrl?.abort(); void reload(); } };
+
+    // Por si los avisos al instante fallan, repaso cada 10 s (una vez por minuto si funcionan).
+    const tick = setInterval(() => s.tick(Date.now() - okAt < 45_000), 10_000);
+    // Al volver a la pestaña o recuperar la conexión: se retoma la espera de inmediato y se repasa lo que esté viejo.
+    const wake = () => { if (document.visibilityState === "visible") { awake = true; ctrl?.abort(); s.tick(okAt > 0); } };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);
-    return () => {
-      alive = false; ctrl?.abort();
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("online", wake);
-    };
-  }, [reload, reloadSoon]);
 
-  // Primera carga y, por si los avisos al instante fallan, refresco cada 10 s (cada 30 s si funcionan).
-  useEffect(() => {
-    void reload();
-    const iv = setInterval(() => {
-      const live = Date.now() - eventsOkAt.current < 45_000;
-      if (live && Date.now() - lastAt.current < 30_000) return;
-      void reload();
-    }, 10_000);
-    return () => clearInterval(iv);
-  }, [reload]);
-
-  // Lo que se cambia desde este panel se ve al instante (sin esperar a la recarga, que va detrás).
-  useEffect(() => {
-    const patch = (dbId: string, change: (o: Order) => Order) => {
-      // Una recarga que ya estaba en camino traería el estado anterior: se descarta.
-      applied.current = asked.current + 1;
-      raw.current = null;
-      setOrders((os) => os.map((o) => (o.dbId === dbId ? change(o) : o)));
-      void reload();
-    };
+    // Lo que se cambia desde este panel se ve al instante (sin esperar al servidor, que va detrás).
     const onStatus = (e: Event) => {
       const d = (e as CustomEvent<StatusChange>).detail;
       if (!d?.dbId) return;
       const at = new Date().toISOString();
-      patch(d.dbId, (o) => ({
-        ...o, status: d.ui, updatedAt: at,
+      s.patch(d.dbId, (o) => ({
+        ...o, status: d.ui, updatedAt: at, newProof: d.ui === o.status && o.newProof,
         ...(d.ui !== o.status ? { chatState: null, chatProblem: false } : {}),
         ...(d.ui === "entregado" ? { deliveredAt: at } : {}),
         ...(["rechazado", "cancelado", "reembolsado"].includes(d.ui) ? { statusNote: d.note || undefined } : {}),
-        ...(d.ui === "reembolsado" ? { refundAmount: d.amount ?? o.total, refundedAt: at } : {}),
+        ...(d.ui === "reembolsado" ? { refundAmount: d.amount ?? o.total, refundedAt: at,
+          refunds: o.refundedAt ? [...(o.refunds ?? [{ amount: o.refundAmount ?? 0, currency: o.currency, at: o.refundedAt }]), { amount: d.amount ?? o.total, currency: o.currency, at }] : undefined } : {}),
       }));
     };
     // Lo mismo con un ID recién corregido: si se confirma enseguida, la pregunta ya muestra el bueno.
     const onFixed = (e: Event) => {
       const d = (e as CustomEvent<AutoFixed>).detail;
-      if (d?.dbId) patch(d.dbId, (o) => ({ ...o, autoTargets: o.autoTargets.map((t) => (d.items.includes(t.item) ? { ...t, uid: d.uid, server: d.server, raw: d.uid, noServer: t.noServer && !d.server } : t)) }));
+      if (d?.dbId) s.patch(d.dbId, (o) => ({ ...o, autoTargets: o.autoTargets.map((t) => (d.items.includes(t.item) ? { ...t, uid: d.uid, server: d.server, raw: d.uid, noServer: t.noServer && !d.server } : t)) }));
     };
-    const onReload = () => void reload();
+    const onReload = (e: Event) => { const id = (e as CustomEvent<unknown>).detail; if (typeof id === "string") s.changed([id]); else void s.reload(); };
     window.addEventListener(STATUS_EVENT, onStatus);
     window.addEventListener(AUTO_FIXED_EVENT, onFixed);
     window.addEventListener(RELOAD_EVENT, onReload);
-    return () => { window.removeEventListener(STATUS_EVENT, onStatus); window.removeEventListener(AUTO_FIXED_EVENT, onFixed); window.removeEventListener(RELOAD_EVENT, onReload); };
-  }, [reload]);
+    return () => {
+      alive = false; ctrl?.abort(); s.stop(); clearInterval(tick);
+      if (sync.current === s) sync.current = null;
+      document.removeEventListener("visibilitychange", wake); window.removeEventListener("online", wake);
+      window.removeEventListener(STATUS_EVENT, onStatus); window.removeEventListener(AUTO_FIXED_EVENT, onFixed); window.removeEventListener(RELOAD_EVENT, onReload);
+    };
+  }, [loadUsers]);
 
   // Los «hace 5 min» avanzan aunque no llegue nada nuevo.
   useEffect(() => { const iv = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(iv); }, []);
 
+  /** Repasa los pedidos. `everything` (botón «Actualizar»): también las cuentas y el historial antiguo. */
+  const reload = useCallback(async (everything = false) => { if (everything) void loadUsers(true); await sync.current?.reload(everything); }, [loadUsers]);
+  const want = useCallback((dbId: string) => sync.current?.want(dbId), []);
+  const loadAll = useCallback(async () => (await sync.current?.loadAll()) ?? false, []);
+  const search = useCallback(async (text: string) => (await sync.current?.search(text)) ?? false, []);
+  const history = useMemo<History>(() => ({ state: snap.history, missing: snap.missing, loadAll, search }), [snap.history, snap.missing, loadAll, search]);
+
+  const { orders, lastSync, failed } = snap;
   const clientes = useMemo(() => buildClientes(users ?? [], orders), [users, orders]);
-  return { orders, clientes, usersReady: !!users, usersFailed, now, lastSync, failed, reload };
+  return { orders, clientes, usersReady: !!users, usersFailed, now, lastSync, failed, reload, want, history };
 }

@@ -39,8 +39,9 @@ for (const list of [
 }
 const baseOf = (slug: string) => BASE.get(baseSlug(slug)) ?? BASE.get(slug.replace(/-(cuenta|uid)$/, ""));
 
-/** Regalos de la tienda diaria de Fortnite (id "v2:/…" de fortnite-api.com): no están en el catálogo. */
-export const isShopGift = (slug?: string) => !!slug && (/^v2:/i.test(slug) || slug.includes("/"));
+/** Regalos de la tienda diaria de Fortnite (id "v2:/…" de fortnite-api.com): no están en el catálogo. Otro código con «/» es
+ *  inventado: si pasara por regalo, se perdonaría su precio. */
+export const isShopGift = (slug?: string) => !!slug && /^v2:\/[0-9a-f]+$/i.test(slug);
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 /** Lo que cobra la web por un regalo de esos pavos (S/ 1.30 cada 100). */
 export const giftPrice = (vbucks: number) => round2((vbucks / 100) * PEN_PER_100_VBUCKS);
@@ -48,9 +49,11 @@ export const giftPrice = (vbucks: number) => round2((vbucks / 100) * PEN_PER_100
 export const giftVbucks = (price: number) => Math.round((price / PEN_PER_100_VBUCKS) * 100);
 
 // ── Texto escrito por el comprador ──
-const HIDDEN = /[\u0000-\u0009\u000b-\u001f\u007f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/g;
+const HIDDEN = /[\u0000-\u0009\u000b-\u001f\u007f\u00ad\u034f\u061c\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\u{e0000}-\u{e007f}]/gu;
+/** Letras que se ven como un espacio en blanco: en un usuario pueden ser suyas, pero un texto hecho solo de ellas está vacío. */
+const ONLY_BLANK = /^[\s\u115f\u1160\u2800\u3164\uffa0]*$/;
 /** Quita letras invisibles y las que dan la vuelta al texto («12345\u202e9876» se leía al revés): lo que se ve es lo que se copia. */
-export const cleanText = (s?: string | null) => String(s ?? "").replace(HIDDEN, "").trim();
+export const cleanText = (s?: string | null) => { const t = String(s ?? "").replace(HIDDEN, "").trim(); return ONLY_BLANK.test(t) ? "" : t; };
 /** ¿Trae letras que cambian el orden en que se lee? (nadie las escribe sin querer) */
 export const hasReversedText = (s?: string | null) => /[\u202d\u202e\u2066-\u2069]/.test(String(s ?? ""));
 
@@ -68,10 +71,10 @@ const OLD_NAMES: Record<string, string[]> = {
 };
 
 function words(s: string): string[] {
-  return cleanText(s).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  return cleanText(s).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
     .replace(/(\d)[.,\u00a0](?=\d{3}(?!\d))/g, "$1") // 12.500 = 12,500 = 12500
     .replace(/v[\s-]?bucks/g, "vbucks")
-    .split(/[^a-z0-9]+/).filter(Boolean).map((w) => SAME_WORD[w] ?? w);
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => SAME_WORD[w] ?? w);
 }
 
 /** ¿Es el mismo producto con otra escritura? (mayúsculas, tildes, puntos de millar, «Vía Cuenta», región…) */
@@ -88,6 +91,8 @@ export interface RealItem {
   name: string;
   /** Nombre que mandó el cliente, solo si es otro producto de verdad. */
   received: string | null;
+  /** La del catálogo o la tienda. null = no se sabe (un regalo que ya no está) · "" = código desconocido: la que mandó el
+   *  cliente no se enseña, podría ser la de otro producto. */
   img: string | null;
   /** catalog: existe · retired: ya no se vende · gift: regalo de la tienda · unknown: ese código no existe. */
   kind: "catalog" | "retired" | "gift" | "unknown";
@@ -123,10 +128,10 @@ export const movedSlug = (slug?: string) => { const n = slug?.match(/^cuenta-(\d
  */
 export function realItem(it: OrderLine, { at = Date.now(), paid = false, shop }: { at?: number; paid?: boolean; shop?: ShopIndex | null } = {}): RealItem {
   const slug = it.slug ?? "", received = cleanText(it.name) || "(sin nombre)";
-  const none: RealItem = { name: received, received: null, img: null, kind: "unknown", price: null };
+  const none: RealItem = { name: received, received: null, img: "", kind: "unknown", price: null };
   if (isShopGift(slug)) {
     const g = shop?.gifts.get(slug.toLowerCase());
-    if (!g) return { ...none, kind: "gift" };
+    if (!g) return { ...none, img: null, kind: "gift" };
     const same = sameName(received, g.name) || (!!g.nameEN && sameName(received, g.nameEN));
     // Sin los nombres en inglés aún no se puede decir que sea otro (la compra pudo hacerse en inglés).
     return { name: g.name, received: same || !shop?.en ? null : received, img: g.img, kind: "gift", price: giftPrice(g.vbucks), vbucks: g.vbucks };

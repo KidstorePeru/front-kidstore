@@ -4,10 +4,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   BellRing, BookMarked, CheckCircle2, CircleAlert, Clock, Copy, Eye, KeyRound, LogIn, MessageCircle, Monitor, PackageCheck, RefreshCw,
-  Settings2, ShieldAlert, ShieldCheck, Smartphone, Star, Trash2, TriangleAlert, Zap, type LucideIcon,
+  Settings2, ShieldAlert, ShieldCheck, Smartphone, Star, Trash2, TriangleAlert, UserRound, Zap, type LucideIcon,
 } from "lucide-react";
 import { auditText, deviceTitle, type AuditEntry, type AuditKind } from "@/lib/auditText";
 import { chatDay, isNewDay } from "@/lib/orderChat";
+import { deviceLabel, devicePushState } from "@/lib/push";
 import { qrMatrix, qrPath } from "@/lib/qr";
 import { tone, toneBox, type Tone } from "@/lib/tones";
 import { canTestCode, inGroups, newTotpSecret, otpauthUrl, testCode } from "@/lib/totpSetup";
@@ -47,6 +48,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<Load<T>> {
 
 export default function TabSeguridad() {
   const [status, setStatus] = useState<Load<Status>>({ state: "loading" });
+  const [changes, setChanges] = useState(0); // equipos quitados aquí: la lista de movimientos se vuelve a pedir
   const load = useCallback(async () => setStatus(await call<Status>("/api/admin-security")), []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load() espera al servidor antes de tocar el estado
   useEffect(() => { void load(); }, [load]);
@@ -59,10 +61,10 @@ export default function TabSeguridad() {
         {/* En el celular, una sola columna en otro orden: los equipos van antes que la lista larga de movimientos. */}
         <div className="contents xl:flex xl:flex-col xl:gap-5">
           <TwoSteps status={status} />
-          <Movements />
+          <Movements changes={changes} />
         </div>
         <div className="contents xl:flex xl:flex-col xl:gap-5">
-          <Devices />
+          <Devices onChange={() => setChanges((n) => n + 1)} />
           <Tips />
         </div>
       </div>
@@ -313,15 +315,34 @@ function Setup({ replacing, onClose }: { replacing: boolean; onClose: () => void
 
 /* ── Equipos que reciben avisos ─────────────────────────────────────────── */
 
-function Devices() {
+/** Suscripción de ESTE navegador, si recibe los avisos del panel (la marca la pone components/admin/AdminPush.tsx). */
+async function mySubscription(): Promise<PushSubscription | null> {
+  try { return localStorage.getItem("kidstore_admin_push") === "1" ? (await devicePushState()).sub : null; } catch { return null; }
+}
+
+function Confirm({ text, yes, no, busy, onYes, onNo }: { text: string; yes: string; no: string; busy: boolean; onYes: () => void; onNo: () => void }) {
+  return (
+    <div className="mt-3 rounded-xl bg-sunken p-3">
+      <p className="text-[13px] leading-snug text-muted">{text}</p>
+      <div className="mt-2.5 grid grid-cols-2 gap-2">
+        <button type="button" autoFocus disabled={busy} onClick={onNo} className="btn btn-secondary btn-sm min-h-11">{no}</button>
+        <button type="button" disabled={busy} onClick={onYes} className="btn btn-danger btn-sm min-h-11">{busy ? "Quitando…" : yes}</button>
+      </div>
+    </div>
+  );
+}
+
+function Devices({ onChange }: { onChange: () => void }) {
   const [list, setList] = useState<Load<{ devices: Device[] }>>({ state: "loading" });
   const [count, setCount] = useState<number | null>(null);
-  const [asking, setAsking] = useState<number | null>(null);
+  const [mine, setMine] = useState<PushSubscription | null>(null);
+  const [asking, setAsking] = useState<number | "all" | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    const r = await call<{ devices: Device[] }>("/api/admin-push/devices");
+    const [r, sub] = await Promise.all([call<{ devices: Device[] }>("/api/admin-push/devices"), mySubscription()]);
+    setMine(sub);
     if (r.state === "old") { const n = await call<{ devices: number }>("/api/admin-push"); setCount(n.state === "ok" ? n.data.devices : null); }
     setList(r.state === "ok" && !Array.isArray(r.data.devices) ? { state: "old" } : r);
   }, []);
@@ -335,8 +356,27 @@ function Devices() {
     if (r.state === "ok" || r.state === "old") { // 404: ya no estaba
       setList((l) => (l.state === "ok" ? { state: "ok", data: { devices: l.data.devices.filter((x) => x.id !== d.id) } } : l));
       setMsg({ ok: true, text: `${deviceTitle(d.label)} ya no recibirá avisos.` });
+      onChange();
     } else if (r.state === "error") setMsg({ ok: false, text: r.text });
   }
+
+  /** La lista no dice cuál es este equipo, así que se quitan todos y este se vuelve a apuntar. */
+  async function removeAll() {
+    setBusy(true); setMsg(null);
+    const r = await call("/api/admin-push/devices/all", { method: "DELETE" });
+    const done = r.state === "ok";
+    const back = !done || !mine ? null : await call("/api/admin-push/subscribe", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription: mine.toJSON(), label: deviceLabel() }),
+    });
+    await load();
+    if (done) onChange();
+    setBusy(false); setAsking(null);
+    setMsg(!done ? { ok: false, text: r.state === "error" ? r.text : "No se pudieron quitar. Inténtalo de nuevo." }
+      : !back ? { ok: true, text: "Listo: ningún equipo recibe avisos." }
+      : back.state === "ok" ? { ok: true, text: "Listo: solo este equipo recibe avisos." }
+      : { ok: false, text: "Se quitaron todos, pero este no se pudo volver a activar. Recarga el panel y revisa la campana." });
+  }
+  const many = list.state === "ok" && list.data.devices.length > 1;
 
   return (
     <Card title="Equipos que reciben avisos" order="order-2" text="Aquí llegan los pedidos, los pagos y los mensajes de los clientes. Quita los que no reconozcas o ya no uses.">
@@ -356,24 +396,22 @@ function Devices() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold text-ink">{title}</p>
                       <p className="text-[13px] leading-snug text-muted">{d.lastOkAt ? `Último aviso ${when(d.lastOkAt)}` : "Aún sin avisos"}</p>
-                      {d.createdAt && <p className="text-[13px] leading-snug text-subtle">Activado el {dateOnly(d.createdAt)}</p>}
+                      {/* El servidor renueva esa fecha cada vez que ese equipo abre el panel. */}
+                      {d.createdAt && <p className="text-[13px] leading-snug text-subtle">Usó el panel el {dateOnly(d.createdAt)}</p>}
                     </div>
                     {asking !== d.id && <button type="button" onClick={() => { setAsking(d.id); setMsg(null); }} aria-label={`Quitar ${title}`} className="btn btn-ghost btn-sm min-h-11"><Trash2 size={16} aria-hidden /> Quitar</button>}
                   </div>
-                  {asking === d.id && (
-                    <div className="mt-3 rounded-xl bg-sunken p-3">
-                      <p className="text-[13px] text-muted">¿Quitar este equipo? Dejará de recibir avisos al momento.</p>
-                      <div className="mt-2.5 grid grid-cols-2 gap-2">
-                        <button type="button" autoFocus disabled={busy} onClick={() => setAsking(null)} className="btn btn-secondary btn-sm min-h-11">No, dejarlo</button>
-                        <button type="button" disabled={busy} onClick={() => void remove(d)} className="btn btn-danger btn-sm min-h-11">{busy ? "Quitando…" : "Sí, quitar"}</button>
-                      </div>
-                    </div>
-                  )}
+                  {asking === d.id && <Confirm busy={busy} yes="Sí, quitar" no="No, dejarlo" onYes={() => void remove(d)} onNo={() => setAsking(null)}
+                    text="Dejará de recibir avisos al momento. Si alguien sigue dentro del panel en ese equipo, volverá a la lista: para sacarlo, cambia antes la contraseña." />}
                 </li>
               );
             })}
           </ul>
         ))}
+      {many && (asking === "all"
+        ? <Confirm busy={busy} yes={mine ? "Sí, dejar solo este" : "Sí, quitar todos"} no="No, dejarlos" onYes={() => void removeAll()} onNo={() => setAsking(null)}
+            text={mine ? "Los demás equipos dejarán de recibir avisos al momento. En este seguirán llegando." : "Nadie recibirá avisos de pedidos, pagos ni mensajes hasta que los actives otra vez con la campana."} />
+        : <button type="button" onClick={() => { setAsking("all"); setMsg(null); }} className="btn btn-secondary mt-4 w-full"><Trash2 size={16} aria-hidden /> {mine ? "Quitar todos menos este" : "Quitar todos"}</button>)}
       <div aria-live="polite">{msg && <p className={`mt-3 text-sm font-semibold ${msg.ok ? "text-ok" : "text-danger"}`}>{msg.text}</p>}</div>
     </Card>
   );
@@ -383,11 +421,11 @@ function Devices() {
 
 const KIND: Record<AuditKind, { Icon: LucideIcon; t: Tone }> = {
   access: { Icon: Eye, t: "violet" }, alert: { Icon: ShieldAlert, t: "danger" }, order: { Icon: PackageCheck, t: "info" }, chat: { Icon: MessageCircle, t: "info" },
-  auto: { Icon: Zap, t: "warn" }, review: { Icon: Star, t: "warn" }, complaint: { Icon: BookMarked, t: "pink" }, device: { Icon: BellRing, t: "primary" }, settings: { Icon: Settings2, t: "gray" },
+  auto: { Icon: Zap, t: "warn" }, review: { Icon: Star, t: "warn" }, complaint: { Icon: BookMarked, t: "pink" }, device: { Icon: BellRing, t: "primary" }, account: { Icon: UserRound, t: "warn" }, settings: { Icon: Settings2, t: "gray" },
 };
 const PAGE = 15;
 
-function Movements() {
+function Movements({ changes }: { changes: number }) {
   const [list, setList] = useState<Load<{ entries: AuditEntry[]; hasMore: boolean }>>({ state: "loading" });
   const [more, setMore] = useState<"" | "busy" | "bad">("");
 
@@ -396,7 +434,7 @@ function Movements() {
     setList(r.state === "ok" && !Array.isArray(r.data.entries) ? { state: "old" } : r);
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load() espera al servidor antes de tocar el estado
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, changes]);
 
   async function next() {
     if (list.state !== "ok" || more === "busy") return;
@@ -405,7 +443,8 @@ function Movements() {
     const r = await call<{ entries: AuditEntry[]; hasMore: boolean }>(`/api/admin-audit?limit=${PAGE}&before=${last.id}`);
     if (r.state !== "ok") { setMore("bad"); return; }
     setMore("");
-    setList((l) => (l.state === "ok" ? { state: "ok", data: { entries: [...l.data.entries, ...r.data.entries], hasMore: r.data.hasMore } } : l));
+    // Si mientras tanto se recargó la lista, esta página ya no sigue a la última: se descarta.
+    setList((l) => (l.state === "ok" && l.data.entries.at(-1)?.id === last.id ? { state: "ok", data: { entries: [...l.data.entries, ...r.data.entries], hasMore: r.data.hasMore } } : l));
   }
 
   const entries = list.state === "ok" ? list.data.entries : [];

@@ -227,8 +227,11 @@
 
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary { cursor: pointer; }
 
-  /* Con una ventana abierta, la página de atrás no se mueve. */
-  html:has(dialog[data-ks-dialog][open]) { overflow: hidden; scrollbar-gutter: stable; }
+  /* Con una ventana abierta, la página de atrás no se mueve. Al irse la barra de desplazamiento, su ancho (lo mide
+     Dialog.tsx; 0 si no había) queda como margen: nada se corre y el velo cubre hasta el borde. No usar scrollbar-gutter:
+     deja a la derecha una franja que el velo no puede tapar. */
+  html:has(dialog[data-ks-dialog][open]) { overflow: hidden; }
+  html:has(dialog[data-ks-dialog][open]) body { padding-right: var(--ks-scrollbar, 0px); }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Readex Pro', sans-serif;

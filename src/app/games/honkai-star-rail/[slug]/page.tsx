@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_HSR_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("honkai-star-rail", product.tab, `${product.name} — Honkai: Star Rail — KidStore`, `Compra ${product.name} para Honkai: Star Rail al mejor precio. Todos los servidores, entrega en minutos.`);
+  return productMetadata("honkai-star-rail", product.tab, `${product.name} — Honkai: Star Rail — KidStore`, `Compra ${product.name} para Honkai: Star Rail en soles. Todos los servidores, entrega en minutos.`);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

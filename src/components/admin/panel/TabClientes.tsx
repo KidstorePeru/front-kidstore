@@ -7,11 +7,11 @@ import { RegionTags } from "../RegionTag";
 import { fmtMoney, formatDate, itemsText, limaDay, money1, relativeTime, sumMoney, textMatches, waLink } from "./format";
 import { StatusPill, Tag } from "./status";
 import { isPaid } from "./waiting";
-import { Chips, CopyBtn, Empty, LoadError, Loading, More, SearchBox, SectionTitle } from "./ui";
-import type { Cliente, ClientsView, GoTo, Order, SetView } from "./types";
+import { Chips, CopyBtn, Empty, LoadError, Loading, More, OldOnes, SearchBox, SectionTitle } from "./ui";
+import type { Cliente, ClientsView, GoTo, History, Order, SetView } from "./types";
 
-export default function TabClientes({ clientes, orders, now, synced, failed, view, setView, onGo, onRetry }: {
-  clientes: Cliente[]; orders: Order[]; now: number; synced: boolean; failed: boolean;
+export default function TabClientes({ clientes, orders, now, synced, failed, history, view, setView, onGo, onRetry }: {
+  clientes: Cliente[]; orders: Order[]; now: number; synced: boolean; failed: boolean; history: History;
   view: ClientsView; setView: SetView<ClientsView>; onGo: GoTo; onRetry: () => void;
 }) {
   const { filter, search, openId, limit } = view;
@@ -37,6 +37,8 @@ export default function TabClientes({ clientes, orders, now, synced, failed, vie
         <Chips label="Tipo de cliente" value={filter} onChange={(f) => setView({ filter: f, limit: 50 })}
           options={[{ id: "todos", label: "Todos", n: all.length }, { id: "registrados", label: "Con cuenta", n: registered, Icon: UserCheck }, { id: "invitados", label: "Sin cuenta", n: all.length - registered, Icon: UserRound }]} />
       </div>
+
+      <OldOnes history={history} query={query} note="Los totales cuentan los pedidos en curso y los de los dos últimos meses." />
 
       {!list.length ? (
         <Empty Icon={Users} title={all.length ? "Ningún cliente coincide" : "Todavía no hay clientes"} text={all.length ? "Prueba con el correo o con parte del nombre." : "Salen aquí al crear su cuenta o hacer su primer pedido."}>

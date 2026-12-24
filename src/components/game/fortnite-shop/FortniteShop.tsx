@@ -9,9 +9,9 @@ import SectionBackgrounds from "./SectionBackgrounds";
 import FilterPanel from "./FilterPanel";
 import OfferModal from "./OfferModal";
 import { MobileSectionNav, SectionNavRail } from "./SectionNav";
-import { useActiveSection, useShopData } from "./hooks";
+import { isToday, useActiveSection, useNow, useShopData } from "./hooks";
 import { buildShop, filterShop, type Offer } from "./model";
-import { SHOP_LANGS, type OfferKind, type ShopLangKey } from "./i18n";
+import { SHOP_LANGS, type OfferKind, type ShopLangKey, type ShopText } from "./i18n";
 import { expandShop, type SlimShop } from "./slim";
 import "./fortnite-shop.css";
 
@@ -25,6 +25,13 @@ const robotoFlex = Roboto_Flex({
   variable: "--fns-font-flex",
   display: "swap",
 });
+
+/** Desde las 00:00 UTC hasta que llega la tienda nueva (unos minutos) se sigue viendo la de ayer: se avisa. */
+function LateNotice({ date, t }: { date: string; t: ShopText }) {
+  const now = useNow();
+  if (!now || isToday(date, now)) return null;
+  return <div className="fns-notice" role="status"><span>{t.late}</span></div>;
+}
 
 // Réplica de la tienda de objetos oficial (orden, tamaños y diseño) con los datos de
 // fortnite-api.com. El detalle de cada objeto integra el flujo de compra de KidStore.
@@ -42,7 +49,7 @@ export default function FortniteShop({ initial, promo, rating }: { initial: Slim
   const [openId, setOpenId] = useState<string | null>(null);
   const filtering = Boolean(deferredQuery.trim()) || types.size > 0;
 
-  const { status, error, entries, date, namesEs, stale, reload } = useShopData(t.apiLang, initial, openId !== null || filtering || query !== "");
+  const { status, entries, date, namesEs, stale, reload } = useShopData(t.apiLang, initial, openId !== null || filtering || query !== "");
 
   const shop = useMemo(
     () => (entries ? buildShop(entries, t, { date, namesEs }) : initial ? expandShop(initial, t) : null),
@@ -134,6 +141,8 @@ export default function FortniteShop({ initial, promo, rating }: { initial: Slim
               </div>
             )}
 
+            {shop && !stale && date && <LateNotice date={date} t={t} />}
+
             {!shop && status === "loading" && (
               <div className="fns-state">
                 <div className="fns-spinner" />
@@ -144,7 +153,7 @@ export default function FortniteShop({ initial, promo, rating }: { initial: Slim
             {!shop && status === "error" && (
               <div className="fns-state">
                 <h3>{t.error}</h3>
-                <p>{error}</p>
+                <p>{t.errorText}</p>
                 <button type="button" className="fns-pill-button" onClick={reload}>
                   {t.retry}
                 </button>
@@ -183,7 +192,7 @@ export default function FortniteShop({ initial, promo, rating }: { initial: Slim
         </div>
       </div>
 
-      {openOffer && <OfferModal offer={openOffer} t={t} loading={!entries && status !== "error"} onClose={closeOffer} />}
+      {openOffer && <OfferModal offer={openOffer} removed={!offers.has(openOffer.id)} t={t} loading={!entries && status !== "error"} onClose={closeOffer} />}
     </div>
   );
 }

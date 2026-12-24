@@ -27,6 +27,8 @@ import { ALL_ROCKET_LEAGUE_PRODUCTS } from "./rocketleague";
  */
 interface RawProduct {
   id:              string;
+  slug:            string;
+  tab?:            string;
   name?:           string;
   nameEN?:         string;
   description?:    string;
@@ -55,6 +57,8 @@ function summarize(list: readonly RawProduct[]): Product[] {
     const label = p.name ?? p.amount ?? p.nameEN ?? p.id;
     return {
       id:            p.id,
+      slug:          p.slug,
+      tab:           p.tab,
       name:          label,
       nameEN:        p.nameEN ?? p.amountEN ?? label,
       description:   p.description ?? "",
@@ -76,7 +80,7 @@ function summarize(list: readonly RawProduct[]): Product[] {
 export const games: Game[] = [
   {
     id: "1", name: "Fortnite", slug: "fortnite",
-    image: "/games/fortnite.jpg", banner: "/games/fortnite.jpg",
+    image: "/games/fortnite.jpg", banner: "/games/fortnite.jpg", logoAt: "top",
     category: "battle-royale", tags: ["Battle Royale", "Popular"],
     popular: true, featured: true,
     products: summarize(ALL_FORTNITE_PRODUCTS.filter((p) => isOnSale(p, Date.now()))),
@@ -97,7 +101,7 @@ export const games: Game[] = [
   },
   {
     id: "6", name: "Genshin Impact", slug: "genshin-impact",
-    image: "/games/genshin-impact.jpg", banner: "/games/genshin-impact.jpg",
+    image: "/games/genshin-impact.jpg", banner: "/games/genshin-impact.jpg", logoAt: "bottom",
     category: "rpg", tags: ["RPG", "Popular"],
     popular: true, featured: true,
     products: summarize(ALL_GENSHIN_PRODUCTS),
@@ -118,7 +122,7 @@ export const games: Game[] = [
   },
   {
     id: "2", name: "Wild Rift", slug: "wild-rift",
-    image: "/games/wild-rift.jpg", banner: "/games/wild-rift.jpg",
+    image: "/games/wild-rift.jpg", banner: "/games/wild-rift.jpg", logoAt: "bottom",
     category: "moba", tags: ["MOBA", "Popular"],
     popular: true, featured: true,
     products: summarize(ALL_WILDRIFT_PRODUCTS),
@@ -132,35 +136,35 @@ export const games: Game[] = [
   },
   {
     id: "7", name: "Zenless Zone Zero", slug: "zenless-zone-zero",
-    image: "/games/zenless-zone-zero.jpg", banner: "/games/zenless-zone-zero.jpg",
+    image: "/games/zenless-zone-zero.jpg", banner: "/games/zenless-zone-zero.jpg", logoAt: "bottom",
     category: "rpg", tags: ["RPG"],
     popular: true,
     products: summarize(ALL_ZZZ_PRODUCTS),
   },
   {
     id: "13", name: "Rocket League", slug: "rocket-league",
-    image: "/games/rocket-league.jpg", banner: "/games/rocket-league.jpg",
+    image: "/games/rocket-league.jpg", banner: "/games/rocket-league.jpg", logoAt: "top",
     category: "otros", tags: ["Popular"],
     popular: true,
     products: summarize(ALL_ROCKET_LEAGUE_PRODUCTS),
   },
   {
     id: "8", name: "Honkai: Star Rail", slug: "honkai-star-rail",
-    image: "/games/honkai-star-rail.jpg", banner: "/games/honkai-star-rail.jpg",
+    image: "/games/honkai-star-rail.jpg", banner: "/games/honkai-star-rail.jpg", logoAt: "bottom",
     category: "rpg", tags: ["RPG"],
     popular: false,
     products: summarize(ALL_HSR_PRODUCTS),
   },
   {
     id: "9", name: "Wuthering Waves", slug: "wuthering-waves",
-    image: "/games/wuthering-waves.jpg", banner: "/games/wuthering-waves.jpg",
+    image: "/games/wuthering-waves.jpg", banner: "/games/wuthering-waves.jpg", logoAt: "bottom",
     category: "rpg", tags: ["RPG"],
     popular: false,
     products: summarize(ALL_WW_PRODUCTS),
   },
   {
     id: "10", name: "Honor of Kings", slug: "honor-of-kings",
-    image: "/games/honor-of-kings.jpg", banner: "/games/honor-of-kings.jpg",
+    image: "/games/honor-of-kings.jpg", banner: "/games/honor-of-kings.jpg", logoAt: "bottom",
     category: "moba", tags: ["MOBA"],
     popular: false,
     products: summarize(ALL_HOK_PRODUCTS),
@@ -174,21 +178,21 @@ export const games: Game[] = [
   },
   {
     id: "17", name: "Stumble Guys", slug: "stumble-guys",
-    image: "/games/stumble-guys.jpg", banner: "/games/stumble-guys.jpg",
+    image: "/games/stumble-guys.jpg", banner: "/games/stumble-guys.jpg", logoAt: "top",
     category: "otros", tags: ["Nuevo"],
     popular: false,
     products: summarize(ALL_STUMBLE_GUYS_PRODUCTS),
   },
   {
     id: "12", name: "Discord", slug: "discord",
-    image: "/games/discord.jpg", banner: "/games/discord.jpg",
+    image: "/games/discord.jpg", banner: "/games/discord.jpg", logoAt: "bottom",
     category: "suscripciones", tags: ["Suscripción"],
     popular: false,
     products: summarize(ALL_DISCORD_PRODUCTS),
   },
   {
     id: "11", name: "Teamfight Tactics", slug: "team-fight-tactics",
-    image: "/games/team-fight-tactics.jpg", banner: "/games/team-fight-tactics.jpg",
+    image: "/games/team-fight-tactics.jpg", banner: "/games/team-fight-tactics.jpg", logoAt: "bottom",
     category: "estrategia", tags: ["Estrategia"],
     popular: false,
     products: summarize(ALL_TFT_PRODUCTS),

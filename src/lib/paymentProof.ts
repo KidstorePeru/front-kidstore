@@ -252,7 +252,23 @@ export function clubCodeOption(all: string[]): boolean {
 export const trackPath = (token: string) => `/mi-pedido?c=${encodeURIComponent(token)}`;
 
 const MAX_SIDE = 1600;           // px: se lee bien un comprobante y pesa poco
+const MIN_WIDTH = 720;           // …y en una captura muy larga manda el lado corto: a lo largo quedaría una tira ilegible
+const MAX_PIXELS = 6_000_000;
 const MAX_INPUT = 15 * 1024 * 1024;
+const MAX_OUTPUT = 2.5 * 1024 * 1024; // el servidor admite 3 MB
+/** Medidas mínimas de la captura del pago (lado largo y corto). Igual en el back: lib/paymentProof.js. */
+const MIN_SIDES = [200, 100];
+
+/** Por qué no sirve el archivo que eligió. */
+export type ProofProblem = "pdf" | "heic" | "not-image" | "too-big" | "too-small" | "unreadable";
+export const proofProblem = (e: unknown): ProofProblem => (e instanceof Error ? e.message : "") as ProofProblem || "unreadable";
+
+/** Medidas con las que se envía una imagen de `w` × `h`. */
+export function proofSize(w: number, h: number): { width: number; height: number } {
+  const long = Math.max(w, h), short = Math.min(w, h);
+  const scale = Math.min(1, Math.max(MAX_SIDE / long, Math.min(MIN_WIDTH / short, Math.sqrt(MAX_PIXELS / (w * h)))));
+  return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
+}
 
 export interface PreparedProof {
   /** JPEG en base64 (sin "data:…") listo para enviar. */
@@ -265,32 +281,43 @@ export interface PreparedProof {
 /**
  * Reduce la foto del comprobante (máx. 1600 px) y la convierte a JPEG en el navegador:
  * capturas de 3–8 MB quedan en ~150–400 KB y el pedido se envía rápido con datos móviles.
+ * `payment`: es la captura del pago; una muy pequeña no se acepta (el servidor tampoco). Si no sirve, lanza un Error cuyo
+ * mensaje es un ProofProblem.
  */
-export async function prepareProof(file: File): Promise<PreparedProof> {
-  if (!file.type.startsWith("image/")) throw new Error("not-image");
-  if (file.size > MAX_INPUT) throw new Error("too-big");
+export async function prepareProof(file: File, { payment = false } = {}): Promise<PreparedProof> {
+  const fail = (why: ProofProblem) => new Error(why);
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) throw fail("pdf");
+  // Sin tipo se intenta: algunos celulares y navegadores dentro de otras apps no lo dicen.
+  if (file.type && !file.type.startsWith("image/")) throw fail("not-image");
+  if (file.size > MAX_INPUT) throw fail("too-big");
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("unreadable"));
+      el.onerror = () => reject(fail(/hei[cf]/i.test(`${file.type} ${file.name}`) ? "heic" : "unreadable"));
       el.src = url;
     });
-    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
-    const w = Math.max(1, Math.round(img.naturalWidth * scale));
-    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    let { width: w, height: h } = proofSize(img.naturalWidth, img.naturalHeight);
+    if (payment && (Math.max(w, h) < MIN_SIDES[0] || Math.min(w, h) < MIN_SIDES[1])) throw fail("too-small");
     const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("unreadable");
-    ctx.fillStyle = "#fff"; // capturas PNG con transparencia: fondo blanco
-    ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(img, 0, 0, w, h);
-    const preview = canvas.toDataURL("image/jpeg", 0.85);
-    const data = preview.slice(preview.indexOf(",") + 1);
-    return { data, preview, bytes: Math.round(data.length * 0.75) };
+    if (!ctx) throw fail("unreadable");
+    for (let quality = 0.85; ; quality -= 0.15) {
+      canvas.width = w;
+      canvas.height = h;
+      ctx.fillStyle = "#fff"; // capturas PNG con transparencia: fondo blanco
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const preview = canvas.toDataURL("image/jpeg", quality);
+      // Sin memoria para el lienzo, algunos celulares devuelven una imagen vacía («data:,») en vez de un error.
+      if (!preview.startsWith("data:image/jpeg;base64,")) throw fail("unreadable");
+      const data = preview.slice(preview.indexOf(",") + 1), bytes = Math.round(data.length * 0.75);
+      if (bytes <= MAX_OUTPUT) return { data, preview, bytes };
+      if (quality < 0.5) throw fail("too-big");
+      w = Math.round(w * 0.85); // una foto con mucho detalle: un poco más pequeña y con menos calidad
+      h = Math.round(h * 0.85);
+    }
   } finally {
     URL.revokeObjectURL(url);
   }

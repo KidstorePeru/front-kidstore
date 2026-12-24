@@ -176,7 +176,7 @@ export const VIA_GRUPO: RobloxProduct[] = [
     description:"Robux vía grupo. Requiere mínimo 14 días en el grupo antes de comprar.",
     descriptionEN:"Robux via group. Requires a minimum of 14 days in the group before purchasing.",
     price:GRUPO_PRICE_PER_1000, priceOld:34.90, format:"Digital", region:"Global", tab:"grupo", tabLabel:"Vía Grupo", tabLabelEN:"Via Group", productType:"grupo",
-    deliveryTime:"Inmediato (cumpliendo 14 días)", deliveryTimeEN:"Immediate (with 14-day requirement met)" },
+    deliveryTime:"Al confirmar tu pago (con 14 días en el grupo)", deliveryTimeEN:"Once we confirm payment (14 days in the group)" },
 ];
 
 // ── GAMEPASS — oculto desde config/visibility.ts ──

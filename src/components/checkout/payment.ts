@@ -80,6 +80,20 @@ export function calcBreakdown(penPrice: number, method: PaymentId, rates: Record
   return { subtotal: penPrice, feePercent: 0, feeFixed: 0, fee: 0, total: penPrice };
 }
 
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+/** Lo que paga el cliente, al céntimo: el mismo número en el resumen, el botón, la ventana de pago y el pedido. */
+export const payTotal = (penPrice: number, method: PaymentId, rates: Record<string, number>) => cents(calcBreakdown(penPrice, method, rates).total);
+
+/** Las líneas del resumen al céntimo: siempre suman exactamente `total` (el redondeo queda en el recargo o la comisión). */
+export function payLines(penPrice: number, method: PaymentId, rates: Record<string, number>) {
+  const b = calcBreakdown(penPrice, method, rates), total = payTotal(penPrice, method, rates);
+  if (!paysInUsd(method)) return { subtotal: total, surcharge: 0, feePercent: 0, feeFixed: 0, total };
+  const subtotal = cents(penPrice * (rates["USD"] ?? 0.269)), feeFixed = b.feeFixed;
+  const feePercent = method === "paypal" ? cents(b.feePercent) : cents(total - subtotal);
+  return { subtotal, surcharge: cents(total - subtotal - feePercent - feeFixed), feePercent, feeFixed, total };
+}
+
 /** Qué hay que hacer con cada método. Con comprobante, la captura se sube aquí; sin él, se envía por WhatsApp. */
 export function methodHint(id: PaymentId, proof: boolean, t: T, EN: boolean): string {
   if (id === "paypal") return t.checkout.descPaypal;

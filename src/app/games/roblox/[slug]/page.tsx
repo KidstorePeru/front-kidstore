@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props) {
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
   return {
-    ...productMetadata("roblox", product.tab, `${product.name} — Roblox — KidStore`, `Compra ${product.name} para Roblox al mejor precio. Pago seguro.`),
+    ...productMetadata("roblox", product.tab, `${product.name} — Roblox — KidStore`, `Compra ${product.name} para Roblox en soles. Pago seguro.`),
     // Pestaña en pausa (Gamepass): Google no guarda sus productos.
     ...(product.tab && !isVisible(tabKey("roblox", product.tab)) ? { robots: { index: false, follow: true } } : {}),
   };

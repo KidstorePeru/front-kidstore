@@ -65,6 +65,9 @@ function Steps({ user, EN, onDone }: { user: User; EN: boolean; onDone: () => vo
         setErrs({ password: EN ? "That's not your current password." : "Esa no es tu contraseña actual." });
         setStep("data");
         if (top.current) focusInvalid(top.current);
+      } else if (code === "LOCKED") {
+        setStep("data");
+        setFail(message);
       } else if (status === 403) {
         setStep("data");
         setFail(EN ? "The code expired. Press “Send code” to get a new one." : "El código venció. Pulsa «Enviar código» para recibir otro.");
@@ -95,7 +98,7 @@ function Steps({ user, EN, onDone }: { user: User; EN: boolean; onDone: () => vo
         onChange={(v) => { setPassword(v); setErrs((e) => ({ ...e, password: undefined })); }} error={errs.password} />
       <Field label={EN ? "New email" : "Correo nuevo"} name="new-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={200} value={email}
         onChange={(v) => { setEmail(v); setFail(""); setErrs((e) => ({ ...e, email: undefined })); }} error={errs.email}
-        help={EN ? "“My orders” shows the orders made with your account's current email. You can still open the older ones from their link." : "«Mis pedidos» muestra los pedidos hechos con el correo actual de tu cuenta. Los de antes los puedes seguir abriendo desde su enlace."} />
+        help={EN ? "Your orders stay with you, in “My orders”. From then on, updates arrive at the new email." : "Tus pedidos se quedan contigo, en «Mis pedidos». Desde ese momento, las novedades llegan al correo nuevo."} />
       <BusyButton busy={busy} className="btn-primary w-full">{isVerified(mail, "email-change") ? (EN ? "Change my email" : "Cambiar mi correo") : (EN ? "Send code" : "Enviar código")}</BusyButton>
     </form>
   )}</div>;

@@ -66,7 +66,7 @@ function PurchaseData({ user, EN }: { user: User; EN: boolean }) {
             <span className="min-w-0 [overflow-wrap:anywhere]">{user.email}</span>
             <span className="flex items-center gap-1 text-[13px] font-semibold text-ok"><BadgeCheck size={16} aria-hidden /> {EN ? "Verified" : "Verificado"}</span>
           </p>
-          <p className="field-help">{EN ? "Your orders arrive here. " : "Aquí llegan los avisos de tus pedidos. "}
+          <p className="field-help">{EN ? "Your order updates arrive here. " : "Aquí llegan los avisos de tus pedidos. "}
             <Link href="/profile?tab=seguridad" className="whitespace-nowrap font-semibold text-primary underline-offset-4 hover:underline">{EN ? "Change email" : "Cambiar correo"}</Link></p>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">

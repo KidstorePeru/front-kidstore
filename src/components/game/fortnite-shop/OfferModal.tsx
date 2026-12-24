@@ -14,6 +14,7 @@ import { whatsappLink } from "@/config/site";
 import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { netUrl } from "@/components/purchase/NetPromo";
+import { isBlank, typed } from "@/components/purchase/typed";
 import { shopImage } from "./shopImage";
 
 /** Si el optimizador falla con una foto, se pide la original (la dirección va en ?url=). */
@@ -30,7 +31,8 @@ function showOriginal(e: SyntheticEvent<HTMLImageElement>) {
 // cobro con captura de la tienda está apagado en el panel: encendido, todo se completa en la web).
 // En escritorio el detalle se desplaza y la compra queda fija abajo, siempre a la vista.
 // `loading`: aún llega el catálogo completo (qué incluye, estilos…); nombre, precio y compra ya están.
-export default function OfferModal({ offer, t, loading, onClose }: { offer: Offer; t: ShopText; loading: boolean; onClose: () => void }) {
+// `removed`: la tienda se actualizó con la ventana abierta y ese objeto ya no viene.
+export default function OfferModal({ offer, removed, t, loading, onClose }: { offer: Offer; removed: boolean; t: ShopText; loading: boolean; onClose: () => void }) {
   const [imageIndex, setImageIndex] = useState(0);
   // Los estilos de la API son iconos de 128 px: se previsualizan a su tamaño real, sin estirarlos.
   const [variant, setVariant] = useState<{ name: string; image: string } | null>(null);
@@ -84,7 +86,8 @@ export default function OfferModal({ offer, t, loading, onClose }: { offer: Offe
 
   const outMs = offer.outDate ? new Date(offer.outDate).getTime() - now : null;
   const leftMs = outMs !== null && outMs > 0 ? outMs : 0;
-  const leaving = leftMs > 0;
+  const gone = removed || (now > 0 && outMs !== null && outMs <= 0);
+  const leaving = leftMs > 0 && !gone;
   const mainImage = offer.images[imageIndex];
   const isTrack = offer.kind === "jamtrack";
   const inCart = isInCart(offer.id);
@@ -112,7 +115,7 @@ export default function OfferModal({ offer, t, loading, onClose }: { offer: Offe
   }
 
   function validate() {
-    if (!epicUser.trim()) {
+    if (isBlank(epicUser)) {
       setEpicErr(true);
       document.getElementById("fns-epic-user")?.focus();
       return false;
@@ -206,8 +209,9 @@ export default function OfferModal({ offer, t, loading, onClose }: { offer: Offe
                   </div>
                 )}
               </div>
-              {(leaving || offer.setText) && (
+              {(leaving || gone || offer.setText) && (
                 <div className="fns-modal__chips">
+                  {gone && <span className="fns-chip is-urgent"><ClockIcon size={14} />{t.gone}</span>}
                   {leaving && (
                     <span className={`fns-chip${leftMs < 86_400_000 ? " is-urgent" : ""}`}>
                       <ClockIcon size={14} />
@@ -319,7 +323,12 @@ export default function OfferModal({ offer, t, loading, onClose }: { offer: Offe
               </div>
             </div>
 
-            {inCart ? (
+            {gone ? (
+              <p className="fns-buy__note is-gone" role="status">
+                <InfoIcon />
+                {t.goneText}
+              </p>
+            ) : inCart ? (
               <p className="fns-buy__note">
                 <CheckIcon />
                 {t.oneAtATime}
@@ -336,10 +345,11 @@ export default function OfferModal({ offer, t, loading, onClose }: { offer: Offe
                   value={epicUser}
                   placeholder={t.epicPlaceholder}
                   autoComplete="off"
+                  maxLength={40}
                   aria-invalid={epicErr}
                   aria-describedby="fns-epic-help"
                   onChange={(e) => {
-                    setEpicUser(e.target.value);
+                    setEpicUser(typed(e.target.value));
                     setEpicErr(false);
                   }}
                   onKeyDown={(e) => e.key === "Enter" && handleBuyNow()}
@@ -350,7 +360,9 @@ export default function OfferModal({ offer, t, loading, onClose }: { offer: Offe
               </div>
             )}
 
-            <div className="fns-buy__actions">
+            {gone ? (
+              <button type="button" className="fns-buy__btn fns-buy__btn--cart" onClick={onClose}>{t.backToShop}</button>
+            ) : <div className="fns-buy__actions">
               <button
                 type="button"
                 className={`fns-buy__btn fns-buy__btn--cart${added || inCart ? " is-added" : ""}`}
@@ -377,11 +389,11 @@ export default function OfferModal({ offer, t, loading, onClose }: { offer: Offe
                 <BoltIcon />
                 <span><strong>{t.netTitle}</strong> {t.netText}</span>
               </a>
-            </div>
+            </div>}
           </div>
         </div>
 
-        {!buyInView && (
+        {!buyInView && !gone && (
           <div className="fns-buybar">
             <span className="fns-buybar__price">{localOld && <s>{localOld}</s>}<strong>{localPrice}</strong></span>
             <button type="button" className="fns-buy__btn fns-buy__btn--now" onClick={inCart ? handleBuyNow : goToBuy}>

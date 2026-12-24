@@ -72,6 +72,22 @@ export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Pro
   }
 }
 
+/** Id de una fila (pedido, reseña, reclamo): entero que cabe en la base. Uno mayor hacía fallar la consulta (error 500). */
+export const isId = (v: unknown) => (typeof v === "string" || typeof v === "number") && /^\d{1,10}$/.test(String(v)) && Number(v) >= 1 && Number(v) <= 2_147_483_647;
+
+/** Parámetros de la dirección que se reenvían al back: solo los de `rules`, y solo si tienen la forma esperada. Devuelve
+ *  «?a=1&b=2» (o «» sin ninguno); null si alguno viene mal: mejor un error que una lista distinta de la que se pidió. */
+export function forwardQuery(request: Request, rules: Record<string, RegExp>): string | null {
+  const given = new URL(request.url).searchParams, out = new URLSearchParams();
+  for (const [key, rule] of Object.entries(rules)) {
+    const value = given.get(key)?.trim();
+    if (!value) continue;
+    if (!rule.test(value)) return null;
+    out.set(key, value);
+  }
+  return out.size ? `?${out}` : "";
+}
+
 /** Tope de los envíos con capturas (hasta 6 fotos): el back corta en 25 MB y da su propio mensaje. */
 export const IMAGES_BODY = 26 * 1024 * 1024;
 

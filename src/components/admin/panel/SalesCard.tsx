@@ -1,23 +1,40 @@
 "use client";
 // Ventas del panel: cuánto entró, cuánto se devolvió y cuánto queda, por moneda y método de pago, con descarga para Excel.
 import { useMemo, useState } from "react";
-import { Download, Zap } from "lucide-react";
+import { Download, Loader2, Zap } from "lucide-react";
 import { limaDay, money1 } from "./format";
-import { downloadCsv, periodDays, PERIODS, salesCsv, salesOf, type Period } from "./sales";
+import { downloadCsv, needsHistory, olderMonths, periodDays, PERIODS, salesCsv, salesOf, type Period } from "./sales";
 import { paymentName } from "./status";
-import { Chips } from "./ui";
-import type { Order } from "./types";
+import { Chips, chipClass } from "./ui";
+import type { History, Order } from "./types";
 
 const CURRENCY: Record<string, string> = { PEN: "Soles", USD: "Dólares", EUR: "Euros" };
+/** «Todo» y los meses anteriores suman pedidos antiguos: hasta tenerlos, no se enseña una cifra a medias. */
+function OldOrders({ history, compact }: { history: History; compact?: boolean }) {
+  const loading = history.state === "loading", n = history.missing, many = n.toLocaleString("es-PE");
+  const button = !loading && <button type="button" onClick={() => void history.loadAll()} className={`btn btn-secondary btn-sm max-sm:min-h-11 ${compact ? "" : "mt-4"}`}>{history.state === "error" ? "Volver a intentar" : "Traer los pedidos antiguos"}</button>;
+  const text = loading ? `Trayendo ${n ? `${many} ` : ""}pedidos antiguos…` : history.state === "error" ? "No llegaron los pedidos antiguos." : n === 1 ? "Falta 1 pedido antiguo." : `Faltan ${many} pedidos antiguos.`;
+  if (compact) return <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-subtle">{text} Pueden faltar devoluciones de pedidos de hace más de dos meses. {button}</p>;
+  return (
+    <div role="status" className="px-5 py-10 text-center text-sm text-muted">
+      {loading && <Loader2 size={20} aria-hidden className="mx-auto mb-2 animate-spin text-primary" />}
+      <p>{text}{!loading && " Sin ellos la cuenta saldría incompleta."}</p>{button}
+    </div>
+  );
+}
 const day = (d: string) => `${Number(d.slice(8))}/${d.slice(5, 7)}`;
 
-export default function SalesCard({ orders, now }: { orders: Order[]; now: number }) {
+export default function SalesCard({ orders, now, history }: { orders: Order[]; now: number; history: History }) {
   const [period, setPeriod] = useState<Period>("hoy");
   const today = limaDay(now);
   // Se recalcula al cambiar los pedidos o el día, no con cada minuto que pasa.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `today` resume `now`
   const data = useMemo(() => salesOf(orders, period, now), [orders, period, today]);
   const { from, to } = periodDays(period, now);
+  const complete = history.state === "all", partial = !complete && needsHistory(period);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `today` resume `now`
+  const months = useMemo(() => (complete ? olderMonths(orders, now) : []), [orders, complete, today]);
+  const older = months.some((m) => m.id === period);
   const span = period === "todo" ? "Desde el primer pedido" : from === to ? `Hoy, ${day(from)}` : `Del ${day(from)} al ${day(to)}`;
   const top = data.top.slice(0, 5), max = Math.max(1, ...top.map((t) => t.units));
 
@@ -28,12 +45,19 @@ export default function SalesCard({ orders, now }: { orders: Order[]; now: numbe
           <h2 id="ventas" className="text-lg font-bold text-ink">Ventas</h2>
           <p className="text-[13px] text-subtle">{span} · hora de Lima</p>
         </div>
-        <button type="button" disabled={!data.rows.length} onClick={() => downloadCsv(`ventas-kidstore-${period === "todo" ? `hasta-${today}` : from === to ? from : `${from}-a-${to}`}.csv`, salesCsv(data.rows))}
+        <button type="button" disabled={!data.rows.length || partial} onClick={() => downloadCsv(`ventas-kidstore-${period === "todo" ? `hasta-${today}` : from === to ? from : `${from}-a-${to}`}.csv`, salesCsv(data.rows))}
           className="btn btn-secondary btn-sm order-2 max-sm:min-h-11 md:order-3"><Download size={16} aria-hidden /> Descargar CSV</button>
-        <Chips label="Periodo" value={period} onChange={setPeriod} options={PERIODS} className="order-3 w-full max-sm:w-[calc(100%+2rem)] md:order-2 md:w-auto" />
+        <Chips label="Periodo" value={period} onChange={setPeriod} options={PERIODS} className="order-3 w-full max-sm:w-[calc(100%+2rem)] md:order-2 md:w-auto">
+          {months.length > 0 && (
+            <select aria-label="Otro mes" value={older ? period : ""} onChange={(e) => setPeriod(e.target.value as Period)} className={`${chipClass(older)} cursor-pointer pr-2`}>
+              {!older && <option value="" disabled>Otro mes</option>}
+              {months.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          )}
+        </Chips>
       </div>
 
-      {!data.currencies.length ? (
+      {partial ? <OldOrders history={history} /> : !data.currencies.length ? (
         <p className="px-5 py-10 text-center text-sm text-muted">{period === "hoy" ? "Todavía no hay cobros hoy. En cuanto confirmes un pago, sale aquí." : "No hay cobros en estas fechas."}</p>
       ) : (
         <div className="grid xl:grid-cols-[minmax(0,1fr)_360px]">
@@ -72,7 +96,10 @@ export default function SalesCard({ orders, now }: { orders: Order[]; now: numbe
                 </table>
               </div>
             ))}
-            <p className="px-4 py-3 text-xs text-subtle lg:px-5">Cuenta los pedidos pagados el día en que se hicieron y las devoluciones el día en que se enviaron.</p>
+            <div className="space-y-2 px-4 py-3 text-xs text-subtle lg:px-5">
+              <p>Cuenta los pedidos pagados el día en que se hicieron y las devoluciones el día en que se enviaron.</p>
+              {(history.state === "part" || history.state === "error") && <OldOrders history={history} compact />}
+            </div>
           </div>
 
           <div className="border-line-soft p-4 max-xl:border-t lg:p-5 xl:border-l">

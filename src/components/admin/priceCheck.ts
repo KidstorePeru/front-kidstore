@@ -5,7 +5,8 @@
 import { autoConfirmNote, type AutoTarget } from "@/lib/autoOrders";
 import { USD_FALLBACK } from "@/lib/rates";
 import { clubXboxOption, giftVbucks, isShopGift, movedSlug, realItem, type RealItem, type ShopIndex } from "./chat/catalog";
-import { accountClashes, hasReversedText, isKnownMethod, paymentLabel } from "./orderFields";
+import { posing, quote, textDoubts } from "./chat/claims";
+import { accountClashes, detailLabel, FORM_TO_DETAIL, hasReversedText, isKnownMethod, paymentLabel } from "./orderFields";
 import type { CartItem } from "@/context/CartContext";
 import { currentOf } from "@/lib/cartRefresh";
 
@@ -42,10 +43,13 @@ function movedPrice(it: PriceCheckItem, at: number): number | null {
   return slug ? catalogPrice({ ...it, slug }, at) : null;
 }
 
+/** El margen es para toda la línea: 5 céntimos menos en cada una de 1.000 unidades son 50 soles. */
+const near = (a: number, b: number, quantity: number) => Math.abs(a - b) * Math.max(1, quantity || 1) <= TOLERANCE;
+
 /** Precio que debería tener (null = está bien o no se puede saber). */
 function wrongPrice(it: PriceCheckItem, at: number, paid: boolean): number | null {
   const p = catalogPrice(it, at);
-  const ok = (q: number | null) => q != null && Math.abs(q - it.price) <= TOLERANCE;
+  const ok = (q: number | null) => q != null && near(q, it.price, it.quantity);
   if (p == null || ok(p) || ok(catalogPrice(it, at - PAYING_MS))) return null;
   return paid && ok(movedPrice(it, at)) ? null : p;
 }
@@ -62,19 +66,18 @@ export function checkOrderPrices(items: PriceCheckItem[], total: number, currenc
   return { catalog, flagged: catalog.filter((p) => p != null).length, totalMismatch: totalOff({ items, total, currency, paymentMethod: method }, usdRate) };
 }
 
-/** Lo que cobra la web en dólares por esa suma en soles (mismas cuentas que calcBreakdown en CheckoutPageClient). */
+/** Lo que cobra la web en dólares por esa suma en soles (mismas cuentas que calcBreakdown en components/checkout/payment.ts). */
 export function usdTotal(sum: number, method: string, rate = USD_FALLBACK): number {
   const usd = sum * rate, m = method.toLowerCase();
   return m === "paypal" ? usd * (1 + 0.26 * rate) * 1.054 + 0.30 : m === "binance" ? usd * 1.03 : usd;
 }
 
 /** ¿Falta dinero en el total? En dólares, con el tipo de cambio de la web se admite un 3 % (se mueve entre que paga y
- *  se revisa); sin él, un 10 %. */
+ *  se revisa); sin él, un 10 %. Si aquel día no respondía el servicio de cambio, la web cobró con el de reserva. */
 function totalOff(o: { items: { price?: number; quantity: number }[]; total: number; currency: string; paymentMethod: string }, usdRate?: number): boolean {
-  const sum = sumOf(o.items);
-  return (o.currency || "PEN").toUpperCase() === "PEN"
-    ? Math.abs((o.total || 0) - sum) > TOLERANCE
-    : (o.total || 0) < usdTotal(sum, o.paymentMethod, usdRate) * (usdRate ? 0.97 : 0.9);
+  const sum = sumOf(o.items), total = o.total || 0;
+  if ((o.currency || "PEN").toUpperCase() === "PEN") return Math.abs(total - sum) > TOLERANCE;
+  return total < usdTotal(sum, o.paymentMethod, usdRate) * (usdRate ? 0.97 : 0.9) && Math.abs(total - usdTotal(sum, o.paymentMethod)) > 0.02;
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -84,7 +87,7 @@ interface PayableOrder {
   items: { itemId?: number; slug?: string; name: string; price?: number; quantity: number; details?: Record<string, string> | null }[];
   total: number; currency: string; createdAt: string; paymentMethod: string; autoReady?: number; autoTargets?: AutoTarget[];
   deliveredAt?: string | null; refundedAt?: string | null;
-  status?: string; updatedAt?: string; formData?: Record<string, string>;
+  status?: string; updatedAt?: string; customerName?: string; formData?: Record<string, string>;
   /** Contrato C6: la misma captura en otros pedidos · otro pedido con el mismo número · compró sin entrar a su cuenta. */
   proofSeenIn?: { id: string | number; orderId: string | number }[];
   sameNumber?: boolean; guest?: boolean;
@@ -144,6 +147,18 @@ function oddGift(name: string, price: number): string | null {
   return vb % 50 ? `«${name}» ${paid}: la tienda de Fortnite no tiene precios así.` : null;
 }
 
+/** De estos la web solo deja llevar uno (los mismos que CartContext.tsx → maxQuantity). */
+const ONE_PER_ACCOUNT = /^ff-(pase-booyah|tarjeta-(semanal|mensual))$/;
+/** Más de esto en una línea casi nunca es normal. */
+const MANY = 10;
+
+/** Un código que no existe, pero que escrito como los nuestros sí: «PAVOS-800» o «pavos -800». */
+function meantItem(line: PriceCheckItem, at: number): string | null {
+  const slug = line.slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
+  const price = slug && slug !== line.slug ? catalogPrice({ ...line, slug }, at) : null;
+  return price == null ? null : `El de la web es «${slug}» y cuesta ${S(price)}.`;
+}
+
 /**
  * Lo que no cuadra en un pedido, de más a menos grave. Sin contexto (`ctx`) revisa todo menos la tienda de Fortnite del
  * día, así que también sirve para las listas.
@@ -159,42 +174,63 @@ export function orderWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderWarn
       text: `Esta captura ya se usó en ${orders.length === 1 ? "otro pedido" : `otros ${orders.length} pedidos`}: ${orders.map((x) => `#${x.orderId}`).join(", ")}.` });
   }
 
+  const prices = new Map<string, Set<number>>(); // de lo que no tiene precio conocido: cuántos precios distintos trae
   o.items.forEach((i, n) => {
-    const r = real[n], price = i.price ?? 0, line = { slug: i.slug ?? "", name: i.name, price, quantity: i.quantity };
-    if (r.received) out.push({ id: `name-${n}`, tone: "danger", item: n, text: `El cliente mandó otro nombre: «${r.received}». El código es de «${r.name}».` });
+    const r = real[n], price = i.price ?? 0, line = { slug: i.slug ?? "", name: i.name, price, quantity: i.quantity }, name = quote(r.name, 70);
+    if (r.received) out.push({ id: `name-${n}`, tone: "danger", item: n, text: `El cliente mandó otro nombre: «${quote(r.received, 70)}». El código es de «${name}».` });
     if (!(price > 0)) {
-      out.push({ id: `zero-${n}`, tone: "danger", item: n, text: `«${r.name}» va a precio 0${r.price ? ` y debería ser ${S(r.price)}` : ""}.` });
+      out.push({ id: `zero-${n}`, tone: "danger", item: n, text: `«${name}» va a precio 0${r.price ? ` y en la web cuesta ${S(r.price)}` : ""}.` });
     } else if (r.kind === "gift") {
       if (r.price != null) {
-        if (Math.abs(r.price - price) > TOLERANCE) out.push({ id: `price-${n}`, tone: "danger", item: n, text: `«${r.name}» va a ${S(price)} y debería ser ${S(r.price)} (${r.vbucks!.toLocaleString("de-DE")} pavos).` });
-      } else if (oddGift(r.name, price)) {
-        out.push({ id: `price-${n}`, tone: "danger", item: n, text: oddGift(r.name, price)! });
-      } else if (ctx.shop !== undefined) {
+        if (!near(r.price, price, i.quantity)) out.push({ id: `price-${n}`, tone: "danger", item: n, text: `«${name}» va a ${S(price)} y en la web cuesta ${S(r.price)} (${r.vbucks!.toLocaleString("de-DE")} pavos).` });
+      } else if (oddGift(name, price)) {
+        out.push({ id: `price-${n}`, tone: "danger", item: n, text: oddGift(name, price)! });
+      } else if (ctx.shop !== undefined || ctx.always) {
         out.push({ id: `gift-${n}`, tone: "warn", item: n, text: ctx.shop
-          ? `«${r.name}» no está en la tienda de Fortnite de hoy (cambia a las 7 p. m.): comprueba qué es y cuántos pavos cuesta.`
-          : `No pudimos abrir la tienda de Fortnite para comprobar «${r.name}»: mira tú cuántos pavos cuesta.` });
+          ? `«${name}» no está en la tienda de Fortnite de hoy (cambia a las 7 p. m.): comprueba qué es y cuántos pavos cuesta.`
+          : ctx.shop === null ? `No pudimos abrir la tienda de Fortnite para comprobar «${name}»: mira tú cuántos pavos cuesta.`
+          : `Falta comparar «${name}» con la tienda de Fortnite: mira cuántos pavos cuesta.` });
       }
     } else {
-      const p = wrongPrice(line, at, paid);
-      if (p != null) out.push({ id: `price-${n}`, tone: "danger", item: n, text: `«${r.name}» va a ${S(price)} y debería ser ${S(p)}.` });
+      // Si ya se retiró, no puede ir más barato que el último día que se vendió.
+      const p = wrongPrice(line, at, paid) ?? (r.kind === "retired" && r.price != null && !near(r.price, price, i.quantity) ? r.price : null);
+      if (p != null) out.push({ id: `price-${n}`, tone: "danger", item: n, text: `«${name}» va a ${S(price)} y en la web ${r.kind === "retired" ? "costaba" : "cuesta"} ${S(p)}.` });
     }
     if (r.kind === "unknown") {
-      out.push({ id: `unknown-${n}`, tone: "warn", item: n, text: `«${r.name}» no está en el catálogo${i.slug ? ` (código ${i.slug.slice(0, 60)})` : " y llegó sin código"}: revisa qué es y cuánto cuesta antes de entregar.` });
+      out.push({ id: `unknown-${n}`, tone: "danger", item: n, text: `El cliente pidió «${name}» ${i.slug ? `con un código que no existe en la web: «${quote(i.slug, 40)}».` : "y llegó sin código."} ${meantItem(line, at) ?? "Averigua qué es y cuánto cuesta."}` });
     } else if (r.kind === "retired") {
-      out.push({ id: `retired-${n}`, tone: "warn", item: n, text: `«${r.name}» ya no se vende en la web: confirma si todavía lo puedes entregar.` });
+      out.push({ id: `retired-${n}`, tone: "warn", item: n, text: `«${name}» ya no se vende en la web: confirma si todavía lo puedes entregar.` });
+    }
+    if ((r.kind === "unknown" || (r.kind === "gift" && r.price == null)) && posing(i.name) === 2) {
+      out.push({ id: `fake-item-${n}`, tone: "danger", item: n, text: `En el nombre del producto escribió «${name}». No es un aviso nuestro.` });
+    }
+    if (r.price == null && price > 0) {
+      const key = line.slug.toLowerCase(), all = prices.get(key) ?? prices.set(key, new Set()).get(key)!;
+      if (line.slug && all.size && !all.has(price)) out.push({ id: `twice-${n}`, tone: "danger", item: n, text: `«${name}» viene dos veces con precios distintos: ${[...all, price].map(S).join(" y ")}.` });
+      all.add(price);
+    }
+    if (i.quantity > 1 && (r.kind === "gift" || ONE_PER_ACCOUNT.test(line.slug))) {
+      out.push({ id: `many-${n}`, tone: "warn", item: n, text: `Pide ${i.quantity.toLocaleString("de-DE")} de «${name}» y la web solo deja llevar 1.` });
+    } else if (i.quantity > MANY) {
+      out.push({ id: `many-${n}`, tone: "warn", item: n, text: `Son ${i.quantity.toLocaleString("de-DE")} unidades de «${name}»: comprueba que no sea un error y que el pago sea por todas.` });
     }
   });
 
   if (totalOff(o, ctx.usdRate)) {
     const usd = expectedUsd(o, ctx.usdRate);
     out.push({ id: "total", tone: "danger", text: usd != null
-      ? `El total es $ ${o.total.toFixed(2)} y debería ser ≈ $ ${usd.toFixed(2)}.`
+      ? `El total es $ ${o.total.toFixed(2)} y con el cambio de hoy serían ≈ $ ${usd.toFixed(2)}.`
       : `El total es ${S(o.total)} y los productos suman ${S(sumOf(o.items))}.` });
   }
 
   for (const c of accountClashes(o)) {
     out.push({ id: `account-${c.key}`, tone: "danger", text: `El pedido trae dos datos distintos en «${c.label}»: ${c.items.join(" y ")} (en el producto) y ${c.general} (en los datos generales). Pregúntale cuál es.` });
   }
+  const fd = o.formData ?? {}, fields = [
+    ...o.items.flatMap((i) => Object.entries(i.details ?? {}).map(([key, value]) => ({ slug: i.slug, key, label: detailLabel(key, i.slug), value: String(value ?? "") }))),
+    ...Object.entries(fd).filter(([k]) => FORM_TO_DETAIL[k]).map(([k, value]) => ({ slug: o.items[0]?.slug, key: FORM_TO_DETAIL[k], label: detailLabel(FORM_TO_DETAIL[k], o.items[0]?.slug), value: String(value ?? "") })),
+  ].filter((f, n, all) => f.value && all.findIndex((x) => x.key === f.key && x.value === f.value) === n);
+  out.push(...textDoubts({ name: fd.name ?? o.customerName, notes: fd.notes, fields }));
   if ([...Object.entries(o.formData ?? {}).filter(([k]) => k !== "phone").map(([, v]) => v), ...o.items.flatMap((i) => [i.name, ...Object.values(i.details ?? {})])].some(hasReversedText)) {
     out.push({ id: "hidden", tone: "danger", text: "Un dato del pedido traía letras invisibles que cambian cómo se lee. Aquí ya se muestra limpio: confírmalo con el cliente." });
   }
@@ -207,11 +243,18 @@ export function orderWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderWarn
       ? `Dice que pagó en dólares por ${paymentLabel(o.paymentMethod)}, que solo recibe soles: fíjate en la moneda de la captura.`
       : `Dice que pagó en soles por ${paymentLabel(o.paymentMethod)}, que solo recibe dólares: fíjate en la moneda de la captura.` });
   }
-  if (o.sameNumber) out.push({ id: "number", tone: "info", text: "Hay otro pedido con este mismo número: guíate también por el nombre y el correo." });
-  if (o.guest) out.push({ id: "guest", tone: "info", text: "Compró sin iniciar sesión con un correo que sí tiene cuenta en la web." });
+  if (o.sameNumber) out.push({ id: "number", tone: "warn", text: "Hay otro pedido con este mismo número: guíate también por el nombre y el correo." });
+  if (o.guest) out.push({ id: "guest", tone: "warn", text: "Compró sin iniciar sesión con el correo de una cuenta de la web: puede ser su dueño u otra persona." });
 
   const rank = { danger: 0, warn: 1, info: 2 };
   return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
+}
+
+/** Lo que hay que mirar otra vez al entregar. Pasados unos días el precio y el catálogo pudieron cambiar de verdad: queda
+ *  solo lo que sigue siendo cierto. */
+export function deliveryWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderWarning[] {
+  const list = orderWarnings(o, { ...ctx, always: true }).filter((w) => w.tone !== "info");
+  return worthChecking(o, ctx.now) ? list : list.filter((w) => /^(proof|account|hidden|link|fake)/.test(w.id));
 }
 
 /** ¿Tiene algo rojo? */
@@ -224,9 +267,9 @@ export function priceWarning(o: PayableOrder, ctx: WarnContext = {}): string | n
 }
 
 /** Pregunta antes de confirmar un pago con un solo toque: solo si algo no cuadra o si se va a comprar una recarga
- *  (no se puede deshacer). null = no hace falta preguntar. */
-export function confirmPaymentQuestion(o: PayableOrder, money: string): string | null {
-  const list = orderWarnings(o, { always: true }).filter((w) => w.tone !== "info"), auto = autoConfirmNote(o);
+ *  (no se puede deshacer). null = no hace falta preguntar. `ctx`: con el cambio y la tienda del día se nota más. */
+export function confirmPaymentQuestion(o: PayableOrder, money: string, ctx: WarnContext = {}): string | null {
+  const list = orderWarnings(o, { ...ctx, always: true }).filter((w) => w.tone !== "info"), auto = autoConfirmNote(o);
   if (!list.length && !auto) return null;
   return [
     `¿Confirmar el pago? Hazlo solo si ya viste ${money} en tu cuenta.`,

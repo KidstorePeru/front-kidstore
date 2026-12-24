@@ -2,6 +2,7 @@
 // La conversación en vivo: la consulta espera en el servidor hasta 25 s y responde apenas hay novedades.
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ClubState } from "@/lib/club";
+import { lostSession } from "../panel/api";
 import { CHAT_OPEN, type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, lastId, mergeMessages } from "@/lib/orderChat";
 import { softPing, useActive } from "./activity";
 import { settle } from "./store";
@@ -15,6 +16,7 @@ interface AdminChatResponse extends ChatDeliveryState {
   seenByCustomer: number;
   customerOnline: boolean;
   kind?: string; // cómo se entrega (ver lib/paymentProof.ts → DeliveryKind)
+  newProof?: boolean; // tras el rechazo ya mandó otra captura
   club?: ClubState | null; // Club de Fortnite Global: qué eligió y si ya tiene su código
   error?: string;
 }
@@ -25,7 +27,7 @@ const apiToUi = (s: string) => ({
 } as Record<string, string>)[s] ?? s;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const NOTHING: LiveState = {
-  status: "", seenByCustomer: 0, online: false, offline: false, kind: "", note: null, refund: null, club: null,
+  status: "", seenByCustomer: 0, online: false, offline: false, kind: "", note: null, refund: null, club: null, newProof: false,
   after: { received: false, review: null, deliveryShot: null }, chat: CHAT_OPEN,
 };
 
@@ -56,7 +58,7 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
         let data: AdminChatResponse | null = null;
         try {
           const res = await fetch(`/api/admin-orders/${dbId}/messages?${qs}`, { signal: ctrl.signal, cache: "no-store" });
-          if (res.status === 401) { window.location.replace("/admin/login"); return; }
+          if (res.status === 401) { lostSession(); return; } // vuelve aquí después de entrar
           data = await res.json().catch(() => null);
         } catch { /* sin conexión o cortado a propósito */ }
         if (!alive) return;
@@ -72,7 +74,7 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
           conn.current.since = d.order.updatedAt;
           setLive({
             status: apiToUi(d.order.status), seenByCustomer: d.seenByCustomer, online: d.customerOnline, offline: false, kind: d.kind || "",
-            note: d.order.statusNote ?? null, refund: d.order.refund ?? null, club: d.club ?? null,
+            note: d.order.statusNote ?? null, refund: d.order.refund ?? null, club: d.club ?? null, newProof: !!d.newProof,
             after: { received: d.received, review: d.review, deliveryShot: d.deliveryShot }, chat: d.chat ?? CHAT_OPEN,
           });
           setLoaded(true);

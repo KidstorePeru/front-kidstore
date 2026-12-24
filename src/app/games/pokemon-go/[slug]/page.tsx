@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_POKEMON_GO_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("pokemon-go", product.tab, `${product.name} — Pokémon GO — KidStore`, `Compra ${product.name} para Pokémon GO al mejor precio. Cuentas de cualquier región, entrega en minutos.`);
+  return productMetadata("pokemon-go", product.tab, `${product.name} — Pokémon GO — KidStore`, `Compra ${product.name} para Pokémon GO en soles. Cuentas de cualquier región, entrega en minutos.`);
 }
 
 // Cada grupo (Pokémonedas / Pases / Entradas) es una sola página; el producto del enlace llega ya elegido.

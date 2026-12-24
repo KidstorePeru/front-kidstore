@@ -43,13 +43,15 @@ function arrange(messages: ChatMessage[], pending: OutItem[], keyOf: (m: ChatMes
 
 const fullDate = (iso: string, EN: boolean) => new Date(iso).toLocaleString(EN ? "en-US" : "es-PE", { dateStyle: "full", timeStyle: "short" });
 
-function MessageList({ messages, pending, keyOf, seen, openedAt, token, EN, onOpen, onRetry, onDiscard, action }: {
+function MessageList({ messages, pending, keyOf, seen, openedAt, today, token, EN, onOpen, onRetry, onDiscard, action }: {
   messages: ChatMessage[];
   pending: OutItem[];
   keyOf: (m: ChatMessage) => string;
   /** Último mensaje que leyó el equipo. */
   seen: number;
   openedAt: number;
+  /** El día que es hoy (al pasar la medianoche, «Hoy» se vuelve «Ayer»). */
+  today?: string;
   token: string;
   EN: boolean;
   onOpen: (id: number) => void;
@@ -60,10 +62,9 @@ function MessageList({ messages, pending, keyOf, seen, openedAt, token, EN, onOp
 }) {
   const days = useMemo(() => arrange(messages, pending, keyOf), [messages, pending, keyOf]);
   return days.map((d) => (
-    // Cada día en su caja: así la fecha queda pegada arriba solo mientras se ven sus mensajes.
     <div key={d.key} className="flex flex-col gap-3 pb-3">
-      <p className="pointer-events-none sticky top-1.5 z-10 flex justify-center">
-        <span className="rounded-full border border-line-soft bg-card px-3 py-1 text-xs font-semibold text-muted shadow-soft">{chatDay(d.at, EN)}</span>
+      <p className="flex justify-center">
+        <span className="rounded-full border border-line-soft bg-card px-3 py-1 text-xs font-semibold text-muted">{chatDay(d.at, EN, today ? Date.parse(today) : undefined)}</span>
       </p>
       {d.blocks.map((b) => b.type === "status" ? <StatusRow key={b.key} m={b.m} EN={EN} /> : (
         <Group key={b.key} rows={b.rows} seen={seen} openedAt={openedAt} token={token} EN={EN} onOpen={onOpen} onRetry={onRetry} onDiscard={onDiscard} action={action} />

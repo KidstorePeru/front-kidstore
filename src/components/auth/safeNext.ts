@@ -1,6 +1,6 @@
 // A dónde se vuelve después de entrar (?next=…). Solo rutas de esta web: una sola «/» al principio, nada de «//» ni «/\»,
 // que un enlace malicioso usaría para sacar al cliente a otro sitio recién iniciada la sesión.
-const AUTH_PAGES = /^\/(login|register|forgot-password|reset-password)(?=[/?#]|$)/;
+export const AUTH_PAGES = /^\/(login|register|forgot-password|reset-password)(?=[/?#]|$)/;
 const internal = (p: string) => /^\/(?![/\\])/.test(p) && !/[\\\u0000-\u001f]/.test(p);
 
 export function safeNext(raw: string | null | undefined, fallback = "/"): string {

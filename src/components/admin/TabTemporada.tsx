@@ -3,6 +3,7 @@
 // hasta el fin de esa temporada y luego vuelven solas a Automática (lo decide el servidor).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarClock, Check, ExternalLink, EyeOff, Loader2, Power, type LucideIcon } from "lucide-react";
+import { adminFetch } from "./panel/api";
 import { ask, snack } from "./panel/ask";
 import { Tag } from "./panel/status";
 import { LoadError, Loading } from "./panel/ui";
@@ -36,7 +37,7 @@ export default function TabTemporada() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin-season", { cache: "no-store" });
+      const res = await adminFetch("/api/admin-season");
       const json = (await res.json()) as SeasonAdmin;
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
       hasData.current = true;
@@ -50,6 +51,11 @@ export default function TabTemporada() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load() espera al servidor antes de tocar el estado
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { // no cargó: se vuelve a intentar solo
+    if (!error) return;
+    const iv = setInterval(() => void load(), 10_000);
+    return () => clearInterval(iv);
+  }, [error, load]);
 
   async function choose(mode: Mode) {
     // Encendida / Apagada valen hasta el FIN de la próxima temporada: en diciembre, "Encendida" dejaría
@@ -70,7 +76,7 @@ export default function TabTemporada() {
     }
     setSaving(mode);
     try {
-      const res = await fetch("/api/admin-season", {
+      const res = await adminFetch("/api/admin-season", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode }),

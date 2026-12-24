@@ -30,7 +30,7 @@ export function ThemeSelect({ EN = false, className = "" }: { EN?: boolean; clas
         const on = pref === value;
         return (
           <button key={value} type="button" role="radio" aria-checked={on} onClick={() => setPref(value)}
-            className={`flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition-colors ${on ? "bg-card text-primary shadow-soft" : "text-muted hover:text-ink"}`}>
+            className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] lg:min-h-9 lg:text-xs font-bold transition-colors ${on ? "bg-card text-primary shadow-soft" : "text-muted hover:text-ink"}`}>
             <Icon size={15} aria-hidden /> {EN ? en : es}
           </button>
         );

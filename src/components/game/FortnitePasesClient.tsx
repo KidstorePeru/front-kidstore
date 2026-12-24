@@ -29,6 +29,7 @@ import {
   HowItWorks, MobileBuyBar, NoticeBox, OptionGrid, OrderSummary, Step, StepError, goTo, TextField,
   type BuyState, type ImgFit, type PurchaseOption,
 } from "@/components/purchase/PurchaseKit";
+import { isBlank } from "@/components/purchase/typed";
 
 const SLUG = "fortnite";
 const BASE = `/games/${SLUG}/pases`;
@@ -95,7 +96,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   }, [docName, EN]);
   if (hidden) return <Unavailable game={FORTNITE} others={TABS.filter((t) => t.id !== "pases")} />;
 
-  const state: BuyState = !p ? "choose" : gift && !epicId.trim() ? "data" : "ready";
+  const state: BuyState = !p ? "choose" : gift && isBlank(epicId) ? "data" : "ready";
 
   function choose(next: string) {
     if (next === selected) return;
@@ -109,7 +110,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   function validate(): boolean {
     const e: Record<string, boolean> = {};
     if (!p) e.pick = true;
-    else if (gift && !epicId.trim()) e.epicId = true;
+    else if (gift && isBlank(epicId)) e.epicId = true;
     setErrors(e);
     if (e.pick) {
       setNotice(EN ? "Choose a pass or the Crew in step 1." : "Elige un pase o el Club en el paso 1.");
@@ -173,7 +174,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   const chooseText = EN ? "Choose a pass" : "Elige un pase";
   const rows = !p ? [] : gift ? [
     { label: EN ? "Delivery" : "Entrega", value: EN ? "Gift in Fortnite" : "Regalo en Fortnite" },
-    { label: EN ? "Time" : "Tiempo", value: EN ? "Immediate or up to 48 h" : "Inmediata o hasta 48 h" },
+    { label: EN ? "Time" : "Tiempo", value: EN ? "Once we confirm your payment (needs 48 h as friends)" : "Al confirmar tu pago (con 48 h de amistad)" },
   ] : [
     ...(type === "club-xbox" ? [
       { label: EN ? "Duration" : "Duración", value: monthLabel },
@@ -316,11 +317,11 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
           ])}
           faqs={EN ? [
             { q:"How does the pass arrive?", a:"As a gift inside Fortnite. We don't need your password: just add one of our bots and give us your Epic ID." },
-            { q:"Why 48 hours?", a:"Epic Games only allows gifts between friends of at least 48 hours, counted from when you add our bot. If you added it longer ago, delivery is immediate." },
+            { q:"Why 48 hours?", a:"Epic Games only allows gifts between friends of at least 48 hours, counted from when you add our bot. If you added it longer ago, we send the gift as soon as we confirm your payment." },
             { q:"What do I need for the Crew?", a:"Global: nothing when you buy it. After we verify your payment you choose: a code to activate it yourself at kidstoreperu.net (without giving us your account), or we activate it with your Epic Games account access. Through Xbox: an Xbox account linked to Epic Games, with no parental controls (18+)." },
           ] : [
             { q:"¿Cómo llega el pase?", a:"Como regalo dentro de Fortnite. No necesitamos tu contraseña: solo agregas a uno de nuestros bots y nos das tu Epic ID." },
-            { q:"¿Por qué 48 horas?", a:"Epic Games solo permite regalos entre amigos de al menos 48 horas, contadas desde que agregas a nuestro bot. Si lo agregaste hace más tiempo, la entrega es inmediata." },
+            { q:"¿Por qué 48 horas?", a:"Epic Games solo permite regalos entre amigos de al menos 48 horas, contadas desde que agregas a nuestro bot. Si lo agregaste hace más tiempo, te enviamos el regalo apenas confirmemos tu pago." },
             { q:"¿Qué necesito para el Club?", a:"Global: nada al comprarlo. Cuando verificamos tu pago eliges: un código para activarlo tú mismo en kidstoreperu.net (sin darnos tu cuenta), o que lo activemos nosotros con el acceso a tu cuenta de Epic Games. Vía Xbox: una cuenta de Xbox vinculada a Epic Games, sin controles parentales (18+)." },
           ]}
         />}

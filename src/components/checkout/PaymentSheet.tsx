@@ -111,7 +111,8 @@ export default function PaymentSheet(p: PaymentSheetProps) {
           <CircleAlert size={18} className="mt-0.5 flex-shrink-0 text-danger" aria-hidden />
           <div className="min-w-0">
             <p>{p.error}</p>
-            <a href={whatsappLink(EN ? `Hi, I need help with my order ${p.orderNumber}.` : `Hola, necesito ayuda con mi pedido ${p.orderNumber}.`)}
+            <a href={whatsappLink(EN ? `Hi, I couldn't finish my order ${p.orderNumber} on the website (${amount}, ${methodLabel(p.method, EN)}). Can you help me?`
+              : `Hola, no pude terminar mi pedido ${p.orderNumber} en la web (${amount}, ${methodLabel(p.method, EN)}). ¿Me ayudan?`)}
               target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-8 items-center gap-1.5 font-semibold text-primary underline underline-offset-2">
               <MessageCircle size={16} aria-hidden /> {EN ? "Message us on WhatsApp" : "Escríbenos por WhatsApp"}
             </a>

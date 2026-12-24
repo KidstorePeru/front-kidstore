@@ -10,7 +10,7 @@ import { useCart } from "@/context/CartContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useT } from "@/i18n";
 import type { Contact } from "@/lib/checkoutDraft";
-import { emailHint } from "./emailHint";
+import { emailHint, validEmail } from "./emailHint";
 import { hasDetails } from "./itemDetails";
 import { methodHint, methodsFor, PAYMENT_INFO, paysInUsd, type PaymentId } from "./payment";
 
@@ -22,7 +22,7 @@ export const fieldId = (f: Field) => `compra-${f}`;
 export function contactErrors(c: Contact): Field[] {
   const bad: Field[] = [];
   if (!c.name.trim()) bad.push("name");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) bad.push("email");
+  if (!validEmail(c.email)) bad.push("email");
   if (c.phone.replace(/\D/g, "").length < 6) bad.push("phone");
   return bad;
 }

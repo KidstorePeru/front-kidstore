@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { ArrowLeft, CircleAlert, Clock, Eye, EyeOff, Loader2, LockKeyhole, MessageCircle, ReceiptText, Truck } from "lucide-react";
+import { ArrowLeft, ChevronDown, CircleAlert, Clock, Eye, EyeOff, Loader2, LockKeyhole, MessageCircle, ReceiptText, Truck } from "lucide-react";
 import { AdminLoginError, lastAdminEmail, useAdminAuth } from "@/context/AdminAuthContext";
 import { ThemeButton } from "@/components/ui/ThemeToggle";
 import { safeNext } from "@/lib/loginGuard";
@@ -165,6 +165,17 @@ export default function AdminLoginPage() {
                 </div>
                 {button}
               </form>
+              {locked && (
+                <details className="group mt-6 rounded-xl border border-line-soft bg-card px-4 text-sm text-muted">
+                  <summary className="flex min-h-11 list-none items-center justify-between gap-3 font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                    ¿No fuiste tú, o es urgente? <ChevronDown size={18} className="flex-shrink-0 text-subtle transition-transform group-open:rotate-180" aria-hidden />
+                  </summary>
+                  <p className="pb-4 leading-relaxed">
+                    Si alguien está probando contraseñas, esta espera puede repetirse. Entra desde un celular o una computadora donde ya hayas usado el panel:
+                    ahí no afecta. Si no tienes otro a mano, reinicia el servicio de la web en Railway.
+                  </p>
+                </details>
+              )}
             </>
           ) : (
             <>

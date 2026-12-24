@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { api } from "@/lib/api";
+import { api, getToken } from "@/lib/api";
 import { setUnreadMessages } from "@/lib/unread";
 
 export interface MyOrder {
@@ -32,7 +32,14 @@ export function useMyOrders() {
   const load = useCallback(async () => {
     if (!email) return;
     last.current = Date.now();
-    const { data: res, status } = await api<{ orders: MyOrder[] }>("/orders/me");
+    const ask = () => api<{ orders: MyOrder[] }>("/orders/me");
+    const token = getToken();
+    let { data: res, status } = await ask();
+    // La sesión cambió mientras se esperaba (contraseña nueva, otra cuenta): esa respuesta ya no cuenta.
+    if (getToken() !== token) {
+      if (!getToken()) return;
+      ({ data: res, status } = await ask());
+    }
     if (status === 401) { expireSession(); return; }
     setFailed(!res);
     if (!res) return;

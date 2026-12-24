@@ -1,17 +1,23 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
+import { onClockChange, realNow } from "./clock";
 import { closedMoment, isOpenAt, nextOpening } from "./serviceHours";
 
 // Reloj por minutos: se revisa cada 30 s y solo cambia (y vuelve a pintar) al pasar el minuto.
-const subscribe = (cb: () => void) => { const id = setInterval(cb, 30_000); return () => clearInterval(id); };
-const minuteNow = () => Math.floor(Date.now() / 60_000);
+const subscribe = (cb: () => void) => { const id = setInterval(cb, 30_000), off = onClockChange(cb); return () => { clearInterval(id); off(); }; };
+const minuteNow = () => Math.floor(realNow() / 60_000);
 const noMinute = () => null; // en el servidor no se sabe la hora del cliente: no se pinta el aviso
+
+/** La hora real, al minuto (ms); null hasta que carga en el navegador. */
+export function useMinute(): number | null {
+  const minute = useSyncExternalStore(subscribe, minuteNow, noMinute);
+  return minute == null ? null : minute * 60_000;
+}
 
 /** ¿Estamos atendiendo ahora? null hasta que carga en el navegador. */
 export function useServiceHours() {
-  const minute = useSyncExternalStore(subscribe, minuteNow, noMinute);
-  if (minute == null) return null;
-  const ms = minute * 60_000;
+  const ms = useMinute();
+  if (ms == null) return null;
   const open = isOpenAt(ms);
   return { open, next: nextOpening(ms), moment: closedMoment(ms) };
 }

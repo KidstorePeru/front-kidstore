@@ -1,4 +1,6 @@
 // Entregas automáticas en el panel: cómo va cada recarga de un pedido (back: lib/autoDelivery.js).
+import type { Tone } from "./tones";
+
 export type AutoStatus = "queued" | "sending" | "processing" | "completed" | "failed" | "held" | "cancelled" | "manual";
 export interface AutoRow {
   id: number; product: string; unit: number; status: AutoStatus; reason: string | null; player: string | null;
@@ -42,22 +44,22 @@ export function needsHands(o: WithAuto, now: number): boolean {
     && !(autoStage(o, now) === "running" && o.items.every((i) => o.auto?.some((r) => r.item === i.itemId && r.status !== "cancelled")));
 }
 
-/** Etiqueta corta para las listas (chats y pedidos). */
+/** Etiqueta corta para las listas (chats y pedidos). El icono lo pone cada pantalla. */
 export const AUTO_TAG = {
-  running: { text: "⚡ Recargando", title: "Se está comprando sola: no la hagas a mano", color: "#93C5FD", bg: "rgba(96,165,250,0.14)" },
-  slow: { text: "⚡ Está tardando", title: "No la hagas a mano todavía: podría llegar dos veces", color: "#FDBA74", bg: "rgba(251,146,60,0.14)" },
-  stuck: { text: "⚡ Revisar recarga", title: "Una recarga no salió sola: abre el pedido para ver por qué", color: "#FDE68A", bg: "rgba(251,191,36,0.14)" },
-} as const;
+  running: { text: "Recargando", title: "Se está comprando sola: no la hagas a mano", tone: "info" },
+  slow: { text: "Está tardando", title: "No la hagas a mano todavía: podría llegar dos veces", tone: "warn" },
+  stuck: { text: "Revisar recarga", title: "Una recarga no salió sola: abre el pedido para ver por qué", tone: "warn" },
+} as const satisfies Record<string, { text: string; title: string; tone: Tone }>;
 
-export const AUTO_LABEL: Record<AutoStatus, { text: string; color: string }> = {
-  queued:     { text: "Preparando la compra…",        color: "#93C5FD" },
-  sending:    { text: "Comprando…",                   color: "#93C5FD" },
-  processing: { text: "Recargando…",                  color: "#93C5FD" },
-  completed:  { text: "Entregada",                    color: "#6EE7B7" },
-  manual:     { text: "Hecha a mano",                 color: "#6EE7B7" },
-  failed:     { text: "Falló (no se cobró)",          color: "#FCA5A5" },
-  held:       { text: "No se compró",                 color: "#FDE68A" },
-  cancelled:  { text: "Anulada antes de comprar",     color: "rgba(255,255,255,0.6)" },
+export const AUTO_LABEL: Record<AutoStatus, { text: string; tone: Tone }> = {
+  queued:     { text: "Preparando la compra…",    tone: "info" },
+  sending:    { text: "Comprando…",               tone: "info" },
+  processing: { text: "Recargando…",              tone: "info" },
+  completed:  { text: "Entregada",                tone: "ok" },
+  manual:     { text: "Hecha a mano",             tone: "ok" },
+  failed:     { text: "Falló (no se cobró)",      tone: "danger" },
+  held:       { text: "No se compró",             tone: "warn" },
+  cancelled:  { text: "Anulada antes de comprar", tone: "gray" },
 };
 
 /** «la recarga se compra…» o «una parte de este pedido se compra…», según cuánto se entrega solo. */
@@ -83,7 +85,7 @@ export function autoTargetLines(targets: AutoTarget[] | undefined, items: { item
   return (targets ?? []).map((t) => {
     const it = items.find((i) => i.itemId === t.item);
     const id = autoIdName(t.game).short;
-    return `• ${it?.name ?? "Recarga"}${(it?.quantity ?? 1) > 1 ? ` ×${it!.quantity}` : ""} → ${t.uid ? `${id} ${t.uid}${t.server ? ` (${t.server})` : ""}${t.noServer ? ` ⚠ falta su ${AUTO_ZONES.includes(t.game) ? "Zone ID" : "servidor"}: no se comprará` : ""}` : `⚠ «${t.raw || "vacío"}» no es válido: no se comprará`}${t.many ? " (son más de 5 unidades: va a mano)" : ""}`;
+    return `• ${it?.name ?? "Recarga"}${(it?.quantity ?? 1) > 1 ? ` ×${it!.quantity}` : ""} → ${t.uid ? `${id} ${t.uid}${t.server ? ` (${t.server})` : ""}${t.noServer ? ` · falta su ${AUTO_ZONES.includes(t.game) ? "Zone ID" : "servidor"}: no se comprará` : ""}` : `«${t.raw || "vacío"}» no es válido: no se comprará`}${t.many ? " (son más de 5 unidades: va a mano)" : ""}`;
   }).join("\n");
 }
 /** De lo que se compra solo, cuántos productos saldrían de verdad (sin un dato válido, o con demasiadas unidades, quedan para el equipo). */
@@ -94,9 +96,9 @@ export function autoConfirmNote(o: { autoReady?: number; autoTargets?: AutoTarge
   if (!o.autoReady || o.deliveredAt || o.refundedAt) return ""; // lo ya entregado o reembolsado no se compra otra vez
   const lines = autoTargetLines(o.autoTargets, o.items), valid = autoValid(o);
   if (!valid) return o.autoTargets?.some((t) => !t.uid || t.noServer)
-    ? `⚠ No se comprará sola: el dato del cliente no es válido.\n\n${lines}\n\nMejor cancela, pídeselo al cliente y corrígelo en el pedido antes de confirmar.`
-    : `🖐️ No se comprará sola: son demasiadas unidades y va a mano.\n\n${lines}`;
-  return `⚡ Al confirmar, ${autoReadyText(valid, o.items.length)}. No se puede deshacer.${lines ? `\n\nIrá a:\n${lines}\n\nSi el cliente te dio otro dato, cancela y corrígelo primero en el pedido.` : ""}`;
+    ? `No se comprará sola: el dato del cliente no es válido.\n\n${lines}\n\nMejor cancela, pídeselo al cliente y corrígelo en el pedido antes de confirmar.`
+    : `No se comprará sola: son demasiadas unidades y va a mano.\n\n${lines}`;
+  return `Al confirmar, ${autoReadyText(valid, o.items.length)}. No se puede deshacer.${lines ? `\n\nIrá a:\n${lines}\n\nSi el cliente te dio otro dato, cancela y corrígelo primero en el pedido.` : ""}`;
 }
 
 /** Respuesta de un botón: `error` = no se hizo, y por qué · `note` = se hizo, pero hay algo que saber. */

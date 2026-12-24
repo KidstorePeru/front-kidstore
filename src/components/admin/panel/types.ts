@@ -8,6 +8,8 @@ export interface OrderItem {
   details?: Record<string, string> | null; // datos de cuenta de ese producto (UID, usuario, servidor…)
 }
 
+export interface Refund { amount: number; currency: string; at: string }
+
 export interface Order {
   dbId: string;          // PK interna del backend — clave para cambiar estado (el número visible puede repetirse)
   id: string;            // número de pedido visible al cliente (order_id)
@@ -31,8 +33,9 @@ export interface Order {
   receivedAt?: string | null; // el cliente confirmó que recibió el pedido
   chatState?: string | null;  // 'open' = avisó de un problema o reabriste el chat
   chatProblem: boolean;       // avisó de un problema y sigue sin resolverse
-  refundAmount?: number | null; // reembolsado: cuánto se devolvió
+  refundAmount?: number | null; // reembolsado: cuánto se devolvió la última vez
   refundedAt?: string | null;
+  refunds?: Refund[];         // todas las devoluciones, solo si hubo más de una
   clubChoice?: "code" | "access" | null; // Club de Fortnite Global: cómo eligió activarlo
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
   auto: AutoRow[];                        // recargas automáticas de este pedido
@@ -42,6 +45,7 @@ export interface Order {
   deliveredAt?: string | null;            // última vez que se marcó Entregado (también si luego se reabrió)
   proofSeenIn: { id: string; orderId: string }[]; // la misma captura ya se usó en estos pedidos
   sameNumber: boolean;                    // otro pedido lleva el mismo número visible
+  newProof: boolean;                      // rechazado, y después el cliente mandó otra captura por el chat
   guest: boolean;                         // hecho sin iniciar sesión con un correo que sí tiene cuenta
 }
 
@@ -51,6 +55,14 @@ export interface Cliente {
   phone?: string;
   createdAt: string;
   registered: boolean;
+}
+
+/** Pedidos antiguos: "all" ya están todos · "loading" están llegando · "part" faltan (se piden con un botón) · "error" no llegaron. */
+export interface History {
+  state: "all" | "part" | "loading" | "error";
+  missing: number;                              // cuántos faltan
+  loadAll: () => Promise<boolean>;
+  search: (text: string) => Promise<boolean>;   // busca en todo el historial del servidor; lo que encuentra se suma a la lista
 }
 
 export interface ComplaintsSummary { open: number; soon: number; overdue: number; supplierComplete: boolean }

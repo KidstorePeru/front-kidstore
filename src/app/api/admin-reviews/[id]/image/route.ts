@@ -1,5 +1,5 @@
 import { assertAdmin } from "@/lib/adminSession";
-import { badRequest, proxyImage } from "@/lib/backend";
+import { badRequest, isId, proxyImage } from "@/lib/backend";
 
 // Captura de una reseña (panel; se ve aunque aún no esté publicada).
 export const dynamic = "force-dynamic";
@@ -8,6 +8,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const unauth = assertAdmin(request);
   if (unauth) return unauth;
   const { id } = await params;
-  if (!/^\d{1,12}$/.test(id)) return badRequest();
+  if (!isId(id)) return badRequest();
   return proxyImage(`/admin/reviews/${id}/image`);
 }

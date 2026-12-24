@@ -17,6 +17,9 @@ export function parseActivationLink(text: string): string | null {
   }
 }
 
+/** El link vale 24 horas desde que se le envió. */
+export const linkExpired = (sentAt: string, now: number) => now - Date.parse(sentAt) >= 24 * 3_600_000;
+
 /** Pasos que ve el cliente en la tarjeta del link (datos del proveedor; iguales en back lib/chatAuto.js → NITRO). */
 export const NITRO_STEPS = {
   ES: [

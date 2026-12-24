@@ -74,14 +74,14 @@ test("la misma cosa escrita de otra manera no es un engaño", () => {
   assert.equal(realItem(line("pase-iniciacion", "Iniciación", 1)).received, null);
 });
 
-test("código inventado: ámbar; precio distinto: rojo con el que debería ser; precio 0: siempre rojo", () => {
-  assert.deepEqual(ids(order([line("pavos-12500-v2", "12.500 V-Bucks", 22.9)])), ["warn:unknown-0"]);
-  assert.match(orderWarnings(order([line("pavos-12500-v2", "12.500 V-Bucks", 22.9)]))[0].text, /no está en el catálogo \(código pavos-12500-v2\)/);
-  assert.deepEqual(ids(order([line("", "Regalo", 5)])), ["warn:unknown-0"]);
+test("código inventado: rojo; precio distinto: rojo con el que debería ser; precio 0: siempre rojo", () => {
+  assert.deepEqual(ids(order([line("pavos-12500-v2", "12.500 V-Bucks", 22.9)])), ["danger:unknown-0"]);
+  assert.match(orderWarnings(order([line("pavos-12500-v2", "12.500 V-Bucks", 22.9)]))[0].text, /código que no existe en la web: «pavos-12500-v2»/);
+  assert.deepEqual(ids(order([line("", "Regalo", 5)])), ["danger:unknown-0"]);
   const cheap = orderWarnings(order([line("pavos-12500", "12.500 V-Bucks", 22.9)]));
-  assert.deepEqual([cheap[0].tone, cheap[0].text], ["danger", "«12.500 V-Bucks» va a S/ 22.90 y debería ser S/ 209.90."]);
+  assert.deepEqual([cheap[0].tone, cheap[0].text], ["danger", "«12.500 V-Bucks» va a S/ 22.90 y en la web cuesta S/ 209.90."]);
   // El Club vía Xbox trae los meses solo en el nombre: 6 meses al precio de uno
-  assert.match(orderWarnings(order([line("club-xbox", "Club de Fortnite · Vía Xbox · 6 Meses", 19.9)]))[0].text, /debería ser S\/ 59\.99/);
+  assert.match(orderWarnings(order([line("club-xbox", "Club de Fortnite · Vía Xbox · 6 Meses", 19.9)]))[0].text, /en la web cuesta S\/ 59\.99/);
   const free = order([line("pavos-800", "800 V-Bucks", 22.9), line("tokens-240", "240 Tokens", 0)]);
   assert.deepEqual(ids(free), ["danger:zero-1"]);
   // Producto con fecha de retiro: se vendía el 1 de diciembre; el 20 ya no
@@ -95,7 +95,7 @@ test("regalos de la tienda de Fortnite: contra la tienda del día y S/ 1.30 cada
   assert.equal(giftPrice(1800), 23.4);
   assert.deepEqual(ids(gift("Kim K festiva", 23.4), { shop }), []);
   assert.deepEqual(ids(gift("Festive Kim K", 23.4), { shop }), []);
-  assert.match(orderWarnings(gift("Kim K festiva", 1.3), { shop })[0].text, /va a S\/ 1\.30 y debería ser S\/ 23\.40 \(1\.800 pavos\)/);
+  assert.match(orderWarnings(gift("Kim K festiva", 1.3), { shop })[0].text, /va a S\/ 1\.30 y en la web cuesta S\/ 23\.40 \(1\.800 pavos\)/);
   assert.deepEqual(ids(gift("Lote Leyendas (2.800 pavos)", 23.4), { shop }), ["danger:name-0"]);
   assert.deepEqual(ids(gift("Festive Kim K", 23.4), { shop: { ...shop, en: false } }), []); // aún sin los nombres en inglés: no se acusa
   assert.deepEqual(ids(gift("Kim K festiva", 0), { shop }), ["danger:zero-0", "danger:total"].filter((x) => ids(gift("Kim K festiva", 0), { shop }).includes(x)));
@@ -107,7 +107,7 @@ test("regalos de la tienda de Fortnite: contra la tienda del día y S/ 1.30 cada
   assert.deepEqual([1, 5, 10].map((p) => ids(order([line("v2:/aaaa", "Lote Renegade", p)]), { shop })[0]), ["danger:price-0", "danger:price-0", "danger:price-0"]);
   assert.deepEqual([2.6, 6.5, 10.4, 15.6, 16.25, 23.4, 36.4].flatMap((p) => ids(order([line("v2:/aaaa", "Lote Renegade", p)]))), []);
   // Un segundo regalo «gratis» escondido junto a uno pagado
-  assert.deepEqual(ids(order([line(ID, "Kim K festiva", 23.4), line("v2:/bbbb", "Otro lote", 0, 3)])), ["danger:zero-1"]);
+  assert.deepEqual(ids(order([line(ID, "Kim K festiva", 23.4), line("v2:/bbbb", "Otro lote", 0, 3)])), ["danger:zero-1", "warn:many-1"]);
 });
 
 test("dólares: con el tipo de cambio de la web se nota un 9 % menos", () => {
@@ -121,7 +121,7 @@ test("dólares: con el tipo de cambio de la web se nota un 9 % menos", () => {
     assert.deepEqual(ids(pay(m, fair[m] * 0.98), { usdRate: rate }), [], m); // el cambio se movió un poco
     assert.deepEqual(ids(pay(m, fair[m] * 0.91), { usdRate: rate }), ["danger:total"], m);
   }
-  assert.match(orderWarnings(pay("binance", 50), { usdRate: rate })[0].text, /^El total es \$ 50\.00 y debería ser ≈ \$ 61\.98\.$/);
+  assert.match(orderWarnings(pay("binance", 50), { usdRate: rate })[0].text, /^El total es \$ 50\.00 y con el cambio de hoy serían ≈ \$ 61\.98\.$/);
   assert.equal(expectedUsd(order(items)), null);
   assert.deepEqual(ids(order(items, { total: 100 })), ["danger:total"]);
 });
@@ -167,7 +167,8 @@ test("los pedidos viejos no se llenan de avisos, pero al confirmar siempre se re
   const old = order(items, { status: "rechazado", createdAt: ago(24 * 30) });
   assert.match(priceWarning(old), /mandó otro nombre/);
   assert.match(confirmPaymentQuestion(old, "S/ 28.90"), /Revisa antes:\n• El cliente mandó otro nombre/);
-  assert.equal(confirmPaymentQuestion(order([line("pavos-800", "800 V-Bucks", 22.9)], { sameNumber: true }), "S/ 22.90"), null);
+  assert.equal(confirmPaymentQuestion(order([line("pavos-800", "800 V-Bucks", 22.9)]), "S/ 22.90"), null);
+  assert.match(confirmPaymentQuestion(order([line("pavos-800", "800 V-Bucks", 22.9)], { sameNumber: true }), "S/ 22.90"), /otro pedido con este mismo número/);
 });
 
 test("Robux pasados a Vía Cuenta conservan su nombre y su precio después de pagar; antes, no cuela", () => {
@@ -175,7 +176,7 @@ test("Robux pasados a Vía Cuenta conservan su nombre y su precio después de pa
     const item = line(`cuenta-${u.robux}-robux`, u.name, u.price), sold = VIA_CUENTA.find((c) => c.robux === u.robux);
     assert.deepEqual(ids(order([item], { status: "procesando" })), [], u.name);
     const before = ids(order([item]));
-    if (!sold) assert.deepEqual(before, ["warn:unknown-0"], u.name);
+    if (!sold) assert.deepEqual(before, ["danger:unknown-0"], u.name);
     else if (sold.price !== u.price) assert.ok(before.includes("danger:price-0"), u.name);
   }
   assert.equal(checkOrderPrices([line("cuenta-1000-robux", "1.000 Robux", 34.9)], 34.9, "PEN", new Date(NOW).toISOString(), "yape", true).flagged, 0);

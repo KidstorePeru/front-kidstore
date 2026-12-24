@@ -14,7 +14,7 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
 import { gameKey } from "@/config/visibility";
 import { whatsappLink } from "@/config/site";
-import { searchStore, visibleCategories } from "@/lib/search";
+import { MAX_QUERY, searchStore, visibleCategories } from "@/lib/search";
 import { productShown, storeProducts } from "@/lib/storeProducts";
 import { SeasonSky } from "@/seasons/decor";
 
@@ -28,7 +28,7 @@ export default function AllGamesClient() {
   const [params, setParams] = useState("");
   const onParams = useCallback((q: string) => setParams(q), []);
   const search = new URLSearchParams(params);
-  const query = (search.get("q") ?? "").trim();
+  const query = (search.get("q") ?? "").trim().slice(0, MAX_QUERY);
   const visibleGames = games.filter((g) => isVisible(gameKey(g.slug)));
   const cats = visibleCategories(categories, visibleGames);
   const wanted = search.get("cat") || "all";
@@ -43,9 +43,9 @@ export default function AllGamesClient() {
   };
 
   const inCategory = visibleGames.filter((g) => active === "all" || g.category === active);
-  const { games: found, products } = query
+  const { games: found, products, fixed } = query
     ? searchStore(query, inCategory, storeProducts(clock).filter((p) => productShown(p, isVisible)))
-    : { games: inCategory, products: [] };
+    : { games: inCategory, products: [], fixed: undefined };
   const count = found.length;
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const gamesText = EN ? plural(count, "game", "games") : plural(count, "juego", "juegos");
@@ -60,7 +60,7 @@ export default function AllGamesClient() {
           <div className="season-band season-band--pad mb-5">
             <SeasonSky variant="band" />
             <h1 className="season-title text-[28px] font-bold leading-tight text-ink [overflow-wrap:anywhere] sm:text-[36px]">
-              {query ? (EN ? `Results for “${query}”` : `Resultados de «${query}»`) : (EN ? "All games" : "Todos los juegos")}
+              {query ? (EN ? `Results for “${fixed ?? query}”` : `Resultados de «${fixed ?? query}»`) : (EN ? "All games" : "Todos los juegos")}
             </h1>
             <p className="mt-1 min-h-6 text-[15px] text-muted" role="status">
               {query

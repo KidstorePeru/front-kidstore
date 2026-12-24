@@ -7,6 +7,7 @@ import { Bell, BellOff, BellRing, CircleCheck, Loader2, Smartphone, TriangleAler
 import Dialog from "@/components/ui/Dialog";
 import { devicePushState, deviceLabel, subscribeDevice, type PushState } from "@/lib/push";
 import { tone } from "@/lib/tones";
+import { adminFetch } from "./panel/api";
 import { snack } from "./panel/ask";
 import { relativeTime } from "./panel/format";
 import { NOTICE, type Notice } from "./panel/notices";
@@ -17,7 +18,7 @@ type Server = { ready: boolean; publicKey: string | null; devices: number };
 
 async function post(action: "subscribe" | "unsubscribe" | "test", body: unknown) {
   try {
-    const res = await fetch(`/api/admin-push/${action}`, {
+    const res = await adminFetch(`/api/admin-push/${action}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({}));
@@ -50,7 +51,7 @@ export function useAdminPush(): AdminPush {
     (async () => {
       const [dev, srv] = await Promise.all([
         devicePushState().catch(() => ({ state: "unsupported" as PushState, sub: null })),
-        fetch("/api/admin-push", { cache: "no-store" }).then((r) => r.json()).catch(() => null),
+        adminFetch("/api/admin-push").then((r) => r.json()).catch(() => null),
       ]);
       if (!alive) return;
       const s: Server = srv?.success ? { ready: !!srv.ready, publicKey: srv.publicKey ?? null, devices: srv.devices ?? 0 } : { ready: false, publicKey: null, devices: 0 };

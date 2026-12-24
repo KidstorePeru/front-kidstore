@@ -24,6 +24,7 @@ import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/Pur
 import {
   AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, TextField, type BuyState,
 } from "@/components/purchase/PurchaseKit";
+import { isBlank } from "@/components/purchase/typed";
 
 const SLUG = "pokemon-go";
 const GAME = { slug: SLUG, name: "Pokémon GO" };
@@ -83,7 +84,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
   }, [p, sectionLabel]);
   if (hidden) return <Unavailable game={GAME} others={TABS.filter((t) => t.id !== group)} />;
 
-  const state: BuyState = !p ? "choose" : platform && trainer.trim() ? "ready" : "data";
+  const state: BuyState = !p ? "choose" : platform && !isBlank(trainer) ? "ready" : "data";
   // Los pases GO Deluxe son ilustraciones apaisadas: llenan el recuadro.
   const fit = (s: string) => (s.startsWith("pase-go-deluxe") ? "cover" as const : undefined);
 
@@ -102,7 +103,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
   function validate(): boolean {
     const e: Record<string, boolean> = {};
     if (!p) e.option = true;
-    if (!trainer.trim()) e.trainer = true;
+    if (isBlank(trainer)) e.trainer = true;
     if (!platform) e.platform = true;
     setErrors(e);
     if (e.option) {
@@ -187,7 +188,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
           {errors.option && <StepError>{chooseText}</StepError>}
         </Step>
 
-        <Step ref={detailsRef} n={2} title={EN ? "Your details" : "Tus datos"} done={!!platform && !!trainer.trim()}>
+        <Step ref={detailsRef} n={2} title={EN ? "Your details" : "Tus datos"} done={!!platform && !isBlank(trainer)}>
           <div className="space-y-4">
             <ChoiceChips
               label={EN ? "How do you sign in to Pokémon GO?" : "¿Con qué inicias sesión en Pokémon GO?"}

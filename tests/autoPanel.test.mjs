@@ -24,12 +24,12 @@ test("antes de confirmar se ve a qué cuenta irá cada recarga", () => {
   const autoTargets = [{ item: 1, game: "hok", uid: "123456789", server: null, raw: "123456789" }, { item: 2, game: "roblox", uid: null, server: null, raw: "Ana Pérez" }];
   const text = autoConfirmNote({ autoReady: 2, autoTargets, items });
   assert.match(text, /• 240 Tokens ×2 → ID 123456789\n/);
-  assert.match(text, /• 1\.000 Robux → ⚠ «Ana Pérez» no es válido: no se comprará/);
-  assert.match(text, /^⚡ Al confirmar, una parte de este pedido se compra/);
+  assert.match(text, /• 1\.000 Robux → «Ana Pérez» no es válido: no se comprará/);
+  assert.match(text, /^Al confirmar, una parte de este pedido se compra/);
   const bad = autoConfirmNote({ autoReady: 1, autoTargets: [autoTargets[1]], items: [items[1]] });
-  assert.ok(/^⚠ No se comprará sola/.test(bad) && !/se compra y se entrega sola/.test(bad));
+  assert.ok(/^No se comprará sola/.test(bad) && !/se compra y se entrega sola/.test(bad));
   const many = autoConfirmNote({ autoReady: 1, autoTargets: [{ ...autoTargets[0], many: true }], items });
-  assert.ok(/^🖐️ No se comprará sola/.test(many) && /va a mano/.test(many) && !/se compra y se entrega sola/.test(many));
+  assert.ok(/^No se comprará sola/.test(many) && /va a mano/.test(many) && !/se compra y se entrega sola/.test(many));
   assert.equal(autoConfirmNote({ autoReady: 2, autoTargets, items, deliveredAt: now }), "", "lo ya entregado no se vuelve a comprar al confirmar");
   assert.equal(autoConfirmNote({ autoReady: 0, autoTargets: [], items }), "");
   const o = { items: [items[1]], total: 34.9, currency: "PEN", createdAt: now, paymentMethod: "Yape", autoReady: 1, autoTargets: [{ ...autoTargets[1], uid: "Ana_123" }] };

@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowRight, MessageCircle, Search, SearchX, X } from "lucide-react";
+import { coverCrop } from "@/components/ui/GameCard";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
@@ -13,8 +14,8 @@ import { games } from "@/data";
 import { gameKey } from "@/config/visibility";
 import { whatsappLink } from "@/config/site";
 import { groupPath } from "@/lib/seo";
-import { nameMatches, searchStore } from "@/lib/search";
-import { discountOf, productHref, productShown, storeProducts } from "@/lib/storeProducts";
+import { MAX_QUERY, nameMatches, searchStore } from "@/lib/search";
+import { discountOf, gamePrices, productHref, productShown, storeProducts } from "@/lib/storeProducts";
 
 interface Props {
   /** "bar": cabecera; "hero": grande, en la portada; "page": dentro de una ventana, con los resultados debajo. */
@@ -54,10 +55,10 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
   }, [inline]);
 
   const text = useDeferredValue(query.trim());
-  const { foundGames, foundProducts } = useMemo(() => {
-    if (!text) return { foundGames: [], foundProducts: [] };
+  const { foundGames, foundProducts, meant } = useMemo(() => {
+    if (!text) return { foundGames: [], foundProducts: [], meant: text };
     const found = searchStore(text, games.filter((g) => isVisible(gameKey(g.slug))), storeProducts(clock).filter((p) => productShown(p, isVisible)));
-    return { foundGames: found.games, foundProducts: found.products };
+    return { foundGames: found.games, foundProducts: found.products, meant: found.fixed ?? text };
   }, [text, isVisible, clock]);
 
   const nothing = !foundGames.length && !foundProducts.length;
@@ -65,7 +66,7 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
   const more = foundGames.length > MAX_GAMES || foundProducts.length > MAX_PRODUCTS;
   const topGames = foundGames.slice(0, MAX_GAMES), topProducts = foundProducts.slice(0, MAX_PRODUCTS);
   // «pase» o «diamantes» están en varios juegos: primero los productos, que es lo que se busca.
-  const productsFirst = topGames.length > 1 && topProducts.length > 0 && !topGames.some((g) => nameMatches(g, text));
+  const productsFirst = topGames.length > 1 && topProducts.length > 0 && !topGames.some((g) => nameMatches(g, meant));
   const gameHrefs = topGames.map((g) => `/games/${g.slug}`), productHrefs = topProducts.map(productHref);
   const options = [...(productsFirst ? [...productHrefs, ...gameHrefs] : [...gameHrefs, ...productHrefs]), ...(more ? [allHref] : [])];
   const show = text.length > 0 && (inline || open);
@@ -134,10 +135,10 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
     <Fragment key="games">
       {topGames.map((g, n) => (
         <Link key={g.slug} {...option((productsFirst ? topProducts.length : 0) + n, `/games/${g.slug}`)}>
-          <Image src={g.image} alt="" width={44} height={44} className="h-11 w-11 flex-shrink-0 rounded-xl object-cover" />
+          <Image src={g.image} alt="" width={44} height={44} className={`h-11 w-11 flex-shrink-0 rounded-xl object-cover ${coverCrop(g)}`} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-bold text-ink">{g.name}</span>
-            <span className="block text-[13px] text-muted">{EN ? "From" : "Desde"} {formatPrice(Math.min(...g.products.map((p) => p.price)))}</span>
+            <span className="block text-[13px] text-muted">{EN ? "From" : "Desde"} {formatPrice(gamePrices(g, isVisible).from)}</span>
           </span>
           <ArrowRight size={16} className="flex-shrink-0 text-subtle" aria-hidden />
         </Link>
@@ -177,12 +178,12 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
           role="combobox" aria-expanded={show && !nothing} aria-controls={show && !nothing ? listId : undefined} aria-autocomplete="list"
           aria-activedescendant={active >= 0 ? optionId(active) : undefined}
           aria-label={label}
-          placeholder={hero ? (EN ? "What do you want to top up?" : "¿Qué quieres recargar?") : `${label}…`}
-          value={query}
+          placeholder={hero ? (EN ? "What do you need?" : "¿Qué quieres recargar?") : `${label}…`}
+          value={query} maxLength={MAX_QUERY}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(-1); }}
           onFocus={() => { setOpen(true); if (hero) makeRoom(); }}
           onKeyDown={onKeyDown}
-          className={`field [&::-webkit-search-cancel-button]:hidden ${hero ? "min-h-14 rounded-2xl pl-11 pr-28 text-base sm:pl-13" : "min-h-11 bg-page pl-10 pr-24"}`}
+          className={`field text-ellipsis [&::-webkit-search-cancel-button]:hidden ${hero ? "min-h-14 rounded-2xl pl-11 pr-28 text-base sm:pl-13" : "min-h-11 bg-page pl-10 pr-24"}`}
         />
         {query && (
           <button type="button" onClick={() => { setQuery(""); setActive(-1); input.current?.focus(); }} aria-label={EN ? "Clear" : "Borrar"}
@@ -201,7 +202,7 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
         {show && nothing && (
           <div className="flex flex-col items-center gap-2 px-5 py-7 text-center">
             <SearchX size={26} className="text-subtle" aria-hidden />
-            <p className="text-[15px] font-bold text-ink" role="status">{EN ? `Nothing found for “${text}”` : `No encontramos «${text}»`}</p>
+            <p className="w-full text-[15px] font-bold text-ink [overflow-wrap:anywhere]" role="status">{EN ? `Nothing found for “${text}”` : `No encontramos «${text}»`}</p>
             <p className="text-sm text-muted">{EN ? "Try the game or currency name, or ask us." : "Prueba con el nombre del juego o de la moneda, o pregúntanos."}</p>
             <a href={whatsappLink(EN ? `Hi, I'm looking for: ${text}` : `Hola, busco: ${text}`)} target="_blank" rel="noopener noreferrer" className="btn btn-soft btn-sm mt-1 min-h-11">
               <MessageCircle size={16} aria-hidden /> {EN ? "Message us" : "Escríbenos"}

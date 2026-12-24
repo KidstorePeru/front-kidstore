@@ -2,6 +2,9 @@ import type { Category, Game } from "@/types";
 import { SOLO_USUARIO } from "@/data/roblox";
 import type { StoreProduct } from "@/lib/storeProducts";
 
+/** Más largo que esto no es una búsqueda. */
+export const MAX_QUERY = 80;
+
 /** Texto en minúsculas y sin tildes ("Pokémon" → "pokemon"). */
 export const normalizeText = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -9,7 +12,7 @@ export const normalizeText = (s: string) =>
 // Cómo busca la gente cada moneda aunque no salga así en el nombre del producto.
 const KEYWORDS: Record<string, string> = {
   "fortnite":           "pavos vbucks v-bucks tienda skins club pase",
-  "roblox":             `robux premium ${SOLO_USUARIO.map((p) => p.robux).join(" ")}`, // «600 robux» también lo encuentra
+  "roblox":             `robux robucks premium ${SOLO_USUARIO.map((p) => p.robux).join(" ")}`, // «600 robux» también lo encuentra
   "genshin-impact":     "cristales genesis primogemas protogemas crononucleos chronal nexus miliastra welkin bendicion",
   "honkai-star-rail":   "hsr jade esquirlas oniricas expreso",
   "zenless-zone-zero":  "zzz monocromo fotogramas",
@@ -18,7 +21,7 @@ const KEYWORDS: Record<string, string> = {
   "wild-rift":          "lol league of legends wild cores",
   "pokemon-go":         "pokecoins pokemonedas entrada ticket area silvestre wild area",
   "honor-of-kings":     "hok tokens",
-  "free-fire":          "ff freefire garena diamantes pase booyah pass tarjeta membresia semanal mensual",
+  "free-fire":          "ff freefire frifire garena diamantes pase booyah pass tarjeta membresia semanal mensual",
   "blood-strike":       "bloodstrike oro gold",
   "mobile-legends":     "ml mlbb bang diamantes pase semanal",
   "stumble-guys":       "stumble gemas fichas",
@@ -94,13 +97,42 @@ export function searchProducts(products: StoreProduct[], query: string, games: G
   return found.filter((f) => f.score === best).map((f) => f.p);
 }
 
-/** Juegos y productos para una búsqueda. Si la cantidad escrita no existe («100 diamantes»), se busca sin ella. */
-export function searchStore(query: string, games: Game[], products: StoreProduct[]): { games: Game[]; products: StoreProduct[] } {
-  const run = (q: string) => ({ games: games.filter((g) => gameMatches(g, q)), products: searchProducts(products, q, games) });
+/** Una letra de más, de menos, cambiada o en otro orden; dos si la palabra tiene ocho o más. */
+function almost(a: string, b: string): boolean {
+  const max = b.length >= 8 ? 2 : 1;
+  if (a[0] !== b[0] || Math.abs(a.length - b.length) > max) return false;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (_, j) => (i && j ? 0 : i + j)));
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length] <= max;
+}
+
+/** «fornite» → «fortnite», «pabos» → «pavos». Solo palabras de cinco letras o más; null si no hay nada parecido. */
+function fixTypos(query: string, games: Game[]): string | null {
+  const known = [...new Set(games.flatMap((g) => haystackOf(g).split(/[^a-z]+/)))].filter((w) => w.length >= 5);
+  const fixed = words(query).map((w) => (w.length < 5 || known.some((k) => k.includes(w)) ? w : known.find((k) => almost(w, k)) ?? w)).join(" ");
+  return fixed === words(query).join(" ") ? null : fixed;
+}
+
+/**
+ * Juegos y productos para una búsqueda. Si no hay nada: sin la cantidad, que quizá no existe («100 diamantes»), y luego con
+ * las faltas corregidas (`fixed` dice qué se buscó de verdad).
+ */
+export function searchStore(query: string, games: Game[], products: StoreProduct[]): { games: Game[]; products: StoreProduct[]; fixed?: string } {
+  const run = (q: string) => {
+    const at = (text: string) => ({ games: games.filter((g) => gameMatches(g, text)), products: searchProducts(products, text, games) });
+    const found = at(q);
+    if (found.games.length || found.products.length) return found;
+    const noNumbers = words(q).filter((w) => !/^\d+$/.test(w)).join(" ");
+    return noNumbers && noNumbers !== words(q).join(" ") ? at(noNumbers) : found;
+  };
   const found = run(query);
   if (found.games.length || found.products.length) return found;
-  const noNumbers = words(query).filter((w) => !/^\d+$/.test(w)).join(" ");
-  return noNumbers && noNumbers !== words(query).join(" ") ? run(noNumbers) : found;
+  const fixed = fixTypos(query, games);
+  const again = fixed ? run(fixed) : found;
+  return fixed && (again.games.length || again.products.length) ? { ...again, fixed } : found;
 }
 
 /** Categorías con algún juego a la vista (las vacías llevaban a «Próximamente»). */

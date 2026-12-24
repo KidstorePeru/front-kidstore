@@ -10,8 +10,9 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 export const imageUrl = (token: string, id: number) => `${API_URL}/orders/track/${encodeURIComponent(token)}/messages/${id}/image`;
 
 /** Cómo se llama una imagen del chat: comprobante, entrega, reembolso o imagen suelta. */
-export function imageLabel(m: Pick<ChatMessage, "proof" | "delivery" | "refund">, EN: boolean) {
+export function imageLabel(m: Pick<ChatMessage, "proof" | "newProof" | "delivery" | "refund">, EN: boolean) {
   return m.proof ? (EN ? "Your payment proof" : "Tu comprobante de pago")
+    : m.newProof ? (EN ? "Your new screenshot" : "Tu nueva captura del pago")
     : m.delivery ? (EN ? "Your delivery" : "Captura de tu entrega")
     : m.refund ? (EN ? "Your refund" : "Captura de tu reembolso")
     : (EN ? "Image" : "Imagen");
@@ -35,7 +36,7 @@ export default function Bubble({ m, out, mine, first, fresh, EN, token, onOpen, 
 }) {
   const failed = out?.state === "failed";
   const image = m ? m.kind === "image" : out?.kind === "image";
-  const special = image && !!m && (m.proof || m.delivery || m.refund);
+  const special = image && !!m && (m.proof || m.newProof || m.delivery || m.refund);
   const who = <span className="sr-only">{mine ? (EN ? "You: " : "Tú: ") : "KidStore: "}</span>;
   // Esquinas unidas dentro del grupo; la del último hace de «cola».
   const shape = mine
@@ -70,7 +71,7 @@ export default function Bubble({ m, out, mine, first, fresh, EN, token, onOpen, 
               </span>
             </span>
           </span>
-        ) : m?.activationLink && !mine ? <>{who}<NitroCard url={m.activationLink} EN={EN} /></>
+        ) : m?.activationLink && !mine ? <>{who}<NitroCard url={m.activationLink} at={m.at} EN={EN} /></>
           : m?.clubCode && !mine ? <>{who}<ClubCard code={m.clubCode} EN={EN} /></>
           : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{who}{mine ? (m?.text ?? out?.text) : <TeamText text={m?.text ?? ""} />}</span>}
         {/* En la computadora la misma acción ya está a la vista, en la columna de al lado. */}
@@ -126,6 +127,6 @@ function TeamText({ text }: { text: string }) {
     const own = !url.startsWith("http"); // nuestra otra web se escribe sin https para que se lea mejor
     const href = own ? `https://www.${url}?utm_source=chat` : url;
     return <span key={i}><a href={href} target="_blank" rel="noopener noreferrer nofollow"
-      className={`font-semibold text-primary underline underline-offset-2 ${own ? "whitespace-nowrap" : "break-all"}`}>{url}</a>{tail}</span>;
+      className={`font-semibold text-primary underline underline-offset-2 ${own ? "whitespace-nowrap" : "[overflow-wrap:anywhere]"}`}>{url}</a>{tail}</span>;
   })}</>;
 }

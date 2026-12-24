@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { ArrowRight, MessageCircle, MessageCircleWarning, Pencil, Search, SearchX, Ticket, TriangleAlert, X, Zap, type LucideIcon } from "lucide-react";
 import { autoStage } from "@/lib/autoOrders";
 import { tone, type Tone } from "@/lib/tones";
-import { cleanText } from "../orderFields";
 import { StatusPill } from "../panel/status";
 import { hasDanger, orderWarnings, realItems } from "../priceCheck";
 import { ProductImage } from "../ProductThumb";
 import { RegionTags } from "../RegionTag";
 import type { RealItem } from "./catalog";
+import { shownName } from "./claims";
 import { type NextChat, waited, waiting } from "./next";
 import { useDrafts } from "./store";
 import type { ChatOrder } from "./types";
@@ -116,7 +116,7 @@ export function ChatList({ chats, selected, reading, now, filter, onFilter, quer
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
-                      <span className={`min-w-0 flex-1 truncate text-sm text-ink ${unread ? "font-bold" : "font-semibold"}`}>{cleanText(o.customerName) || "Cliente"}</span>
+                      <span className={`min-w-0 flex-1 truncate text-sm text-ink ${unread ? "font-bold" : "font-semibold"}`}>{shownName(o.customerName)}</span>
                       <span className={`flex-shrink-0 text-xs ${unread ? "font-bold text-ok" : "text-subtle"}`}>{waited(at, now)}</span>
                     </span>
                     <span className="mt-0.5 flex items-center gap-2">
@@ -126,9 +126,9 @@ export function ChatList({ chats, selected, reading, now, filter, onFilter, quer
                       {unread > 0 && <span aria-label={`${unread} sin leer`} className="flex h-[22px] min-w-[22px] flex-shrink-0 items-center justify-center rounded-full bg-[var(--ok-solid)] px-1.5 text-xs font-bold text-white">{unread}</span>}
                     </span>
                     <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <StatusPill status={o.status} />
                       {o.chatProblem && <Tag t="danger" Icon={MessageCircleWarning} title="El cliente reportó un problema y sigue sin resolverse">Problema</Tag>}
                       {danger && <Tag t="danger" Icon={TriangleAlert} title="Algo no cuadra con el catálogo o con la captura: ábrelo antes de confirmar">Revisar</Tag>}
-                      <StatusPill status={o.status} />
                       <RegionTags items={o.items} />
                       {auto && <Tag t={AUTO[auto].t} Icon={Zap} title={AUTO[auto].title}>{AUTO[auto].text}</Tag>}
                       {o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent && <Tag t="warn" Icon={Ticket} title="Eligió activar el Club con un código: envíaselo">Código</Tag>}

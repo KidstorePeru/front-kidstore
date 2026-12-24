@@ -6,6 +6,7 @@ import { ChevronDown, CircleCheck, ExternalLink, Info, Loader2, MessageCircle, O
 import { catalogPrice } from "@/components/admin/priceCheck";
 import { AUTO_LABEL, autoIdName, retryAuto, type AutoStatus } from "@/lib/autoOrders";
 import { tone, toneBox, type Tone } from "@/lib/tones";
+import { adminFetch, RELOAD_EVENT } from "./panel/api";
 import { ask, snack } from "./panel/ask";
 import { Tag } from "./panel/status";
 import { LoadError, Loading, Switch } from "./panel/ui";
@@ -30,16 +31,13 @@ const time = (iso: string) => new Date(iso).toLocaleString("es-PE", { timeZone: 
 
 async function send(url: string, method: "PUT" | "POST", body?: unknown): Promise<true | string> {
   try {
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+    const res = await adminFetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
     const json = await res.json().catch(() => null);
     return res.ok && json?.success ? true : typeof json?.error === "string" ? json.error : `No se pudo guardar (error ${res.status}).`;
   } catch {
     return "No se pudo conectar con el servidor. Inténtalo de nuevo.";
   }
 }
-
-/** Color de cada estado de una recarga (el texto sale de AUTO_LABEL). */
-const TONE: Record<AutoStatus, Tone> = { queued: "info", sending: "info", processing: "info", completed: "ok", manual: "ok", failed: "danger", held: "warn", cancelled: "gray" };
 
 type Msg = { text: string; ok: boolean } | null;
 const Note = ({ msg }: { msg: Msg }) => msg && (
@@ -60,7 +58,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
   const load = useCallback(async (fresh = false) => {
     const mine = ++seq.current;
     try {
-      const res = await fetch(`/api/admin-auto${fresh ? "?fresh=1" : ""}`, { cache: "no-store" });
+      const res = await adminFetch(`/api/admin-auto${fresh ? "?fresh=1" : ""}`);
       const json = (await res.json()) as Data;
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
       if (mine !== seq.current) return;
@@ -84,7 +82,10 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
   async function run(key: string, url: string, body: unknown, done: string, apply: (d: Data) => Data) {
     setBusy(key);
     const r = await send(url, "PUT", body);
-    if (r === true) setData((d) => d && apply(d));
+    if (r === true) {
+      setData((d) => d && apply(d));
+      window.dispatchEvent(new Event(RELOAD_EVENT)); // cambia qué se comprará solo al confirmar cada pago
+    }
     setBusy(null);
     snack(r === true ? { text: done, ok: true } : { text: r, ok: false });
     void load();
@@ -98,7 +99,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
     setTesting(true); setTested(null);
     let out: Msg;
     try {
-      const res = await fetch("/api/admin-auto/test", { method: "POST" });
+      const res = await adminFetch("/api/admin-auto/test", { method: "POST" });
       const r = (await res.json()) as { success?: boolean; state?: "open" | "refused" | "unsure"; reason?: string; ip?: string; locked?: boolean; simulated?: boolean; error?: string };
       if (!res.ok || !r.success) out = { ok: false, text: r.error || `No se pudo probar (error ${res.status}).` };
       else {
@@ -133,7 +134,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
     <div className="mx-auto max-w-[1280px] space-y-5">
       <section className="panel p-4 lg:p-5">
         <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
-          <div className="min-w-0 flex-1 basis-72">
+          <div className="min-w-0 flex-1 basis-[26rem]">
             <div className="flex flex-wrap items-center gap-2"><span className="pill py-1.5 text-[13px]" style={tone(state.tone)}><span aria-hidden className="h-2 w-2 rounded-full bg-current" /> {state.text}</span>
               {mode === "sim" && <Tag t="info">PRUEBA: no se compra nada de verdad</Tag>}</div>
             <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted">
@@ -205,7 +206,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
               return (
                 <li key={r.id} className="flex flex-wrap items-start gap-x-5 gap-y-3 px-4 py-3.5 text-[13px] text-muted lg:px-5">
                   <div className="min-w-0 flex-1 basis-60">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5"><b className="text-sm text-ink">{r.product}{r.quantity > 1 ? ` (${r.unit} de ${r.quantity})` : ""}</b><Tag t={TONE[r.status]}>{AUTO_LABEL[r.status].text}</Tag>{r.simulated && <Tag t="info">Prueba</Tag>}</p>
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5"><b className="text-sm text-ink">{r.product}{r.quantity > 1 ? ` (${r.unit} de ${r.quantity})` : ""}</b><Tag t={AUTO_LABEL[r.status].tone}>{AUTO_LABEL[r.status].text}</Tag>{r.simulated && <Tag t="info">Prueba</Tag>}</p>
                     <p className="mt-1">#{r.orderId} · {r.customer ?? "Cliente"} · {time(r.createdAt)}{r.charged != null && r.status !== "failed" ? <> · <b className="text-ink">{usd(r.charged)}</b></> : null}</p>
                     {(r.uid || (r.player && r.player !== r.uid)) && <p className="mt-0.5 break-words">{r.uid ? <>{autoIdName(r.game).short} <b className="text-ink">{r.uid}</b>{r.server ? ` (${r.server})` : ""}</> : null}{r.player && r.player !== r.uid ? ` · ${r.player}` : null}</p>}
                     {r.reason && <p className="mt-1 text-ink">{r.reason}</p>}

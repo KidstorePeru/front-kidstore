@@ -64,6 +64,6 @@ test("Zone ID: se limpia, no se llama «Servidor» y su falta se ve antes de con
   const t = { item: 1, game: "mlbb", uid: "123456789", server: "2345", raw: "123456789" };
   assert.match(autoConfirmNote({ autoReady: 1, autoTargets: [t], items }), /ID 123456789 \(2345\)/);
   const missing = autoConfirmNote({ autoReady: 1, autoTargets: [{ ...t, server: null, noServer: true }], items });
-  assert.match(missing, /^⚠ No se comprará sola/);
+  assert.match(missing, /^No se comprará sola/);
   assert.match(missing, /falta su Zone ID/);
 });

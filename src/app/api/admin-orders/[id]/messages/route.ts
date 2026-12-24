@@ -1,16 +1,14 @@
 import { assertAdmin, renewAdminSession } from "@/lib/adminSession";
-import { badRequest, IMAGES_BODY, proxyToBackend, readJson } from "@/lib/backend";
+import { badRequest, IMAGES_BODY, isId, proxyToBackend, readJson } from "@/lib/backend";
 
 // Chat del pedido desde el panel: leer (con espera de hasta 25 s si no hay novedades) y escribir.
 export const dynamic = "force-dynamic";
-
-const ID_RE = /^\d{1,12}$/;
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const unauth = assertAdmin(request);
   if (unauth) return unauth;
   const { id } = await params;
-  if (!ID_RE.test(id)) return badRequest();
+  if (!isId(id)) return badRequest();
 
   const url = new URL(request.url);
   const q = new URLSearchParams();
@@ -30,7 +28,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const unauth = assertAdmin(request);
   if (unauth) return unauth;
   const { id } = await params;
-  if (!ID_RE.test(id)) return badRequest();
+  if (!isId(id)) return badRequest();
 
   const body = await readJson(request, IMAGES_BODY);
   if (!body) return badRequest();

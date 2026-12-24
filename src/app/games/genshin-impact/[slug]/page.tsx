@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_GENSHIN_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("genshin-impact", product.tab, `${product.name} — Genshin Impact — KidStore`, `Compra ${product.name} para Genshin Impact al mejor precio. Todos los servidores, entrega en minutos.`);
+  return productMetadata("genshin-impact", product.tab, `${product.name} — Genshin Impact — KidStore`, `Compra ${product.name} para Genshin Impact en soles. Todos los servidores, entrega en minutos.`);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

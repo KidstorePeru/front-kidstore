@@ -17,20 +17,27 @@ const COVER: Record<GameKey | "fortnite", string> = {
   zzz: "zenless-zone-zero", wuwa: "wuthering-waves", hok: "honor-of-kings", freefire: "free-fire", bloodstrike: "blood-strike", mlbb: "mobile-legends",
   stumbleguys: "stumble-guys", tft: "team-fight-tactics", rocketleague: "rocket-league", roblox: "roblox", discord: "discord",
 };
+export const orderDate = (iso: string, EN: boolean) => new Date(iso).toLocaleString(EN ? "en-US" : "es-PE", { dateStyle: "medium", timeStyle: "short" });
 export const money = (n: number, currency: string) => `${currency === "USD" ? "$" : "S/"} ${n.toFixed(2)}`;
 
 type Item = TrackedOrder["items"][number];
 
-/** A qué cuenta va: «UID: 7001…», «Usuario: @Ana». Solo si el servidor lo manda. */
+// Se guardan en español (los lee el equipo).
+const VALUE_EN: Record<string, string> = { "América": "America", "Europa": "Europe", "Central de Entrenadores Pokémon": "Pokémon Trainer Club", "Correo": "Email" };
+
+/** A qué cuenta va, para que lo revise: «UID: 7001… · Servidor: América». Vacío si el servidor no lo manda. */
 function account(item: Item, EN: boolean): string {
-  const d = item.details ?? {};
-  const user = gameOf(item.id) === "roblox" ? (EN ? "Roblox username" : "Usuario de Roblox") : !gameOf(item.id) && productGroup(item.id) ? "Epic ID"
+  const raw = item.details ?? {};
+  const of = (k: string) => { const v = raw[k]; return typeof v === "string" && v.trim() ? (EN && VALUE_EN[v]) || v.trim() : ""; };
+  const d = { gameName: of("gameName"), uid: of("uid"), server: of("server"), platform: of("platform") };
+  const user = gameOf(item.id) === "roblox" ? (EN ? "Roblox username" : "Usuario de Roblox") : !gameOf(item.id) && productGroup(item.id) ? (EN ? "Epic username" : "Usuario de Epic")
     : gameOf(item.id) === "pokemongo" ? (EN ? "Trainer name" : "Nombre de entrenador") : (EN ? "Username" : "Usuario");
   const id = idNameOf(item.id);
   return [
     d.gameName && `${user}: ${d.gameName}`,
     d.uid && `${EN ? (id === "UID" ? "UID" : id === "ID de jugador" ? "Player ID" : "User ID") : id}: ${d.uid}`,
     d.server && `${usesZone(item.id) ? "Zone ID" : EN ? "Server" : "Servidor"}: ${d.server}`,
+    d.platform && `${EN ? "Platform" : "Plataforma"}: ${d.platform}`,
   ].filter(Boolean).join(" · ");
 }
 
@@ -62,6 +69,8 @@ export default function OrderItems({ order, EN }: { order: TrackedOrder; EN: boo
         ))}
       </ul>
       <dl className="mt-4 space-y-1.5 border-t border-line pt-3.5 text-sm">
+        {/* En la computadora la fecha ya va junto al número del pedido. */}
+        <div className="flex justify-between gap-3 lg:hidden"><dt className="text-muted">{EN ? "Date" : "Fecha"}</dt><dd className="font-semibold text-ink">{orderDate(order.createdAt, EN)}</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-muted">{EN ? "Payment method" : "Método de pago"}</dt>
           <dd className="font-semibold text-ink">{METHOD_LABEL[order.paymentMethod]?.[EN ? 1 : 0] ?? <span className="capitalize">{order.paymentMethod}</span>}</dd></div>
         <div className="flex items-baseline justify-between gap-3"><dt className="text-muted">Total</dt><dd className="text-xl font-extrabold text-ink">{money(order.total, order.currency)}</dd></div>

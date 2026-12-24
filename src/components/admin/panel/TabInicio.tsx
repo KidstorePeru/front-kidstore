@@ -13,7 +13,7 @@ import { itemsText, limaDay, money1, relativeTime } from "./format";
 import { StatusPill } from "./status";
 import { isStalePending, type Reason, type Waiting } from "./waiting";
 import { Chips, LoadError, Loading } from "./ui";
-import type { ComplaintsSummary, GoTo, Order } from "./types";
+import type { ComplaintsSummary, GoTo, History, Order } from "./types";
 
 const REASON: Record<Reason, { label: string; tone: Tone; Icon: LucideIcon; go: string }> = {
   problema:  { label: "Reportó un problema",      tone: "danger", Icon: MessageCircleWarning, go: "Atender" },
@@ -24,6 +24,7 @@ const REASON: Record<Reason, { label: string; tone: Tone; Icon: LucideIcon; go: 
   entregar:  { label: "Pagado, por entregar",     tone: "info",   Icon: Truck,    go: "Entregar" },
   mensaje:   { label: "Te escribió",              tone: "ok",     Icon: MessageCircle, go: "Responder" },
 };
+const AGAIN = { ...REASON.verificar, label: "Mandó otra captura", go: "Revisar captura" }; // tras el rechazo volvió a mandar su pago
 type Group = "todos" | "problema" | "verificar" | "entregar" | "mensaje";
 const DELIVER: Reason[] = ["recarga", "tarda", "codigo", "entregar"];
 const inGroup = (w: Waiting, g: Group) => g === "todos" || (g === "entregar" ? w.reasons.some((r) => DELIVER.includes(r)) : w.reasons.includes(g));
@@ -33,7 +34,7 @@ const WAIT: Record<Waiting["level"], { tone: Tone; tip: string }> = {
 };
 
 function WaitingRow({ w, now, onOpen }: { w: Waiting; now: number; onOpen: () => void }) {
-  const o = w.order, r = REASON[w.reason], wait = WAIT[w.level];
+  const o = w.order, r = w.reason === "verificar" && o.newProof ? AGAIN : REASON[w.reason], wait = WAIT[w.level];
   const unread = w.reason !== "mensaje" && o.chatUnread > 0 && <span className="pill flex-shrink-0" style={tone("ok")} title="Mensajes sin leer"><MessageCircle size={13} aria-hidden /> {o.chatUnread}</span>;
   const why = <span className="pill" style={tone(r.tone)}><r.Icon size={13} aria-hidden /> {w.gift ? "Regalo · 48 h de amistad" : r.label}</span>;
   // El ancho manda el de la lista, no el de la pantalla: al lado puede ir «Además».
@@ -92,8 +93,8 @@ function DaysChart({ perDay, now }: { perDay: Map<string, number>; now: number }
   );
 }
 
-export default function TabInicio({ name, orders, waiting, now, synced, failed, complaints, onGo, onOpenChat, onRetry }: {
-  name: string; orders: Order[]; waiting: Waiting[]; now: number; synced: boolean; failed: boolean; complaints: ComplaintsSummary | null;
+export default function TabInicio({ name, orders, waiting, now, synced, failed, history, complaints, onGo, onOpenChat, onRetry }: {
+  name: string; orders: Order[]; waiting: Waiting[]; now: number; synced: boolean; failed: boolean; history: History; complaints: ComplaintsSummary | null;
   onGo: GoTo; onOpenChat: (dbId: string) => void; onRetry: () => void;
 }) {
   const [group, setGroup] = useState<Group>("todos");
@@ -143,7 +144,7 @@ export default function TabInicio({ name, orders, waiting, now, synced, failed, 
         <div className="min-w-0">
           <h2 className="text-[22px] font-bold leading-tight text-ink sm:text-2xl">{hello}, {name.split(" ")[0]}</h2>
           <p className="mt-1 text-sm text-muted">
-            {!synced ? "Un momento, estamos trayendo los pedidos." : !waiting.length ? "Nadie está esperando. Te avisaremos con un sonido cuando llegue algo."
+            {!synced ? (failed ? "Ahora no se puede ver quién espera." : "Un momento, estamos trayendo los pedidos.") : !waiting.length ? "Nadie está esperando. Te avisaremos con un sonido cuando llegue algo."
               : <>{waiting.length === 1 ? "Te espera 1 persona" : <>Te esperan <b className="text-ink">{waiting.length} pedidos</b></>}.{longest ? <> El que más lleva esperando, desde <b className="text-ink">{relativeTime(new Date(longest.since).toISOString(), now)}</b>.</> : null}</>}
           </p>
         </div>
@@ -184,7 +185,7 @@ export default function TabInicio({ name, orders, waiting, now, synced, failed, 
         )}
       </div>
 
-      {synced && <SalesCard orders={orders} now={now} />}
+      {synced && <SalesCard orders={orders} now={now} history={history} />}
 
       {synced && (
         <section className="panel p-4 lg:p-5" aria-labelledby="dias">

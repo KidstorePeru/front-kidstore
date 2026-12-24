@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_DISCORD_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("discord", product.tab, `${product.name} — Discord — KidStore`, `Compra ${product.name} al mejor precio. Entrega de 1 a 12 horas y pago seguro.`);
+  return productMetadata("discord", product.tab, `${product.name} — Discord — KidStore`, `Compra ${product.name} en soles. Entrega de 1 a 12 horas y pago seguro.`);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

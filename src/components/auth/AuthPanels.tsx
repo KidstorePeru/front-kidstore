@@ -15,13 +15,13 @@ import { SeasonSky } from "@/seasons/decor";
 import type { ModalView } from "./AuthModal";
 import { CodeForm, useEmailCode } from "./EmailCode";
 import { BusyButton, Field, FormError, PasswordField, PasswordMeter, focusInvalid, validEmail } from "./FormKit";
-import NewPasswordForm, { forgetReset, rememberReset } from "./NewPasswordForm";
+import NewPasswordForm, { forgetReset, pendingReset, rememberReset } from "./NewPasswordForm";
 import { MIN_PASSWORD } from "./password";
 
 type View = NonNullable<ModalView>;
 const linkCls = "font-semibold text-primary underline-offset-4 hover:underline";
 
-export default function AuthPanels({ view, onView, onClose }: { view: View; onView: (v: View) => void; onClose: () => void }) {
+export default function AuthPanels({ view, onView, onClose }: { view: View; onView: (v: View) => void; onClose: (href?: string) => void }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
   // El correo pasa de una pantalla a otra: nadie lo escribe dos veces.
@@ -131,16 +131,29 @@ function Done({ EN, title, desc, children, onClose }: { EN: boolean; title: stri
   );
 }
 
-interface ViewProps { EN: boolean; email: string; setEmail: (v: string) => void; onView: (v: View) => void; onClose: () => void }
+interface ViewProps { EN: boolean; email: string; setEmail: (v: string) => void; onView: (v: View) => void; onClose: (href?: string) => void }
+
+/** Enlace a otra página desde la ventana: primero se cierra y luego se va. */
+function LeaveLink({ href, onClose, className, children }: { href: string; onClose: ViewProps["onClose"]; className: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className={className} onClick={(ev) => {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; // en otra pestaña: la ventana sigue aquí
+      ev.preventDefault();
+      onClose(href);
+    }}>{children}</Link>
+  );
+}
 
 // ── Entrar ───────────────────────────────────────────────────────────────────
 function Login({ EN, email, setEmail, onView, onClose }: ViewProps) {
-  const { login, expired } = useAuth();
+  const { login, expired, user } = useAuth();
   const [id, setId] = useState(email);
   const [password, setPassword] = useState("");
   const [errs, setErrs] = useState<{ id?: string; password?: string }>({});
   const [fail, setFail] = useState("");
   const [busy, setBusy] = useState(false);
+  // También cuando entró en otra pestaña con esta ventana abierta.
+  useEffect(() => { if (user) onClose(); }, [user, onClose]);
   const leave = (v: View) => { if (validEmail(id)) setEmail(id.trim()); onView(v); };
 
   async function submit(ev: React.FormEvent<HTMLFormElement>) {
@@ -155,7 +168,6 @@ function Login({ EN, email, setEmail, onView, onClose }: ViewProps) {
     setBusy(true);
     try {
       await login(id.trim(), password);
-      onClose();
     } catch (e) {
       const { status, message } = failOf(e);
       setFail(status === 401 || !message ? (EN ? "Incorrect email, username or password." : "El correo, el usuario o la contraseña no son correctos.") : message);
@@ -186,7 +198,7 @@ function Login({ EN, email, setEmail, onView, onClose }: ViewProps) {
       <button type="button" onClick={() => leave("register")} className="btn btn-secondary btn-lg w-full">{EN ? "Create an account" : "Crear una cuenta"}</button>
       <p className="mt-6 text-center text-sm text-muted">
         {EN ? "Bought without an account? " : "¿Compraste sin cuenta? "}
-        <Link href="/mi-pedido" onClick={onClose} className={linkCls}>{EN ? "Track your order" : "Sigue tu pedido"}</Link>
+        <LeaveLink href="/mi-pedido" onClose={onClose} className={linkCls}>{EN ? "Track your order" : "Sigue tu pedido"}</LeaveLink>
       </p>
     </Screen>
   );
@@ -254,7 +266,9 @@ function Register({ EN, email, setEmail, onView, onClose }: ViewProps) {
       if (isVerified(mail, "register")) await create();
       else { await box.send(mail, user); setStep("code"); }
     } catch (e) {
-      setFail(failOf(e).message || (EN ? "Couldn't send the code. Try again." : "No se pudo enviar el código. Inténtalo de nuevo."));
+      const { status, message } = failOf(e);
+      if (status === 400) { setErrs({ email: message }); setStep("who"); return; } // el servidor no acepta ese correo
+      setFail(message || (EN ? "Couldn't send the code. Try again." : "No se pudo enviar el código. Inténtalo de nuevo."));
     } finally { setBusy(false); }
   }
 
@@ -270,7 +284,7 @@ function Register({ EN, email, setEmail, onView, onClose }: ViewProps) {
       await register(user, mail, password, fullName.trim() || undefined);
       setStep("done");
     } catch (e) {
-      const { status, message } = failOf(e);
+      const { status, code, message } = failOf(e);
       const exists = status === 400 && /ya existe|already/i.test(message);
       if (cut.current && (exists || status === 403)) {
         // Tras un corte la cuenta pudo quedar creada: si estos datos entran, listo.
@@ -291,7 +305,7 @@ function Register({ EN, email, setEmail, onView, onClose }: ViewProps) {
       } else {
         cut.current ||= status === 0;
         const text = message || (EN ? "We couldn't create your account. Try again." : "No pudimos crear tu cuenta. Inténtalo de nuevo.");
-        const again = `${text} ${EN ? "Your code is already checked: just try again." : "Tu código ya quedó comprobado: solo vuelve a intentarlo."}`;
+        const again = code === "NO_STORAGE" ? text : `${text} ${EN ? "Your code is already checked: just try again." : "Tu código ya quedó comprobado: solo vuelve a intentarlo."}`;
         if (step === "code") box.setFail(again); else setFail(again);
       }
     }
@@ -300,8 +314,8 @@ function Register({ EN, email, setEmail, onView, onClose }: ViewProps) {
   if (step === "done") return (
     <Done EN={EN} onClose={onClose} title={EN ? "Your account is ready!" : "¡Tu cuenta está lista!"}
       desc={EN ? `If you'd already bought with ${mail}, those orders are now in “My orders”.` : `Si ya habías comprado con ${mail}, esos pedidos ya están en «Mis pedidos».`}>
-      <button type="button" onClick={onClose} className="btn btn-primary btn-lg w-full">{EN ? "Continue" : "Continuar"}</button>
-      <Link href="/profile?tab=pedidos" onClick={onClose} className="btn btn-secondary btn-lg w-full">{EN ? "See my orders" : "Ver mis pedidos"}</Link>
+      <button type="button" onClick={() => onClose()} className="btn btn-primary btn-lg w-full">{EN ? "Continue" : "Continuar"}</button>
+      <LeaveLink href="/profile?tab=pedidos" onClose={onClose} className="btn btn-secondary btn-lg w-full">{EN ? "See my orders" : "Ver mis pedidos"}</LeaveLink>
     </Done>
   );
 
@@ -357,13 +371,14 @@ function Register({ EN, email, setEmail, onView, onClose }: ViewProps) {
 // ── Recuperar la contraseña ──────────────────────────────────────────────────
 function Forgot({ EN, email, setEmail, onView, onClose }: ViewProps) {
   const box = useEmailCode(EN, "reset");
-  const [step, setStep] = useState<"email" | "code" | "password" | "done">("email");
-  const [token, setToken] = useState("");
+  const [saved, setSaved] = useState(pendingReset); // ya comprobó su código y la página se recargó: solo falta la contraseña
+  const [step, setStep] = useState<"email" | "code" | "password" | "done">(saved ? "password" : "email");
+  const [token, setToken] = useState(saved?.token ?? "");
   const [signedIn, setSignedIn] = useState(false);
   const [err, setErr] = useState("");
   const [fail, setFail] = useState("");
   const [busy, setBusy] = useState(false);
-  const mail = email.trim();
+  const mail = saved?.email ?? email.trim();
 
   async function submitEmail(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -375,7 +390,9 @@ function Forgot({ EN, email, setEmail, onView, onClose }: ViewProps) {
       await box.send(mail);
       setStep("code");
     } catch (e) {
-      setFail(failOf(e).message || (EN ? "Couldn't send the code. Try again." : "No se pudo enviar el código. Inténtalo de nuevo."));
+      const { status, message } = failOf(e);
+      if (status === 400) setErr(message);
+      else setFail(message || (EN ? "Couldn't send the code. Try again." : "No se pudo enviar el código. Inténtalo de nuevo."));
     } finally { setBusy(false); }
   }
   async function submitCode(code: string) {
@@ -391,7 +408,7 @@ function Forgot({ EN, email, setEmail, onView, onClose }: ViewProps) {
   if (step === "done") return signedIn ? (
     <Done EN={EN} onClose={onClose} title={EN ? "Password changed" : "Contraseña cambiada"}
       desc={EN ? "On your other devices you'll have to sign in again with the new one." : "En tus otros aparatos tendrás que entrar de nuevo con la nueva."}>
-      <button type="button" onClick={onClose} className="btn btn-primary btn-lg w-full">{EN ? "Continue" : "Continuar"}</button>
+      <button type="button" onClick={() => onClose()} className="btn btn-primary btn-lg w-full">{EN ? "Continue" : "Continuar"}</button>
     </Done>
   ) : (
     <Screen EN={EN} title={EN ? "Password changed" : "Contraseña cambiada"} desc={EN ? "Sign in with your new password." : "Entra con tu nueva contraseña."} onClose={onClose}>
@@ -403,7 +420,7 @@ function Forgot({ EN, email, setEmail, onView, onClose }: ViewProps) {
     <Screen key="password" EN={EN} step={[3, 3]} onClose={() => { forgetReset(); onClose(); }} title={EN ? "Your new password" : "Tu nueva contraseña"}
       desc={<>{EN ? "For " : "Para "}<strong className="[overflow-wrap:anywhere] text-ink">{mail}</strong>.</>}>
       <NewPasswordForm EN={EN} email={mail} token={token} onDone={(ok) => { setSignedIn(ok); setStep("done"); }}
-        onExpired={() => { setStep("email"); setFail(EN ? "For your security the code lasts 15 minutes. Request a new one." : "Por seguridad, el código dura 15 minutos. Pide uno nuevo."); }} />
+        onExpired={() => { setEmail(mail); setSaved(null); setStep("email"); setFail(EN ? "For your security the code lasts 15 minutes. Request a new one." : "Por seguridad, el código dura 15 minutos. Pide uno nuevo."); }} />
     </Screen>
   );
 

@@ -4,11 +4,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { RotateCw, WifiOff } from "lucide-react";
-import Footer from "@/components/layout/Footer";
-import Navbar from "@/components/layout/Navbar";
 import { usePreferences } from "@/context/PreferencesContext";
 import { api } from "@/lib/api";
+import { syncClock } from "@/lib/clock";
 import FindOrder from "./FindOrder";
+import { useFullChatState } from "./OrderShell";
+import OrderSkeleton from "./OrderSkeleton";
 import OrderView, { type TrackedOrder } from "./OrderView";
 import { useOrderChat } from "./chat/useOrderChat";
 
@@ -31,7 +32,8 @@ function OrderPage({ token }: { token: string }) {
 
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "notfound" | "error">(token ? "loading" : "notfound");
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useFullChatState();
+  useEffect(() => () => setFull(false), [setFull]); // al salir o al abrir otro pedido no queda la web bloqueada
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -57,24 +59,17 @@ function OrderPage({ token }: { token: string }) {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", now); window.removeEventListener("online", now); };
   }, [poll, load]);
 
+  useEffect(() => { void syncClock(); }, []);
+
   // Quien llega recién de comprar ve "¡Listo!" una vez; la dirección queda limpia para guardarla.
   useEffect(() => {
     if (isNew) window.history.replaceState(null, "", `/mi-pedido?c=${encodeURIComponent(token)}`);
   }, [isNew, token]);
 
-  // Con el chat a pantalla completa (celular), lo demás no se puede tocar ni leer con el lector de pantalla.
-  return (
-    <>
-      <div className="contents" inert={full}><Navbar /></div>
-      <main className="min-h-[75vh] bg-page px-4 py-4 lg:px-6 lg:py-5">
-        {state === "loading" && <Skeleton EN={EN} />}
-        {state === "notfound" && <div className="py-6 lg:py-12"><FindOrder EN={EN} notFound={!!token} /></div>}
-        {state === "error" && <LoadError EN={EN} onRetry={load} />}
-        {state === "ok" && order && <OrderView order={order} chat={hasChat ? chat : null} token={token} isNew={isNew} EN={EN} full={full} onFull={setFull} />}
-      </main>
-      <div className="contents" inert={full}><Footer /></div>
-    </>
-  );
+  if (state === "loading") return <OrderSkeleton EN={EN} />;
+  if (state === "notfound") return <div className="py-6 lg:py-12"><FindOrder EN={EN} notFound={!!token} /></div>;
+  if (state === "error" || !order) return <LoadError EN={EN} onRetry={load} />;
+  return <OrderView order={order} chat={hasChat ? chat : null} token={token} isNew={isNew} EN={EN} full={full} onFull={setFull} />;
 }
 
 function LoadError({ EN, onRetry }: { EN: boolean; onRetry: () => Promise<void> }) {
@@ -87,20 +82,6 @@ function LoadError({ EN, onRetry }: { EN: boolean; onRetry: () => Promise<void> 
       <button type="button" disabled={busy} onClick={async () => { setBusy(true); await onRetry(); setBusy(false); }} className="btn btn-primary mt-5">
         <RotateCw size={17} aria-hidden className={busy ? "animate-spin" : ""} /> {EN ? "Try again" : "Reintentar"}
       </button>
-    </div>
-  );
-}
-
-function Skeleton({ EN }: { EN: boolean }) {
-  const bar = "block rounded bg-line-soft";
-  return (
-    <div role="status" className="mx-auto grid max-w-[720px] animate-pulse grid-cols-1 gap-3 lg:max-w-[1160px] lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5">
-      <span className="sr-only">{EN ? "Loading your order…" : "Cargando tu pedido…"}</span>
-      <div className="space-y-3 lg:order-2 lg:space-y-5">
-        <div className="panel space-y-3 p-4 lg:p-5"><span className="flex justify-between"><span className={`${bar} h-6 w-32`} /><span className={`${bar} h-6 w-28 rounded-full`} /></span><span className={`${bar} h-2 w-full`} /><span className={`${bar} h-4 w-1/2`} /></div>
-        <div className="panel flex gap-3 p-4 lg:p-5"><span className={`${bar} h-11 w-11 rounded-xl`} /><span className="flex-1 space-y-2"><span className={`${bar} h-4 w-2/3`} /><span className={`${bar} h-4 w-full`} /></span></div>
-      </div>
-      <div className="panel h-[420px] p-4 lg:order-1 lg:h-[600px]"><span className="flex items-center gap-3"><span className={`${bar} h-10 w-10 rounded-full`} /><span className={`${bar} h-4 w-40`} /></span></div>
     </div>
   );
 }

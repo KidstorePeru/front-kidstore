@@ -12,7 +12,7 @@ const plain = (label: string) => label.replace(/^[^\p{L}\p{N}«¿¡(]+/u, "");
 
 export interface ComposerHandle { addFiles: (files: File[]) => void; focus: () => void }
 
-export function Composer({ draft, groups, closed, wide, toMessage, ref }: {
+export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: {
   draft: Draft;
   groups: ReplyGroup[];
   /** El chat está cerrado para el cliente: lo lee, pero no puede responder. */
@@ -20,6 +20,8 @@ export function Composer({ draft, groups, closed, wide, toMessage, ref }: {
   wide: boolean;
   /** Texto → mensaje (el código del Club y el link del Nitro van con su propio formato). */
   toMessage: (text: string) => Outgoing;
+  /** Antes de mandar algo que ya es la entrega: false = se arrepintió. null = se envía sin preguntar. */
+  hold: (m: Outgoing) => Promise<boolean> | null;
   ref?: Ref<ComposerHandle>;
 }) {
   const { text, shots } = draft;
@@ -62,10 +64,11 @@ export function Composer({ draft, groups, closed, wide, toMessage, ref }: {
   // Lo que falló puede haber quedado más arriba, tapado por lo que sí salió después.
   const failed = draft.out.filter((m) => m.state === "failed"), buried = failed.length > 1 || (failed.length === 1 && draft.out.at(-1) !== failed[0]);
   /** Primero las imágenes, en orden, y luego el texto. Lo que no salga queda en el chat con «Reintentar». */
-  function send() {
+  async function send() {
     if (empty) return;
-    const t = text.trim();
-    draft.send([...shots.map((image) => ({ image })), ...(t ? [toMessage(t)] : [])]);
+    const t = text.trim(), m = t ? toMessage(t) : null, asked = m && hold(m);
+    if (asked && !(await asked)) { focus(); return; }
+    draft.send([...shots.map((image) => ({ image })), ...(m ? [m] : [])]);
     draft.setShots(() => []); draft.setText("");
     setError(""); setMenu(null); focus();
   }
@@ -149,13 +152,13 @@ export function Composer({ draft, groups, closed, wide, toMessage, ref }: {
               if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") { e.preventDefault(); apply(found[at], menu.slash); return; }
             }
             if (menu && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMenu(null); return; }
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); }
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
           }}
           aria-label="Mensaje para el cliente" aria-controls={menu ? "ks-replies" : undefined} aria-activedescendant={menu && at >= 0 ? `ks-reply-${at}` : undefined}
-          placeholder={closed ? (wide ? "Chat cerrado: el cliente lo lee, pero no puede responder" : "Chat cerrado para el cliente") : wide ? "Escribe un mensaje («/» para los atajos)" : "Escribe un mensaje"}
+          placeholder={closed ? (wide ? "Chat cerrado: el cliente lo lee, pero no puede responder" : "Chat cerrado para el cliente") : "Escribe un mensaje"}
           // 16px en el celular: con menos, el iPhone hace zoom al escribir.
           className="field max-h-40 min-h-11 min-w-0 flex-1 resize-none py-2.5 text-base leading-snug lg:text-sm" style={{ fieldSizing: "content" } as React.CSSProperties} />
-        <button type="button" onClick={send} disabled={empty} aria-label="Enviar" title="Enviar (Enter)" className="btn btn-primary btn-icon"><SendHorizontal size={19} aria-hidden /></button>
+        <button type="button" onClick={() => void send()} disabled={empty} aria-label="Enviar" title="Enviar (Enter)" className="btn btn-primary btn-icon"><SendHorizontal size={19} aria-hidden /></button>
       </div>
       {text.length > CHAT_MAX_TEXT - 100 && <p className="text-right text-xs text-subtle">{text.length} de {CHAT_MAX_TEXT}</p>}
     </div>

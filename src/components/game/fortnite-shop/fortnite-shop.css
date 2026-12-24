@@ -63,7 +63,7 @@
   overflow-x: clip; /* clip (no hidden) para no romper los elementos sticky */
   color-scheme: dark;
 }
-@media (min-width: 48rem) {
+@media (min-width: 64rem) {
   .fnshop {
     --fns-sticky-top: 159px;
   }
@@ -2020,6 +2020,14 @@
   height: 16px;
   margin-top: 1px;
   color: #34d399;
+}
+.fns-buy__note.is-gone {
+  background: rgba(190, 30, 45, 0.24);
+  border-color: rgba(255, 120, 120, 0.45);
+  color: #ffd0ca;
+}
+.fns-buy__note.is-gone svg {
+  color: currentColor;
 }
 .fns-buy__actions {
   display: flex;

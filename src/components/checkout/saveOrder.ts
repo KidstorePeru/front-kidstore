@@ -5,10 +5,12 @@ import type { PreparedProof } from "@/lib/paymentProof";
 import { isShopGift, PLATFORM_LABELS } from "./itemDetails";
 import { paysInUsd, type PaymentId } from "./payment";
 
-export type SaveResult = { ok: true; token?: string } | { ok: false; error?: string; code?: string; proofMissing?: boolean };
+/** `status` 0 = no hubo respuesta. */
+export interface SaveFail { ok: false; status: number; code?: string; error?: string }
+export type SaveResult = { ok: true; token?: string } | SaveFail;
 
 /** El pedido tal como lo espera el servidor. */
-function buildOrder(paying: Paying, proof: PreparedProof | null, lang: string) {
+export function buildOrder(paying: Paying, proof: PreparedProof | null, lang: string) {
   const { items, contact } = paying;
   const isMarvel = (tabLabel: string) => tabLabel === "Lattices"; // guarda su UID en `user`
   const platform = (id: string) => PLATFORM_LABELS[id] ?? id;
@@ -80,24 +82,57 @@ export async function saveOrder(paying: Paying, proof: PreparedProof | null, lan
   // El backend deduplica por (email, orderId) — un reintento tras un guardado
   // que sí entró devuelve 200 y NO crea otra fila. Solo reintentamos ante
   // fallos de red, no ante un 4xx (payload inválido: no se arregla).
+  let last: SaveFail = { ok: false, status: 0 };
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) await new Promise(r => setTimeout(r, 1000 * attempt));
     const { data, error, status, code, timedOut } = await api<{ token?: string }>("/orders", { method: "POST", body, timeoutMs: 90_000 });
     if (!error) return { ok: true, token: data?.token ?? undefined };
-    if (status >= 400 && status < 500) {
-      return { ok: false, error, code, proofMissing: code === "PROOF_REQUIRED" || /captura|comprobante/i.test(error) };
-    }
+    last = { ok: false, status, code, error };
+    if (status >= 400 && status < 500) break;
     if (timedOut) break; // ya esperó 90 s: que decida el cliente (el número del pedido no cambia al reintentar)
   }
-  return { ok: false };
+  return last;
 }
 
-/** El servidor responde en español: en inglés se muestra el mismo aviso traducido. */
-export function proofErrorText(msg: string, EN: boolean): string {
-  if (!EN || !msg) return msg;
-  if (/demasiado grande/i.test(msg)) return "The payment screenshot is too large (max 3 MB).";
-  if (/JPG, PNG o WEBP/i.test(msg)) return "The payment screenshot must be an image (JPG, PNG or WEBP).";
-  if (/Sube la captura/i.test(msg)) return "Upload a screenshot of your payment to confirm the order.";
-  if (/No pudimos guardar tu comprobante/i.test(msg)) return "We couldn't save your screenshot. Try again in a few minutes.";
-  return "The payment screenshot isn't valid. Try another image.";
+export interface SaveProblem {
+  text: string;
+  /** La captura no sirve: hay que elegir otra. */
+  badProof?: boolean;
+  /** El servidor pide la captura (interruptor del panel encendido hace un momento). */
+  needsProof?: boolean;
+}
+
+/** Qué pasó y qué tiene que hacer. Casi todos ya pagaron cuando lo leen: nada de «actualiza la página» sin decirles que su
+ *  dinero no se perdió. El servidor explica en español lo de la captura; en inglés se traduce aquí. */
+export function saveProblem({ status, code, error = "" }: Omit<SaveFail, "ok">, EN: boolean): SaveProblem {
+  const paid = EN ? " Already paid? Message us with your screenshot and we'll sort it out." : " ¿Ya pagaste? Escríbenos con tu captura y lo resolvemos.";
+  if (status === 429) return { text: EN
+    ? "Too many orders came from your connection. Wait a few minutes and press the button again: everything stays here."
+    : "Llegaron muchos pedidos seguidos desde tu conexión. Espera unos minutos y pulsa el botón otra vez: aquí se queda todo." };
+  if (status === 413 || /demasiado grande/i.test(error)) return { badProof: true, text: EN
+    ? "Your screenshot is too heavy. Take a screenshot of your receipt and upload that image."
+    : "Tu captura pesa demasiado. Hazle una captura de pantalla a tu comprobante y sube esa imagen." };
+  if (code === "PROOF_REQUIRED") return { needsProof: true, text: EN ? "Upload a screenshot of your payment to confirm the order." : error };
+  if (code === "BAD_PAYMENT") return { text: (EN ? "That payment method isn't available now. Close this window and choose another one."
+    : "Esa forma de pago ya no está disponible. Cierra esta ventana y elige otra.") + paid };
+  if (code === "BAD_ITEM") return { text: (EN ? "One product came through with an invalid detail. Close this window, remove it and add it again."
+    : "Un producto llegó con un dato que no es válido. Cierra esta ventana, quítalo y agrégalo otra vez.") + paid };
+  if (code === "TOTAL_MISMATCH") return { text: (EN ? "The total doesn't match your products. Close this window, refresh the page and check the new total."
+    : "El total no cuadra con tus productos. Cierra esta ventana, actualiza la página y revisa el nuevo total.") + paid };
+  if (status >= 400 && status < 500) {
+    if (/captura|comprobante/i.test(error)) return { badProof: true, text: !EN ? error
+      : /pequeña/i.test(error) ? "Your screenshot is too small to read: upload the full image of your payment."
+      : /JPG, PNG o WEBP/i.test(error) ? "The payment screenshot must be an image (JPG, PNG or WEBP)."
+      : "We couldn't open your screenshot: upload it again or take a new one." };
+    if (/e-?mail|correo/i.test(error)) return { text: EN ? "There's something wrong with your email. Close this window and check it: your screenshot stays here."
+      : "Hay algo mal en tu correo. Cierra esta ventana y revísalo: tu captura se queda aquí." };
+    return { text: (EN ? "Part of your order didn't come through. Close this window, refresh the page and try again."
+      : "Una parte de tu pedido no llegó bien. Cierra esta ventana, actualiza la página e inténtalo otra vez.") + paid };
+  }
+  if (status >= 500) return { text: EN
+    ? "Our server couldn't save your order. Wait a moment and press the button again: it won't be duplicated."
+    : "Nuestro servidor no pudo guardar tu pedido. Espera un momento y pulsa el botón otra vez: no se duplicará." };
+  return { text: EN
+    ? "We couldn't confirm that your order got through. Check your connection and press the button again: it won't be duplicated."
+    : "No pudimos confirmar que tu pedido llegó. Revisa tu conexión y pulsa el botón otra vez: no se duplicará." };
 }

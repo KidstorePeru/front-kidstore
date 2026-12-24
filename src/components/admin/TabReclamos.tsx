@@ -6,6 +6,7 @@ import { BookOpen, Building2, CheckCircle, ChevronDown, Clock, ExternalLink, Loa
 import { usePrintSheet } from "@/components/complaints/ComplaintSheet";
 import { amountLabel, kindLabel, limaDate, validRuc, type Complaint, type Supplier } from "@/lib/complaints";
 import { tone, toneBox, type Tone } from "@/lib/tones";
+import { adminFetch } from "./panel/api";
 import { ask, snack } from "./panel/ask";
 import { Chips, CopyBtn, Empty, Help, LoadError, Loading } from "./panel/ui";
 
@@ -45,7 +46,7 @@ export default function TabReclamos({ drafts, setDrafts, findOrder, onOpenChat, 
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin-complaints", { cache: "no-store" });
+      const res = await adminFetch("/api/admin-complaints");
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
       const rows = json.complaints as AdminComplaint[];
@@ -65,7 +66,7 @@ export default function TabReclamos({ drafts, setDrafts, findOrder, onOpenChat, 
   async function post(c: AdminComplaint, path: "reply" | "letter" | "resend", body: Record<string, unknown>, okText: string | ((saved: AdminComplaint) => string)) {
     setBusy(c.id);
     try {
-      const res = await fetch(`/api/admin-complaints/${c.id}/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await adminFetch(`/api/admin-complaints/${c.id}/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
       const saved = json.complaint as AdminComplaint;
@@ -239,7 +240,7 @@ function SupplierBox({ supplier, onSaved, onError }: { supplier: Supplier; onSav
     if (f.ruc && !validRuc(f.ruc.replace(/\D/g, ""))) { onError("Revisa el RUC: son 11 números y alguno no coincide."); return; }
     setSaving(true);
     try {
-      const res = await fetch("/api/admin-complaints", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+      const res = await adminFetch("/api/admin-complaints", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
       const saved = json.supplier as Supplier;

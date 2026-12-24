@@ -1,5 +1,4 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL!;
-const API_KEY = process.env.NEXT_PUBLIC_API_KEY!;
 
 // Token de sesión del usuario (lo entrega el backend al iniciar sesión o registrarse). Las rutas
 // privadas del backend (perfil, contraseña, historial de pedidos) lo exigen.
@@ -35,7 +34,10 @@ const tooSlow = () => pageIsEN()
   ? "This is taking too long. Check your connection and try again."
   : "Está tardando demasiado. Revisa tu conexión e inténtalo de nuevo.";
 
-/** Llamada al backend. Nunca espera para siempre: 20 s, o `timeoutMs` (el chat espera mensajes hasta 25 s: usa 35 s;
+/** Llamada al backend, sin cabeceras de más: con «Content-Type: application/json» o una propia, el navegador hace antes otra
+ *  consulta pidiendo permiso, y en el celular es una ida y vuelta más por cada lectura. La clave x-api-key tampoco va: solo
+ *  la pide /site-config, que lo lee el servidor de la web (lib/backend.ts), y así no sale en el código del navegador.
+ *  Nunca espera para siempre: 20 s, o `timeoutMs` (el chat espera mensajes hasta 25 s: usa 35 s;
  *  enviar un pedido con su captura por una señal lenta: 90 s). `timedOut` distingue ese corte de uno pedido por la página. */
 export async function api<T = unknown>(
   path: string,
@@ -52,8 +54,7 @@ export async function api<T = unknown>(
       ...options,
       signal: cut.signal,
       headers: {
-        "Content-Type": "application/json",
-        "x-api-key": API_KEY,
+        ...(/^(GET|HEAD)$/i.test(options.method ?? "GET") ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...options.headers,
       },

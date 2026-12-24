@@ -1,3 +1,11 @@
+// Correo de la compra. Tiene que valer aquí lo mismo que en el servidor (back: orders.controller.js, cleanEmail y EMAIL_RE):
+// si no, el cliente se entera de que está mal cuando ya pagó.
+const VALID = /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+\.[^\s@<>()[\],;:"\\]+$/;
+
+/** Como se envía: sin espacios ni letras invisibles, ni un punto o una coma pegados al final. */
+export const cleanEmail = (raw: string) => raw.normalize("NFKC").replace(/[\u00AD\u200B-\u200F\u2028-\u202E\u2060-\u2064\uFEFF]/g, "").trim().replace(/[.,;:]+$/, "");
+export const validEmail = (raw: string) => { const v = cleanEmail(raw); return v.length <= 255 && VALID.test(v); };
+
 // Correo mal escrito (gmial.com → gmail.com): el enlace del pedido se perdería. Solo se sugiere, nunca se bloquea.
 const COMMON = ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com", "icloud.com", "hotmail.es", "outlook.es", "yahoo.es"];
 // Se parecen a los de arriba, pero existen.

@@ -46,6 +46,12 @@ export default function Dialog({
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
+      const root = document.documentElement;
+      // Con otra ventana ya abierta la barra no está: vale lo que se midió al abrir la primera.
+      if (!document.querySelector("dialog[data-ks-dialog][open]")) {
+        const bar = window.innerWidth - root.clientWidth;
+        root.style.setProperty("--ks-scrollbar", `${bar > 0 && bar < 40 ? bar : 0}px`);
+      }
       d.showModal();
       (initialFocus?.current ?? d).focus({ preventScroll: true });
     } else if (!open && d.open) d.close();
@@ -56,7 +62,12 @@ export default function Dialog({
     if (!open || !closeOnBack) return;
     let pushed = false;
     const mark = `${titleId}-${Math.round(performance.now())}`;
-    const onPop = () => { if (pushed) { pushed = false; close.current(); } };
+    const onPop = () => {
+      // Se cerró otra ventana que estaba encima: el paso actual sigue siendo el de esta.
+      if (!pushed || window.history.state?.ksDialog === mark) return;
+      pushed = false;
+      close.current();
+    };
     const timer = window.setTimeout(() => {
       window.history.pushState({ ...window.history.state, ksDialog: mark }, "");
       pushed = true;
@@ -85,10 +96,11 @@ export default function Dialog({
       {open && (
         <div className="ks-panel">
           {header === null ? <h2 id={titleId} className="sr-only">{title}</h2> : (
-            <div className="flex flex-shrink-0 items-center gap-3 border-b border-line py-3 pl-5 pr-3">
-              <div className="min-w-0 flex-1">
+            <div className="flex flex-shrink-0 items-start gap-3 border-b border-line py-3 pl-5 pr-3">
+              {/* Un título largo baja de línea; la X se queda arriba, a la altura de la primera. */}
+              <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
                 {header === undefined
-                  ? <h2 id={titleId} className="truncate text-base font-bold text-ink">{title}</h2>
+                  ? <h2 id={titleId} className="text-base font-bold leading-snug text-ink [overflow-wrap:anywhere]">{title}</h2>
                   : <><h2 id={titleId} className="sr-only">{title}</h2>{header}</>}
               </div>
               <button type="button" onClick={onClose} aria-label={closeLabel} className="btn btn-ghost btn-icon">

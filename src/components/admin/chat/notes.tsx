@@ -3,7 +3,7 @@ import { CheckCheck, Hourglass, KeyRound, Link2, MonitorCheck, PackageCheck, Sta
 import { autoReadyText, autoStage, autoValid } from "@/lib/autoOrders";
 import { refundMoney } from "@/lib/orderChat";
 import { CLUB_CODE_PRODUCT, directModes, fnRegion } from "@/lib/paymentProof";
-import { differentAccounts, limaDateTime } from "../orderFields";
+import { differentAccounts, limaDateTime, twoAccounts } from "../orderFields";
 import type { NoteInfo } from "./bits";
 import { type ChatOrder, type LiveState, UNPAID } from "./types";
 
@@ -15,14 +15,17 @@ export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSe
   const out: NoteInfo[] = [], unpaid = UNPAID.includes(status), { club, after } = live;
 
   if (status === "reembolsado") {
-    out.push({ id: "refund", tone: "pink", Icon: Undo2, text: `Reembolsado${live.refund ? ` ${refundMoney(live.refund)}` : ""}${live.refund?.at ? ` el ${limaDateTime(live.refund.at)}` : ""}.${live.note ? ` Motivo: ${live.note}` : ""}` });
+    const what = `Reembolsado${live.refund ? ` ${refundMoney(live.refund)}` : ""}${live.refund?.at ? ` el ${limaDateTime(live.refund.at)}` : ""}`;
+    out.push({ id: "refund", tone: "pink", Icon: Undo2, text: `${what.replace(/\.$/, "")}.${live.note ? ` Motivo: ${live.note}` : ""}` });
   }
   if (o.items.some((i) => fnRegion(i.slug) === "ua")) {
     out.push({ id: "ua", tone: "warn", Icon: MonitorCheck, act: status === "procesando",
       text: `Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.${o.items.some((i) => fnRegion(i.slug) === "global") ? " Ojo: este pedido también lleva productos de Región Global, mira la etiqueta de cada uno." : ""}` });
   }
   if (differentAccounts(o.items)) {
-    out.push({ id: "accounts", tone: "warn", Icon: Users, act: !["entregado", "reembolsado", "cancelado"].includes(status), text: "Productos para cuentas distintas: mira los datos de cada uno." });
+    const two = twoAccounts(o.items);
+    out.push({ id: "accounts", tone: two ? "warn" : "info", Icon: Users, act: two && !["entregado", "reembolsado", "cancelado"].includes(status),
+      text: two ? "Productos para cuentas distintas: mira los datos de cada uno." : "Cada producto lleva sus propios datos: están junto a cada uno." });
   }
 
   // Club de Fortnite Global: el cliente elige activarlo con un código (se lo pegas aquí) o con su cuenta.

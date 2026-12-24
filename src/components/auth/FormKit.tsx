@@ -5,6 +5,7 @@ import { useId, useState, type InputHTMLAttributes, type ReactNode, type Ref } f
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toneBox } from "@/lib/tones";
 import { MIN_PASSWORD, passwordStrength } from "./password";
+import { findCode, typedCode } from "./readCode";
 
 export const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 
@@ -137,6 +138,10 @@ export function CodeInput({ value, onChange, onComplete, invalid, disabled, EN, 
   invalid?: boolean; disabled?: boolean; EN: boolean; inputRef?: Ref<HTMLInputElement>; describedBy?: string;
 }) {
   const active = Math.min(value.length, 5);
+  const take = (code: string) => {
+    onChange(code);
+    if (code.length === 6 && code !== value) onComplete(code);
+  };
   return (
     <div className="group relative mx-auto max-w-[340px]">
       <div className="grid grid-cols-6 gap-2" aria-hidden>
@@ -152,12 +157,14 @@ export function CodeInput({ value, onChange, onComplete, invalid, disabled, EN, 
       <input ref={inputRef} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" disabled={disabled}
         aria-label={EN ? "6-digit code" : "Código de 6 cifras"} aria-invalid={invalid || undefined} aria-describedby={describedBy}
         value={value}
-        onChange={(e) => {
-          const code = e.target.value.replace(/\D/g, "").slice(0, 6);
-          onChange(code);
-          if (code.length === 6 && code !== value) onComplete(code);
+        onChange={(e) => take(typedCode(e.target.value, value))}
+        onPaste={(e) => { // lo pegado reemplaza lo escrito; si no trae un código, no se gasta un intento
+          e.preventDefault();
+          const code = findCode(e.clipboardData.getData("text"));
+          if (code) take(code);
         }}
-        className="absolute inset-0 h-full w-full cursor-text border-0 bg-transparent text-center text-base text-transparent caret-transparent outline-none selection:bg-transparent" />
+        // El autorrelleno del navegador pinta el campo de celeste y taparía las casillas.
+        className="absolute inset-0 h-full w-full cursor-text border-0 bg-transparent text-center text-base text-transparent caret-transparent outline-none selection:bg-transparent autofill:[-webkit-text-fill-color:transparent] autofill:[transition:background-color_99999s]" />
     </div>
   );
 }

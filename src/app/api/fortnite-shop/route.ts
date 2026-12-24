@@ -24,6 +24,7 @@ const TOTAL_MS = 30_000; // tope de los 2 intentos juntos
 const RETRY_DELAY_MS = 800;
 const FRESH_MAX_MS = 60 * 60 * 1000; // copia de hoy con menos de 1 h → sin aviso
 const REFRESH_AFTER_MS = 5 * 60 * 1000; // ...y se actualiza en segundo plano si tiene mas de 5 min
+const LATE_MS = 20_000; // tras las 00:00 UTC el proveedor tarda unos minutos en cambiar la suya: no se le espera en cada visita
 const STALE_MAX_MS = 36 * 60 * 60 * 1000; // no servir una tienda de mas de 36 h
 const BACKOFF_BASE_MS = 15_000; // pausa tras una falla del proveedor (se duplica hasta 5 min)
 const BACKOFF_MAX_MS = 5 * 60 * 1000;
@@ -60,6 +61,8 @@ function rotationStart(now = Date.now()): number {
 
 const isCurrentRotation = (c: Cached) => c.date !== null && Date.parse(c.date) >= rotationStart();
 const isFresh = (c: Cached) => isCurrentRotation(c) && Date.now() - c.ts < FRESH_MAX_MS;
+// Ya se le pregunto despues del cambio y respondio con la de ayer.
+const isLate = (c: Cached) => !isCurrentRotation(c) && c.ts >= rotationStart() && Date.now() - c.ts < LATE_MS;
 const inBackoff = (lang: string) => (backoff.get(lang)?.until ?? 0) > Date.now();
 
 // El catalogo pesa 1,3 MB y la web usa menos de la mitad: aqui se quitan los campos que no lee
@@ -278,6 +281,7 @@ export async function GET(request: Request) {
     refreshInBackground(lang, cached);
     return live(lang, cached);
   }
+  if (cached && isLate(cached)) return live(lang, cached);
 
   // Hay que pedirla al proveedor, salvo que este en pausa tras fallar y haya copia.
   let reason = "proveedor en pausa tras fallar";

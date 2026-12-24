@@ -2,7 +2,7 @@
 // WhatsApp y lo que se guarda en el servidor.
 import type { CartItem } from "@/context/CartContext";
 import { gameNameOf } from "@/lib/cartVisibility";
-import { fnRegion, usesZone } from "@/lib/paymentProof";
+import { directModes, fnRegion, idNameOf, productGroup, usesZone } from "@/lib/paymentProof";
 
 export const PLATFORM_LABELS: Record<string, string> = {
   epic:"Epic Games", xbox:"Xbox", facebook:"Facebook",
@@ -49,6 +49,21 @@ export function itemDetails(item: CartItem, EN: boolean): Detail[] {
   return out;
 }
 export const hasDetails = (item: CartItem) => !!item.orderData && Object.values(item.orderData).some(Boolean);
+
+/** Dato sin el que no se puede entregar y que esta línea no trae: un carrito guardado a medias. Su página siempre lo pide,
+ *  así que solo se revisa que haya alguno. "" = todo bien. */
+export function missingData(item: CartItem, EN: boolean): string {
+  const od = item.orderData, [mode] = directModes([item.slug]);
+  const gift = isShopGift(item) || ["pases", "fntienda"].includes(productGroup(item.slug) ?? "");
+  if (!(gift || (mode && mode !== "key"))) return "";
+  if (!(od?.uid || od?.user || od?.gameName || od?.link)) {
+    if (gift) return EN ? "your Epic Games username" : "tu usuario de Epic Games";
+    if (mode === "uid") return EN ? "your player ID" : `tu ${idNameOf(item.slug)}`;
+    if (mode === "server") return EN ? "your server's invite link" : "el enlace de tu servidor";
+    return mode === "pass" ? (EN ? "your Gamepass link" : "el enlace de tu Gamepass") : EN ? "your Roblox username" : "tu usuario de Roblox";
+  }
+  return usesZone(item.slug) && !od?.server ? (EN ? "your Zone ID" : "tu Zone ID") : "";
+}
 
 /** «Genshin Impact · UID 700123456 · Servidor América»: para el resumen plegado. */
 export const detailsLine = (item: CartItem, EN: boolean) =>

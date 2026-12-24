@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, Loader2 } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import CartLine from "@/components/checkout/CartLine";
-import { EmptyCart, RemovedNotice, useCartUndo, useUnavailable } from "@/components/checkout/CartNotices";
+import { EmptyCart, RemovedNotice, useCartUndo, useLineProblem } from "@/components/checkout/CartNotices";
 import { PAYMENT_METHODS } from "@/config/payments";
 import { lineKey, useCart } from "@/context/CartContext";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -53,7 +53,7 @@ function CartContent({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const { remove, clear, bar } = useCartUndo();
-  const unavailable = useUnavailable();
+  const problem = useLineProblem();
   const [going, setGoing] = useState<string | null>(null);
 
   // El cajón ocupa un paso del historial (el botón «atrás» lo cierra). La página nueva toma ese paso: si se cerrara y se
@@ -80,7 +80,7 @@ function CartContent({ onClose }: { onClose: () => void }) {
             </div>
             <ul className="divide-y divide-line-soft">
               {items.map((item) => (
-                <CartLine key={lineKey(item)} item={item} unavailable={unavailable(item)} onQty={updateQty} onRemove={remove} />
+                <CartLine key={lineKey(item)} item={item} problem={problem(item)} onQty={updateQty} onRemove={remove} />
               ))}
             </ul>
           </>

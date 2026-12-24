@@ -71,7 +71,7 @@ function Segmented<T extends string>({ label, value, options, onPick }: {
         const on = o.value === value;
         return (
           <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onPick(o.value)}
-            className={`flex min-h-9 flex-1 items-center justify-center rounded-lg px-2.5 text-[13px] font-bold transition-colors ${on ? "bg-card text-primary shadow-soft" : "text-muted hover:text-ink"}`}>
+            className={`flex min-h-11 flex-1 items-center justify-center rounded-lg px-2.5 text-[13px] lg:min-h-9 font-bold transition-colors ${on ? "bg-card text-primary shadow-soft" : "text-muted hover:text-ink"}`}>
             {o.label}
           </button>
         );

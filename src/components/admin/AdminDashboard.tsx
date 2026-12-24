@@ -13,7 +13,7 @@ import TabReclamos, { type ComplaintDrafts } from "./TabReclamos";
 import TabResenas from "./TabResenas";
 import TabSeguridad from "./TabSeguridad";
 import TabTemporada from "./TabTemporada";
-import { pushStatus } from "./panel/api";
+import { adminFetch, loginUrl, pushStatus, rememberPlace } from "./panel/api";
 import { AskHost, SnackHost } from "./panel/ask";
 import { relativeTime } from "./panel/format";
 import { NoticeToasts, type Notice } from "./panel/notices";
@@ -33,11 +33,16 @@ const isTab = (t: string | null): t is string => !!t && NAV.some((n) => n.id ===
 const isChat = (c: string | null): c is string => !!c && /^\d{1,12}$/.test(c);
 const urlOf = (tab: string) => (tab === "dashboard" ? "/admin" : `/admin?tab=${tab}`);
 const NAV_KEY = "kidstore_admin_nav"; // menú plegado en este equipo
+// Las respuestas a medias del Libro de Reclamaciones. Con el mismo comienzo que los borradores del chat: clearDrafts() también
+// las borra al cerrar sesión.
+const REPLIES_KEY = "kidstore_admin_draft:reclamos";
+const savedReplies = (): Record<string, string> => { try { return JSON.parse(sessionStorage.getItem(REPLIES_KEY) ?? "{}") ?? {}; } catch { return {}; } };
 
 export default function AdminDashboard() {
   const router = useRouter();
   const { admin, loading, logoutAdmin } = useAdminAuth();
-  useEffect(() => { if (!loading && !admin) router.push("/admin/login"); }, [admin, loading, router]);
+  const out = useRef(false); // salió a propósito: al volver a entrar empieza en Inicio
+  useEffect(() => { if (!loading && !admin && !out.current) router.replace(loginUrl()); }, [admin, loading, router]);
 
   if (loading || !admin) return (
     <div role="status" className="flex min-h-dvh items-center justify-center bg-page">
@@ -45,13 +50,13 @@ export default function AdminDashboard() {
     </div>
   );
   // El panel solo se dibuja en el navegador y con la sesión lista: por eso puede leer la dirección al empezar.
-  return <Panel admin={admin} onLogout={() => { clearDrafts(); void logoutAdmin(); router.push("/admin/login"); }} />;
+  return <Panel admin={admin} onLogout={() => { out.current = true; clearDrafts(); void logoutAdmin(); router.push("/admin/login"); }} />;
 }
 
 function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   const push = useAdminPush();
   const notices = useNotices(push.state === "on");
-  const { orders, clientes, usersReady, usersFailed, now, lastSync, failed, reload } = useOrders(notices.announce);
+  const { orders, clientes, usersReady, usersFailed, now, lastSync, failed, reload, want, history } = useOrders(notices.announce);
   const synced = lastSync !== null;
 
   // ── Dónde estamos ──
@@ -98,12 +103,21 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
     if (view) scrolls.current.delete("pedidos");
   }, [go]);
   const { closeOf } = notices;
+  // El chat que se está viendo: si se cierra la sesión, al volver a entrar se abre ese.
+  const seen = useRef(chatFocus?.id ?? null);
+  const onSelect = useCallback((dbId: string) => { seen.current = dbId; rememberPlace(`/admin?chat=${dbId}`); closeOf(dbId); }, [closeOf]);
+  useEffect(() => { rememberPlace(tab === "chats" && seen.current ? `/admin?chat=${seen.current}` : urlOf(tab)); }, [tab]);
   const openChat = useCallback((dbId: string) => {
+    seen.current = dbId;
     setChatFocus((f) => ({ id: dbId, seq: (f?.seq ?? 0) + 1 }));
     const here = current.current;
     go("chats", here === "chats" ? null : here);
     closeOf(dbId);
   }, [go, closeOf]);
+
+  // Ese pedido todavía no está en la lista (es antiguo y el historial sigue llegando): se pide aparte.
+  const focus = chatFocus?.id;
+  useEffect(() => { if (synced && focus) want(focus); }, [synced, focus, want]);
 
   useLayoutEffect(() => { if (main.current) main.current.scrollTop = scrolls.current.get(tab) ?? 0; }, [tab]);
 
@@ -124,9 +138,12 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
 
   // ── Libro de Reclamaciones: cuántas hojas faltan responder (null = aún no se sabe) ──
   const [complaints, setComplaints] = useState<ComplaintsSummary | null>(null);
-  const [drafts, setDrafts] = useState<ComplaintDrafts>({ openId: null, replies: {} });
+  const [drafts, setDrafts] = useState<ComplaintDrafts>(() => ({ openId: null, replies: savedReplies() }));
+  useEffect(() => {
+    try { if (Object.values(drafts.replies).some(Boolean)) sessionStorage.setItem(REPLIES_KEY, JSON.stringify(drafts.replies)); else sessionStorage.removeItem(REPLIES_KEY); } catch { /* sin almacenamiento */ }
+  }, [drafts.replies]);
   const loadComplaints = useCallback(async () => {
-    const res = await fetch("/api/admin-complaints?summary=1", { cache: "no-store" }).catch(() => null);
+    const res = await adminFetch("/api/admin-complaints?summary=1").catch(() => null);
     const json = res?.ok ? await res.json().catch(() => null) : null;
     if (json?.success) setComplaints(json);
   }, []);
@@ -142,7 +159,7 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
     dashboard: todo,
     // Mensajes sin leer; un problema sin resolver cuenta aunque ya hayas leído el chat.
     chats: orders.reduce((n, o) => n + (o.hasProof ? Math.max(o.chatUnread, o.chatProblem ? 1 : 0) : 0), 0),
-    pedidos: orders.filter((o) => o.status === "verificar" || (o.status === "pendiente" && !isStalePending(o, now))).length,
+    pedidos: orders.filter((o) => o.status === "verificar" || o.newProof || (o.status === "pendiente" && !isStalePending(o, now))).length,
     resenas: orders.filter((o) => o.reviewStatus === "pending").length,
     reclamos: complaints?.open ?? 0,
   };
@@ -155,7 +172,7 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
     pushStatus(dbId, ui, { ...opts, from: opts?.from ?? orders.find((o) => o.dbId === dbId)?.status }), [orders]);
   const openNotice = (n: Notice) => { notices.close(n.key); if (n.hasProof) openChat(n.dbId); else goTo("pedidos", { openId: n.dbId }); };
   const shell = { tab, badges, admin, onLogout };
-  const retry = () => void reload(true);
+  const retry = () => void reload();
 
   return (
     <div className="flex h-screen overflow-hidden bg-page text-ink supports-[height:100dvh]:h-dvh">
@@ -180,15 +197,16 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
           {tab === "dashboard" && (
             <>
               <div className="mx-auto max-w-[1560px]"><AdminPushBanner push={push} /></div>
-              <TabInicio name={admin.name} orders={orders} waiting={waiting} now={now} synced={synced} failed={failed} complaints={complaints} onGo={goTo} onOpenChat={openChat} onRetry={retry} />
+              <TabInicio name={admin.name} orders={orders} waiting={waiting} now={now} synced={synced} failed={failed} history={history} complaints={complaints} onGo={goTo} onOpenChat={openChat} onRetry={retry} />
             </>
           )}
-          {tab === "pedidos" && <TabPedidos orders={orders} clientes={clientes} now={now} synced={synced} failed={failed} view={ordersView} setView={patchOrders} onOpenChat={openChat} onRetry={retry} />}
-          {tab === "chats" && <TabChats orders={orders} now={now} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} onSelect={closeOf} />}
+          {tab === "pedidos" && <TabPedidos orders={orders} clientes={clientes} now={now} synced={synced} failed={failed} history={history} view={ordersView} setView={patchOrders} onOpenChat={openChat} onRetry={retry} />}
+          {tab === "chats" && <TabChats orders={orders} now={now} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} onSelect={onSelect}
+            synced={synced} syncError={failed && !synced} onRetry={retry} />}
           {tab === "resenas" && <TabResenas onOpenChat={openChat} onChanged={retry} />}
           {tab === "reclamos" && <TabReclamos drafts={drafts} setDrafts={setDrafts} onOpenChat={openChat} onChanged={loadComplaints}
             findOrder={(ref, email) => orders.find((o) => o.hasProof && o.id === ref && o.email.toLowerCase() === email.toLowerCase())?.dbId ?? null} />}
-          {tab === "clientes" && <TabClientes clientes={clientes} orders={orders} now={now} synced={synced && (usersReady || usersFailed)} failed={failed} view={clientsView} setView={patchClients} onGo={goTo} onRetry={retry} />}
+          {tab === "clientes" && <TabClientes clientes={clientes} orders={orders} now={now} synced={synced && (usersReady || usersFailed)} failed={failed} history={history} view={clientsView} setView={patchClients} onGo={goTo} onRetry={retry} />}
           {tab === "visibilidad" && <TabProductos />}
           {tab === "temporada" && <TabTemporada />}
           {tab === "flujo" && <TabFlujo />}

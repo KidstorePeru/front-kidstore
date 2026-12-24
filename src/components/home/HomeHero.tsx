@@ -2,6 +2,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, BadgeCheck, MessagesSquare, Star } from "lucide-react";
+import { coverCrop } from "@/components/ui/GameCard";
 import SearchBar from "@/components/ui/SearchBar";
 import { SeasonChip, SeasonSky } from "@/seasons/decor";
 import type { Game } from "@/types";
@@ -40,7 +41,7 @@ export default function HomeHero({ EN, user, games, stats }: { EN: boolean; user
               <li key={g.slug} className="w-[78px] flex-shrink-0 sm:w-[96px]">
                 <Link href={`/games/${g.slug}`} className="block rounded-2xl text-center active:scale-95">
                   <Image src={g.image} alt="" width={96} height={96} loading={i < 5 ? "eager" : "lazy"} sizes="96px"
-                    className="aspect-square w-full rounded-2xl object-cover ring-1 ring-white/10" />
+                    className={`aspect-square w-full rounded-2xl object-cover ring-1 ring-white/10 ${coverCrop(g)}`} />
                   <span className="mt-1.5 block truncate text-xs font-semibold text-ink">{g.name}</span>
                 </Link>
               </li>

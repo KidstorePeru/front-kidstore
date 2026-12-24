@@ -1,11 +1,11 @@
 "use client";
 // Piezas pequeñas que comparten las pestañas del panel.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, CheckCheck, Copy, CloudOff, MessageCircle, RefreshCw, Search, X, type LucideIcon } from "lucide-react";
+import { Check, CheckCheck, Copy, CloudOff, History as HistoryIcon, Loader2, MessageCircle, RefreshCw, Search, X, type LucideIcon } from "lucide-react";
 import { orderInfoText } from "../orderFields";
 import { money1, waLink } from "./format";
 import { paymentName, statusOf } from "./status";
-import type { Order } from "./types";
+import type { History, Order } from "./types";
 
 /** Copia al portapapeles; false si el navegador no lo permitió. */
 export async function copyText(text: string): Promise<boolean> {
@@ -88,22 +88,24 @@ export function SectionTitle({ children, right, className = "" }: { children: Re
   );
 }
 
-/** Botones de filtro con su cantidad (en el celular, una fila que se desliza de lado). */
-export function Chips<T extends string>({ value, onChange, options, label, className = "" }: {
-  value: T; onChange: (v: T) => void; options: { id: T; label: string; n?: number; Icon?: LucideIcon }[]; label: string; className?: string;
+export const chipClass = (on: boolean) =>
+  `inline-flex min-h-10 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors lg:min-h-9 ${on ? "border-primary bg-primary text-on-primary" : "border-line bg-card text-muted hover:border-primary hover:text-ink"}`;
+/** Botones de filtro con su cantidad (en el celular, una fila que se desliza de lado). `children`: algo más al final de la fila. */
+export function Chips<T extends string>({ value, onChange, options, label, className = "", children }: {
+  value: T; onChange: (v: T) => void; options: { id: T; label: string; n?: number; Icon?: LucideIcon }[]; label: string; className?: string; children?: ReactNode;
 }) {
   return (
     <div role="group" aria-label={label} className={`flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:-mx-4 max-sm:px-4 sm:flex-wrap sm:overflow-visible sm:pb-0 ${className}`}>
       {options.map(({ id, label: text, n, Icon }) => {
         const on = value === id;
         return (
-          <button key={id} type="button" aria-pressed={on} onClick={() => onChange(id)}
-            className={`inline-flex min-h-10 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors lg:min-h-9 ${on ? "border-primary bg-primary text-on-primary" : "border-line bg-card text-muted hover:border-primary hover:text-ink"}`}>
+          <button key={id} type="button" aria-pressed={on} onClick={() => onChange(id)} className={chipClass(on)}>
             {Icon && <Icon size={15} aria-hidden />} {text}
             {n !== undefined && <span className={`tabular-nums ${on ? "" : "text-subtle"}`}>{n}</span>}
           </button>
         );
       })}
+      {children}
     </div>
   );
 }
@@ -148,6 +150,32 @@ export function LoadError({ what, onRetry }: { what: string; onRetry: () => void
     <Empty Icon={CloudOff} title={`No se pudieron cargar ${what}`} text="El servidor no responde. Se vuelve a intentar solo cada pocos segundos.">
       <button type="button" onClick={onRetry} className="btn btn-primary btn-sm"><RefreshCw size={15} aria-hidden /> Reintentar ahora</button>
     </Empty>
+  );
+}
+
+/** Todavía no están los pedidos de hace más de dos meses: lo dice y deja buscar en todos. `query`: lo que se está buscando · `note`: qué se ve mientras tanto. */
+export function OldOnes({ history, query = "", note = "Ves los que siguen en curso y los de los dos últimos meses." }: { history: History; query?: string; note?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState<{ query: string; ok: boolean } | null>(null);
+  const { state, missing } = history, q = query.trim();
+  if (state === "all") return null;
+  const loading = state === "loading", done = q.length > 1 && asked?.query === q ? asked : null;
+  const run = async () => {
+    setBusy(true);
+    const ok = q.length > 1 ? await history.search(q) : await history.loadAll();
+    setBusy(false); setAsked({ query: q, ok });
+  };
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line bg-card px-4 py-2.5 text-[13px] text-muted">
+      {loading || busy ? <Loader2 size={17} aria-hidden className="flex-shrink-0 animate-spin text-primary" /> : <HistoryIcon size={17} aria-hidden className="flex-shrink-0 text-subtle" />}
+      <span className="min-w-0 flex-1 basis-56">
+        {loading ? "Trayendo los pedidos de hace más de dos meses…"
+          : done?.ok ? "Listo: también se buscó en los pedidos antiguos."
+          : done ? "No se pudo buscar en los pedidos antiguos. Inténtalo de nuevo."
+          : <>{note}{missing > 0 && ` Hay ${missing.toLocaleString("es-PE")} más antiguos.`}</>}
+      </span>
+      {!loading && !done?.ok && <button type="button" disabled={busy} onClick={() => void run()} className="btn btn-secondary btn-sm max-sm:min-h-11">{q.length > 1 ? "Buscar en todo el historial" : "Traer todo el historial"}</button>}
+    </div>
   );
 }
 

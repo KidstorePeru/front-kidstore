@@ -89,7 +89,7 @@ export function TabChats({ orders, now, focusId, focusSeq = 0, onSetStatus, onSe
           <div className="panel flex flex-1 flex-col items-center justify-center p-8 text-center">
             <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary"><MessageCircle size={30} aria-hidden /></span>
             <p className="text-base font-bold text-ink">Elige un chat de la lista</p>
-            <p className="mt-1 max-w-sm text-sm text-muted">{next ? `El que lleva más tiempo esperando es #${next.order.id}: ${next.why}.` : "Ahora mismo no hay nadie esperando."}</p>
+            <p className="mt-1 max-w-sm text-sm text-muted">{next ? `El que lleva más tiempo esperando es #${next.order.id}: ${next.why}.` : synced ? "Ahora mismo no hay nadie esperando." : syncError ? "No se pudieron cargar los pedidos." : "Cargando los pedidos…"}</p>
             {next && <button type="button" onClick={() => open(next.order.dbId)} className="btn btn-primary mt-5">Atender el siguiente</button>}
             <p className="mt-6 hidden text-[13px] text-subtle lg:block">Alt+N abre el siguiente pendiente · Alt+↑ y Alt+↓ cambian de chat</p>
           </div>

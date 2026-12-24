@@ -3,7 +3,7 @@
 //   ?tab=tienda (por defecto) → tienda diaria, a todo el ancho y con su propio aspecto.
 //   ?tab=bots                 → IDs de nuestros bots para agregar como amigo.
 // Pavos, paquetes y pases tienen su propia página (/games/fortnite/<pestaña>).
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Clock, Copy, ShoppingBag } from "lucide-react";
@@ -17,20 +17,13 @@ import type { SlimShop } from "@/components/game/fortnite-shop/slim";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
-import { FORTNITE, FORTNITE_OWN_PAGES, fortniteTabHref, getTabs } from "@/components/game/FortnitePurchaseParts";
+import { CopyStatus, FORTNITE, FORTNITE_OWN_PAGES, fortniteTabHref, getTabs } from "@/components/game/FortnitePurchaseParts";
 import { FORTNITE_BOTS } from "@/data/fortniteBots";
+import { useCopied } from "@/components/purchase/useCopied";
 
 // ─── AGREGAR BOTS ────────────────────────────────────────
 function TabBots({ EN, shopHref }: { EN: boolean; shopHref: string | null }) {
-  const [copied, setCopied] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const copy = async (id: string) => {
-    try { await navigator.clipboard.writeText(id); } catch { return; }
-    clearTimeout(timer.current);
-    setCopied(id);
-    timer.current = setTimeout(() => setCopied(null), 2000);
-  };
+  const { copied, failed, copy } = useCopied();
   const steps = EN
     ? ["Copy any of these IDs.", <>In Fortnite or the Epic Games app: <b>Friends → Add friend</b>.</>, <>Wait <b>48 hours</b> and place your order.</>]
     : ["Copia cualquiera de estos ID.", <>En Fortnite o la app de Epic Games: <b>Amigos → Agregar amigo</b>.</>, <>Espera <b>48 horas</b> y haz tu pedido.</>];
@@ -82,7 +75,7 @@ function TabBots({ EN, shopHref }: { EN: boolean; shopHref: string | null }) {
               );
             })}
           </ul>
-          <p role="status" className="sr-only">{copied && (EN ? `${copied} copied` : `${copied} copiado`)}</p>
+          <CopyStatus copied={copied} failed={failed} EN={EN} />
         </section>
 
         {shopHref && (

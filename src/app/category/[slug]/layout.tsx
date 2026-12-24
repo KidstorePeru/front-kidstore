@@ -18,6 +18,9 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   });
 }
 
+// Una categoría que no existe va directo a la página 404 ya hecha en el servidor.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return categories.map((c) => ({ slug: c.slug }));
 }

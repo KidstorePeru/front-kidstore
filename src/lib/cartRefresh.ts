@@ -24,6 +24,7 @@ import { ALL_TFT_PRODUCTS } from "@/data/tft";
 import { ALL_WILDRIFT_PRODUCTS } from "@/data/wildrift";
 import { ALL_WW_PRODUCTS } from "@/data/wutheringwaves";
 import { ALL_ZZZ_PRODUCTS } from "@/data/zenlesszonezero";
+import { realNow } from "@/lib/clock";
 import { baseSlug, isUkraineItem } from "@/lib/paymentProof";
 
 interface Named {
@@ -49,14 +50,14 @@ for (const list of [
   for (const p of list) if (typeof p.price === "number" && !CATALOG.has(p.slug)) CATALOG.set(p.slug, p);
 }
 
-/** Lo que vale y cómo se llama hoy ese producto del carrito; null = ya no se vende. */
 /** Slug con el que un producto de la lista de deseos entra al carrito. Wuthering Waves se vende
  *  por método ("-cuenta" / "-uid"): desde la lista entra "Vía Cuenta", el método por defecto de su página. */
 export function cartSlugForWish(slug: string): string {
   return ALL_WW_PRODUCTS.some((p) => p.slug === slug) ? `${slug}-cuenta` : slug;
 }
 
-export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Current | null {
+/** Lo que vale y cómo se llama hoy ese producto del carrito; null = ya no se vende. */
+export function currentOf(item: CartItem, EN: boolean, now = realNow()): Current | null {
   const { slug } = item;
 
   // Tienda diaria de Fortnite: el precio sale de sus pavos (guardados en "format", p. ej. "1,500 V-Bucks").
@@ -130,7 +131,7 @@ export function currentOf(item: CartItem, EN: boolean, now = Date.now()): Curren
 
 /** Lista de deseos con los precios de hoy y sin lo que ya no se vende. El Club vía Xbox queda como se guardó
  *  (su precio depende de los meses, que la lista no guarda). */
-export function refreshWishes(items: WishlistItem[], now = Date.now()): WishlistItem[] {
+export function refreshWishes(items: WishlistItem[], now = realNow()): WishlistItem[] {
   return items.flatMap((it) => {
     if (it.slug === "club-xbox") return [it];
     const cur = currentOf({ ...it, slug: cartSlugForWish(it.slug), quantity: 1 }, false, now);
@@ -141,14 +142,18 @@ export function refreshWishes(items: WishlistItem[], now = Date.now()): Wishlist
 /** Producto que salió del carrito porque ya no se vende (terminó su oferta o rotó la tienda de Fortnite). */
 export interface RemovedLine { slug: string; name: string }
 
+/** El carrito se guarda en español (CartContext): en inglés, el nombre sale del catálogo si el producto sigue ahí. */
+const goneName = (it: CartItem, EN: boolean) => { const p = EN && CATALOG.get(baseSlug(it.slug)); return p ? nameOf(p, true) : it.name; };
+
 /** Carrito con precios y nombres vigentes, y aparte lo que se quitó porque ya no se vende (para avisarlo). */
-export function refreshCartFull(items: CartItem[], EN: boolean, now = Date.now()): { items: CartItem[]; removed: RemovedLine[] } {
+export function refreshCartFull(items: CartItem[], EN: boolean, now = realNow()): { items: CartItem[]; removed: RemovedLine[] } {
   let changed = false;
   const out: CartItem[] = [];
   const removed: RemovedLine[] = [];
   for (const it of items) {
     const cur = currentOf(it, EN, now);
-    if (!cur) { changed = true; removed.push({ slug: it.slug, name: it.name }); continue; }
+    // Sin precio (un regalo guardado a medias) tampoco se vende: el servidor rechazaría el pedido ya pagado.
+    if (!cur || !(cur.price >= 0.01)) { changed = true; removed.push({ slug: it.slug, name: goneName(it, EN) }); continue; }
     if (cur.name !== it.name || cur.price !== it.price || cur.priceOld !== it.priceOld || it.promoEnd != null) {
       changed = true;
       out.push({ ...it, ...cur, promoEnd: undefined });
@@ -158,7 +163,7 @@ export function refreshCartFull(items: CartItem[], EN: boolean, now = Date.now()
 }
 
 /** Carrito con precios y nombres vigentes; quita lo que ya no se vende. */
-export const refreshCart = (items: CartItem[], EN: boolean, now = Date.now()): CartItem[] => refreshCartFull(items, EN, now).items;
+export const refreshCart = (items: CartItem[], EN: boolean, now = realNow()): CartItem[] => refreshCartFull(items, EN, now).items;
 
 /** Solo imágenes que la web puede mostrar (de la propia web o de la tienda de Fortnite): con otra dirección, next/image
  *  hace fallar la página entera. */

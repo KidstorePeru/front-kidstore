@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props) {
   const CLUB_SUFFIX: Record<string, string> = { "club-turquia": " (Global)", "club-xbox": " (vía Xbox)" };
   const name = `${product.name ?? product.amount}${CLUB_SUFFIX[product.slug] ?? ""}`;
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("fortnite", product.tab, `${name} — Fortnite — KidStore`, `Compra ${name} al mejor precio. Entrega rápida y pago seguro.`);
+  return productMetadata("fortnite", product.tab, `${name} — Fortnite — KidStore`, `Compra ${name} en soles. Entrega rápida y pago seguro.`);
 }
 
 export default async function FortniteProductPage({ params }: Props) {

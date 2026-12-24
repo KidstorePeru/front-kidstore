@@ -15,7 +15,7 @@ export type ContactDraft = { [K in keyof Contact]: string | null };
 export interface Paying { method: string; contact: Contact; items: CartItem[]; total: number; number: string; key: string; at: number }
 
 interface OrderIds { sig: string; number: string; key: string; at: number }
-interface Draft { contact?: Partial<ContactDraft>; method?: string; ids?: OrderIds; paying?: Paying | null }
+interface Draft { contact?: Partial<ContactDraft>; method?: string; ids?: OrderIds; paying?: Paying | null; sent?: { path: string; at: number } }
 
 const KEY = "kidstore_checkout";
 const PROOF_KEY = "kidstore_checkout_proof";
@@ -38,9 +38,17 @@ export function saveDraft(patch: Partial<Draft>) {
   try { sessionStorage.setItem(KEY, JSON.stringify(next)); memory = null; } catch { memory = next; }
 }
 
-export function clearDraft() {
+/** Pedido enviado: se borra todo. Solo queda el enlace a su página (`sent`), por si vuelve atrás y ve el carrito vacío. */
+export function clearDraft(sent?: string) {
   memory = null;
   try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(PROOF_KEY); } catch { /* sin almacenamiento */ }
+  if (sent) saveDraft({ sent: { path: sent, at: Date.now() } });
+}
+
+/** Página del último pedido enviado desde esta pestaña, si es reciente. */
+export function lastSent(): string | null {
+  const s = readDraft().sent, age = Date.now() - Number(s?.at);
+  return s && age >= 0 && age < MAX_AGE && typeof s.path === "string" && s.path.startsWith("/mi-pedido?") ? s.path : null;
 }
 
 export function contactDraft(): ContactDraft {

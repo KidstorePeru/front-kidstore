@@ -33,6 +33,7 @@ export interface ChatOrder {
   deliveredAt?: string | null; // última vez que se marcó Entregado (también si luego se reabrió)
   refundedAt?: string | null;
   refundAmount?: number | null;
+  newProof?: boolean;        // rechazado, y después mandó otra captura por el chat
   proofSeenIn?: { id: string; orderId: string }[]; // la misma captura ya se usó en estos pedidos
   sameNumber?: boolean;      // otro pedido lleva el mismo número visible
   guest?: boolean;           // hecho sin iniciar sesión con un correo que sí tiene cuenta
@@ -55,6 +56,8 @@ export interface LiveState {
   note: string | null;
   refund: OrderRefund | null;
   club: ClubState | null;
+  /** Con el pago rechazado, el cliente mandó otra captura: falta mirarla. */
+  newProof: boolean;
   after: ChatDeliveryState;
   chat: ChatInfo;
 }

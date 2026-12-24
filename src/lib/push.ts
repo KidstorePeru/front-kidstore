@@ -61,12 +61,20 @@ export async function subscribeDevice(publicKey: string): Promise<PushSubscripti
   return sub;
 }
 
-/** Nombre corto del dispositivo (para la lista del panel). */
-export function deviceLabel() {
-  const ua = navigator.userAgent;
-  const os = /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : "Otro";
-  const br = /Edg\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "Navegador";
-  return `${os} · ${br}`;
+// Del más concreto al más general: Edge, Opera y Samsung también dicen ser Chrome, y Chrome dice ser Safari.
+const BROWSERS: [RegExp, string][] = [
+  [/Edg(e|A|iOS)?\//, "Edge"], [/OPR\/|OPT\/|Opera/, "Opera"], [/SamsungBrowser/, "Samsung Internet"], [/Firefox|FxiOS/, "Firefox"],
+  [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"],
+];
+const SYSTEMS: [RegExp, string][] = [
+  [/iPhone|iPod/, "iPhone"], [/iPad/, "iPad"], [/Android/, "Android"], [/Windows/, "Windows"], [/CrOS/, "Chromebook"], [/Mac/, "Mac"], [/Linux/, "Linux"],
+];
+const nameIn = (list: [RegExp, string][], ua: string) => list.find(([re]) => re.test(ua))?.[1];
+
+/** Nombre corto del dispositivo para la lista del panel: «Chrome en Windows». */
+export function deviceLabel(ua = navigator.userAgent, ios = isIOS()) {
+  const system = nameIn(SYSTEMS, ua), browser = nameIn(BROWSERS, ua) ?? "Navegador";
+  return `${browser} en ${ios && system === "Mac" ? "iPad" : system ?? "otro aparato"}`; // el iPad se presenta como Mac
 }
 
 /** Escucha los toques en un aviso cuando la web ya estaba abierta (ver /sw.js). */

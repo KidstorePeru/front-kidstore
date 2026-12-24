@@ -36,10 +36,10 @@ export function ItemData({ item, EN, className = "" }: { item: CartItem; EN: boo
 }
 
 /** Una línea del carrito: el mismo diseño en el cajón y en el resumen de la compra. */
-export default function CartLine({ item, unavailable = false, onQty, onRemove }: {
+export default function CartLine({ item, problem = "", onQty, onRemove }: {
   item: CartItem;
-  /** Se ocultó desde el panel o ya salió de la tienda de Fortnite: no se puede comprar. */
-  unavailable?: boolean;
+  /** Por qué no se puede comprar (CartNotices: useLineProblem). */
+  problem?: string;
   onQty: (key: string, qty: number) => void;
   onRemove: (item: CartItem) => void;
 }) {
@@ -58,13 +58,9 @@ export default function CartLine({ item, unavailable = false, onQty, onRemove }:
         <p className="text-sm font-bold leading-snug text-ink [overflow-wrap:anywhere]">{item.name}</p>
         {where && <p className="mt-0.5 text-[13px] text-subtle">{where}</p>}
         <ItemData item={item} EN={EN} className="mt-1" />
-        {unavailable && (
-          <p className="mt-1.5 text-[13px] font-semibold text-danger">
-            {EN ? "Not available: remove it to continue" : "No disponible: quítalo para continuar"}
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <div className="flex items-center gap-1">
+        {problem && <p className="mt-1.5 text-[13px] font-semibold leading-snug text-danger">{problem}</p>}
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <div className="flex flex-shrink-0 items-center gap-1">
             <div className="flex items-center rounded-xl border border-line">
               {item.quantity > 1 ? (
                 <button type="button" className={step} onClick={() => onQty(key, item.quantity - 1)}
@@ -83,11 +79,12 @@ export default function CartLine({ item, unavailable = false, onQty, onRemove }:
                 onClick={() => onRemove(item)} aria-label={EN ? `Remove ${item.name}` : `Eliminar ${item.name}`}><Trash2 size={16} aria-hidden /></button>
             )}
           </div>
-          <p className="text-right">
-            {item.priceOld > item.price && (
-              <s className="mr-1.5 text-[13px] text-subtle">{formatPrice(item.priceOld * item.quantity)}</s>
+          <p className="min-w-0 text-right leading-snug">
+            {item.priceOld > item.price && ( // el espacio deja pasar el precio a otra línea si no caben juntos
+              <><s className="mr-0.5 whitespace-nowrap text-[13px] text-subtle">{formatPrice(item.priceOld * item.quantity)}</s>{" "}</>
             )}
             <span className="whitespace-nowrap text-[15px] font-bold text-ink">{formatPrice(item.price * item.quantity)}</span>
+            {item.quantity > 1 && <span className="block whitespace-nowrap text-[13px] text-subtle">{formatPrice(item.price)} {EN ? "each" : "c/u"}</span>}
           </p>
         </div>
         {atMax && <p className="mt-1.5 text-[13px] leading-snug text-subtle">{item.tabLabel === "Tienda" ? t.cart.maxOne : t.cart.onePerAccount}</p>}

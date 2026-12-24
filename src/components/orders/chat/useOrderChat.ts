@@ -25,6 +25,8 @@ interface ChatResponse extends ChatDeliveryState {
   canSendAccess: boolean;
   /** Dijo «lo recibí» hace poco y aún puede reabrir el chat por si algo salió mal. */
   canReopen?: boolean;
+  /** Tras el rechazo ya mandó otra captura del pago. */
+  newProof?: boolean;
   /** Club de Fortnite Global: elige activarlo con un código o con su cuenta (null si no lo lleva). */
   club?: ClubState | null;
 }
@@ -47,6 +49,7 @@ export interface ChatSnapshot extends ChatDeliveryState {
   canWrite: boolean;
   canSendAccess: boolean;
   canReopen: boolean;
+  proofAgain?: boolean;
 }
 
 const START: ChatSnapshot = {
@@ -122,7 +125,7 @@ export function useOrderChat(token: string, enabled: boolean) {
             kind: data.kind ?? "access", mode: data.mode ?? null, modes: data.modes ?? [],
             club: data.club ?? null,
             seenByAdmin: data.seenByAdmin,
-            canWrite: data.canWrite, canSendAccess: data.canSendAccess, canReopen: data.canReopen === true,
+            canWrite: data.canWrite, canSendAccess: data.canSendAccess, canReopen: data.canReopen === true, proofAgain: data.newProof,
             received: data.received, review: data.review, deliveryShot: data.deliveryShot,
           }));
         } else if (status === 404) {
@@ -169,14 +172,15 @@ export function useOrderChat(token: string, enabled: boolean) {
       accessKind: (askedAgain > 0 && !access && accesses.length > 0 ? "roblox" : snap.kind) as DeliveryKind,
       clubCode: last((m) => m.clubCode)?.clubCode ?? null,
       activationLink: last((m) => m.activationLink)?.activationLink ?? null,
+      activationAt: last((m) => m.activationLink)?.at ?? "",
       /** Tras el rechazo ya mandó otra captura: se le dice que llegó, no que envíe otra. */
-      newProof: snap.order?.status === "rejected" && !!rejected ? last((m) => m.kind === "image" && m.from === "customer" && m.id > rejected.id) : undefined,
+      newProof: snap.order?.status === "rejected" && (snap.proofAgain ?? !!last((m) => m.kind === "image" && m.from === "customer" && m.id > (rejected?.id ?? Infinity))),
       confirmedAt: statusAt("processing")?.at,
       deliveredAt: statusAt("delivered")?.at,
       rejectedAt: rejected?.at,
       cancelledAt: statusAt("cancelled")?.at,
     };
-  }, [snap.messages, snap.kind, snap.order?.status]);
+  }, [snap.messages, snap.kind, snap.order?.status, snap.proofAgain]);
 
   return { ...snap, ...facts, patch };
 }

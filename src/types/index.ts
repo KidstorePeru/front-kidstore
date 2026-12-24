@@ -1,5 +1,7 @@
 export interface Product {
   id:             string;
+  slug:           string;
+  tab?:           string;
   name:           string;
   nameEN?:        string;
   description:    string;
@@ -15,24 +17,18 @@ export interface Product {
   region?:        string;
 }
 
-export interface GameOffer {
-  label:         string;
-  labelEN?:      string;
-  description:   string;
-  descriptionEN?:string;
-}
-
 export interface Game {
   id:       string;
   name:     string;
   slug:     string;
   image:    string;
   banner?:  string;
+  /** Dónde lleva la portada el nombre del juego: ni los recortes ni las etiquetas lo tapan. */
+  logoAt?:  "top" | "bottom";
   category: string;
   tags?:    string[];
   popular?:  boolean;
   featured?: boolean;
-  offer?:    GameOffer;
   products:  Product[];
 }
 
@@ -41,6 +37,4 @@ export interface Category {
   name:    string;
   nameEN?: string;
   slug:    string;
-  icon:    string;
-  color:   string;
 }

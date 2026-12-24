@@ -1,6 +1,6 @@
 "use client";
 // Todo lo del pedido para entregarlo sin salir del chat. Primero lo que hace falta para la entrega; el contacto, al final.
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { MessageCircle, TriangleAlert } from "lucide-react";
 import { tone } from "@/lib/tones";
 import { cleanText, deliveryFields, differentAccounts, isKnownMethod, itemDetailsLine, limaDateTime, money, orderInfoText, paymentLabel, productKind, safeItemImg, waPhone } from "../orderFields";
@@ -8,6 +8,7 @@ import { statusOf } from "../panel/status";
 import { ProductThumb } from "../ProductThumb";
 import { RegionTags } from "../RegionTag";
 import { giftVbucks, isShopGift, type RealItem } from "./catalog";
+import { oddHosts, quote } from "./claims";
 import type { CustomerCard } from "./customer";
 import { CopyButton, Heading, Note, type NoteInfo } from "./bits";
 import type { ChatOrder } from "./types";
@@ -18,10 +19,21 @@ function Row({ label, value, copy = false, extra, mono = false }: { label: strin
       <div className="min-w-0 flex-1">
         <dt className="text-xs text-subtle">{label}</dt>
         <dd className={`break-words text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere] ${mono ? "font-mono" : ""}`}>{value}</dd>
+        {copy && label !== "Correo" && oddHosts(value).length > 0 && <dd className="mt-0.5 text-[13px] font-semibold text-danger">Enlace desconocido: no lo abras</dd>}
       </div>
       {extra}
       {copy && <CopyButton text={value} what={label} />}
     </div>
+  );
+}
+/** Una nota larguísima no puede empujar lo que hay que entregar fuera de la pantalla. */
+function Said({ text }: { text: string }) {
+  const [open, setOpen] = useState(false), long = text.length > 320 || text.split("\n").length > 8;
+  return (
+    <>
+      <p className={`mt-0.5 whitespace-pre-wrap text-sm text-ink [overflow-wrap:anywhere] ${long && !open ? "line-clamp-[8]" : ""}`}>{text}</p>
+      {long && <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-10 items-center text-[13px] font-bold text-primary underline-offset-2 hover:underline lg:min-h-8">{open ? "Ver menos" : "Ver toda la nota"}</button>}
+    </>
   );
 }
 const Rows = ({ children }: { children: ReactNode }) => <dl className="divide-y divide-line-soft">{children}</dl>;
@@ -60,7 +72,7 @@ export function OrderInfo({ order, status, real, notes, auto, customer, usd, onO
       {said && (
         <section className="border-l-[3px] border-[var(--accent)] pl-3">
           <Heading>Nota del cliente</Heading>
-          <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-ink [overflow-wrap:anywhere]">{said}</p>
+          <Said key={order.dbId} text={said} />
         </section>
       )}
 
@@ -71,7 +83,7 @@ export function OrderInfo({ order, status, real, notes, auto, customer, usd, onO
             const r = real[n], details = perItem ? itemDetailsLine(i) : "", kind = productKind(i.slug, { region: false }), gift = isShopGift(i.slug);
             return (
               <li key={i.itemId ?? n} className="flex items-start gap-3 py-2.5">
-                {/* La imagen del catálogo, no la que mandó el cliente; la suya solo si el código no se conoce. */}
+                {/* La imagen del catálogo, no la que mandó el cliente; la suya solo en un regalo que ya no está en la tienda. */}
                 <ProductThumb src={r.img ?? safeItemImg(i.img)} name={r.name} size={56} detail={[kind, `×${i.quantity}`].filter(Boolean).join(" · ")} />
                 <div className="min-w-0 flex-1 text-[13px]">
                   <p className="flex items-start justify-between gap-2 text-sm font-semibold leading-snug text-ink">
@@ -80,7 +92,7 @@ export function OrderInfo({ order, status, real, notes, auto, customer, usd, onO
                   </p>
                   {r.received && (
                     <p className="mt-0.5 flex items-start gap-1 font-semibold text-danger"><TriangleAlert size={14} aria-hidden className="mt-0.5 flex-shrink-0" />
-                      <span className="min-w-0 break-words">El cliente mandó otro nombre: «{r.received}»</span></p>
+                      <span className="min-w-0 break-words">El cliente mandó otro nombre: «{quote(r.received)}»</span></p>
                   )}
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
                     {kind && <span>{kind}</span>}<RegionTags items={[i]} />
@@ -115,19 +127,19 @@ export function OrderInfo({ order, status, real, notes, auto, customer, usd, onO
         <Rows>
           <Row label="Nombre" value={cleanText(order.customerName) || "—"} />
           {order.email && <Row label="Correo" value={order.email} copy />}
-          {phone && <Row label="Teléfono" value={phone} copy extra={wa ? (
+          {!phone ? <Row label="Teléfono" value="No lo dejó" /> : <Row label="Teléfono" value={phone} copy extra={wa ? (
             <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp" title="Escribir por WhatsApp"
               className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[10px] text-ok hover:bg-ok-soft lg:h-9 lg:w-9"><MessageCircle size={17} aria-hidden /></a>
           ) : undefined} />}
         </Rows>
-        <Customer card={customer} onOpen={onOpen} />
+        <Customer card={customer} guest={!!order.guest} onOpen={onOpen} />
       </section>
     </div>
   );
 }
 
 /** Sus otros pedidos: para saber con quién se trata antes de confirmar. */
-function Customer({ card, onOpen }: { card: CustomerCard; onOpen?: (dbId: string) => void }) {
+function Customer({ card, guest, onOpen }: { card: CustomerCard; guest: boolean; onOpen?: (dbId: string) => void }) {
   const line = (o: ChatOrder, what?: string) => {
     const s = statusOf(o.status);
     const body = (
@@ -151,6 +163,7 @@ function Customer({ card, onOpen }: { card: CustomerCard; onOpen?: (dbId: string
         {card.rejected > 0 && <span className="pill" style={tone("danger")}>{card.rejected === 1 ? "1 rechazado" : `${card.rejected} rechazados`}</span>}
         {card.refunded > 0 && <span className="pill" style={tone("pink")}>{card.refunded === 1 ? "1 reembolso" : `${card.refunded} reembolsos`}</span>}
       </p>
+      {guest && card.others.length > 0 && <p className="mt-2 text-[13px] font-semibold leading-snug text-warn">No inició sesión: estos pedidos son de ese correo, quizá de otra persona.</p>}
       {card.others.length > 0 && <ul className="mt-1.5" aria-label="Sus otros pedidos">{card.others.slice(0, 5).map((o) => line(o))}</ul>}
       {card.shared.length > 0 && (
         <>

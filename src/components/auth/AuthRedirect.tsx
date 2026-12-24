@@ -14,7 +14,7 @@ export default function AuthRedirect({ view }: { view: ModalView }) {
   useEffect(() => {
     if (loading) return;
     const next = safeNext(new URLSearchParams(window.location.search).get("next"));
-    if (!user) openModal(view, new URL(next, window.location.origin).pathname); // con la sesión abierta, directo a la página
+    if (!user) openModal(view, true); // con la sesión abierta, directo a la página
     router.replace(next);
   }, [openModal, router, view, user, loading]);
   return (

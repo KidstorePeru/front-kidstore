@@ -4,6 +4,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { type ChatMessage, newClientId } from "@/lib/orderChat";
 import { prepareProof } from "@/lib/paymentProof";
+import { lostSession } from "../panel/api";
 
 export const MAX_SHOTS = 6;
 export interface Shot { id: number; data: string; preview: string }
@@ -16,7 +17,7 @@ export const imageFiles = (dt: DataTransfer | null) => [...(dt?.files ?? [])].fi
 export async function readShots(files: File[], room: number): Promise<{ shots: Shot[]; error: string }> {
   const imgs = files.filter((f) => f.type.startsWith("image/"));
   let error = imgs.length < files.length ? "Solo se pueden adjuntar imágenes." : "";
-  if (imgs.length > room) error = room <= 0 ? `Máximo ${MAX_SHOTS} imágenes.` : `Solo ${room === 1 ? "cabe 1 más" : `caben ${room} más`} (máximo ${MAX_SHOTS}).`;
+  if (imgs.length > room) error = room <= 0 ? `Máximo ${MAX_SHOTS} imágenes.` : `Solo ${room === 1 ? "entró la primera" : `entraron las primeras ${room}`}: el máximo es ${MAX_SHOTS}.`;
   const shots: Shot[] = [];
   for (const f of imgs.slice(0, Math.max(0, room))) {
     try {
@@ -101,7 +102,7 @@ export function useDrafts() {
 const chains = new Map<string, Promise<void>>(); // los mensajes de un chat salen de uno en uno y en orden
 
 /** Envía un mensaje. `clientId` lo identifica: si se corta la señal y se reintenta, el servidor no lo guarda dos veces. */
-export async function postMessage(orderId: string, clientId: string, m: Outgoing): Promise<{ id?: number; error?: string }> {
+export async function postMessage(orderId: string, clientId: string, m: Outgoing): Promise<{ id?: number; error?: string; lost?: boolean }> {
   const { text, image, clubCode, activationLink } = m;
   try {
     const res = await fetch(`/api/admin-orders/${orderId}/messages`, {
@@ -109,7 +110,7 @@ export async function postMessage(orderId: string, clientId: string, m: Outgoing
       body: JSON.stringify({ clientId, ...(clubCode ? { clubCode } : activationLink ? { activationLink } : image ? { image: { data: image.data } } : { text }) }),
     });
     const json = await res.json().catch(() => ({}));
-    if (res.status === 401) return { error: "Tu sesión se cerró: vuelve a entrar al panel." };
+    if (res.status === 401) return { error: "Tu sesión se cerró: vuelve a entrar al panel.", lost: true };
     if (!res.ok || !json?.success) return { error: typeof json?.error === "string" ? json.error : `No se envió (error ${res.status}).` };
     return { id: Number(json.id) || undefined };
   } catch {
@@ -121,6 +122,13 @@ async function deliver(id: string, clientId: string, onSent: (m: Outgoing) => vo
   const m = get(id).out.find((x) => x.clientId === clientId);
   if (!m || m.state !== "sending") return;
   const r = await postMessage(id, clientId, m);
+  if (r.lost) {
+    // Se va a la entrada del panel: lo que escribió vuelve a la caja, que sí se conserva.
+    const text = m.text ?? m.clubCode ?? m.activationLink;
+    if (text) set(id, { text: [text, get(id).text].filter(Boolean).join("\n"), out: get(id).out.filter((x) => x.clientId !== clientId) });
+    lostSession();
+    return;
+  }
   const change = r.error !== undefined ? { state: "failed" as const, error: r.error } : { state: "sent" as const, id: r.id, error: undefined };
   set(id, { out: get(id).out.map((x) => (x.clientId === clientId ? { ...x, ...change } : x)) });
   if (r.error === undefined) onSent(m);

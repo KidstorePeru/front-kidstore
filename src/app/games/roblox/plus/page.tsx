@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/seo";
 // Pestaña "plus", en una página y sin nada elegido (plantilla de compra).
 export const metadata = pageMetadata({
   title: "Roblox Plus — Roblox — KidStore",
-  description: "Roblox Plus para tu cuenta al mejor precio. Activación en 10 min – 2 horas.",
+  description: "Roblox Plus para tu cuenta en soles. Activación en 10 min – 2 horas.",
   path: "/games/roblox/plus",
 });
 

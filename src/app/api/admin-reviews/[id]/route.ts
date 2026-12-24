@@ -1,5 +1,5 @@
 import { assertAdmin } from "@/lib/adminSession";
-import { badRequest, proxyToBackend, readJson } from "@/lib/backend";
+import { badRequest, isId, proxyToBackend, readJson } from "@/lib/backend";
 
 // Publicar / ocultar una reseña (panel).
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const unauth = assertAdmin(request);
   if (unauth) return unauth;
   const { id } = await params;
-  if (!/^\d{1,12}$/.test(id)) return badRequest();
+  if (!isId(id)) return badRequest();
   const body = await readJson(request);
   if (!body) return badRequest();
   return proxyToBackend(`/admin/reviews/${id}`, { method: "PATCH", body, admin: true });

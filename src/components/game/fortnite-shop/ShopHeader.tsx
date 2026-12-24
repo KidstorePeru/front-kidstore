@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { ClockIcon, CloseIcon, InfoIcon, RefreshIcon, SearchIcon } from "./Icons";
-import { formatCountdown, nextShopReset, useNow } from "./hooks";
+import { formatCountdown, isToday, nextShopReset, useNow } from "./hooks";
 import { SHOP_LANGS, type ShopLangKey, type ShopText } from "./i18n";
 import Slanted from "./Slanted";
 
@@ -46,7 +46,7 @@ export default function ShopHeader({
     <div className="fns-header">
       {itemCount !== null && (
         <p className="fns-header__eyebrow">
-          <Slanted text={t.shopEyebrow(new Intl.NumberFormat(t.locale).format(itemCount))} />
+          <Slanted text={(now && shopDate && !isToday(shopDate, now) ? t.shopEyebrowOld : t.shopEyebrow)(new Intl.NumberFormat(t.locale).format(itemCount))} />
         </p>
       )}
       <h1 className="fns-header__title">
@@ -54,7 +54,8 @@ export default function ShopHeader({
       </h1>
 
       <div className="fns-header__meta">
-        <span>{date.charAt(0).toUpperCase() + date.slice(1)}</span>
+        {/* La misma fecha puede escribirse con otra coma según el navegador: no es un error de hidratación */}
+        <span suppressHydrationWarning>{date.charAt(0).toUpperCase() + date.slice(1)}</span>
         <button type="button" className="fns-header__info" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}>
           <InfoIcon size={16} />
           {t.giftTitle}

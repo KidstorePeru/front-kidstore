@@ -3,8 +3,8 @@
 // de la casa. Pensada para cualquier administrador nuevo: sin términos técnicos.
 import type { ReactNode } from "react";
 import {
-  AtSign, BadgeCheck, Ban, Bell, BookMarked, ChevronDown, Eye, Gift, Hash, KeyRound, LayoutDashboard, Link2, MessageCircle, Receipt, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Star,
-  Ticket, ToggleRight, Truck, Undo2, Users, Zap, type LucideIcon,
+  ArrowRight, AtSign, BadgeCheck, Ban, Bell, BookMarked, ChevronDown, Eye, Gift, Hash, KeyRound, LayoutDashboard, Link2, MessageCircle, MoreHorizontal, Pencil, Receipt, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Star,
+  SunMoon, Ticket, ToggleRight, Truck, Undo2, Users, Zap, type LucideIcon,
 } from "lucide-react";
 import { tone, type Tone } from "@/lib/tones";
 import { STATUS_ORDER, statusOf, StatusPill } from "./panel/status";
@@ -16,7 +16,8 @@ const STEPS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   },
   {
     Icon: ShieldCheck, t: "ok", title: "Revisa el pago y confirma",
-    body: <>Mira en tu Yape/Plin/banco que el <b>monto</b>, la <b>fecha</b> y el <b>n.º de operación</b> coincidan. Si todo está bien pulsa <b>Confirmar pago</b>. Si no, <b>Rechazar</b> y elige el motivo (el cliente lo verá).</>,
+    body: <>Mira en tu Yape/Plin/banco que el <b>monto</b>, la <b>fecha</b> y el <b>n.º de operación</b> coincidan. Si todo está bien pulsa <b>Confirmar pago</b>. Si no, pulsa <b>Más → Rechazar el pago</b> y elige el motivo (el cliente lo verá).
+      <br /><br />Si algo no cuadra (un precio distinto, una captura o un número de pedido repetidos, muchas unidades), antes de confirmar sale un <b>aviso rojo</b> con lo que hay que mirar y una casilla que debes marcar. Léelo: no es un trámite. Si un cliente rechazado envía otra captura, el pedido vuelve a <b>Inicio</b> como <b>«Mandó otra captura»</b>.</>,
   },
   {
     Icon: KeyRound, t: "info", title: "Haz la entrega",
@@ -24,7 +25,7 @@ const STEPS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   },
   {
     Icon: Truck, t: "ok", title: "Marca «Entregado»",
-    body: <>Cuando termines, pulsa <b>Marcar entregado</b> en el chat. Puedes adjuntar <b>hasta 6 capturas</b> de la entrega: elígelas, <b>pégalas con Ctrl+V</b> o arrástralas a la ventana. El cliente las ve y la primera puede ir en su reseña pública, así que <b>que no se vean correos ni datos</b> de su cuenta.</>,
+    body: <>Cuando termines, pulsa <b>Marcar entregado</b> en el chat. Puedes adjuntar <b>hasta 6 capturas</b> de la entrega: elígelas, <b>pégalas con Ctrl+V</b> o arrástralas a la ventana. El cliente las ve y la primera puede ir en su reseña pública, así que <b>que no se vean correos ni datos</b> de su cuenta. Al terminar, <b>Atender siguiente</b> te lleva al cliente que más espera.</>,
   },
   {
     Icon: Star, t: "warn", title: "Reseña",
@@ -41,9 +42,9 @@ const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   {
     Icon: Ticket, t: "cyan", title: "Club de Fortnite Global: con código o con su cuenta",
     body: <>Al comprarlo el cliente <b>no da datos</b>. Cuando confirmas el pago, elige en su chat: <b>«Lo activo yo mismo»</b> o <b>«Actívenlo ustedes»</b> (te llega un aviso y el chat lo dice arriba).
-      Si eligió el código, pulsa <b>«Código del Club»</b> y pega el código de kidstoreperu.net (solo el código, el enlace o el mensaje completo; también puedes pegarlo directo en la caja del chat).
-      Le llega con botones para <b>copiarlo y canjearlo</b>. Luego <b>Marcar entregado</b> (la captura es opcional). Si eligió que lo actives tú, es como «Entrando a su cuenta».
-      En <b>Inicio</b> verás <b>«Enviar código del Club»</b> y en la lista de chats, la etiqueta del código.</>,
+      Si eligió el código, el botón principal del chat es <b>«Enviar código del Club»</b>: púlsalo y pega el código de kidstoreperu.net (solo el código, el enlace o el mensaje completo; también puedes pegarlo directo en la caja del chat).
+      Le llega con botones para <b>copiarlo y canjearlo</b>. Luego <b>Marcar entregado</b> (la captura es opcional). Si necesitas mandarle otro, está en <b>Más → Enviar un código del Club</b>. Si eligió que lo actives tú, es como «Entrando a su cuenta».
+      En <b>Inicio</b> también dice «Enviar código del Club» y, en la lista de chats, lleva la etiqueta del código.</>,
   },
   {
     Icon: Hash, t: "violet", title: "Por UID o ID de jugador",
@@ -82,14 +83,25 @@ const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   },
 ];
 
+const CHAT: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
+  { Icon: ArrowRight, t: "primary", title: "Siguiente pendiente",
+    body: <>Arriba de la lista de chats está el cliente que lleva más tiempo esperando, y por qué espera. Tócalo o pulsa <b>Alt + N</b>: así atiendes en orden sin buscar.</> },
+  { Icon: MoreHorizontal, t: "info", title: "Botón «Más»",
+    body: <>Lo que se usa menos: <b>Rechazar el pago</b>, <b>Reembolsar</b>, <b>Copiar todo el pedido</b>, <b>Copiar enlace del pedido</b>, <b>Escribir por WhatsApp</b> y, en el Club, <b>Enviar un código del Club</b>.</> },
+  { Icon: Pencil, t: "warn", title: "Borradores",
+    body: <>Si dejas una respuesta a medias y abres otro chat, no se pierde: ese chat dice <b>«Borrador»</b> en la lista. Se guardan en esa pestaña del navegador y <b>se borran al cerrar sesión</b>.</> },
+  { Icon: Users, t: "violet", title: "Si son dos atendiendo",
+    body: <>Si otra persona cambió el pedido mientras lo tenías abierto, el panel no lo pisa: te avisa <b>cómo quedó</b> y lo pone al día para que decidas con lo último.</> },
+];
+
 /** Lo que ayuda a decidir en cada estado (el nombre, el color y el icono salen de ./panel/status). */
 const STATES: Record<string, string> = {
   verificar: "El cliente subió la captura. Te toca revisarla.",
   pendiente: "Pedido por WhatsApp: aún no envía su comprobante. Escríbele. Pasadas 48 h deja de contar como pendiente en Inicio.",
   procesando: "Pago confirmado. Haz la entrega.",
   entregado: "Listo. El chat se cierra solo a las 48 h o cuando el cliente confirma.",
-  rechazado: "El pago no era válido. Si luego envía uno correcto, puedes confirmarlo.",
-  cancelado: "Pedido anulado. Al cancelar puedes escribir un motivo (opcional) que el cliente verá.",
+  rechazado: "El pago no era válido. Si manda otra captura, vuelve a Inicio: si es correcta, confírmala; si tampoco vale, recházala también.",
+  cancelado: "Pedido anulado. Al cancelar puedes escribir un motivo (opcional), que el cliente verá en su pedido.",
   reembolsado: "Le devolviste el dinero (todo o una parte) y subiste la captura. El chat sigue abierto 48 h.",
 };
 
@@ -103,18 +115,19 @@ const RULES: { ok: boolean; text: ReactNode }[] = [
   { ok: true,  text: <>Las reseñas buenas y malas se publican solas. Quita de la web solo las que tengan insultos o datos personales; a una mala, respóndele resolviendo el problema por el chat.</> },
 ];
 
-const SECTIONS = [["pasos", "Paso a paso"], ["producto", "Según el producto"], ["estados", "Estados"], ["atajos", "Atajos y teclas"], ["avisos", "Avisos"], ["reglas", "Reglas"], ["secciones", "Las secciones"]];
+const SECTIONS = [["pasos", "Paso a paso"], ["producto", "Según el producto"], ["estados", "Estados"], ["chat", "En el chat"], ["atajos", "Atajos y teclas"], ["avisos", "Avisos"], ["reglas", "Reglas"], ["secciones", "Las secciones"]];
 const REST: { Icon: LucideIcon; t: Tone; body: ReactNode }[] = [
-  { Icon: LayoutDashboard, t: "primary", body: <><b>Inicio:</b> quién espera algo de ti, del que lleva más tiempo al más nuevo, y las <b>ventas</b> de hoy, 7 días o el mes, por método de pago. Se descargan para Excel con <b>Descargar CSV</b>.</> },
+  { Icon: LayoutDashboard, t: "primary", body: <><b>Inicio:</b> quién espera algo de ti, del que lleva más tiempo al más nuevo, y las <b>ventas</b> de hoy, 7 días, este mes, el pasado u <b>otro mes</b>, por método de pago. Cada devolución se resta el día en que la hiciste. Se descargan para Excel con <b>Descargar CSV</b>.</> },
   { Icon: MessageCircle, t: "ok", body: <><b>Chats:</b> todos los pedidos con captura. Los que tienen número verde tienen mensajes sin leer.</> },
-  { Icon: ShoppingBag, t: "primary", body: <><b>Pedidos:</b> la lista completa. Busca por número (<b>#8001</b>), nombre, correo, teléfono, producto o ID del juego. Los pedidos por WhatsApp (sin captura) se atienden con el botón <b>WhatsApp</b>, y los que llevan más de 48 h sin pagar se cancelan juntos con <b>Revisar y cancelar</b>.</> },
+  { Icon: ShoppingBag, t: "primary", body: <><b>Pedidos:</b> la lista completa. Busca por número (<b>#8001</b>), nombre, correo, teléfono, producto o ID del juego. Los pedidos por WhatsApp (sin captura) se atienden con el botón <b>WhatsApp</b>, y los que llevan más de 48 h sin pagar se cancelan juntos con <b>Revisar y cancelar</b> (la casilla <b>«Avisar al cliente»</b> decide si les llega el correo). Si buscas uno de hace meses y no sale, pulsa <b>Buscar en todo el historial</b>.</> },
   { Icon: Users, t: "cyan", body: <><b>Clientes:</b> quién compró, cuánto pagó en total y todos sus pedidos.</> },
   { Icon: BookMarked, t: "danger", body: <><b>Reclamos:</b> las hojas del Libro de Reclamaciones de la web. Tienes <b>15 días hábiles</b> para responder cada una por escrito, desde ahí mismo; te llega un aviso al recibirla y otro cuando está por vencer.</> },
   { Icon: Zap, t: "info", body: <><b>Entregas automáticas:</b> qué juegos se recargan solos, el saldo, lo que cuesta cada recarga y tu ganancia.</> },
   { Icon: ToggleRight, t: "violet", body: <><b>Cobro con captura:</b> elige qué juegos piden la captura del pago y se atienden por chat. Apagado, ese juego vuelve a WhatsApp.</> },
   { Icon: Eye, t: "info", body: <><b>Qué se muestra:</b> oculta un juego, una pestaña o un producto sin borrarlo (por ejemplo, si se agotó).</> },
   { Icon: Sparkles, t: "warn", body: <><b>Temporada:</b> la decoración de fechas especiales, como Halloween. Sigue el calendario sola.</> },
-  { Icon: ShieldCheck, t: "ok", body: <><b>Seguridad:</b> cómo se entra al panel y qué aparatos reciben sus avisos. El tema <b>Claro</b> u <b>Oscuro</b> se cambia abajo, en el menú.</> },
+  { Icon: ShieldCheck, t: "ok", body: <><b>Seguridad:</b> activa ahí la <b>verificación en dos pasos</b> (además de la contraseña, pide un código de tu celular), quita los equipos que ya no usas de los que reciben avisos y mira los últimos movimientos del panel.</> },
+  { Icon: SunMoon, t: "cyan", body: <><b>Tema claro u oscuro:</b> se cambia al final del menú (también en el celular) y se recuerda en ese equipo.</> },
 ];
 const KEYS = [
   ["Enter", "Enviar el mensaje"], ["Shift + Enter", "Nueva línea"], ["/", "Abrir los atajos (en la caja de escribir)"], ["Ctrl + V", "Pegar una imagen o captura (también se pueden arrastrar)"],
@@ -143,7 +156,7 @@ export default function AdminGuide() {
         ))}
       </nav>
 
-      <Section id="pasos" title="Cómo se atiende un pedido" intro={<>Todo se hace desde el <b>chat del pedido</b>. Los botones de arriba del chat cambian según el paso.</>}>
+      <Section id="pasos" title="Cómo se atiende un pedido" intro={<>Todo se hace desde el <b>chat del pedido</b>. Arriba tiene <b>un botón principal</b>, que cambia según el paso (Confirmar pago, Marcar entregado…), y lo demás está en <b>Más</b>: rechazar, reembolsar, copiar el pedido, su enlace y WhatsApp.</>}>
         <ol className="panel divide-y divide-line-soft">
           {STEPS.map((s, i) => (
             <li key={s.title} className="flex gap-4 p-4 lg:px-5">
@@ -179,8 +192,9 @@ export default function AdminGuide() {
             <h3 className="flex items-center gap-2 text-[15px] font-bold text-ink"><Undo2 size={18} aria-hidden className="text-pink" /> Cómo reembolsar</h3>
             <ol className="mt-2 list-decimal space-y-1.5 pl-5">
               <li>Devuelve el dinero desde tu Yape, Plin o banco.</li>
-              <li>En el chat pulsa <b>Reembolsar</b>: escribe cuánto devolviste (el total o una parte), el motivo y sube la <b>captura</b> (obligatoria).</li>
+              <li>En el chat pulsa <b>Más → Reembolsar</b>: escribe cuánto devolviste (el total o una parte), el motivo y sube la <b>captura</b> (obligatoria).</li>
               <li>El cliente lo ve en su pedido y en el chat, y le llega un correo.</li>
+              <li>Si ya le habías devuelto algo, el panel te lo dice y pregunta antes de registrar otra devolución. En las ventas se cuentan todas.</li>
             </ol>
           </div>
           <div className={`panel p-4 lg:p-5 ${TEXT}`}>
@@ -188,6 +202,14 @@ export default function AdminGuide() {
             <p className="mt-2">Cada producto tiene su <b>imagen</b> (tócala para verla en grande), el <b>juego y tipo</b> (por ejemplo «Fortnite · Tienda diaria · se envía como regalo»), el precio y su <b>código</b>. Así distingues productos que se llaman igual.</p>
             <p className="mt-2">Los <b>pavos y paquetes de Fortnite</b> llevan además su región, también en las listas: <b>Global</b> (sirve para cualquier cuenta) o <b>Ucrania</b> (se compra en grivnas desde la PC, solo para cuentas con esa región).</p>
           </div>
+        </div>
+      </Section>
+
+      <Section id="chat" title="Trabajar rápido en el chat">
+        <div className={`panel grid gap-x-8 gap-y-5 p-4 md:grid-cols-2 lg:p-5 ${TEXT}`}>
+          {CHAT.map((c) => (
+            <div key={c.title} className="flex gap-3.5"><Dot Icon={c.Icon} t={c.t} /><div className="min-w-0"><h3 className="mb-0.5 text-[15px] font-bold text-ink">{c.title}</h3>{c.body}</div></div>
+          ))}
         </div>
       </Section>
 

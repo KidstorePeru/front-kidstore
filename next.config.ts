@@ -53,6 +53,10 @@ const IMAGES = "/:all*(.png|.jpg|.jpeg|.webp|.avif|.gif|.svg)";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // src/proxy.ts solo mira páginas del panel, que no reciben nada. Next guarda en memoria lo que se le mande a esas
+  // direcciones (10 MB por petición si no se dice otra cosa), aunque quien llama no haya entrado: unas decenas a la vez
+  // llenaban la memoria y tumbaban la web. Las rutas /api no pasan por ahí: sus capturas no cambian.
+  experimental: { proxyClientMaxBodySize: "16kb" },
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
@@ -64,6 +68,8 @@ const nextConfig: NextConfig = {
       }]),
       { source: "/mi-pedido", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/api/:path*", headers: [{ key: "Cross-Origin-Resource-Policy", value: "same-origin" }] },
+      // Nada del panel se guarda en el navegador ni por el camino, tampoco los errores («no autorizado», «no existe»).
+      { source: "/api/:panel(admin-.*)", headers: [{ key: "Cache-Control", value: "no-store" }] },
       // Fotos de public/ pedidas directamente: un día sin volver a preguntar, y una semana usando la guardada mientras
       // se comprueba si cambió. Las letras y la hoja de temporada (lleva ?v= según su contenido), un año.
       { source: IMAGES, headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },

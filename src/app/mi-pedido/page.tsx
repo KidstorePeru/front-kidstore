@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import OrderShell from "@/components/orders/OrderShell";
+import OrderSkeleton, { NoScript } from "@/components/orders/OrderSkeleton";
 import OrderTrackClient from "@/components/orders/OrderTrackClient";
 
 // Seguimiento del pedido sin cuenta: /mi-pedido?c=<código>. El código lo da el servidor al
@@ -14,8 +16,10 @@ export const metadata: Metadata = {
 
 export default function MiPedidoPage() {
   return (
-    <Suspense>
-      <OrderTrackClient />
-    </Suspense>
+    <OrderShell>
+      <NoScript />
+      {/* El código va en la dirección: hasta que el navegador la lee se ve la forma de la página, no un hueco. */}
+      <Suspense fallback={<OrderSkeleton />}><OrderTrackClient /></Suspense>
+    </OrderShell>
   );
 }

@@ -73,6 +73,19 @@ function MustCheck({ checked, onChange, children }: { checked: boolean; onChange
   );
 }
 
+/** Lo que no cuadra, al entregar: con algo rojo hay que marcar la casilla. */
+function Doubts({ list, checked, onCheck, onOpen }: { list: OrderWarning[]; checked: boolean; onCheck: (v: boolean) => void; onOpen?: (dbId: string) => void }) {
+  if (!list.length) return null;
+  const red = hasDanger(list);
+  return (
+    <section className={`space-y-3 rounded-xl p-3.5 ${red ? "bg-danger-soft" : "bg-warn-soft"}`}>
+      <h3 className="text-sm font-bold text-ink">{red ? "Antes de entregar: esto no cuadra" : "Antes de entregar, revisa"}</h3>
+      <WarningList list={list} onOpen={onOpen} />
+      {red && <MustCheck checked={checked} onChange={onCheck}>Ya lo revisé y quiero entregarlo igual.</MustCheck>}
+    </section>
+  );
+}
+
 /** Antes de confirmar un pago: solo sale si algo no cuadra o si se va a comprar algo solo (no se puede deshacer). */
 export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, auto, autoOk, what, onOpen }: Base & {
   warnings: OrderWarning[];
@@ -111,24 +124,29 @@ export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, 
   );
 }
 
-export function DeliverSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, isLink, linkSent, clubWarning }: Base & {
+export function DeliverSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, isLink, linkSent, clubWarning, warnings, onOpen }: Base & {
+  /** Lo que no cuadra en el pedido (priceCheck → deliveryWarnings). */
+  warnings: OrderWarning[]; onOpen?: (dbId: string) => void;
   shots: ShotsState; wide: boolean; dragging: boolean; isLink: boolean; linkSent: boolean; clubWarning: string | null;
 }) {
   const [input, setInput] = useState("");
   const link = parseActivationLink(input), bad = !!input.trim() && !link, n = shots.shots.length, id = useId();
   const withShots = n === 1 ? "1 captura" : `${n} capturas`;
+  const [checked, setChecked] = useState(false), hold = hasDanger(warnings) && !checked;
   return (
     <Shell title={`Entregar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!input.trim()}
       main={(
-        <button type="button" disabled={busy || (isLink && (input.trim() ? !link : !linkSent))}
+        <button type="button" disabled={busy || hold || (isLink && (input.trim() ? !link : !linkSent))}
           onClick={() => onStatus("entregado", { images: shots.shots.map((s) => ({ data: s.data })), link: link ?? undefined })} className="btn btn-success">
           <Busy on={busy} Icon={PackageCheck} />
           {busy ? (n ? `Subiendo ${n === 1 ? "la captura" : withShots}…` : "Entregando…")
-            : link ? (n ? `Entregar con el link y ${withShots}` : "Entregar con el link")
+            : link && !hold ? (n ? `Entregar con el link y ${withShots}` : "Entregar con el link")
             : isLink && !linkSent ? "Pega el link para entregar"
+            : hold ? "Marca la casilla para entregar"
             : n ? `Entregar con ${withShots}` : "Entregar sin captura"}
         </button>
       )}>
+      <Doubts list={warnings} checked={checked} onCheck={setChecked} onOpen={onOpen} />
       {isLink
         ? <p>Pega el <b>link de activación</b> del Nitro. Las capturas son opcionales; si subes alguna, que no se vean correos ni datos de su cuenta.</p>
         : <p>Sube las capturas de la entrega (saldo de pavos, recarga hecha…). El cliente las verá en el chat y la primera puede ir en su reseña pública: <b>que no se vean correos ni datos de su cuenta</b>.</p>}
@@ -227,15 +245,16 @@ export function RejectSheet({ order, busy, error, onClose, onStatus, initial = "
   );
 }
 
-export function ClubSheet({ order, club, onClose, onSent }: { order: ChatOrder; club: ClubState | null; onClose: () => void; onSent: () => void }) {
+export function ClubSheet({ order, club, warnings, onOpen, onClose, onSent }: { order: ChatOrder; club: ClubState | null; warnings: OrderWarning[]; onOpen?: (dbId: string) => void; onClose: () => void; onSent: () => void }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [clientId] = useState(newClientId);
   const field = useRef<HTMLInputElement>(null), id = useId();
   const code = parseClubCode(input), bad = !!input.trim() && !code;
+  const [checked, setChecked] = useState(false), hold = hasDanger(warnings) && !checked;
   async function send() {
-    if (!code || busy) return;
+    if (!code || busy || hold) return;
     setBusy(true); setError("");
     const r = await postMessage(order.dbId, clientId, { clubCode: code });
     setBusy(false);
@@ -243,7 +262,8 @@ export function ClubSheet({ order, club, onClose, onSent }: { order: ChatOrder; 
   }
   return (
     <Shell title={`Código del Club · #${order.id}`} small busy={busy} onClose={onClose} dirty={!!input.trim()} focus={field}
-      main={<button type="button" disabled={busy || !code} onClick={() => void send()} className="btn btn-success"><Busy on={busy} Icon={Ticket} /> {busy ? "Enviando…" : "Enviar el código al cliente"}</button>}>
+      main={<button type="button" disabled={busy || !code || hold} onClick={() => void send()} className="btn btn-success"><Busy on={busy} Icon={Ticket} /> {busy ? "Enviando…" : code && hold ? "Marca la casilla para enviar" : "Enviar el código al cliente"}</button>}>
+      <Doubts list={warnings} checked={checked} onCheck={setChecked} onOpen={onOpen} />
       <p>Pega el código de kidstoreperu.net: <b>solo el código, el enlace o el mensaje completo</b>. Al cliente le llega en el chat con botones para copiarlo y canjearlo, y un aviso al celular o al correo.</p>
       {club?.codeSent && <Note note={{ id: "sent", tone: "warn", Icon: TriangleAlert, text: "Ya le enviaste un código en este pedido: manda otro solo si el anterior no funcionó, y anula el anterior." }} />}
       {club?.choice === "access" && <Note note={{ id: "access", tone: "warn", Icon: TriangleAlert, text: "Pidió que lo actives tú con su cuenta: envíale un código solo si ya no vas a hacerlo así." }} />}

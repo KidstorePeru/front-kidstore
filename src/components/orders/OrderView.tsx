@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { showNetInvite } from "@/lib/netInvite";
 import type { OrderRefund } from "@/lib/orderChat";
 import { deliveryKind, directMode, needsAccess, netInviteKind } from "@/lib/paymentProof";
+import { useServiceHours } from "@/lib/useServiceHours";
 import { customerReplies } from "./chat/quickReplies";
 import type { OrderChatData } from "./chat/useOrderChat";
 import AccessDialog from "./AccessDialog";
@@ -19,9 +20,10 @@ import NetInvite from "./NetInvite";
 import NextStep, { buildStep, NoChatStep, type StepDo } from "./NextStep";
 import OrderChat, { type ChatHandle } from "./OrderChat";
 import { CopyLink, Fold, SaveLink } from "./OrderExtras";
-import OrderItems, { money } from "./OrderItems";
+import OrderItems, { money, orderDate } from "./OrderItems";
 import { ProgressBar, ProgressLine, progressSteps } from "./OrderProgress";
 import { canAskPush, PushAsk, PushSettings, useOrderPush } from "./OrderPushOptIn";
+import { StepBones } from "./OrderSkeleton";
 import StatusPill from "./StatusPill";
 
 export interface TrackedOrder {
@@ -41,7 +43,7 @@ export interface TrackedOrder {
   items: {
     id: string; name: string; price: number; quantity: number; image: string;
     /** A qué cuenta va (usuario, UID, servidor), si el servidor lo manda. */
-    details?: Record<string, string>;
+    details?: Record<string, string> | null;
   }[];
 }
 
@@ -69,7 +71,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const mode = chat && loaded ? chat.mode : directMode(ids);
   const club = chat?.club ?? null;
   const accessSent = chat?.accessSent ?? false;
-  const newProof = !!chat?.newProof;
+  const newProof = chat?.newProof ?? false;
   // Club de Fortnite Global: elige mientras el pedido está en curso y aún no envió el acceso.
   const clubPick = !!club?.option && status === "processing" && !accessSent;
 
@@ -136,8 +138,9 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   });
 
   // ── Qué sigue ─────────────────────────────────────────────
+  const closed = useServiceHours()?.open === false;
   const step = chat ? buildStep({
-    EN, isNew, status, note, kind, mode, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick,
+    EN, isNew, closed, status, note, kind, mode, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick,
   }) : null;
   const turn = clubByCode ? !!chat?.clubCode || !club?.choice : !!step?.turn;
   const waiting = !!step && !step.turn && ["payment_review", "processing", "rejected"].includes(status);
@@ -145,7 +148,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const askPush = waiting && canAskPush(push) && !push.later;
 
   const card = !chat ? <NoChatStep EN={EN} status={status} note={note} orderId={order.orderId} refund={refund} />
-    : !loaded ? <StepSkeleton EN={EN} />
+    : !loaded ? <StepBones />
     : status === "delivered" ? (
       <DeliveredStep EN={EN} base={base} token={token} chat={chat} later={later} onLater={onLater} onProblem={reportProblem} problemBusy={problemBusy} problemError={problemError}
         pass={!chat.modes.includes("pass") ? null : chat.kind === "uid" && chat.mode === "pass" ? "only" : "some"} />
@@ -186,7 +189,6 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const done = ["delivered", "cancelled", "refunded"].includes(status);
   const count = order.items.reduce((n, i) => n + i.quantity, 0);
   const waText = EN ? `Hi! About my KidStore order #${order.orderId}.` : `Hola! Sobre mi pedido #${order.orderId} de KidStore.`;
-  const date = new Date(order.createdAt).toLocaleString(EN ? "en-US" : "es-PE", { dateStyle: "medium", timeStyle: "short" });
 
   // Alto de la cabecera de la web (cambia con los avisos de arriba): el chat ocupa justo lo que queda.
   const grid = useRef<HTMLDivElement>(null);
@@ -207,7 +209,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
           <h1 className="text-xl font-bold leading-tight text-ink">{EN ? "Order" : "Pedido"} #{order.orderId}</h1>
           <StatusPill status={newProof ? "payment_review" : status} EN={EN} />
         </div>
-        <p className="mt-0.5 hidden text-[13px] text-muted lg:block">{date}</p>
+        <p className="mt-0.5 hidden text-[13px] text-muted lg:block">{orderDate(order.createdAt, EN)}</p>
         <div className="mt-3 lg:hidden"><ProgressBar steps={steps} EN={EN} /></div>
         <div className="mt-5 hidden lg:block" role="group" aria-label={EN ? "Order progress" : "Avance del pedido"}><ProgressLine steps={steps} EN={EN} turn={chat ? loaded && turn : status === "pending"} /></div>
       </section>
@@ -218,7 +220,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
       {chat && (
         <div className="min-w-0 lg:sticky lg:top-[calc(var(--nav)+20px)] lg:col-start-1 lg:row-span-3 lg:row-start-1">
           <OrderChat ref={chatRef} token={token} orderNo={order.orderId} EN={EN} chat={chat} full={full} onFull={onFull} action={bubble} pin={pin} onReopen={reportProblem} reopening={problemBusy}
-            replies={loaded ? customerReplies({ EN, status, kind, mode, accessSent, club, problem: chat.info.problem, newProof, slugs: ids }) : []} />
+            replies={loaded ? customerReplies({ EN, status, kind, mode, accessSent, club, problem: chat.info.problem, newProof, reason: !!note, slugs: ids }) : []} />
         </div>
       )}
 
@@ -248,15 +250,6 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
       </div>
 
       {chat && <AccessDialog open={access} onClose={() => setAccess(false)} EN={EN} base={base} kind={kind} />}
-    </div>
-  );
-}
-
-function StepSkeleton({ EN }: { EN: boolean }) {
-  return (
-    <div className="panel animate-pulse p-4 lg:p-5" role="status">
-      <span className="sr-only">{EN ? "Loading…" : "Cargando…"}</span>
-      <div className="flex gap-3"><span className="h-11 w-11 flex-shrink-0 rounded-xl bg-line-soft" /><span className="flex-1 space-y-2 pt-1"><span className="block h-4 w-2/3 rounded bg-line-soft" /><span className="block h-3.5 w-full rounded bg-line-soft" /></span></div>
     </div>
   );
 }

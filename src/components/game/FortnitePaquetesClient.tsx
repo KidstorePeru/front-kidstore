@@ -52,7 +52,8 @@ export default function FortnitePaquetesClient({ slug, clock: serverClock }: { s
   const hasUA = allOptions.some((o) => o.priceUA != null);
   const options = region === "ua" ? allOptions.filter((o) => o.priceUA != null) : allOptions;
   const [selected, setSelected] = useState<string | null>(slug);
-  const offerEnd = options.find((o) => o.offerEnd != null)?.offerEnd;
+  const ends = options.flatMap((o) => o.offerEnd ?? []);
+  const offerEnd = ends.length ? Math.min(...ends) : null; // si terminan en días distintos, la primera
   const p = options.find((o) => o.slug === selected) ?? null;
   const price = p ? regionPrice(p, region) : null;
   const cartSlug = p ? (region === "ua" ? uaSlug(p.slug) : p.slug) : null;

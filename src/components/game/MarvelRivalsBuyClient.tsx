@@ -20,6 +20,7 @@ import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/Pur
 import {
   HelpSteps, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, TextField, type BuyState,
 } from "@/components/purchase/PurchaseKit";
+import { isPlayerId } from "@/components/purchase/typed";
 import { PlayerCheck, lookNotice, playerCheckError, regionError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 
 const SLUG = "marvel-rivals";
@@ -58,7 +59,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   }, [p]);
   if (hidden) return <Unavailable game={GAME} />;
 
-  const state: BuyState = !p ? "choose" : uid.trim() ? "ready" : "data";
+  const state: BuyState = !p ? "choose" : isPlayerId(uid) ? "ready" : "data";
 
   function choose(next: string) {
     if (next === selected) return;
@@ -72,7 +73,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   function validate(): boolean {
     const e: Record<string, boolean> = {};
     if (!p) e.option = true;
-    if (!uid.trim()) e.uid = true;
+    if (!isPlayerId(uid)) e.uid = true;
     setErrors(e);
     if (e.option) {
       setNotice(EN ? "Choose an amount in step 1." : "Elige una cantidad en el paso 1.");
@@ -80,7 +81,8 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
       return false;
     }
     if (e.uid) {
-      setNotice(EN ? "Enter your Marvel Rivals UID." : "Escribe tu UID de Marvel Rivals.");
+      setNotice(uid.trim() ? (EN ? "Check your UID: it only has numbers." : "Revisa tu UID: solo lleva números.")
+        : EN ? "Enter your Marvel Rivals UID." : "Escribe tu UID de Marvel Rivals.");
       goTo(uidRef.current, "center");
       uidRef.current?.querySelector("input")?.focus({ preventScroll: true });
       return false;
@@ -159,7 +161,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
           {errors.option && <StepError>{chooseText}</StepError>}
         </Step>
 
-        <Step n={2} title={EN ? "Your details" : "Tus datos"} done={!!uid.trim() && check.view !== "invalid" && check.view !== "format"}>
+        <Step n={2} title={EN ? "Your details" : "Tus datos"} done={isPlayerId(uid) && check.view !== "invalid" && check.view !== "format"}>
           <div ref={uidRef} className="max-w-xl space-y-3 scroll-mt-40">
             <TextField id="mr-uid" label={EN ? "Your Marvel Rivals UID" : "Tu UID de Marvel Rivals"} value={uid} autoComplete="off" numeric
               placeholder={EN ? "E.g. 123456789" : "Ej: 123456789"}

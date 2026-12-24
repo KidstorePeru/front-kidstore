@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { register } from "node:module";
+import vm from "node:vm";
 
 const SRC = new URL("../src/", import.meta.url).href;
 register(
@@ -23,11 +24,13 @@ Object.assign(process.env, {
 });
 delete process.env.ADMIN_TOTP_SECRET;
 
-const alerts = [];
-globalThis.fetch = async (url, init) => {
+const alerts = [], calls = []; // calls: lo que el servidor de la web le pide al back
+globalThis.fetch = backOk;
+async function backOk(url, init) {
   if (String(url).endsWith("/admin/login-alert")) alerts.push(JSON.parse(init.body));
+  else calls.push({ path: String(url).replace("http://back.test", ""), method: init?.method, headers: init?.headers, body: init?.body && JSON.parse(init.body) });
   return new Response('{"success":true}', { status: 200, headers: { "content-type": "application/json" } });
-};
+}
 console.warn = console.error = () => {};
 
 const guardLib = await import("../src/lib/loginGuard.ts");
@@ -49,7 +52,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 beforeEach(() => {
   delete globalThis.__ksLoginGuard; delete globalThis.__ksTotpUsed; delete globalThis.__ksBlockedAlertAt;
-  delete process.env.ADMIN_TOTP_SECRET; process.env.ADMIN_PASSWORD = PASS; alerts.length = 0;
+  delete globalThis.__ksWrongCodes; delete globalThis.__ksStolenAlertAt;
+  delete process.env.ADMIN_TOTP_SECRET; process.env.ADMIN_PASSWORD = PASS; alerts.length = 0; calls.length = 0; globalThis.fetch = backOk;
 });
 
 /* ── Código de 6 cifras ── */
@@ -173,6 +177,22 @@ test("segundo paso: quien ya sabe la contraseña no gana intentos de código", a
   assert.equal(wrong, 5);
 });
 
+test("segundo paso: desde mil conexiones distintas, 10 códigos equivocados por hora en total; el equipo del dueño no espera", async () => {
+  process.env.ADMIN_TOTP_SECRET = SECRET32;
+  const key = totp.base32Decode(SECRET32), code = (d = 0) => totp.totpAt(key, Math.floor(Date.now() / 30_000) + d);
+  const device = jar(await login(req({ ...good, code: code(-1), remember: false })));
+  const free = code(0), tries = Array.from({ length: 25 }, (_, i) => String((Number(free) + 1000 + i) % 1e6).padStart(6, "0"));
+  const all = await Promise.all(tries.map((c, i) => login(req({ ...good, code: c }, { ip: `198.51.100.${i}` }))));
+  assert.equal(all.filter((r) => r.status === 401).length, 10);
+  assert.equal(all.filter((r) => r.status === 429).length, 15);
+  assert.equal((await login(req({ ...good, code: free }, { ip: "192.0.2.50" }))).status, 429, "ni el código bueno entra desde un equipo desconocido");
+  assert.equal((await login(req({ ...good, code: free }, { cookie: device, ip: "192.0.2.51" }))).status, 200, "el equipo del dueño, sí");
+  const stolen = alerts.filter((a) => a.kind === "blocked");
+  assert.equal(stolen.length, 1);
+  assert.match(stolen[0].device, /contraseña correcta/);
+  assert.ok(stolen[0].device.length <= 60, "el servidor corta en 60 letras");
+});
+
 test("segundo paso: con la clave mal escrita no entra nadie, y al quitarla se entra con la contraseña", async () => {
   process.env.ADMIN_TOTP_SECRET = "esto no es una clave!";
   const r = await login(req(good));
@@ -230,6 +250,101 @@ test("aviso al dueño: solo cuando entra un equipo nuevo", async () => {
   await sleep(10);
 });
 
+test("otra web no puede usar la sesión del panel, tampoco con un navegador que no dice de dónde viene", async () => {
+  const cookie = jar(await login(req(good)));
+  const from = (headers) => session.assertAdmin(new Request("https://www.example.com/api/admin-users", { headers: { cookie, host: "www.example.com", ...headers } }))?.status ?? 200;
+  assert.equal(from({ "sec-fetch-site": "same-origin" }), 200);
+  assert.equal(from({ origin: "https://www.example.com" }), 200, "iPhone antiguo, misma web");
+  assert.equal(from({}), 200, "sin ninguna de las dos (abrir una captura en otra pestaña)");
+  for (const h of [{ "sec-fetch-site": "cross-site" }, { "sec-fetch-site": "same-site" }, { origin: "https://mal.example" }, { origin: "null" }, { origin: "https://www.example.com.mal.example" }]) assert.equal(from(h), 403, JSON.stringify(h));
+});
+
+/* ── Lo que el panel pide al servidor de la tienda ── */
+
+const route = (p) => import(`../src/app/api/${p}/route.ts`);
+const admin = async (p, { method = "GET", query = "", body, params } = {}) => {
+  const cookie = jar(await login(req(good)));
+  calls.length = 0;
+  const r = await (await route(p))[method](new Request(`https://www.example.com/api/${p}${query}`, {
+    method, headers: { cookie, "sec-fetch-site": "same-origin", ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
+  }), { params: Promise.resolve(params ?? {}) });
+  return { status: r.status, call: calls[0], n: calls.length };
+};
+
+test("pedidos y reseñas: se reenvían los filtros conocidos; los mal escritos no llegan al servidor", async () => {
+  assert.equal((await admin("admin-orders")).call.path, "/admin/orders");
+  assert.equal((await admin("admin-orders", { query: "?days=60&limit=200&before=900&q=Ana%20%26%20Luis&ids=1,2,3&otro=1" })).call.path, "/admin/orders?days=60&ids=1%2C2%2C3&q=Ana+%26+Luis&before=900&limit=200");
+  for (const q of ["days=0", "days=-1", "ids=1;2", "ids=1,,2", "before=x", "limit=1e9", "limit=99999", "q=" + "a".repeat(201), "q=a%00b"]) {
+    const r = await admin("admin-orders", { query: "?" + q });
+    assert.deepEqual([r.status, r.n], [400, 0], q);
+  }
+  assert.equal((await admin("admin-reviews", { query: "?limit=50&offset=100&status=pending" })).call.path, "/admin/reviews?limit=50&offset=100&status=pending");
+  for (const q of ["status=x", "offset=-1", "limit=0"]) assert.equal((await admin("admin-reviews", { query: "?" + q })).status, 400, q);
+});
+
+test("estado de un pedido: «sin avisar» solo al cancelar, y el estado de partida y la confirmación pasan tal cual", async () => {
+  const send = async (body) => (await admin("admin-orders/status", { method: "PATCH", body })).call?.body;
+  assert.deepEqual(await send({ id: 7, status: "cancelled", notify: false, from: "pending" }), { id: 7, status: "cancelled", notify: false, from: "pending" });
+  assert.deepEqual(await send({ id: 7, status: "delivered", notify: false, from: "processing", confirm: true }), { id: 7, status: "delivered", from: "processing", confirm: true });
+  assert.ok(!("notify" in await send({ id: 7, status: "cancelled", notify: 0 })));
+  for (const id of [undefined, 0, -1, 1.5, "7x", [7], { a: 1 }, 2147483648]) {
+    const r = await admin("admin-orders/status", { method: "PATCH", body: { id, status: "delivered" } });
+    assert.deepEqual([r.status, r.n], [400, 0], JSON.stringify(id));
+  }
+});
+
+test("equipos con avisos: se quita uno o «all»; un número imposible no llega a la base", async () => {
+  const del = (id) => admin("admin-push/devices/[id]", { method: "DELETE", params: { id } });
+  assert.equal((await del("all")).call.path, "/admin/push/devices/all");
+  assert.equal((await del("12")).call.path, "/admin/push/devices/12");
+  for (const id of ["0", "ALL", "..", "1/2", "9999999999", "all?x"]) assert.deepEqual([(await del(id)).status, calls.length], [400, 0], id);
+});
+
+test("lib/api: al leer no manda Content-Type ni claves (el navegador preguntaría antes de cada petición)", async () => {
+  const { api } = await import("../src/lib/api.ts");
+  await api("/reviews"); await api("/x", { method: "GET" }); await api("/x", { method: "POST", body: "{}" }); await api("/x", { method: "DELETE" });
+  assert.deepEqual(calls.map((c) => Object.keys(c.headers)), [[], [], ["Content-Type"], ["Content-Type"]]);
+});
+
+test("ningún archivo que llega al navegador puede arrastrar las claves del servidor", () => {
+  const root = new URL("../src/", import.meta.url), files = readdirSync(root, { recursive: true }).map((f) => String(f).replace(/\\/g, "/")).filter((f) => /\.tsx?$/.test(f));
+  const code = new Map(files.map((f) => [f, readFileSync(new URL(f, root), "utf8")]));
+  const find = (from, spec) => {
+    const base = spec.startsWith("@/") ? spec.slice(2) : spec.startsWith(".") ? new URL(spec, new URL(from, "http://x/")).pathname.slice(1) : null;
+    return base && [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`].find((f) => code.has(f));
+  };
+  const imports = (f) => [...code.get(f).matchAll(/^(?:import|export)\s+(?!type\b)[^;]*?from\s+["']([^"']+)["']|^import\s+["']([^"']+)["']|import\(\s*["']([^"']+)["']/gm)].map((m) => find(f, m[1] ?? m[2] ?? m[3])).filter(Boolean);
+  const seen = new Set(), queue = files.filter((f) => /^\s*(\/\/[^\n]*\n|\/\*[^]*?\*\/|\s)*["']use client["']/.test(code.get(f)));
+  assert.ok(queue.length > 60);
+  for (let f; (f = queue.pop());) if (!seen.has(f)) { seen.add(f); queue.push(...imports(f)); }
+  for (const f of ["lib/adminSession.ts", "lib/backend.ts", "lib/totp.ts"]) assert.ok(!seen.has(f), `${f} llegaría al navegador`);
+  for (const f of seen) if (f !== "lib/loginGuard.ts") assert.doesNotMatch(code.get(f), /process\.env\.(NEXT_PUBLIC_API_KEY|NEXT_PUBLIC_ADMIN|ADMIN_|INTERNAL_|RESEND|DATABASE)/, f);
+  // El navegador cambia NEXT_PUBLIC_* por su valor al compilar: la clave no puede estar en nada de lo suyo.
+  assert.doesNotMatch(code.get("lib/loginGuard.ts"), /process\.env/);
+});
+
+/* ── Avisos del celular (/sw.js) ── */
+
+test("un aviso solo abre páginas de esta web, también si la dirección viene disfrazada", async () => {
+  const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), origin = "https://www.kidstoreperu.com";
+  const opened = async (url, stored = false, wins = []) => {
+    const on = {}, shown = [], out = [];
+    const self = { navigator: { userAgent: "Chrome/140" }, location: { origin }, skipWaiting() {}, addEventListener: (n, fn) => { on[n] = fn; },
+      clients: { matchAll: async () => wins, openWindow: async (u) => { out.push(new URL(u, origin).href); } }, registration: { showNotification: async (t, o) => { shown.push(o); } } };
+    vm.runInNewContext(sw, { self, URL, Date });
+    let done;
+    on.push({ data: { json: () => ({ title: "x", url }) }, waitUntil: (p) => { done = p; } }); await done;
+    on.notificationclick({ notification: { close() {}, data: stored ? { url } : shown[0].data }, waitUntil: (p) => { done = p; } }); await done;
+    return out[0];
+  };
+  for (const bad of ["https://mal.example/", "//mal.example", "/\\mal.example", "/\t/mal.example", "/\n/mal.example", "\t//mal.example", "/.//mal.example", "/games/..//mal.example", "javascript:alert(1)", null, 7, {}])
+    for (const stored of [false, true]) assert.equal(await opened(bad, stored), `${origin}/`, JSON.stringify(bad));
+  assert.equal(await opened("/admin?chat=7"), `${origin}/admin?chat=7`);
+  assert.equal(await opened("/mi-pedido?c=abc"), `${origin}/mi-pedido?c=abc`);
+  // Con la sesión caducada y el acceso abierto se abre la dirección del aviso (el acceso vuelve ahí después de entrar).
+  assert.equal(await opened("/admin?chat=7", false, [{ url: `${origin}/admin/login`, focus() {}, postMessage() {} }]), `${origin}/admin?chat=7`);
+});
+
 /* ── Panel sin sesión, rutas y cabeceras ── */
 
 test("después de entrar se vuelve solo a páginas del panel", () => {
@@ -267,6 +382,12 @@ test("todas las rutas del panel comprueban la sesión lo primero", () => {
     assert.doesNotMatch(code, /request\.(json|text|arrayBuffer|formData)\(/, `${f}: el cuerpo se lee con readJson (tiene tope)`);
     if (f.includes("[")) assert.match(code, /badRequest\(\)/, `${f}: valida los parámetros`);
   }
+});
+
+test("nadie llena la memoria enviando archivos enormes a /admin, y nada del panel se guarda en el camino", async () => {
+  const config = (await import("../next.config.ts")).default;
+  assert.equal(config.experimental.proxyClientMaxBodySize, "16kb", "sin esto Next guarda 10 MB por petición");
+  assert.ok((await config.headers()).some((r) => r.source === "/api/:panel(admin-.*)" && r.headers.some((h) => h.key === "Cache-Control" && h.value === "no-store")));
 });
 
 test("la política de seguridad cierra lo que no se usa", async () => {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   ADMIN_COOKIE, adminCredentials, createAdminSession, readDevice, safeEqual, setAdminCookie, setDeviceCookie,
 } from "@/lib/adminSession";
+import { KNOWS_PASSWORD } from "@/lib/auditText";
 import { proxyToBackend, readJson } from "@/lib/backend";
 import { clientIp, deviceName, fromThisSite, ipKey, loginGuard } from "@/lib/loginGuard";
 import { checkTotp, totpState } from "@/lib/totp";
@@ -11,6 +12,10 @@ export const dynamic = "force-dynamic";
 const MAX_BODY = 4 * 1024;
 const FAIL_MS = 700; // todo acceso fallido tarda lo mismo en responder
 const ALERT_GAP_MS = 60 * 60_000;
+// Códigos de 6 cifras equivocados desde equipos desconocidos: quien llega hasta ahí ya sabe la contraseña, así que tiene un
+// tope propio, para todo internet. Con 30 cada 15 min, desde muchas IP, había un 50 % de acertar en 80 días; así, en 2,6 años.
+const MAX_WRONG_CODES = 10;
+const CODES_WINDOW_MS = 60 * 60_000;
 
 if (!process.env.ADMIN_PASSWORD && process.env.NEXT_PUBLIC_ADMIN_PASS) {
   console.warn("[admin-login] Se está usando NEXT_PUBLIC_ADMIN_PASS: crea ADMIN_EMAIL / ADMIN_PASSWORD en Railway y borra las NEXT_PUBLIC_ADMIN_*.");
@@ -25,15 +30,27 @@ const tooMany = (wait: number) => {
 };
 
 // Correo al dueño (lo manda el back): entró un equipo nuevo, o alguien agotó los intentos. Va aparte: si el back no
-// responde, el acceso sigue igual. Lo de «bloqueado», como mucho una vez por hora.
-const shared = globalThis as typeof globalThis & { __ksBlockedAlertAt?: number };
-function alertOwner(kind: "login" | "blocked", ip: string, device: string) {
+// responde, el acceso sigue igual. Lo de «bloqueado», como mucho una vez por hora; aparte, el más serio: quien probaba
+// códigos tenía la contraseña correcta (hay que cambiarla ya).
+const shared = globalThis as typeof globalThis & { __ksBlockedAlertAt?: number; __ksStolenAlertAt?: number; __ksWrongCodes?: { n: number; resetAt: number } };
+function alertOwner(kind: "login" | "blocked", ip: string, device: string, knowsPassword = false) {
   if (kind === "blocked") {
-    if (Date.now() - (shared.__ksBlockedAlertAt ?? 0) < ALERT_GAP_MS) return;
-    shared.__ksBlockedAlertAt = Date.now();
+    const gap = knowsPassword ? "__ksStolenAlertAt" : "__ksBlockedAlertAt";
+    if (Date.now() - (shared[gap] ?? 0) < ALERT_GAP_MS) return;
+    shared[gap] = Date.now();
   }
-  proxyToBackend("/admin/login-alert", { method: "POST", admin: true, body: { kind, ip, device }, timeoutMs: 10_000 }).catch(() => {});
+  const body = { kind, ip, device: knowsPassword ? device + KNOWS_PASSWORD : device, ...(knowsPassword ? { knowsPassword } : {}) };
+  proxyToBackend("/admin/login-alert", { method: "POST", admin: true, body, timeoutMs: 10_000 }).catch(() => {});
 }
+/** ms que faltan para volver a aceptar códigos de equipos desconocidos (0 = se aceptan). */
+const codesWait = (now = Date.now()) => {
+  const c = shared.__ksWrongCodes;
+  return c && c.resetAt > now && c.n >= MAX_WRONG_CODES ? c.resetAt - now : 0;
+};
+const noteWrongCode = (now = Date.now()) => {
+  const c = shared.__ksWrongCodes;
+  if (c && c.resetAt > now) c.n += 1; else shared.__ksWrongCodes = { n: 1, resetAt: now + CODES_WINDOW_MS };
+};
 
 export async function POST(request: Request) {
   const started = Date.now();
@@ -53,7 +70,7 @@ export async function POST(request: Request) {
 
   const fail = async (error: string, code: string) => {
     console.warn(`[admin-login] Intento fallido de acceso al panel (${code}, IP ${ip}).`);
-    if (guard.wait(key, !!known) > 0) alertOwner("blocked", ip, device);
+    if (guard.wait(key, !!known) > 0 || (!known && codesWait() > 0)) alertOwner("blocked", ip, device, code === "TOTP_WRONG");
     const left = guard.left(key);
     await new Promise((r) => setTimeout(r, Math.max(0, started + FAIL_MS - Date.now())));
     const hint = left === 0 ? " Era el último intento: espera 15 min." : left <= 2 ? ` Te queda${left === 1 ? "" : "n"} ${left} intento${left === 1 ? "" : "s"}.` : "";
@@ -88,7 +105,9 @@ export async function POST(request: Request) {
       guard.giveBack(turn);
       return reply(401, "Escribe el código de 6 cifras de tu app.", { code: "TOTP_REQUIRED" });
     }
+    if (!known && codesWait() > 0) return tooMany(codesWait());
     if (!checkTotp(process.env.ADMIN_TOTP_SECRET ?? "", code)) {
+      if (!known) noteWrongCode();
       return fail("Ese código no vale: usa el que sale ahora en tu app (cada uno sirve una sola vez).", "TOTP_WRONG");
     }
   }

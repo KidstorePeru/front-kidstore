@@ -7,7 +7,7 @@ import { whatsappLink } from "@/config/site";
 import { needsAccess } from "@/lib/paymentProof";
 import { lastId } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
-import { useServiceHours } from "@/lib/useServiceHours";
+import { useMinute, useServiceHours } from "@/lib/useServiceHours";
 import { HOURS, limaClock, openingLabel } from "@/lib/serviceHours";
 import { type OrderChatData } from "./chat/useOrderChat";
 import { useOutbox } from "./chat/useOutbox";
@@ -18,6 +18,7 @@ import Composer, { type ComposerHandle, type Outgoing } from "./chat/Composer";
 import ImageViewer from "./chat/ImageViewer";
 import { imageLabel, imageUrl } from "./chat/Bubble";
 import type { QuickReply } from "./chat/quickReplies";
+import { ChatBones } from "./OrderSkeleton";
 import styles from "./chat/chat.module.css";
 
 export interface ChatHandle {
@@ -79,14 +80,14 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, full, onFull,
   const [viewing, setViewing] = useState<number | null>(null);
   const openImage = useCallback((id: number) => setViewing(images.findIndex((m) => m.id === id)), [images]);
 
-  const hours = useServiceHours();
+  const hours = useServiceHours(), now = useMinute();
   const open = hours?.open ?? false;
   const canWrite = !loaded || chat.canWrite;
   const status = offline ? (EN ? "Reconnecting…" : "Reconectando…")
     : info.closed ? (EN ? "Chat closed · read only" : "Chat cerrado · solo lectura")
-    : !hours ? ""
-    : open ? closingText(EN)
-    : (EN ? `We're back ${openingLabel(hours.next, true)}` : `Volvemos ${openingLabel(hours.next, false)}`);
+    : !hours || now === null ? ""
+    : (open ? closingText(now, EN) : EN ? `We're back ${openingLabel(hours.next, true)}` : `Volvemos ${openingLabel(hours.next, false)}`)
+      + (new Date(now).getTimezoneOffset() === 300 ? "" : EN ? " (Peru time)" : " (hora de Perú)"); // desde otro país, esa hora no es la suya
 
   return (
     <section id="chat" ref={box} aria-label={EN ? "Order chat" : "Chat del pedido"}
@@ -138,14 +139,14 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, full, onFull,
       <div className={`min-h-0 flex-1 ${styles.paper}`}>
         <div ref={list} role="log" aria-live="polite" aria-relevant="additions" aria-label={EN ? "Messages" : "Mensajes"} tabIndex={0}
           className={`relative h-full overflow-y-auto px-3 pt-3 focus-visible:outline-offset-[-3px] sm:px-5 ${full ? "overscroll-contain" : ""}`}>
-          {!loaded ? <Loading EN={EN} /> : shown === 0 ? (
+          {!loaded ? <><span role="status" className="sr-only">{EN ? "Loading the chat…" : "Cargando el chat…"}</span><ChatBones /></> : shown === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
               <MessagesSquare size={30} aria-hidden className="text-primary" />
               <p className="text-[15px] font-bold text-ink">{EN ? "Write to us here" : "Escríbenos por aquí"}</p>
               <p className="text-sm text-muted">{EN ? "Questions about this order, screenshots or verification codes: everything stays in this chat." : "Dudas de este pedido, capturas o códigos de verificación: todo queda en este chat."}</p>
             </div>
           ) : (
-            <MessageList messages={messages} pending={pending} keyOf={keyOf} seen={seenByAdmin} openedAt={openedAt} token={token} EN={EN}
+            <MessageList messages={messages} pending={pending} keyOf={keyOf} seen={seenByAdmin} openedAt={openedAt} token={token} EN={EN} today={now === null ? undefined : new Date(now).toDateString()}
               onOpen={openImage} onRetry={retry} onDiscard={discard} action={action} />
           )}
         </div>
@@ -171,19 +172,10 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, full, onFull,
   );
 }
 
-function closingText(EN: boolean) {
-  const [, close] = HOURS[limaClock(Date.now()).day];
+function closingText(now: number, EN: boolean) {
+  const [, close] = HOURS[limaClock(now).day];
   const hour = `${close % 12 || 12} ${EN ? (close < 12 ? "AM" : "PM") : (close < 12 ? "a. m." : "p. m.")}`.replaceAll(" ", "\u00a0"); // que no se parta «p. m.»
   return EN ? `Open now · until ${hour}` : `Atendiendo ahora · hasta las ${hour}`;
-}
-
-function Loading({ EN }: { EN: boolean }) {
-  return (
-    <div className="flex animate-pulse flex-col gap-3 pt-2" role="status">
-      <span className="sr-only">{EN ? "Loading the chat…" : "Cargando el chat…"}</span>
-      {["w-[72%]", "w-[54%] self-end", "w-[60%]", "w-[40%] self-end"].map((w, i) => <span key={i} className={`h-14 rounded-2xl bg-line-soft ${w}`} />)}
-    </div>
-  );
 }
 
 /** Chat cerrado: se puede leer todo. Si acaba de decir que lo recibió, puede reabrirlo; si no, WhatsApp. */

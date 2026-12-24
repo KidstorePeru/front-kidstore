@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronRight, CircleAlert, Loader2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleAlert, CircleCheckBig, Loader2 } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { type CartItem, lineKey, useCart } from "@/context/CartContext";
@@ -13,19 +13,22 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { useT } from "@/i18n";
 import { hiddenInStore } from "@/lib/cartVisibility";
-import { cartNeedsProof, prepareProof, trackPath, type PreparedProof } from "@/lib/paymentProof";
-import { clearDraft, contactDraft, openPayment, orderIds, readDraft, readProof, saveDraft, saveProof, type Contact, type Paying } from "@/lib/checkoutDraft";
+import { realNow, syncClock } from "@/lib/clock";
+import { cartNeedsProof, prepareProof, proofProblem, trackPath, type PreparedProof, type ProofProblem } from "@/lib/paymentProof";
+import { clearDraft, contactDraft, lastSent, openPayment, orderIds, readDraft, readProof, saveDraft, saveProof, type Contact, type Paying } from "@/lib/checkoutDraft";
 import type { RemovedLine } from "@/lib/cartRefresh";
 import { SeasonSky } from "@/seasons/decor";
-import { EmptyCart, RemovedNotice, useCartUndo, useUnavailable } from "./CartNotices";
+import { EmptyCart, RemovedNotice, useCartUndo, useLineProblem } from "./CartNotices";
 import CheckoutForm, { contactErrors, errorSummary, fieldId, FORM_ID, LegalNote, type Field } from "./CheckoutForm";
 import CheckoutSteps from "./CheckoutSteps";
+import { cleanEmail } from "./emailHint";
 import HoursNote from "./HoursNote";
 import OrderSuccess from "./OrderSuccess";
 import { DesktopSummary, MobileSummary, SslNote } from "./OrderSummary";
+import { missingData } from "./itemDetails";
 import PaymentSheet from "./PaymentSheet";
-import { calcBreakdown, isPaymentId, methodsFor, money, payLabel, paysInUsd, type PaymentId } from "./payment";
-import { proofErrorText, saveOrder } from "./saveOrder";
+import { isPaymentId, methodsFor, money, payLabel, paysInUsd, payTotal, type PaymentId } from "./payment";
+import { saveOrder, saveProblem } from "./saveOrder";
 
 /** Tiempo en que se respeta el precio que vio al abrir la ventana de pago (el mismo margen que usa el panel). */
 const PRICE_HOLD_MS = 30 * 60_000;
@@ -67,7 +70,7 @@ function Checkout() {
   const t = useT();
   const EN = lang === "EN";
   const router = useRouter();
-  const unavailable = useUnavailable();
+  const problem = useLineProblem();
   const { remove, bar: undoBar } = useCartUndo();
 
   // ── Datos de contacto ──
@@ -96,7 +99,7 @@ function Checkout() {
   const options = methodsFor(currency);
   const method = picked && options.includes(picked) ? picked : options[0];
   const onMethod = (m: PaymentId) => { setPicked(m); saveDraft({ method: m }); };
-  const total = Math.round(calcBreakdown(totalPrice, method, rates).total * 100) / 100;
+  const total = payTotal(totalPrice, method, rates);
   const label = payLabel(method, money(total, paysInUsd(method)), EN);
 
   // ── Ventana de pago ──
@@ -123,6 +126,8 @@ function Checkout() {
   // Mientras paga, el carrito queda como estaba al abrir la ventana; al cerrarla o salir de la página, se suelta.
   useEffect(() => { holdCart(paying ? paying.items : null); }, [paying, holdCart]);
   useEffect(() => () => holdCart(null), [holdCart]);
+  // Precios de oferta y regalos dependen de la hora: aquí manda la de verdad, no la del celular.
+  useEffect(() => { void syncClock(); }, []);
 
   // Volvió de pagar y el celular había descargado la página: se reabre la ventana donde estaba.
   const wentBack = useRef(false);
@@ -137,21 +142,26 @@ function Checkout() {
     return () => { window.clearTimeout(timer); window.removeEventListener("popstate", open); };
   }, [resume]);
 
-  /** Algo oculto desde el panel (p. ej. sin stock) o un regalo que ya salió de la tienda de Fortnite no se puede comprar. */
-  const blockedText = useCallback((list: CartItem[]): string => {
+  /** Algo oculto desde el panel (p. ej. sin stock), un regalo que ya salió de la tienda de Fortnite o un producto sin el
+   *  dato para entregarlo no se puede comprar. `paid`: lo lee quien ya abrió la ventana de pago y quizá puso el dinero. */
+  const blockedText = useCallback((list: CartItem[], paid = false): string => {
+    const todo = paid
+      ? (EN ? " If you already paid, message us with your screenshot and we'll sort it out. If not, close this window and remove it."
+            : " Si ya pagaste, escríbenos con tu captura y lo resolvemos. Si no, cierra esta ventana y quítalo del carrito.")
+      : (EN ? " Remove it from your cart to continue." : " Quítalo del carrito para continuar.");
     const hidden = list.find((i) => hiddenInStore(i, overrides));
-    if (hidden) return EN
-      ? `"${hidden.name}" is not available right now. Remove it from your cart to continue.`
-      : `«${hidden.name}» no está disponible por ahora. Quítalo del carrito para continuar.`;
-    const gone = list.find((i) => i.expiresAt && Date.now() >= i.expiresAt);
-    if (gone) return EN
-      ? `"${gone.name}" already left the Fortnite shop. Remove it from your cart to continue.`
-      : `«${gone.name}» ya salió de la tienda de Fortnite. Quítalo del carrito para continuar.`;
+    if (hidden) return (EN ? `"${hidden.name}" is not available right now.` : `«${hidden.name}» no está disponible por ahora.`) + todo;
+    const gone = list.find((i) => i.expiresAt && realNow() >= i.expiresAt);
+    if (gone) return (EN ? `"${gone.name}" already left the Fortnite shop.` : `«${gone.name}» ya salió de la tienda de Fortnite.`) + todo;
+    const half = list.find((i) => missingData(i, EN));
+    if (half) return EN
+      ? `"${half.name}" is missing ${missingData(half, EN)}. Remove it and add it again from its page.`
+      : `A «${half.name}» le falta ${missingData(half, EN)}. Quítalo y agrégalo otra vez desde su página.`;
     return "";
   }, [overrides, EN]);
 
   function openPay() {
-    const clean: Contact = { name: contact.name.trim(), email: contact.email.trim(), phone: contact.phone.trim() };
+    const clean: Contact = { name: contact.name.trim(), email: cleanEmail(contact.email), phone: contact.phone.trim() };
     const errors = contactErrors(clean);
     setBad(errors);
     if (errors.length) {
@@ -171,6 +181,9 @@ function Checkout() {
     const { number, key } = orderIds(sig);
     const next: Paying = { method, contact: clean, items, total, number, key, at: Date.now() };
     saveDraft({ paying: next });
+    // Subió la captura, cerró la ventana y el celular descargó la página: si paga lo mismo, sigue ahí.
+    const kept = shot ? null : readProof(paidFor(next));
+    if (kept) setShot({ paidFor: paidFor(next), proof: kept });
     setProofError(shot && shot.paidFor !== paidFor(next)
       ? (EN ? "The amount or method changed: upload the screenshot of this payment." : "Cambió el monto o el método: sube la captura de este pago.") : "");
     setSaveError("");
@@ -189,14 +202,11 @@ function Checkout() {
     setProofError("");
     setSaveError("");
     try {
-      const ready = await prepareProof(file);
+      const ready = await prepareProof(file, { payment: true });
       setShot({ paidFor: paidFor(paying), proof: ready });
       saveProof(paidFor(paying), ready);
     } catch (e) {
-      const tooBig = e instanceof Error && e.message === "too-big";
-      setProofError(EN
-        ? (tooBig ? "The image is too large (max 15 MB)." : "That file isn't an image we can read. Upload a screenshot (JPG or PNG).")
-        : (tooBig ? "La imagen es demasiado grande (máximo 15 MB)." : "No pudimos leer ese archivo. Sube una captura (JPG o PNG)."));
+      setProofError(proofText(proofProblem(e), EN));
     } finally {
       setPreparing(false);
     }
@@ -206,13 +216,13 @@ function Checkout() {
     // Candado anti-doble-envío: un doble clic / doble evento no debe generar
     // dos pedidos (el ref bloquea aunque el re-render aún no haya aplicado).
     if (sendingRef.current || !paying) return;
+    const blocked = blockedText(paying.items, true);
+    if (blocked) { setSaveError(blocked); return; }
     if (!items.length) { // lo vació otra pestaña: seguramente ya envió este pedido desde ahí
       setSaveError(EN ? "Your cart is empty now. Check your email: you may have already sent this order from another tab."
                       : "Tu carrito quedó vacío. Revisa tu correo: quizá ya enviaste este pedido desde otra pestaña.");
       return;
     }
-    const blocked = blockedText(paying.items);
-    if (blocked) { setSaveError(blocked); return; }
 
     sendingRef.current = true;
     setSending(true);
@@ -222,20 +232,16 @@ function Checkout() {
       const usedProof = proofRequired ? proof : null;
       const saved = await saveOrder(paying, usedProof, lang);
       if (!saved.ok) {
-        if (saved.proofMissing) {
-          setForceProof(true);
-          setSaveError(proofErrorText(saved.error ?? "", EN));
-          return;
-        }
+        const { text, badProof, needsProof } = saveProblem(saved, EN);
+        if (needsProof) setForceProof(true);
+        // La captura no sirve: fuera, para que el botón vuelva a pedirla (con ella puesta, reenviaría siempre la misma).
+        if (badProof) { setShot(null); saveProof("", null); }
         // El total ya no cuadra: al recargar se vuelve a calcular, así que no se guarda el de antes.
         if (saved.code === "TOTAL_MISMATCH") saveDraft({ paying: null, ids: undefined });
-        // Error que explica el servidor (4xx): se muestra tal cual; sin respuesta, el de conexión.
-        setSaveError(saved.error || (EN
-          ? "We couldn't confirm that your order got through. Check your connection and press the button again: it won't be duplicated."
-          : "No pudimos confirmar que tu pedido llegó. Revisa tu conexión y pulsa el botón otra vez: no se duplicará."));
+        setSaveError(text);
         return;
       }
-      clearDraft();
+      clearDraft(saved.token && trackPath(saved.token));
       clearCart();
       // Pedido con comprobante: su página muestra el estado en vivo y el chat. La ventana sigue abierta mientras carga, y
       // la página nueva ocupa su paso del historial.
@@ -257,8 +263,7 @@ function Checkout() {
   const waitRates = paysInUsd(method) && !ratesReady;
   const payButton = (
     <button type="submit" form={FORM_ID} disabled={waitRates} className="btn btn-primary btn-lg w-full px-4">
-      {waitRates && <Loader2 size={18} className="animate-spin" aria-hidden />}
-      {label}
+      {waitRates ? <><Loader2 size={18} className="animate-spin" aria-hidden /> {EN ? "Working out the total…" : "Calculando el total…"}</> : label}
     </button>
   );
   const alert = notice && (
@@ -279,9 +284,9 @@ function Checkout() {
             <div>
               <h1 className="text-xl font-bold text-ink lg:text-2xl">{t.checkout.title}</h1>
               <nav aria-label={EN ? "Breadcrumb" : "Ruta"} className="hidden items-center gap-1.5 text-[13px] text-subtle lg:flex">
-                <Link href="/" className="hover:text-ink">{t.checkout.home}</Link>
+                <Link href="/" className="py-1 hover:text-ink">{t.checkout.home}</Link>
                 <ChevronRight size={12} aria-hidden />
-                <Link href="/games" className="hover:text-ink">{t.checkout.shop}</Link>
+                <Link href="/games" className="py-1 hover:text-ink">{t.checkout.shop}</Link>
                 <ChevronRight size={12} aria-hidden />
                 <span className="text-ink">{t.checkout.title}</span>
               </nav>
@@ -293,18 +298,21 @@ function Checkout() {
         <RemovedNotice className="mb-4" />
 
         {items.length === 0 ? (
-          <section className="panel mx-auto mb-12 max-w-[760px] px-5 py-10 sm:px-10"><EmptyCart wide heading="h2" /></section>
+          <div className="mx-auto mb-12 max-w-[760px] space-y-4">
+            <SentNote EN={EN} />
+            <section className="panel px-5 py-10 sm:px-10"><EmptyCart wide heading="h2" /></section>
+          </div>
         ) : (
           <>
             <HoursNote className="mb-4 lg:mb-6" />
-            <MobileSummary method={method} unavailable={unavailable} onRemove={remove} className="mb-5 lg:hidden" />
+            <MobileSummary method={method} problem={problem} onRemove={remove} className="mb-5 lg:hidden" />
             <div className="grid items-start gap-6 pb-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-7 lg:pb-14">
               <div>
                 <CheckoutForm contact={contact} onContact={onContact} bad={bad} method={method} onMethod={onMethod} proofRequired={proofRequired} onSubmit={openPay} />
                 <div className="mt-5 space-y-3 lg:hidden"><LegalNote className="text-center" /><SslNote /></div>
               </div>
               <div className="sticky top-[124px] hidden lg:block">
-                <DesktopSummary method={method} unavailable={unavailable} onRemove={remove}>
+                <DesktopSummary method={method} problem={problem} onRemove={remove}>
                   {alert}
                   {payButton}
                 </DesktopSummary>
@@ -334,6 +342,31 @@ function Checkout() {
       />
     </>
   );
+}
+
+/** Volvió atrás desde su pedido: el carrito vacío no significa que se haya perdido. */
+function SentNote({ EN }: { EN: boolean }) {
+  const [path] = useState(lastSent);
+  if (!path) return null;
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl bg-ok-soft p-4 sm:flex-row sm:items-center sm:px-5">
+      <CircleCheckBig size={22} className="hidden flex-shrink-0 text-ok sm:block" aria-hidden />
+      <p className="min-w-0 flex-1 text-[15px] leading-relaxed text-ink">
+        <b>{EN ? "We already have your order." : "Tu pedido ya está con nosotros."}</b>{" "}
+        {EN ? "You can follow it on its page." : "Puedes seguirlo en su página."}
+      </p>
+      <Link href={path} className="btn btn-primary px-5">{EN ? "See my order" : "Ver mi pedido"}</Link>
+    </section>
+  );
+}
+
+/** Por qué no sirvió el archivo que eligió y qué hacer (los bancos suelen dar el comprobante en PDF). */
+function proofText(why: ProofProblem, EN: boolean): string {
+  if (why === "pdf") return EN ? "That file is a PDF. Open it, take a screenshot of it and upload that image." : "Ese archivo es un PDF. Ábrelo, hazle una captura de pantalla y sube esa imagen.";
+  if (why === "heic") return EN ? "This browser can't open that kind of photo (HEIC). Take a screenshot of it and upload that image." : "Aquí no se puede abrir ese tipo de foto (HEIC). Hazle una captura de pantalla y sube esa imagen.";
+  if (why === "too-big") return EN ? "The image is too heavy (max 15 MB). Take a screenshot of it and upload that one." : "La imagen pesa demasiado (máximo 15 MB). Hazle una captura de pantalla y sube esa.";
+  if (why === "too-small") return EN ? "That image is too small to read. Upload the full screenshot of your payment." : "Esa imagen es muy pequeña y no se podrá leer. Sube la captura completa de tu pago.";
+  return EN ? "We couldn't open that file. Upload a screenshot of your payment (JPG or PNG)." : "No pudimos abrir ese archivo. Sube una captura de pantalla de tu pago (JPG o PNG).";
 }
 
 /** Mientras se lee el carrito guardado (así no parpadea «tu carrito está vacío»). */

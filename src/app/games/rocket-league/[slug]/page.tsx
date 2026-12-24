@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_ROCKET_LEAGUE_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("rocket-league", product.tab, `${product.name} — Rocket League — KidStore`, `Compra ${product.name} para Rocket League al mejor precio (región Turquía). Entrega en minutos.`);
+  return productMetadata("rocket-league", product.tab, `${product.name} — Rocket League — KidStore`, `Compra ${product.name} para Rocket League en soles (región Turquía). Entrega en minutos.`);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

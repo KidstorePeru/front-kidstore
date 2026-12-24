@@ -1,26 +1,30 @@
 "use client";
 // Último paso de «olvidé mi contraseña»: lo usan la ventana de acceso y /reset-password. Al guardar entra en la cuenta con
 // la contraseña nueva (el correo ya se comprobó con su código).
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { BusyButton, FormError, PasswordField, PasswordMeter, focusInvalid } from "./FormKit";
 import { MIN_PASSWORD } from "./password";
 
-// Correo comprobado y su permiso (vale 15 min y una vez): si la página se recarga antes de guardar, /reset-password sigue desde aquí.
+// Correo comprobado y su permiso (vale 15 min y una vez): si la página se recarga antes de guardar (el celular cierra la
+// pestaña mientras se mira el correo), «¿La olvidaste?» y /reset-password siguen desde aquí.
 const EMAIL_KEY = "kidstore_reset_email";
 const TOKEN_KEY = "kidstore_reset_token";
+const AT_KEY = "kidstore_reset_at";
+const PERMIT_MS = 14 * 60_000;
 
 export function rememberReset(email: string, token: string) {
-  try { sessionStorage.setItem(EMAIL_KEY, email); sessionStorage.setItem(TOKEN_KEY, token); } catch { /* sin almacenamiento */ }
+  try { sessionStorage.setItem(EMAIL_KEY, email); sessionStorage.setItem(TOKEN_KEY, token); sessionStorage.setItem(AT_KEY, String(Date.now())); } catch { /* sin almacenamiento */ }
 }
 export function forgetReset() {
-  try { sessionStorage.removeItem(EMAIL_KEY); sessionStorage.removeItem(TOKEN_KEY); } catch { /* sin almacenamiento */ }
+  try { sessionStorage.removeItem(EMAIL_KEY); sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(AT_KEY); } catch { /* sin almacenamiento */ }
 }
 export function pendingReset(): { email: string; token: string } | null {
   try {
     const email = sessionStorage.getItem(EMAIL_KEY), token = sessionStorage.getItem(TOKEN_KEY);
-    return email && token ? { email, token } : null;
+    const old = Date.now() - Number(sessionStorage.getItem(AT_KEY) ?? Date.now()) > PERMIT_MS;
+    return email && token && !old ? { email, token } : null;
   } catch { return null; }
 }
 
@@ -36,6 +40,8 @@ export default function NewPasswordForm({ email, token, EN, onDone, onExpired }:
   const [errs, setErrs] = useState<{ password?: string; confirm?: string }>({});
   const [fail, setFail] = useState("");
   const [busy, setBusy] = useState(false);
+  // Contraseña de un intento sin respuesta (se cortó la conexión): puede que sí haya quedado guardada.
+  const lost = useRef("");
 
   async function submit(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -51,11 +57,18 @@ export default function NewPasswordForm({ email, token, EN, onDone, onExpired }:
       method: "POST",
       body: JSON.stringify({ email, newPassword: password, verifyToken: token, lang: EN ? "EN" : "ES" }),
     });
-    if (status === 403) { forgetReset(); setBusy(false); onExpired(); return; } // el código caducó (15 min) o ya se usó
+    const signIn = () => login(email, password).then(() => true, () => false);
+    if (status === 403) { // el código caducó (15 min) o ya se usó
+      forgetReset();
+      if (lost.current === password && await signIn()) { onDone(true); return; }
+      setBusy(false);
+      onExpired();
+      return;
+    }
+    if (status === 0) lost.current = password;
     if (error) { setFail(error); setBusy(false); return; }
     forgetReset();
-    const signedIn = await login(email, password).then(() => true, () => false);
-    onDone(signedIn);
+    onDone(await signIn());
   }
 
   return (

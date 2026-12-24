@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { HelpSteps as Help, InfoList, NoticeBox, type ImgFit } from "@/components/purchase/PurchaseKit";
 import type { Fact } from "@/components/purchase/PurchasePage";
+import { isPlayerId } from "@/components/purchase/typed";
 import type { CheckKind } from "@/components/purchase/PlayerCheck";
 import { ALL_PLATFORMS as EPIC_PLATFORMS } from "./FortnitePurchaseParts";
 import type { GameKey } from "@/lib/paymentProof";
@@ -136,13 +137,16 @@ const BONUS = (what: L2, [n, extra]: [number, number]): { q: L2; a: L2 } => ({
       `Yes. The amount shown is the total you get: for example, ${n + extra} is ${n} + ${extra} bonus.`],
 });
 const WHERE_ID: L2 = ["¿Dónde encuentro mi ID?", "Where do I find my ID?"];
+const DIGITS = (id: string): Pick<Field, "valid" | "wrong"> => ({
+  valid: isPlayerId,
+  wrong: [`Revisa tu ${id}: solo lleva números. No es tu nombre.`, `Check your ${id}: it only has numbers. It isn't your name.`],
+});
 /** ID numérico del jugador (se comprueba antes de pagar si el juego se entrega solo). */
 const idField = (o: { label: L2; ph: string; help: ReactNode; hint?: L2 }): Field => ({
   key: "uid", label: o.label, placeholder: [`Ej: ${o.ph}`, `e.g. ${o.ph}`], help: o.help,
   hint: o.hint ?? ["Sin contraseña: solo necesitamos tu ID.", "No password: we only need your ID."],
   error: [`Escribe ${o.label[0].replace(/^Tu /, "tu ")}`, `Enter ${o.label[1].replace(/^Your /, "your ")}`],
-  valid: (v) => /^\d{5,20}$/.test(v.replace(/\s/g, "")),
-  wrong: ["Revisa tu ID: solo lleva números. No es tu nombre.", "Check your ID: it only has numbers. It isn't your name."],
+  ...DIGITS("ID"),
 });
 
 const serverChip = (servers: L2[], label: L2 = ["¿En qué servidor está tu cuenta?", "Which server is your account on?"]): Chip => ({
@@ -356,7 +360,7 @@ const wwItem = (p: WWProduct): BuyItem => ({
 const ROBLOX_DELIVERY = (p: { deliveryTime?: string; deliveryTimeEN?: string }): L2 | undefined =>
   p.deliveryTime ? [p.deliveryTime, p.deliveryTimeEN || p.deliveryTime] : undefined;
 
-const GROUP_TIME: L2 = ["Inmediata (cumpliendo 14 días)", "Immediate (with 14 days met)"];
+const GROUP_TIME: L2 = ["Al confirmar tu pago (con 14 días en el grupo)", "Once we confirm payment (14 days in the group)"];
 const ACCOUNT_TIME: L2 = ["10 min – 7 horas", "10 min – 7 hours"];
 
 /** Robux con solo el usuario (dic 2026): los requisitos y tiempos son los del proveedor. */
@@ -397,6 +401,8 @@ function robloxUserPlan(EN: boolean, viaChat: boolean, item: BuyItem | null, tab
       key: "gameName", check: "roblox", label: ["Tu usuario de Roblox", "Your Roblox username"], placeholder: ["Ej: Juan_123", "e.g. John_123"],
       hint: ["Tu usuario (el que lleva @), no tu nombre para mostrar.", "Your username (the one with @), not your display name."],
       error: ["Escribe tu usuario de Roblox", "Enter your Roblox username"],
+      valid: (v) => /^(?=@?.{3,20}$)@?[a-z0-9]+(_[a-z0-9]+)?$/i.test(v.trim()),
+      wrong: ["Ese no es un usuario de Roblox: va sin espacios ni acentos. No uses tu nombre para mostrar.", "That isn't a Roblox username: it has no spaces or accents. Don't use your display name."],
       help: <Help title={T(EN, ["¿Cuál es mi usuario?", "Which one is my username?"])}
         steps={EN ? ["Open your profile on Roblox.", "Your display name is the big one at the top.", "Your username is right below it and starts with @. Type it here without the @."]
                   : ["Abre tu perfil en Roblox.", "Arriba, en grande, está tu nombre para mostrar.", "Justo debajo está tu usuario, que empieza con @. Escríbelo aquí sin la @."]} />,
@@ -455,7 +461,8 @@ function robloxPassPlan(EN: boolean, viaChat: boolean, item: BuyItem | null): Pl
     field: {
       key: "link", check: "pass", label: ["Enlace de tu Gamepass", "Your Gamepass link"], placeholder: ["https://www.roblox.com/game-pass/…", "https://www.roblox.com/game-pass/…"],
       hint: ["Sin contraseña: solo el enlace del pase.", "No password: just the pass link."],
-      error: ["Pega el enlace de tu Gamepass", "Paste your Gamepass link"],
+      error: ["Pega el enlace de tu Gamepass", "Paste your Gamepass link"], valid: (v) => /\d{5}/.test(v),
+      wrong: ["Ese no es el enlace de un Gamepass: roblox.com/game-pass/…", "That isn't a Gamepass link: roblox.com/game-pass/…"],
     },
     rows: [
       ...(n ? [row(EN, ["Precio de tu Gamepass", "Your Gamepass price"], `${n} Robux`)] : []),
@@ -561,7 +568,7 @@ export const GAME_DEFS = {
         field: uid ? {
           key: "uid", label: ["Tu UID de Wuthering Waves", "Your Wuthering Waves UID"], placeholder: ["Ej: 200123456", "e.g. 200123456"],
           hint: ["Lo ves en tu perfil (ícono de tu avatar).", "You'll find it in your profile (avatar icon)."],
-          error: ["Escribe tu UID", "Enter your UID"],
+          error: ["Escribe tu UID", "Enter your UID"], ...DIGITS("UID"),
           help: <Help title={T(EN, ["¿Dónde encuentro mi UID?", "Where do I find my UID?"])}
             steps={EN ? ["Open Wuthering Waves on your device.", "Tap your profile icon on the main screen.", "Your UID appears below your Resonator name."]
                       : ["Abre Wuthering Waves en tu dispositivo.", "Toca el ícono de tu perfil en la pantalla principal.", "Tu UID aparece debajo de tu nombre de Resonador."]} />,
@@ -599,7 +606,7 @@ export const GAME_DEFS = {
       field: {
         key: "uid", label: ["Tu ID de jugador", "Your Player ID"], placeholder: ["Ej: 123456789", "e.g. 123456789"],
         hint: ["Sin contraseña: solo necesitamos tu ID.", "No password: we only need your ID."],
-        error: ["Escribe tu ID de jugador", "Enter your Player ID"],
+        error: ["Escribe tu ID de jugador", "Enter your Player ID"], ...DIGITS("ID"),
         help: <Help title={T(EN, ["¿Dónde encuentro mi ID?", "Where do I find my ID?"])}
           steps={EN ? ["Open Honor of Kings and go to your profile.", "Tap your avatar or username.", "Your Player ID is the number shown below your name."]
                     : ["Abre Honor of Kings y ve a tu perfil.", "Toca tu avatar o tu nombre de usuario.", "Tu ID de jugador es el número que aparece debajo de tu nombre."]}
@@ -815,7 +822,7 @@ export const GAME_DEFS = {
       chips: [loginChip("Epic Games", EPIC_PLATFORMS.map((pl) => ({ ...pl, icon: true })))],
       access: "Epic Games",
       notices: (
-          <NoticeBox tone="info" icon={<Globe2 size={19} />} title={T(EN, ["Región Turquía: el mejor precio", "Turkey region: the best price"])}>
+          <NoticeBox tone="info" icon={<Globe2 size={19} />} title={T(EN, ["Precios de la región Turquía", "Turkey region prices"])}>
             {T(EN, ["Estos precios vienen de la tienda de la región Turquía (TRY). Nuestro equipo se encarga del cambio de región en tu cuenta: tú no tienes que hacer nada.",
                     "These prices come from the Turkey store region (TRY). Our team handles the region change on your account: you don’t need to do anything."])}
           </NoticeBox>

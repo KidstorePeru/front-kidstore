@@ -22,6 +22,7 @@ import { clubCodeOption, deliveryKind, needsAccess } from "@/lib/paymentProof";
 import { PAYMENT_METHODS } from "@/config/payments";
 import { toneBox, tone as toneStyle, type Tone } from "@/lib/tones";
 import OffHoursNotice from "@/components/ui/OffHoursNotice";
+import { MAX_TEXT, typed } from "./typed";
 
 export const BADGE_CLASS: Record<string, string> = {
   "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo",
@@ -38,7 +39,7 @@ export function offerOf(price: number | null, old: number | null): { pct: number
 /** Qué falta para comprar: decide el texto del botón (elegir → continuar → comprar). */
 export type BuyState = "choose" | "data" | "ready";
 
-const SCROLL_MT = "scroll-mt-32 md:scroll-mt-44"; // alto de la cabecera + pestañas, que van fijas
+const SCROLL_MT = "scroll-mt-32 lg:scroll-mt-44"; // alto de la cabecera + pestañas, que van fijas
 
 // ── Paso numerado ────────────────────────────────────────────────────────────
 export function StepNumber({ n }: { n: number }) {
@@ -245,11 +246,11 @@ export function AllAmounts({ options, selected, onSelect, title, hint, open: ini
 }
 
 // ── Campo de texto ───────────────────────────────────────────────────────────
-export function TextField({ id, label, value, onChange, placeholder, hint, error, autoComplete, numeric = false }: {
+export function TextField({ id, label, value, onChange, placeholder, hint, error, autoComplete, numeric = false, maxLength = MAX_TEXT }: {
   id: string; label: string; value: string; onChange: (v: string) => void;
   placeholder?: string; hint?: ReactNode; error?: string; autoComplete?: string;
   /** Solo números: en el celular sale el teclado numérico. */
-  numeric?: boolean;
+  numeric?: boolean; maxLength?: number;
 }) {
   return (
     <div>
@@ -257,7 +258,7 @@ export function TextField({ id, label, value, onChange, placeholder, hint, error
       <input id={id} type="text" value={value} placeholder={placeholder} autoComplete={autoComplete} spellCheck={false}
         autoCapitalize="none" inputMode={numeric ? "numeric" : undefined}
         aria-invalid={!!error} aria-describedby={hint || error ? `${id}-help` : undefined}
-        onChange={(e) => onChange(e.target.value)} className="field" />
+        maxLength={maxLength} onChange={(e) => onChange(typed(e.target.value))} className="field" />
       {error ? <p id={`${id}-help`} role="alert" className="field-error">{error}</p>
         : hint && <p id={`${id}-help`} className="field-help">{hint}</p>}
     </div>
@@ -529,7 +530,7 @@ export function PurchaseTabs({ tabs, active }: { tabs: PurchaseTab[]; active: st
   const mask = edge.left || edge.right
     ? `linear-gradient(to right, ${edge.left ? "transparent, #000 28px" : "#000"}, ${edge.right ? "#000 calc(100% - 28px), transparent" : "#000"})` : undefined;
   return (
-    <nav aria-label={lang === "EN" ? "Sections" : "Secciones"} className="sticky top-[66px] z-30 w-full border-b border-line bg-surface md:top-[107px]">
+    <nav aria-label={lang === "EN" ? "Sections" : "Secciones"} className="sticky top-[66px] z-30 w-full border-b border-line bg-surface lg:top-[107px]">
       <div ref={barRef} className="relative mx-auto flex max-w-[1200px] overflow-x-auto px-2 [scrollbar-width:none] sm:px-4 lg:px-8 [&::-webkit-scrollbar]:hidden"
         style={{ maskImage: mask, WebkitMaskImage: mask }}>
         {/* Centradas cuando caben; si no, se desplazan (justify-center cortaría la primera). */}

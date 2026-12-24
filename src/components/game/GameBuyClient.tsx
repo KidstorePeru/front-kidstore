@@ -23,6 +23,7 @@ import {
   AccessNotice, AllAmounts, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, TextField,
   type BuyState,
 } from "@/components/purchase/PurchaseKit";
+import { MAX_LINK, isBlank } from "@/components/purchase/typed";
 import { PlayerCheck, lookNotice, playerCheckError, regionError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 import { GAME_DEFS, type BuyGameId, type GameDef, type Sel, groupHref } from "./gameBuyConfigs";
 
@@ -122,7 +123,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   const missing: Record<string, boolean> = {};
   if (!p) missing.option = true;
   for (const c of plan.chips) if (!sel[c.key]) missing[c.key] = true;
-  if (plan.field && !(plan.field.valid ?? ((v: string) => v.trim().length > 0))(field)) missing.field = true;
+  if (plan.field && !(plan.field.valid ?? ((v: string) => !isBlank(v)))(field)) missing.field = true;
   if (plan.zone && !server) missing.zone = true;
   if (plan.confirm && !confirmed) missing.confirm = true;
   const state: BuyState = !p ? "choose" : Object.keys(missing).length ? "data" : "ready";
@@ -290,7 +291,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
                 <div ref={fieldRef} className="max-w-xl space-y-3 scroll-mt-40">
                   <div className={plan.zone ? "grid grid-cols-[minmax(0,1fr)_112px] items-start gap-2.5" : undefined}>
                     <TextField id={`${game}-${plan.field.key}`} label={L(plan.field.label)} value={field} autoComplete="off"
-                      placeholder={L(plan.field.placeholder)} numeric={kind === "id"}
+                      placeholder={L(plan.field.placeholder)} numeric={kind === "id"} maxLength={plan.field.key === "link" ? MAX_LINK : undefined}
                       onChange={(v) => {
                         // «123456789 (2345)», tal como se copia del juego: cada número a su casilla.
                         const both = plan.zone ? /^\s*(\d{5,20})\s*[([]\s*(\d{2,6})\s*[)\]]\s*$/.exec(v) : null;

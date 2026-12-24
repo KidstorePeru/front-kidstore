@@ -1,7 +1,7 @@
 // Registro del panel (GET /admin/audit) en palabras sencillas, para la pestaña Seguridad. El servidor guarda
 // { action, detail }; si aparece una acción que no está aquí, se muestra con su nombre técnico: nunca se esconde nada.
 
-export type AuditKind = "access" | "alert" | "order" | "chat" | "auto" | "review" | "complaint" | "device" | "settings";
+export type AuditKind = "access" | "alert" | "order" | "chat" | "auto" | "review" | "complaint" | "device" | "account" | "settings";
 export interface AuditEntry { id: number; action: string; detail?: Record<string, unknown> | null; at: string }
 
 const STATUS: Record<string, string> = {
@@ -9,7 +9,13 @@ const STATUS: Record<string, string> = {
   rejected: "Pago rechazado", cancelled: "Cancelado", refunded: "Reembolsado",
 };
 const REVIEW: Record<string, string> = { approved: "Se publicó", hidden: "Se ocultó", pending: "Se dejó pendiente", private: "Se dejó privada" };
+/** Lo que añade api/admin-login al equipo que se bloqueó en el segundo paso (el servidor solo guarda ese texto). */
+export const KNOWS_PASSWORD = ", con tu contraseña correcta";
 const MODE: Record<string, string> = { auto: "Automática", on: "Encendida", off: "Apagada" };
+const GAMES: Record<string, string> = {
+  marvelrivals: "Marvel Rivals", hok: "Honor of Kings", freefire: "Free Fire", bloodstrike: "Blood Strike", mlbb: "Mobile Legends",
+  stumbleguys: "Stumble Guys", roblox: "Roblox (solo con el usuario)", robloxpass: "Roblox (por Gamepass)",
+};
 
 export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detail">): { kind: AuditKind; text: string; note?: string } {
   const d = detail ?? {};
@@ -22,9 +28,12 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
     case "order_status": {
       const from = STATUS[s("from")] ?? s("from"), to = STATUS[s("to")] ?? s("to");
       return { kind: "order", text: `Pedido #${order || "?"}: ${from ? `de «${from}» a ` : "pasó a "}«${to}»`,
-        note: [d.auto === true && "Lo hizo la entrega automática", s("amount") && `Monto devuelto: ${s("amount")}`].filter(Boolean).join(" · ") || undefined };
+        note: [d.auto === true && "Lo hizo la entrega automática", d.silent === true && "Sin avisar al cliente", s("amount") && `Monto devuelto: ${s("amount")}`].filter(Boolean).join(" · ") || undefined };
     }
     case "order_via_account": return { kind: "order", text: `El pedido #${order || "?"} pasó a entregarse entrando a la cuenta del cliente` };
+    // Un cliente cambió su correo: si no fue él, aquí queda cuál tenía.
+    case "user_email":        return { kind: "account", text: `Un cliente cambió el correo de su cuenta${s("username") ? ` (${s("username")})` : ""}`,
+      note: [s("from") && s("to") && `De ${s("from")} a ${s("to")}`, Number(d.orders) > 0 && `${d.orders} ${Number(d.orders) === 1 ? "pedido pasó" : "pedidos pasaron"} al correo nuevo`].filter(Boolean).join(" · ") || undefined };
     case "chat_access_view":  return { kind: "access", text: `Se vieron los datos de acceso${of}` };
     case "chat_state":        return { kind: "chat", text: s("state") === "open" ? "Se reabrió el chat de un pedido" : "Se cerró el chat de un pedido", note: order ? `Número interno ${order}` : undefined };
     case "review_status":     return { kind: "review", text: `${REVIEW[s("status")] ?? "Se cambió"} la reseña n.º ${s("reviewId") || "?"}` };
@@ -36,18 +45,25 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
     case "season.mode":       return { kind: "settings", text: `Temporada: ${s("previous") ? `de «${MODE[s("previous")] ?? s("previous")}» a ` : ""}«${MODE[s("mode")] ?? s("mode")}»` };
     case "auto.settings":     return { kind: "settings", text: "Se cambiaron los ajustes de las entregas automáticas" };
     case "auto.test":         return { kind: "auto", text: "Se probó el permiso de compra del proveedor" };
-    case "auto.game":         return { kind: "settings", text: `Entregas automáticas de ${s("game") || "un juego"}: ${d.on === true ? "encendidas" : d.on === false ? "apagadas" : "cambiadas"}` };
+    case "auto.game":         return { kind: "settings", text: `Entregas automáticas de ${GAMES[s("game")] ?? (s("game") || "un juego")}: ${d.on === true ? "encendidas" : d.on === false ? "apagadas" : "cambiadas"}` };
     case "auto.target":       return { kind: "auto", text: "Se corrigió el ID de una recarga", note: order ? `Número interno ${order}` : undefined };
     case "auto.retry":        return { kind: "auto", text: "Se reintentó una recarga automática", note: order ? `Número interno ${order}` : undefined };
     case "auto.manual":       return { kind: "auto", text: "Se marcó una recarga como hecha a mano", note: order ? `Número interno ${order}` : undefined };
   }
   // Acciones de acceso y avisos: el nombre exacto lo pone el servidor.
+  if (s("device").endsWith(KNOWS_PASSWORD)) return { kind: "alert", text: "Alguien puso bien tu contraseña y falló el código de 6 cifras", note: `Si no fuiste tú, cámbiala ya. ${(where ?? "").replace(KNOWS_PASSWORD, "")}` };
   if (/block/.test(action) || (/login/.test(action) && s("kind") === "blocked")) return { kind: "alert", text: "Se bloqueó el acceso por varios intentos fallidos", note: where };
   if (/login|session/.test(action)) return { kind: "access", text: "Entró un equipo nuevo al panel", note: where };
   if (/push|device/.test(action)) {
     return { kind: "device", text: /remove|delete|unsub/.test(action) ? "Se quitó un equipo de los avisos" : "Un equipo empezó a recibir los avisos del panel", note: s("label") || undefined };
   }
-  if (/config|visib/.test(action)) return { kind: "settings", text: "Se cambió lo que se muestra en la tienda" };
+  if (/config|visib/.test(action)) {
+    const keys = Object.entries(d).filter(([, v]) => typeof v === "boolean"), name = (k: string) => k.replace(/:(tab|product):|:/g, " · ").replace(/^game · /, "").slice(0, 80);
+    if (keys.length !== 1) return { kind: "settings", text: "Se cambió lo que se muestra en la tienda", note: keys.length ? `${keys.length} cambios a la vez` : undefined };
+    const [key, on] = keys[0], flow = key.match(/^flow:comprobante:?(.*)$/);
+    return flow ? { kind: "settings", text: `Se ${on ? "encendió" : "apagó"} completar los pedidos en la web`, note: flow[1] ? name(flow[1]) : "En toda la tienda" }
+      : { kind: "settings", text: `Se ${on ? "volvió a mostrar" : "ocultó"} algo en la tienda`, note: name(key) };
+  }
   return { kind: "settings", text: `Otro cambio (${action.slice(0, 60)})`, note: order ? `Pedido ${order}` : undefined };
 }
 

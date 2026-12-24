@@ -7,20 +7,20 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useT } from "@/i18n";
 import CartLine, { ItemThumb } from "./CartLine";
 import { detailsLine } from "./itemDetails";
-import { calcBreakdown, money, paysInUsd, type PaymentId } from "./payment";
+import { money, payLines, paysInUsd, payTotal, type PaymentId } from "./payment";
 
 interface SummaryProps {
   method: PaymentId;
-  unavailable: (item: CartItem) => boolean;
+  problem: (item: CartItem) => string;
   onRemove: (item: CartItem) => void;
 }
 
-function Lines({ unavailable, onRemove }: Omit<SummaryProps, "method">) {
+function Lines({ problem, onRemove }: Omit<SummaryProps, "method">) {
   const { items, updateQty } = useCart();
   return (
     <ul className="divide-y divide-line-soft">
       {items.map((item) => (
-        <CartLine key={lineKey(item)} item={item} unavailable={unavailable(item)} onQty={updateQty} onRemove={onRemove} />
+        <CartLine key={lineKey(item)} item={item} problem={problem(item)} onQty={updateQty} onRemove={onRemove} />
       ))}
     </ul>
   );
@@ -28,19 +28,17 @@ function Lines({ unavailable, onRemove }: Omit<SummaryProps, "method">) {
 
 /** Subtotal, comisiones del método y total. */
 export function Totals({ method }: { method: PaymentId }) {
-  const { formatPrice, rates, lang } = usePreferences();
+  const { rates, lang } = usePreferences();
   const { totalPrice } = useCart();
   const t = useT();
   const usd = paysInUsd(method);
-  const b = calcBreakdown(totalPrice, method, rates);
-  // PayPal: diferencia entre el subtotal en dólares (con recargo) y el carrito convertido.
-  const usdSurcharge = method === "paypal" ? b.subtotal - totalPrice * (rates["USD"] ?? 0.269) : 0;
+  const b = payLines(totalPrice, method, rates);
   const rows: [string, string][] = [
-    [t.checkout.subtotal, formatPrice(totalPrice)],
+    [t.checkout.subtotal, money(b.subtotal, usd)],
     [t.checkout.digitalShipping, t.checkout.free],
   ];
   // Recargo por pagar en dólares con PayPal: ya estaba en el total; ahora se ve en su línea.
-  if (usdSurcharge > 0.005) rows.push([lang === "EN" ? "USD payment surcharge" : "Recargo por pago en dólares", `+ ${money(usdSurcharge, true)}`]);
+  if (b.surcharge > 0) rows.push([lang === "EN" ? "USD payment surcharge" : "Recargo por pago en dólares", `+ ${money(b.surcharge, true)}`]);
   if (method === "paypal") rows.push([t.checkout.feePaypal, `+ ${money(b.feePercent, true)}`], [t.checkout.feePaypalFixed, `+ ${money(b.feeFixed, true)}`]);
   if (method === "binance") rows.push([t.checkout.feeBinance, `+ ${money(b.feePercent, true)}`]);
   return (
@@ -69,16 +67,16 @@ export function SslNote() {
 }
 
 /** Celular: arriba y plegable. Plegado también se ven los ID, que es lo que hay que revisar antes de pagar. */
-export function MobileSummary({ method, unavailable, onRemove, className = "" }: SummaryProps & { className?: string }) {
+export function MobileSummary({ method, problem, onRemove, className = "" }: SummaryProps & { className?: string }) {
   const { rates, lang } = usePreferences();
   const { items, totalItems, totalPrice } = useCart();
   const t = useT();
   const EN = lang === "EN";
-  const blocked = items.some(unavailable);
+  const blocked = items.some((i) => problem(i));
   // Con uno o dos productos entra completo en la pantalla; lo no disponible hay que verlo para quitarlo.
   const [picked, setPicked] = useState<boolean | null>(null);
   const open = picked ?? (items.length <= 1 || blocked);
-  const total = money(calcBreakdown(totalPrice, method, rates).total, paysInUsd(method));
+  const total = money(payTotal(totalPrice, method, rates), paysInUsd(method));
 
   return (
     <section className={`panel overflow-hidden ${className}`} aria-label={t.checkout.orderSummary}>
@@ -98,7 +96,7 @@ export function MobileSummary({ method, unavailable, onRemove, className = "" }:
       <div id="resumen-compra" className="border-t border-line-soft px-4">
         {open ? (
           <>
-            <Lines unavailable={unavailable} onRemove={onRemove} />
+            <Lines problem={problem} onRemove={onRemove} />
             <div className="border-t border-line-soft py-4"><Totals method={method} /></div>
           </>
         ) : (
@@ -125,7 +123,7 @@ const MORE_BELOW: React.CSSProperties = {
 };
 
 /** Computadora: columna fija a la derecha, con el botón de pagar siempre a la vista. */
-export function DesktopSummary({ method, unavailable, onRemove, children }: SummaryProps & { children: React.ReactNode }) {
+export function DesktopSummary({ method, problem, onRemove, children }: SummaryProps & { children: React.ReactNode }) {
   const { totalItems } = useCart();
   const t = useT();
   return (
@@ -136,7 +134,7 @@ export function DesktopSummary({ method, unavailable, onRemove, children }: Summ
           {totalItems} {totalItems === 1 ? t.checkout.product : t.checkout.productsPlural}
         </span>
       </h2>
-      <div className="min-h-[120px] flex-1 overflow-y-auto overscroll-contain px-5" style={MORE_BELOW}><Lines unavailable={unavailable} onRemove={onRemove} /></div>
+      <div className="min-h-[120px] flex-1 overflow-y-auto overscroll-contain px-5" style={MORE_BELOW}><Lines problem={problem} onRemove={onRemove} /></div>
       <div className="flex-shrink-0 space-y-4 border-t border-line-soft p-5">
         <Totals method={method} />
         {children}

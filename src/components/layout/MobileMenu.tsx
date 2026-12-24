@@ -7,6 +7,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, ChevronRight, CircleHelp, Heart, LayoutGrid, LogOut, MessageCircle, MessagesSquare, PackageSearch, ShoppingBag, Star, UserPlus } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
+import { coverCrop } from "@/components/ui/GameCard";
 import SearchBar from "@/components/ui/SearchBar";
 import { ThemeSelect } from "@/components/ui/ThemeToggle";
 import { LangCurrency, UserAvatar } from "@/components/layout/HeaderParts";
@@ -59,7 +60,7 @@ function GameShortcuts({ games, onPick }: { games: Game[]; onPick: (href: string
       {games.slice(0, 8).map((g) => (
         <li key={g.slug}>
           <Link href={`/games/${g.slug}`} replace onClick={(e) => { if (onPick(`/games/${g.slug}`)) e.preventDefault(); }} className="block rounded-xl text-center active:scale-95">
-            <Image src={g.image} alt="" width={88} height={88} className="aspect-square w-full rounded-xl object-cover" />
+            <Image src={g.image} alt="" width={88} height={88} className={`aspect-square w-full rounded-xl object-cover ${coverCrop(g)}`} />
             <span className="mt-1 block text-xs font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{g.name}</span>
           </Link>
         </li>
@@ -122,7 +123,7 @@ export default function MobileMenu({ open, onClose, games }: { open: boolean; on
 
       <div className="mb-2.5 mt-6 flex items-center justify-between">
         <h3 className="text-[15px] font-semibold text-ink">{EN ? "Games" : "Juegos"}</h3>
-        <Link href="/games" replace onClick={go("/games")} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-bold text-primary">
+        <Link href="/games" replace onClick={go("/games")} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-primary">
           <LayoutGrid size={16} aria-hidden /> {EN ? "All games" : "Todos los juegos"} <ArrowRight size={15} aria-hidden />
         </Link>
       </div>

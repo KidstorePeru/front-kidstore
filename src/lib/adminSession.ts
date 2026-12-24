@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import type { NextResponse } from "next/server";
+import { ownOrigin } from "@/lib/loginGuard";
 
 // Sesión de administrador: cookie httpOnly firmada con HMAC-SHA256. Vive solo en el servidor (proxy.ts y rutas /api):
 // el navegador nunca ve el secreto ni puede forjar la cookie.
@@ -144,7 +145,7 @@ export function setDeviceCookie(res: NextResponse, cookieHeader: string | null |
  *  enlace o formulario ajeno no puede actuar con la sesión del admin, ni siquiera con un GET). */
 export function assertAdmin(req: Request): Response | null {
   const site = req.headers.get("sec-fetch-site");
-  if (site && site !== "same-origin" && site !== "none") {
+  if (site ? site !== "same-origin" && site !== "none" : !ownOrigin(req.headers)) {
     return Response.json({ success: false, error: "No autorizado." }, { status: 403 });
   }
   return readSession(req.headers.get("cookie"))

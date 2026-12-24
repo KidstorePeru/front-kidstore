@@ -64,7 +64,7 @@ async function loadRoute({ seed } = {}) {
   const get = async (signal, language = "es-419") => {
     const res = await mod.GET(new Request(`http://localhost/api/fortnite-shop?language=${language}`, { signal }));
     const text = await res.text();
-    return { status: res.status, json: text ? JSON.parse(text) : null };
+    return { status: res.status, json: text ? JSON.parse(text) : null, cache: res.headers.get("cache-control") };
   };
   return get;
 }
@@ -130,6 +130,25 @@ test("aviso cuando la copia es de antes de la rotación (y se registra en los lo
   assert.equal(upstream.calls.length, 2);
   assert.ok(logs.some((l) => l.includes("reintento tambien fallo")), "registra el reintento fallido");
   assert.ok(logs.some((l) => l.includes("copia guardada")), "registra que entrega la copia guardada");
+});
+
+test("tras las 00:00 el proveedor aún da la de ayer: no se le espera en cada visita ni se guarda en cachés", async () => {
+  upstream = await fakeUpstream(() => ({ delay: 200, body: shop(rotation(1), "ayer") }));
+  const get = await loadRoute({ seed: { body: shop(rotation(1), "ayer"), ts: Date.now() - 26 * 60 * MIN } });
+  assert.equal((await get()).cache, "no-store");
+  const t0 = Date.now();
+  for (let i = 0; i < 4; i++) assert.equal((await get()).cache, "no-store");
+  assert.ok(Date.now() - t0 < 150, `no espera al proveedor (${Date.now() - t0} ms)`);
+  assert.equal(upstream.calls.length, 1);
+});
+
+test("la respuesta de hoy no se puede guardar más allá de las 00:00 UTC", async () => {
+  upstream = await fakeUpstream(() => ({ body: shop(rotation(), "hoy") }));
+  const { cache } = await (await loadRoute())();
+  const left = Math.ceil((Date.parse(rotation()) + 86_400_000 - Date.now()) / 1000);
+  const [max, shared] = [/max-age=(\d+)/, /s-maxage=(\d+)/].map((re) => Number(re.exec(cache)[1]));
+  assert.ok(max <= Math.min(300, left) && shared <= Math.min(600, left), cache);
+  assert.ok(!/stale-while-revalidate/.test(cache));
 });
 
 test("aviso cuando la copia de hoy lleva más de 1 h sin poder actualizarse", async () => {

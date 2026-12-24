@@ -48,7 +48,7 @@ export function waitingList(orders: Order[], now: number): Waiting[] {
     const reasons: Reason[] = [];
     const created = Date.parse(o.createdAt) || now, chat = Date.parse(o.chatLastAt ?? "") || created;
     if (o.hasProof && o.chatProblem) reasons.push("problema");
-    if (o.status === "verificar") reasons.push("verificar");
+    if (o.status === "verificar" || o.newProof) reasons.push("verificar"); // también quien mandó otra captura tras el rechazo
     const stage = autoStage(o, now);
     if (stage === "stuck") reasons.push("recarga");
     else if (stage === "slow") reasons.push("tarda");

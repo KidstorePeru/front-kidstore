@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import { Check, Clock, Copy, ExternalLink, Link2, Ticket } from "lucide-react";
-import { NITRO_RULES, NITRO_STEPS } from "@/lib/activationLink";
+import { linkExpired, NITRO_RULES, NITRO_STEPS } from "@/lib/activationLink";
 import { clubRedeemUrl } from "@/lib/club";
+import { useMinute } from "@/lib/useServiceHours";
 
 export async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch {
@@ -54,8 +55,9 @@ export function ClubCard({ code, EN }: { code: string; EN: boolean }) {
 }
 
 /** Prueba de Discord Nitro: el link de activación con su botón, «Copiar» y los pasos. */
-export function NitroCard({ url, EN }: { url: string; EN: boolean }) {
+export function NitroCard({ url, at, EN }: { url: string; /** Cuándo se le envió. */ at: string; EN: boolean }) {
   const [urgent, ...rules] = NITRO_RULES[EN ? "EN" : "ES"];
+  const expired = linkExpired(at, useMinute() ?? 0);
   return (
     <div className="flex w-full flex-col gap-3 sm:w-[320px]">
       <p className="flex items-center gap-1.5 text-sm font-bold"><Link2 size={16} aria-hidden className="flex-shrink-0 text-primary" /> {EN ? "Your link to activate Discord Nitro (3 months)" : "Tu link para activar Discord Nitro (3 meses)"}</p>
@@ -64,7 +66,7 @@ export function NitroCard({ url, EN }: { url: string; EN: boolean }) {
         {EN ? "Activate my Nitro" : "Activar mi Nitro"} <ExternalLink size={15} aria-hidden />
       </a>
       <CopyBox value={url} EN={EN} label={EN ? "Copy link" : "Copiar link"} small />
-      <p className="flex items-start gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-semibold text-warn"><Clock size={15} aria-hidden className="mt-0.5 flex-shrink-0" /> {urgent}</p>
+      <p className="flex items-start gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-semibold text-warn"><Clock size={15} aria-hidden className="mt-0.5 flex-shrink-0" /> {!expired ? urgent : EN ? "It was valid for 24 hours, so it has probably expired. If you didn't activate it, write to us here." : "Valía 24 horas, así que es probable que ya haya vencido. Si no lo activaste, escríbenos aquí."}</p>
       <div>
         <p className="mb-1.5 text-[13px] font-bold">{EN ? "How to activate it" : "Cómo activarlo"}</p>
         <ol className="space-y-2 text-[13px] leading-snug">

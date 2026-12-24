@@ -1,28 +1,24 @@
 "use client";
 // Un pedido en la lista: lo justo para reconocerlo y, al abrirlo, todo para revisarlo y moverlo de estado.
 import { memo, useMemo, useState } from "react";
-import { Ban, ChevronDown, ExternalLink, Info, MessageCircle, MessageCircleWarning, TriangleAlert, Undo2, Zap } from "lucide-react";
+import { Ban, ChevronDown, ExternalLink, Info, MessageCircle, MessageCircleWarning, Receipt, TriangleAlert, Undo2, Zap } from "lucide-react";
 import { AUTO_TAG, autoStage } from "@/lib/autoOrders";
-import { tone, toneBox, type Tone } from "@/lib/tones";
+import { tone, toneBox } from "@/lib/tones";
 import AutoBox from "../AutoBox";
 import { deliveryFields, differentAccounts, itemDetailsLine, productKind } from "../orderFields";
 import { orderWarnings, realItems } from "../priceCheck";
 import { ProductThumb } from "../ProductThumb";
 import { RegionTags } from "../RegionTag";
 import ProofPanel from "./ProofPanel";
-import { askStatusChange, pushStatus } from "./api";
+import { pushStatus } from "./api";
 import { snack } from "./ask";
+import { askStatusChange } from "./askStatus";
 import { formatDate, itemsText, money1, relativeTime } from "./format";
 import { NEXT_STATUS, nextLabel, PayTag, paymentName, STATUS_ORDER, StatusPill, statusOf, STEP, Tag } from "./status";
 import { customerSignals, warningTags, type Known } from "./trust";
 import { isStalePending } from "./waiting";
 import { CopyBtn, orderSummaryText, SectionTitle, WhatsAppButton } from "./ui";
 import type { Order } from "./types";
-
-type AutoStage = keyof typeof AUTO_TAG;
-const AUTO_TONE: Record<AutoStage, Tone> = { running: "info", slow: "warn", stuck: "warn" };
-/** El texto de la etiqueta sin su símbolo: el icono lo pone el panel. */
-const autoText = (s: AutoStage) => AUTO_TAG[s].text.replace(/^[^\p{L}\p{N}]+/u, "");
 
 /** A qué estados se puede pasar desde aquí. Verificar, rechazar y reembolsar tienen su propio sitio (con la captura o en el
  *  chat); un pedido con captura no vuelve a «Esperando pago» ni se marca Entregado aquí: eso lleva su mensaje y sus capturas. */
@@ -87,7 +83,7 @@ function Detail({ order: o, now, known, warnings, onOpenChat, onFind, onSearch }
 
       <div className="grid gap-x-8 gap-y-7 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-7">
-          {o.hasProof && <ProofPanel order={o} now={now} />}
+          {o.hasProof && <ProofPanel order={o} now={now} onOpenChat={onOpenChat} />}
           <AutoBox order={o} status={o.status} now={now} />
           <section>
             <SectionTitle>{o.items.length === 1 ? "Producto" : `${o.items.length} productos`}</SectionTitle>
@@ -198,10 +194,11 @@ function OrderCard({ order: o, open, now, known, onToggle, onOpenChat, onFind, o
         </div>
         <div className="flex flex-wrap items-center gap-1.5 max-lg:order-last max-lg:col-span-2 lg:justify-end">
           <StatusPill status={o.status} />
+          {o.newProof && <Tag t="violet" title="Tras el rechazo mandó otra captura por el chat: falta revisarla"><Receipt size={13} aria-hidden /> Mandó otra captura</Tag>}
           {tags.map((t) => <Tag key={t.key} t={t.tone} title={t.tip}><TriangleAlert size={13} aria-hidden /> {t.text}</Tag>)}
           {o.chatProblem && <Tag t="danger" title="El cliente avisó de un problema"><MessageCircleWarning size={13} aria-hidden /> Problema</Tag>}
           {o.chatUnread > 0 && <Tag t="ok" title="Mensajes sin leer"><MessageCircle size={13} aria-hidden /> {o.chatUnread}</Tag>}
-          {auto && <Tag t={AUTO_TONE[auto]} title={AUTO_TAG[auto].title}><Zap size={13} aria-hidden /> {autoText(auto)}</Tag>}
+          {auto && <Tag t={AUTO_TAG[auto].tone} title={AUTO_TAG[auto].title}><Zap size={13} aria-hidden /> {AUTO_TAG[auto].text}</Tag>}
           {strong.map((s) => <Tag key={s.key} t="warn" title={s.tip}>{s.text}</Tag>)}
           {isStalePending(o, now) && <Tag title="Ya no cuenta como pendiente en Inicio">Más de 48 h sin pagar</Tag>}
           <RegionTags items={o.items} />

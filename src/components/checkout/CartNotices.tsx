@@ -11,6 +11,8 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { useT } from "@/i18n";
 import { hiddenInStore } from "@/lib/cartVisibility";
+import { onClockChange, realNow } from "@/lib/clock";
+import { missingData } from "./itemDetails";
 
 const UNDO_MS = 8000;
 
@@ -50,15 +52,25 @@ export function useCartUndo() {
   };
 }
 
-/** ¿Hoy no se puede comprar? (oculto desde el panel o ya salió de la tienda de Fortnite). El reloj se revisa cada 30 s. */
-export function useUnavailable(): (item: CartItem) => boolean {
+/** Por qué no se puede comprar hoy ese producto ("" = sí se puede): se ocultó desde el panel, ya salió de la tienda de
+ *  Fortnite o le falta el dato para entregarlo. El reloj se revisa cada 30 s. */
+export function useLineProblem(): (item: CartItem) => string {
   const { overrides } = useVisibility();
-  const [now, setNow] = useState(() => Date.now());
+  const { lang } = usePreferences();
+  const EN = lang === "EN";
+  const [now, setNow] = useState(realNow);
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
+    const tick = () => setNow(realNow());
+    const id = setInterval(tick, 30_000), off = onClockChange(tick);
+    return () => { clearInterval(id); off(); };
   }, []);
-  return (item) => hiddenInStore(item, overrides) || (item.expiresAt != null && now >= item.expiresAt);
+  return (item) => {
+    if (hiddenInStore(item, overrides) || (item.expiresAt != null && now >= item.expiresAt)) {
+      return EN ? "Not available: remove it to continue" : "No disponible: quítalo para continuar";
+    }
+    const data = missingData(item, EN);
+    return data && (EN ? `Missing ${data}: remove it and add it again` : `Falta ${data}: quítalo y agrégalo otra vez`);
+  };
 }
 
 /** «X ya no está disponible y lo quitamos de tu carrito.» */
@@ -67,7 +79,7 @@ export function RemovedNotice({ className = "" }: { className?: string }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
   if (!removed.length) return null;
-  const names = removed.map((r) => `«${r.name}»`).join(", ");
+  const names = new Intl.ListFormat(EN ? "en" : "es").format(removed.map((r) => (EN ? `“${r.name}”` : `«${r.name}»`)));
   const one = removed.length === 1;
   return (
     <div role="status" className={`flex items-start gap-3 rounded-xl bg-warn-soft py-1.5 pl-4 pr-1.5 text-sm leading-relaxed text-ink ${className}`}>

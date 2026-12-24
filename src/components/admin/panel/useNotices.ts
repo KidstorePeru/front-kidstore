@@ -14,17 +14,19 @@ export function useNotices(pushOn: boolean) {
   const [log, setLog] = useState<(Notice & { seen: boolean })[]>([]); // la campana: los últimos 20
   const [live, setLive] = useState<Notice[]>([]);                     // los que están en pantalla
   const key = useRef(0);
-  const known = useRef<{ ids: Set<string>; newest: number; chats: Map<string, { unread: number; problem: boolean }> } | null>(null);
+  const known = useRef<{ ids: Set<string>; newest: number; talk: number; chats: Map<string, { unread: number; problem: boolean }> } | null>(null);
   // Con los avisos push activos en este dispositivo, el aviso del sistema lo muestra /sw.js (sin duplicar).
   const push = useRef(pushOn);
   useEffect(() => { push.current = pushOn; }, [pushOn]);
   useEffect(() => unlockAudio(), []);
 
-  const announce = useCallback((orders: Order[]) => {
+  /** `quiet`: llegaron pedidos antiguos (historial): se recuerdan, pero no son una novedad. */
+  const announce = useCallback((orders: Order[], quiet = false) => {
     const prev = known.current;
     known.current = {
       ids: new Set([...(prev?.ids ?? []), ...orders.map((o) => o.dbId)]),
       newest: orders.reduce((m, o) => Math.max(m, time(o)), prev?.newest ?? 0),
+      talk: orders.reduce((m, o) => Math.max(m, Date.parse(o.chatLastAt ?? "") || 0), prev?.talk ?? 0),
       chats: new Map(orders.map((o) => [o.dbId, { unread: o.chatUnread, problem: o.chatProblem }])),
     };
     if (!prev) return; // la primera carga no es una novedad
@@ -33,12 +35,14 @@ export function useNotices(pushOn: boolean) {
     // Nuevo = no lo conocíamos Y es más reciente que lo último conocido (margen de 5 min para pedidos que entran casi a la
     // vez). Así una carga rara o tras un corte no avisa de pedidos viejos.
     const fresh = orders.filter((o) => !prev.ids.has(o.dbId) && time(o) > prev.newest - 5 * 60_000).sort((a, b) => time(a) - time(b));
+    // Lo que ya sabíamos de su chat. Un pedido viejo que no estaba en la lista y vuelve porque acaban de escribir ahí, también avisa.
+    const before = (o: Order) => prev.chats.get(o.dbId) ?? (!quiet && !fresh.includes(o) && Date.parse(o.chatLastAt ?? "") > prev.talk ? { unread: 0, problem: false } : null);
     // Un problema avisa aunque ya no haya nada sin leer: con ese chat a la vista se marca leído al instante.
-    const problems = orders.filter((o) => o.chatProblem && prev.chats.get(o.dbId)?.problem === false);
-    const messages = orders.filter((o) => !problems.includes(o) && o.chatUnread > (prev.chats.get(o.dbId)?.unread ?? Infinity)); // un pedido recién llegado ya avisa solo
+    const problems = orders.filter((o) => o.chatProblem && before(o)?.problem === false);
+    const messages = orders.filter((o) => !problems.includes(o) && o.chatUnread > (before(o)?.unread ?? Infinity)); // un pedido recién llegado ya avisa solo
 
     const news = [
-      ...messages.map((o) => add("mensaje", o, o.customerName, `te escribió por el pedido #${o.id}`)),
+      ...messages.map((o) => add("mensaje", o, o.customerName, o.newProof ? `mandó otra captura · pedido #${o.id}` : `te escribió por el pedido #${o.id}`)),
       ...fresh.map((o) => add("pedido", o, "Pedido nuevo", [o.customerName, money1(o.total, o.currency), `#${o.id}`, regionsText(o.items)].filter(Boolean).join(" · "))),
       ...problems.map((o) => add("problema", o, `${o.customerName} tiene un problema`, `pedido #${o.id}`)),
     ].reverse();

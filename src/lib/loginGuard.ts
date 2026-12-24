@@ -94,9 +94,14 @@ export function clientIp(h: Headers): string {
 /** ¿La petición sale de una página de esta misma web? Otra web no puede gastar los intentos del dueño ni cerrarle la sesión. */
 export function fromThisSite(h: Headers): boolean {
   const site = h.get("sec-fetch-site");
-  if (site) return site === "same-origin";
-  const origin = h.get("origin"); // navegadores antiguos (iPhone con iOS 16.3 o menos)
-  if (!origin) return true;       // sin navegador no hay una web ajena usando la sesión de nadie
+  return site ? site === "same-origin" : ownOrigin(h);
+}
+
+/** Navegadores antiguos (iPhone con iOS 16.3 o menos), que no mandan Sec-Fetch-Site: se mira Origin. Sin ninguno de los dos
+ *  no es una página ajena usando la sesión de nadie. */
+export function ownOrigin(h: Headers): boolean {
+  const origin = h.get("origin");
+  if (!origin) return true;
   const hosts = [h.get("host"), ...(h.get("x-forwarded-host") ?? "").split(",")].map((s) => (s ?? "").trim().toLowerCase());
   try { return hosts.includes(new URL(origin).host); } catch { return false; }
 }

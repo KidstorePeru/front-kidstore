@@ -36,7 +36,7 @@ export default function ProfilePageClient() {
       <Navbar />
       <main className="min-h-dvh bg-page">
         <div className="mx-auto max-w-[1240px] px-4 py-6 sm:py-8 lg:px-8">
-          {loading ? <ProfileSkeleton /> : user ? <Account user={user} onSignOut={signOut} /> : <SignedOut ask={!leaving} />}
+          {loading ? <ProfileSkeleton /> : user ? <Account key={user.id} user={user} onSignOut={signOut} /> : <SignedOut ask={!leaving} />}
         </div>
       </main>
       <Footer />
@@ -81,7 +81,7 @@ function Account({ user, onSignOut }: { user: User; onSignOut: () => void }) {
           const news = id === "pedidos" && my.unread > 0;
           return (
             <Link key={id} href={id === "perfil" ? "/profile" : `/profile?tab=${id}`} replace scroll={false} aria-current={on ? "page" : undefined}
-              className={`flex min-h-12 flex-1 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap border-b-[3px] px-2.5 text-[15px] font-semibold transition-colors sm:flex-none sm:px-4 ${on ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink"}`}>
+              className={`flex min-h-12 flex-1 flex-shrink-0 items-center justify-center gap-2 whitespace-nowrap border-b-[3px] px-2 text-[15px] min-[380px]:px-2.5 font-semibold transition-colors sm:flex-none sm:px-4 ${on ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink"}`}>
               <Icon size={18} className="hidden sm:block" aria-hidden /> {EN ? en : es}
               {news
                 ? <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-bold tabular-nums text-on-primary">{my.unread}<span className="sr-only"> {EN ? "new messages" : "mensajes nuevos"}</span></span>

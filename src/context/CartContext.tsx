@@ -2,9 +2,10 @@
 
 import {
   createContext, useContext, useState, useCallback, useMemo,
-  useEffect, ReactNode,
+  useEffect, useReducer, ReactNode,
 } from "react";
 import { usePreferences } from "@/context/PreferencesContext";
+import { onClockChange, realNow, syncClock } from "@/lib/clock";
 import { cleanCart, refreshCartFull, type RemovedLine } from "@/lib/cartRefresh";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
 
@@ -87,7 +88,7 @@ export function maxQuantity(item: Pick<CartItem, "tabLabel" | "slug">): number {
 
 // Carritos guardados durante el Black Friday 2026 (en el navegador del cliente): al abrirlos,
 // el precio de oferta vencido vuelve al normal, que durante la oferta era el tachado.
-function expirePromos(items: CartItem[], now = Date.now()): CartItem[] {
+function expirePromos(items: CartItem[], now = realNow()): CartItem[] {
   const expired = (i: CartItem) => i.promoEnd != null && now >= i.promoEnd;
   if (!items.some(expired)) return items;
   return items.map(i => expired(i) ? { ...i, price: i.priceOld, promoEnd: undefined } : i);
@@ -137,11 +138,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [stored, setStored] = useState<CartState>(EMPTY);
   // Se recalcula también cuando empieza o termina una oferta (`clock`).
   const clock = useFortniteClock();
-  const live = useMemo(() => { void clock; return refreshCartFull(stored.lines, EN); }, [stored, EN, clock]);
+  // Los regalos de la tienda vencen a una hora exacta: con uno en el carrito se pregunta la hora de verdad (hay celulares
+  // con el reloj cambiado) y, si la del aparato no era, se vuelve a calcular.
+  const [hour, hourChanged] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => onClockChange(hourChanged), []);
+  const timed = stored.lines.some(i => i.expiresAt != null);
+  useEffect(() => { if (timed) void syncClock(); }, [timed]);
+  const live = useMemo(() => { void clock; void hour; return refreshCartFull(stored.lines, EN); }, [stored, EN, clock, hour]);
   // Con la ventana de pago abierta se queda como estaba al abrirla (`held`), aunque termine una oferta aquí o en otra
-  // pestaña: a quien ya está pagando no le cambia el total. Si el carrito se vacía (ya se compró), manda lo vacío.
+  // pestaña: a quien ya está pagando no le cambia el total. Si el carrito se vacía (ya se compró), manda lo vacío; pero si
+  // quedó vacío porque lo que paga dejó de venderse (está en `removed`), sigue: quizá ya puso el dinero.
   const [held, holdCart] = useState<CartItem[] | null>(null);
-  const items = held && stored.lines.length > 0 ? held : live.items;
+  const items = held && (stored.lines.length > 0 || stored.removed.length > 0) ? held : live.items;
   const removed = useMemo(
     () => mergeRemoved(stored.removed, live.removed).filter(r => !live.items.some(i => i.slug === r.slug)), // si lo volvió a agregar, ya no se avisa
     [stored, live]);
@@ -155,12 +163,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setReady(true);
   }, []);
 
-  // Guardar en localStorage cada vez que cambia (ya actualizado)
+  // Guardar en localStorage cada vez que cambia (ya actualizado). Se guarda el carrito vigente, no el que se está pagando:
+  // si no, esta pestaña borraría lo que el cliente agrega desde otra. Y siempre en español: con dos pestañas en idiomas
+  // distintos, cada una guardaba sus nombres encima de los de la otra sin parar.
+  const toSave = useMemo(() => (EN ? refreshCartFull(live.items, false).items : live.items), [live, EN]);
   useEffect(() => {
     if (!ready) return;
-    saveJson(CART_KEY, items);
+    saveJson(CART_KEY, toSave);
     saveJson(REMOVED_KEY, removed);
-  }, [items, removed, ready]);
+  }, [toSave, removed, ready]);
 
   // Otra pestaña cambió el carrito (p. ej. terminó la compra y lo vació): esta lo toma, para no
   // volver a guardar el carrito viejo encima ni repetir un pedido.

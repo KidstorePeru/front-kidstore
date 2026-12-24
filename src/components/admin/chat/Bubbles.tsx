@@ -10,13 +10,14 @@ import { chatDay, type ChatMessage, chatTime, isNewDay, refundMoney, statusLine 
 import { tone, type Tone } from "@/lib/tones";
 import { cleanText } from "../orderFields";
 import { CopyButton } from "./bits";
+import { oddHosts, posing } from "./claims";
 import type { OutMessage } from "./store";
 
 /** Mensajes seguidos de la misma persona en menos de 5 minutos: van juntos y la hora sale solo en el último. */
 const together = (a: ChatMessage | undefined, b: ChatMessage | undefined) => !!a && !!b && a.kind !== "status" && b.kind !== "status"
   && a.from === b.from && !!a.auto === !!b.auto && !isNewDay(a.at, b.at) && Math.abs(Date.parse(b.at) - Date.parse(a.at)) < 5 * 60_000;
 
-export function Messages({ messages, out, dbId, seenByCustomer, total, guard, onRetry, onDiscard }: {
+export function Messages({ messages, out, dbId, seenByCustomer, total, guard, zoom, onZoom, onRetry, onDiscard }: {
   messages: ChatMessage[];
   /** Lo que se está enviando o no salió. */
   out: OutMessage[];
@@ -26,10 +27,12 @@ export function Messages({ messages, out, dbId, seenByCustomer, total, guard, on
   total: string;
   /** Antes de abrir el acceso: false = se arrepintió. */
   guard: () => Promise<boolean>;
+  /** La imagen abierta en grande. */
+  zoom: ChatMessage | null;
+  onZoom: (m: ChatMessage | null) => void;
   onRetry: (clientId: string) => void;
   onDiscard: (clientId: string) => void;
 }) {
-  const [zoom, setZoom] = useState<ChatMessage | null>(null);
   const lastSeen = [...messages].reverse().find((m) => m.from === "admin" && m.kind !== "status" && m.id <= seenByCustomer)?.id;
   return (
     <>
@@ -39,14 +42,14 @@ export function Messages({ messages, out, dbId, seenByCustomer, total, guard, on
           <div key={m.id}>
             {day && <p className="my-3 text-center text-xs font-bold text-subtle"><span className="rounded-full border border-line-soft bg-card px-3 py-1">{chatDay(m.at)}</span></p>}
             {m.kind === "status" ? <StatusMessage m={m} /> : (
-              <Bubble m={m} dbId={dbId} first={!together(prev, m)} last={!together(m, next)} total={total} guard={guard} onZoom={setZoom}
+              <Bubble m={m} dbId={dbId} first={!together(prev, m)} last={!together(m, next)} total={total} guard={guard} onZoom={onZoom}
                 state={m.from !== "admin" ? null : m.id <= seenByCustomer ? (m.id === lastSeen ? "last-seen" : "seen") : "sent"} />
             )}
           </div>
         );
       })}
       {out.map((m) => <Outgoing key={m.clientId} m={m} onRetry={onRetry} onDiscard={onDiscard} />)}
-      <ImageDialog m={zoom} dbId={dbId} total={total} onClose={() => setZoom(null)} />
+      <ImageDialog m={zoom} dbId={dbId} total={total} onClose={() => onZoom(null)} />
     </>
   );
 }
@@ -82,17 +85,20 @@ function Bubble({ m, dbId, first, last, state, total, guard, onZoom }: {
           : m.kind === "image" ? (
             <>
               {m.proof && <Caption Icon={ReceiptText}>Comprobante de pago</Caption>}
+              {m.newProof && <Caption Icon={ReceiptText}>Nueva captura, después del rechazo</Caption>}
               {m.delivery && <Caption Icon={Camera}>Captura de la entrega</Caption>}
               {m.refund && <Caption Icon={Undo2}>Captura del reembolso</Caption>}
-              <ChatImage src={src} proof={!!m.proof} onOpen={() => onZoom(m)} />
-              {m.proof && <span className="mt-2 block text-[13px]">Debe decir <b>{total}</b>. Mira también la fecha y el n.º de operación.</span>}
+              <ChatImage src={src} proof={!!m.proof || !!m.newProof} onOpen={() => onZoom(m)} />
+              {(m.proof || m.newProof) && <span className="mt-2 block text-[13px]">Debe decir <b>{total}</b>. Mira también la fecha y el n.º de operación.</span>}
               {m.text && <span className="mt-1.5 block whitespace-pre-wrap [overflow-wrap:anywhere]">{cleanText(m.text)}</span>}
+              {!mine && <Caution text={m.text} />}
             </>
           ) : (
             <>
               {m.clubCode && <Caption Icon={Ticket}>Código del Club · lo ve con «Copiar» y «Canjear»</Caption>}
               {m.activationLink && <Caption Icon={Link2}>Link de activación · lo ve con «Activar mi Nitro» y los pasos</Caption>}
-              <LongText text={m.text ?? ""} fold={!!m.auto} />
+              <LongText text={mine ? m.text ?? "" : cleanText(m.text)} fold={!!m.auto} />
+              {!mine && <Caution text={m.text} />}
             </>
           )}
       </div>
@@ -105,6 +111,18 @@ function Bubble({ m, dbId, first, last, state, total, guard, onZoom }: {
         </p>
       )}
     </div>
+  );
+}
+
+/** Un mensaje del cliente que imita un aviso nuestro o que trae un enlace desconocido. */
+function Caution({ text }: { text?: string }) {
+  const host = oddHosts(text)[0], fake = posing(text) === 2;
+  if (!host && !fake) return null;
+  return (
+    <span className="mt-2 flex items-start gap-1.5 border-t border-line pt-2 text-[13px] font-semibold leading-snug text-danger">
+      <TriangleAlert size={15} aria-hidden className="mt-px flex-shrink-0" />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{fake ? "Lo escribió el cliente, no es un aviso de KidStore. Mira el pago en tu cuenta." : `Este enlace lleva a «${host}»: no lo abras ni escribas claves ahí.`}</span>
+    </span>
   );
 }
 
@@ -146,16 +164,16 @@ function ChatImage({ src, proof, onOpen }: { src: string; proof: boolean; onOpen
 function ImageDialog({ m, dbId, total, onClose }: { m: ChatMessage | null; dbId: string; total: string; onClose: () => void }) {
   const src = m ? `/api/admin-orders/${dbId}/messages/${m.id}/image` : "";
   return (
-    <Dialog open={!!m} onClose={onClose} title={m?.proof ? "Comprobante de pago" : m?.delivery ? "Captura de la entrega" : m?.refund ? "Captura del reembolso" : "Imagen del chat"} variant="sheet" width={720} closeOnBack bodyClassName="p-0"
+    <Dialog open={!!m} onClose={onClose} title={m?.proof ? "Comprobante de pago" : m?.newProof ? "Nueva captura del pago" : m?.delivery ? "Captura de la entrega" : m?.refund ? "Captura del reembolso" : "Imagen del chat"} variant="sheet" width={720} closeOnBack bodyClassName="p-0"
       footer={(
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="min-w-0 flex-1 text-sm text-muted">{m?.proof ? <>Debe decir <b className="text-ink">{total}</b>. Mira también la fecha y el n.º de operación.</> : m ? `${chatDay(m.at)}, ${chatTime(m.at)}` : ""}</p>
+          <p className="min-w-0 flex-1 text-sm text-muted">{m?.proof || m?.newProof ? <>Debe decir <b className="text-ink">{total}</b>. Mira también la fecha y el n.º de operación.</> : m ? `${chatDay(m.at)}, ${chatTime(m.at)}` : ""}</p>
           <a href={src} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm min-h-11"><ExternalLink size={16} aria-hidden /> Tamaño real</a>
         </div>
       )}>
       <div className="flex min-h-64 items-center justify-center bg-sunken">
         {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por el proxy del panel */}
-        {m && <img src={src} alt={m.proof ? "Comprobante que subió el cliente" : "Imagen del chat"} className="max-h-[72dvh] max-w-full object-contain" />}
+        {m && <img src={src} alt={m.proof || m.newProof ? "Comprobante que subió el cliente" : "Imagen del chat"} className="max-h-[72dvh] max-w-full object-contain" />}
       </div>
     </Dialog>
   );

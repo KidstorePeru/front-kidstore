@@ -1,17 +1,19 @@
 "use client";
 // Comprobante de pago: ver la captura al lado de lo que debe decir, y confirmar o rechazar (con el motivo que verá el cliente).
 import { useState } from "react";
-import { ExternalLink, ImageOff, Maximize2, RefreshCw, ShieldCheck, TriangleAlert, XCircle } from "lucide-react";
+import { ExternalLink, ImageOff, Maximize2, MessageCircle, RefreshCw, ShieldCheck, TriangleAlert, XCircle } from "lucide-react";
+import { tone } from "@/lib/tones";
 import Dialog from "@/components/ui/Dialog";
 import { REJECT_REASONS } from "../AdminChat";
-import { confirmBody, pushStatus } from "./api";
-import { ask, snack } from "./ask";
+import { pushStatus } from "./api";
+import { snack } from "./ask";
+import { askPayment } from "./askStatus";
 import { formatDate, money1, relativeTime } from "./format";
 import { paymentName } from "./status";
 import { SectionTitle } from "./ui";
 import type { Order } from "./types";
 
-export default function ProofPanel({ order, now }: { order: Order; now: number }) {
+export default function ProofPanel({ order, now, onOpenChat }: { order: Order; now: number; onOpenChat: (dbId: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -23,15 +25,16 @@ export default function ProofPanel({ order, now }: { order: Order; now: number }
   const money = money1(order.total, order.currency);
   const canConfirm = order.status === "verificar" || order.status === "rechazado";
   // Rechazar es para un pago que no llegó: con el pedido entregado, cancelado o ya reembolsado no tiene sentido.
-  const canReject = order.status === "verificar" || order.status === "procesando";
+  const canReject = order.status === "verificar" || order.status === "procesando" || order.newProof;
 
   async function set(ui: string, note?: string) {
-    if (ui === "procesando") {
-      const q = confirmBody(order); // solo si algo no cuadra o si va a comprar una recarga
-      if (q && !(await ask({ title: `¿Confirmar el pago del pedido #${order.id}?`, body: q, confirm: "Sí, confirmar", tone: "success" }))) return;
-    }
+    if (ui === "procesando" && !(await askPayment(order))) return; // pregunta solo si algo no cuadra o si va a comprar una recarga
     setBusy(true); setError("");
-    const r = await pushStatus(order.dbId, ui, { note, from: order.status });
+    let r: true | string = true, from = order.status;
+    // Rechazar también la captura nueva: el pedido ya está rechazado, así que antes vuelve a «Pago por verificar»; si no, al
+    // cliente no le llegaría el motivo nuevo.
+    if (ui === order.status) { r = await pushStatus(order.dbId, "verificar", { from }); from = "verificar"; }
+    if (r === true) r = await pushStatus(order.dbId, ui, { note, from });
     setBusy(false);
     if (r !== true) return setError(r);
     setRejecting(false); setReason("");
@@ -71,6 +74,13 @@ export default function ProofPanel({ order, now }: { order: Order; now: number }
             <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] text-danger"><b>Rechazado:</b> {order.statusNote}</p>
           )}
 
+          {order.newProof && !rejecting && (
+            <div className="mt-3 rounded-xl px-3 py-2.5 text-[13px]" style={tone("violet")}>
+              <p><b>Después del rechazo mandó otra captura</b> por el chat. Esta es la primera: mira la nueva antes de decidir.</p>
+              <button type="button" onClick={() => onOpenChat(order.dbId)} className="btn btn-secondary btn-sm mt-2 max-sm:min-h-11"><MessageCircle size={15} aria-hidden /> Ver la captura nueva</button>
+            </div>
+          )}
+
           {rejecting ? (
             <fieldset className="mt-4 space-y-3" disabled={busy}>
               <legend className="text-sm font-bold text-ink">¿Por qué lo rechazas? El cliente lo verá</legend>
@@ -89,7 +99,7 @@ export default function ProofPanel({ order, now }: { order: Order; now: number }
           ) : (canConfirm || canReject) && (
             <div className="mt-4 flex flex-wrap gap-2">
               {canConfirm && <button type="button" onClick={() => void set("procesando")} disabled={busy} className="btn btn-success max-sm:flex-1 max-sm:px-2 max-sm:text-sm"><ShieldCheck size={17} aria-hidden /> {busy ? "Confirmando…" : "Confirmar pago"}</button>}
-              {canReject && <button type="button" onClick={() => setRejecting(true)} disabled={busy} className="btn btn-danger-soft max-sm:flex-1 max-sm:px-2 max-sm:text-sm"><XCircle size={17} aria-hidden /> Rechazar pago</button>}
+              {canReject && <button type="button" onClick={() => setRejecting(true)} disabled={busy} className="btn btn-danger-soft max-sm:flex-1 max-sm:px-2 max-sm:text-sm"><XCircle size={17} aria-hidden /> {order.newProof ? "Rechazar también la nueva" : "Rechazar pago"}</button>}
             </div>
           )}
           {error && <p role="alert" className="mt-3 flex gap-2 text-[13px] font-semibold text-danger"><TriangleAlert size={16} aria-hidden className="mt-0.5 flex-shrink-0" /> {error}</p>}

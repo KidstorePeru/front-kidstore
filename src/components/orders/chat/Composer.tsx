@@ -1,7 +1,7 @@
 "use client";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ImagePlus, Loader2, Lock, SendHorizontal, ShieldAlert, X } from "lucide-react";
-import { CHAT_MAX_TEXT } from "@/lib/orderChat";
+import { CHAT_MAX_TEXT, isBlank } from "@/lib/orderChat";
 import { prepareProof } from "@/lib/paymentProof";
 import { needsMore, type QuickReply } from "./quickReplies";
 import styles from "./chat.module.css";
@@ -72,9 +72,10 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
   }
   useImperativeHandle(ref, () => ({ write, pick: () => file.current?.click(), add }));
 
-  const clean = text.trim();
+  const clean = isBlank(text) ? "" : text.trim();
+  const over = clean.length > CHAT_MAX_TEXT;
   const preparing = tray.some((d) => !d.data);
-  const ready = !preparing && (!!clean || tray.length > 0);
+  const ready = !preparing && !over && (!!clean || tray.length > 0);
   function send() {
     if (!ready) return;
     onSend([...tray.map((d) => ({ image: { data: d.data!, preview: d.preview! } })), ...(clean ? [{ text: clean }] : [])]);
@@ -129,7 +130,7 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
           className="btn btn-ghost btn-icon min-h-[46px]">
           <ImagePlus size={21} aria-hidden />
         </button>
-        <textarea ref={input} value={text} rows={1} maxLength={CHAT_MAX_TEXT} enterKeyHint="send" aria-label={EN ? "Message to KidStore" : "Mensaje para KidStore"}
+        <textarea ref={input} value={text} rows={1} maxLength={CHAT_MAX_TEXT * 5} enterKeyHint="send" aria-label={EN ? "Message to KidStore" : "Mensaje para KidStore"} aria-invalid={over}
           onFocus={onFocus}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
@@ -145,7 +146,9 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
       <input ref={file} type="file" accept="image/*" multiple hidden aria-label={EN ? "Images" : "Imágenes"}
         onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) add(fs); }} />
 
-      {text.length > CHAT_MAX_TEXT - 100 && <p className="mt-1 text-right text-xs text-subtle" aria-live="polite">{text.length}/{CHAT_MAX_TEXT}</p>}
+      {/* Lo que pega de más no se corta en silencio: se le dice, y no pierde nada. */}
+      {over ? <p role="alert" className="mt-1.5 px-1 text-[13px] font-semibold text-danger">{EN ? `Too long: ${clean.length} of ${CHAT_MAX_TEXT} characters. Split it into two messages.` : `Muy largo: ${clean.length} de ${CHAT_MAX_TEXT} caracteres. Divídelo en dos mensajes.`}</p>
+        : clean.length > CHAT_MAX_TEXT - 100 && <p className="mt-1 text-right text-xs text-subtle">{clean.length}/{CHAT_MAX_TEXT}</p>}
       {secure && (
         <p role={secret ? "alert" : undefined} className={`mt-2 flex items-center gap-1.5 px-1 text-xs ${secret ? "font-semibold text-warn" : "text-subtle"}`}>
           {secret ? <ShieldAlert size={14} aria-hidden className="flex-shrink-0" /> : <Lock size={13} aria-hidden className="flex-shrink-0" />}

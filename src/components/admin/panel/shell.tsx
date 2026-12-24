@@ -28,7 +28,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { id: "temporada",   Icon: Sparkles,        label: "Temporada", desc: "Decoración de fechas especiales" },
   ] },
   { title: "Configuración", items: [
-    { id: "seguridad",   Icon: ShieldCheck,     label: "Seguridad", desc: "Actividad del panel y aparatos con avisos" },
+    { id: "seguridad",   Icon: ShieldCheck,     label: "Seguridad", desc: "Verificación en dos pasos, aparatos con avisos y movimientos" },
     { id: "guia",        Icon: BookOpen,        label: "Guía rápida", desc: "Cómo atender un pedido, paso a paso" },
   ] },
 ];
