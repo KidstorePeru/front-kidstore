@@ -3,27 +3,39 @@ import { useId, useState } from "react";
 import { Eye, EyeOff, Loader2, Lock, ShieldCheck } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { api } from "@/lib/api";
-import { type DeliveryKind, accessGameName } from "@/lib/paymentProof";
+import { accessGameName } from "@/lib/paymentProof";
+import { type AccessState, type Account, accountGame, accountKind, accountLogin, accountProducts, mayShare } from "./access";
 
 /**
  * Acceso a la cuenta por un canal aparte del chat: se guarda cifrado, solo lo ve el asesor y se borra solo al terminar el
  * pedido (o a las 24 h). Lo escrito no se guarda en este aparato.
  */
-export default function AccessDialog({ open, onClose, EN, base, kind }: { open: boolean; onClose: () => void; EN: boolean; base: string; kind: DeliveryKind }) {
-  const game = accessGameName(kind);
+export default function AccessDialog({ open, onClose, EN, base, state }: { open: boolean; onClose: () => void; EN: boolean; base: string; state: AccessState }) {
+  // Las que faltan; si ya llegaron todas, puede volver a mandar cualquiera.
+  const choices = state.open.length ? state.open : state.accounts;
+  const [picked, setPicked] = useState<Account["game"] | null>(null);
+  const account = choices.find((a) => a.game === picked) ?? choices[0];
+  const game = account && (state.accounts.length > 1 ? accountLogin(account) : accessGameName(accountKind(account)));
   return (
     <Dialog open={open} onClose={onClose} variant="sheet" width={440} keepOnOutside closeOnBack closeLabel={EN ? "Close" : "Cerrar"}
       title={game ? (EN ? `Access to your ${game} account` : `Acceso a tu cuenta de ${game}`) : (EN ? "Access to your account" : "Acceso a tu cuenta")}>
-      <AccessForm EN={EN} base={base} onDone={onClose} />
+      <AccessForm EN={EN} base={base} choices={choices} account={account} onPick={setPicked} onDone={onClose} />
     </Dialog>
   );
 }
 
-function AccessForm({ EN, base, onDone }: { EN: boolean; base: string; onDone: () => void }) {
+function AccessForm({ EN, base, choices, account, onPick, onDone }: {
+  EN: boolean; base: string; choices: Account[];
+  /** La cuenta de la que es este acceso. */
+  account: Account | undefined; onPick: (game: Account["game"]) => void; onDone: () => void;
+}) {
   const id = useId();
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [same, setSame] = useState(false);
+  // Otras que faltan y suelen usar esa misma cuenta (los juegos de HoYoverse, los de Riot, los de Epic).
+  const others = account ? choices.filter((a) => mayShare(a, account)) : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -32,10 +44,15 @@ function AccessForm({ EN, base, onDone }: { EN: boolean; base: string; onDone: (
     if (!login.trim() || !password || busy) return;
     setBusy(true);
     setError("");
-    const { data, error: err, status } = await api<{ success: boolean }>(`${base}/access`, {
+    // El servidor recibe qué producto es (su código) y anota el nombre que tiene en el pedido.
+    const send = (items: string[]) => api<{ success: boolean; items?: string[] }>(`${base}/access`, {
       method: "POST",
-      body: JSON.stringify({ login: login.trim(), password }),
+      body: JSON.stringify({ login: login.trim(), password, items }),
     });
+    const items = [account, ...(same ? others : [])].flatMap((a) => a?.ids[0] ?? []);
+    let { data, error: err, status } = await send(items);
+    // Un servidor que aún no sabe de productos guarda un solo acceso por envío.
+    for (const id of data?.success && !data.items ? items.slice(1) : []) ({ data, error: err, status } = await send([id]));
     setBusy(false);
     if (!data?.success) { setError(status === 0 ? err! : EN ? "Couldn't send. Try again." : (err || "No se pudo enviar. Inténtalo de nuevo.")); return; }
     setPassword("");
@@ -49,6 +66,24 @@ function AccessForm({ EN, base, onDone }: { EN: boolean; base: string; onDone: (
         {EN ? "It's stored encrypted, only our team sees it and it's deleted automatically when your order ends (max. 24 h). If you get a verification code, send it in the chat."
             : "Se guarda cifrado, solo lo ve nuestro equipo y se borra solo al terminar tu pedido (máx. 24 h). Si te llega un código de verificación, mándalo por el chat."}
       </p>
+      {account && (choices.length > 1 ? (
+        <fieldset>
+          <legend className="field-label">{EN ? "Which product is this account for?" : "¿Para qué producto es esta cuenta?"}</legend>
+          <div className="space-y-2">
+            {choices.map((a) => (
+              <label key={a.game} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-3.5 py-2 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                <input type="radio" name={`${id}-a`} checked={a === account} onChange={() => { onPick(a.game); setSame(false); }} className="h-[18px] w-[18px] flex-shrink-0 accent-[var(--primary)]" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{accountProducts(a, EN)}</span>
+                  <span className="block text-[13px] text-muted">{accountGame(a)}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <p className="text-sm leading-snug text-muted [overflow-wrap:anywhere]">{EN ? "For" : "Para"} <b className="font-semibold text-ink">{accountProducts(account, EN)}</b> · {accountGame(account)}</p>
+      ))}
       <div>
         <label htmlFor={`${id}-l`} className="field-label">{EN ? "Email or username" : "Correo o usuario"}</label>
         <input id={`${id}-l`} value={login} onChange={(e) => setLogin(e.target.value)} maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} required
@@ -65,6 +100,12 @@ function AccessForm({ EN, base, onDone }: { EN: boolean; base: string; onDone: (
           </button>
         </span>
       </div>
+      {others.length > 0 && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm leading-snug text-ink">
+          <input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} className="h-[18px] w-[18px] flex-shrink-0 accent-[var(--primary)]" />
+          <span>{EN ? "I use this same account for " : "Uso esta misma cuenta para "}{others.map((a) => `${accountProducts(a, EN)} (${accountGame(a)})`).join(EN ? " and " : " y ")}</span>
+        </label>
+      )}
       {error && <p id={`${id}-e`} role="alert" className="field-error">{error}</p>}
       <button type="submit" disabled={busy || !login.trim() || !password} className="btn btn-success w-full">
         {busy ? <Loader2 size={17} aria-hidden className="animate-spin" /> : <Lock size={17} aria-hidden />} {EN ? "Send securely" : "Enviar de forma segura"}

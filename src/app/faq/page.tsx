@@ -178,7 +178,7 @@ function Answer({ text, words }: { text: string; words: string[] }) {
       <List key={i} className={`space-y-2 pl-5 marker:font-semibold marker:text-primary ${b.kind === "ol" ? "list-decimal" : "list-disc"}`}>
         {b.lines.map((l) => {
           // «Perú: Yape, Plin» → la etiqueta en negrita (los dos puntos de «Honkai: Star Rail» no cuentan).
-          const label = /^.{2,90}?(?<!Honkai):(?= )/.exec(l)?.[0] ?? "";
+          const label = /^(?:Honkai:|(?!Honkai:).){2,90}?:(?= )/.exec(l)?.[0] ?? "";
           return <li key={l} className="pl-1">{label && <strong className="text-ink"><Mark text={label} words={words} /></strong>}<Rich text={l.slice(label.length)} words={words} /></li>;
         })}
       </List>

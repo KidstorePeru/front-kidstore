@@ -25,7 +25,7 @@ const MARK = /[\u2705\u2611\u2713\u2714]/;
  *  Las preguntas («¿ya está verificado mi pago?») no cuentan. */
 export function posing(text?: string | null): 0 | 1 | 2 {
   const s = plain(text ?? "");
-  const said = s.split(/(?<=[.!?\n])/).some((x) => !x.includes("¿") && !/\?\s*$/.test(x) && CLAIM.test(x));
+  const said = (s.match(/[^.!?\n]*[.!?\n]|[^.!?\n]+/g) ?? []).some((x) => !x.includes("¿") && !/\?\s*$/.test(x) && CLAIM.test(x));
   return !said ? 0 : US.test(s) || MARK.test(s) || NOTICE.test(s) ? 2 : 1;
 }
 /** ¿Se llama como nosotros? */

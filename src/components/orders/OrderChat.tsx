@@ -10,7 +10,7 @@ import { useChatScroll } from "@/lib/useChatScroll";
 import { useMinute, useServiceHours } from "@/lib/useServiceHours";
 import { HOURS, limaClock, openingLabel } from "@/lib/serviceHours";
 import { type OrderChatData } from "./chat/useOrderChat";
-import { useOutbox } from "./chat/useOutbox";
+import type { Outbox } from "./chat/useOutbox";
 import { useTabAlert } from "./chat/useTabAlert";
 import { isTouchScreen, useFullChat } from "./chat/useFullChat";
 import MessageList, { TeamAvatar } from "./chat/MessageList";
@@ -24,16 +24,16 @@ import styles from "./chat/chat.module.css";
 export interface ChatHandle {
   /** Pone un texto en la caja para completarlo (y en el celular abre el chat grande). */
   write: (text: string) => void;
-  /** Elegir una imagen para mandarla. */
-  pickImage: () => void;
 }
 
-export default function OrderChat({ ref, token, orderNo, EN, chat, full, onFull, replies, pin, action, onReopen, reopening }: {
+export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, onFull, replies, pin, action, onReopen, reopening }: {
   ref: Ref<ChatHandle>;
   token: string;
   orderNo: number;
   EN: boolean;
   chat: OrderChatData;
+  /** Lo que está saliendo de este aparato (la tarjeta de «qué sigue» también manda por aquí). */
+  out: Outbox;
   /** Celular: el chat ocupa toda la pantalla. */
   full: boolean;
   onFull: (full: boolean) => void;
@@ -46,7 +46,6 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, full, onFull,
   reopening: boolean;
 }) {
   const { messages, loaded, offline, info, seenByAdmin, openedAt } = chat;
-  const out = useOutbox({ token, EN, messages, online: loaded && !offline });
   const { pending, keyOf, send, retry, discard } = out;
   useTabAlert({ count: messages.filter((m) => m.from !== "customer").length, loaded, EN, title: `${EN ? "Order" : "Pedido"} #${orderNo} — KidStore` });
 
@@ -63,7 +62,6 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, full, onFull,
 
   useImperativeHandle(ref, () => ({
     write: (t) => { if (isTouchScreen()) onFull(true); composer.current?.write(t); },
-    pickImage: () => composer.current?.pick(),
   }));
 
   const after = lastId(messages);

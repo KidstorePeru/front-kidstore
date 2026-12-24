@@ -32,7 +32,8 @@ export interface ChatOrder {
   autoOff?: boolean;         // el servidor no tiene la clave: nadie consulta lo que quedó en curso
   deliveredAt?: string | null; // última vez que se marcó Entregado (también si luego se reabrió)
   refundedAt?: string | null;
-  refundAmount?: number | null;
+  refundAmount?: number | null; // el último
+  refunds?: { amount: number }[]; // todos, solo si hubo más de uno
   newProof?: boolean;        // rechazado, y después mandó otra captura por el chat
   proofSeenIn?: { id: string; orderId: string }[]; // la misma captura ya se usó en estos pedidos
   sameNumber?: boolean;      // otro pedido lleva el mismo número visible
@@ -60,6 +61,12 @@ export interface LiveState {
   newProof: boolean;
   after: ChatDeliveryState;
   chat: ChatInfo;
+}
+
+/** Cuánto se le devolvió ya en total y en cuántas veces (null = nada, o no se sabe cuánto). */
+export function refunded(o: Pick<ChatOrder, "refundedAt" | "refundAmount" | "refunds">): { amount: number; times: number } | null {
+  if (o.refunds?.length) return { amount: Math.round(o.refunds.reduce((a, r) => a + (Number(r.amount) || 0), 0) * 100) / 100, times: o.refunds.length };
+  return o.refundedAt && o.refundAmount != null ? { amount: o.refundAmount, times: 1 } : null;
 }
 
 export const ACTIVE = ["verificar", "procesando", "pendiente"];

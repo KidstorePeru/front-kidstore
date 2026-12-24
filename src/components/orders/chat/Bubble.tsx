@@ -65,6 +65,7 @@ export default function Bubble({ m, out, mine, first, fresh, EN, token, onOpen, 
             <span>
               {who}
               <strong className="block">{EN ? "Account access sent" : "Acceso a tu cuenta enviado"}</strong>
+              {m.item && <span className="block [overflow-wrap:anywhere]">{m.item}</span>}
               <span className="text-[13px]">
                 {m.accessAvailable ? (EN ? "Encrypted. It's deleted automatically when your order ends." : "Cifrado. Se borra solo al terminar tu pedido.")
                                    : (EN ? "Already deleted." : "Ya se borró.")}

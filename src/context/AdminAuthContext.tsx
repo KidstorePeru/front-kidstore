@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { timeoutSignal } from "@/lib/timeoutSignal";
 
 // El acceso se valida en el servidor (/api/admin-login), que devuelve una cookie httpOnly firmada: es la que de verdad
 // autoriza. Lo que se guarda en localStorage es solo para pintar el panel al instante.
@@ -60,7 +61,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password, ...step2 }),
-        signal: AbortSignal.timeout(20_000),
+        signal: timeoutSignal(20_000),
       });
     } catch {
       throw new AdminLoginError("No se pudo conectar con el servidor. Revisa tu internet e inténtalo de nuevo.", "OFFLINE");

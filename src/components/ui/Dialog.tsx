@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
 import { holdBackStep } from "@/lib/backStep";
 
@@ -40,6 +40,11 @@ export default function Dialog({
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const downOutside = useRef(false);
+  const lastFocus = useRef<HTMLElement | null>(null);
+  // El navegador solo deja frenar el primer Esc o «atrás» de Android; el segundo seguido cierra la ventana aunque su dueño no
+  // quiera (está enviando un pago). Si tras avisarle sigue con `open`, se vuelve a abrir tal como estaba.
+  const shutByBrowser = useRef(false);
+  const [shut, setShut] = useState(0);
   const titleId = useId();
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; });
@@ -47,6 +52,8 @@ export default function Dialog({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
+    const again = shutByBrowser.current, was = lastFocus.current;
+    shutByBrowser.current = false;
     if (open && !d.open) {
       const root = document.documentElement;
       // Con otra ventana ya abierta la barra no está: vale lo que se midió al abrir la primera.
@@ -54,10 +61,12 @@ export default function Dialog({
         const bar = window.innerWidth - root.clientWidth;
         root.style.setProperty("--ks-scrollbar", `${bar > 0 && bar < 40 ? bar : 0}px`);
       }
+      d.toggleAttribute("data-ks-again", again); // sin volver a animar la entrada
       d.showModal();
-      (initialFocus?.current ?? d).focus({ preventScroll: true });
+      if (again) d.focus({ preventScroll: true }); // por si lo que tenía el foco ya no puede recibirlo (botón «Enviando»)
+      ((again ? was : initialFocus?.current) ?? d).focus({ preventScroll: true });
     } else if (!open && d.open) d.close();
-  }, [open, initialFocus]);
+  }, [open, initialFocus, shut]);
 
   useEffect(() => (open && closeOnBack ? holdBackStep(() => close.current()) : undefined), [open, closeOnBack]);
 
@@ -69,20 +78,26 @@ export default function Dialog({
       aria-labelledby={titleId}
       style={width ? ({ "--ks-width": `${width}px` } as React.CSSProperties) : undefined}
       onCancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); onClose(); } }}
-      onClose={(e) => { if (e.target === e.currentTarget && open) onClose(); }}
+      onClose={(e) => {
+        if (e.target !== e.currentTarget || !open || e.currentTarget.open) return;
+        shutByBrowser.current = true;
+        setShut((n) => n + 1);
+        onClose();
+      }}
+      onFocus={(e) => { lastFocus.current = e.target; }}
       // Solo cierra si el toque EMPIEZA y TERMINA fuera (seleccionar texto y soltar fuera ya no la cierra).
       onPointerDown={(e) => { downOutside.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (!keepOnOutside && downOutside.current && e.target === e.currentTarget) onClose(); }}
     >
       {open && (
         <div className="ks-panel">
-          {header === null ? <h2 id={titleId} className="sr-only">{title}</h2> : (
+          {header === null ? <h2 id={titleId} className="sr-only font-semibold">{title}</h2> : (
             <div className="flex flex-shrink-0 items-start gap-3 border-b border-line py-3 pl-5 pr-3">
               {/* Un título largo baja de línea; la X se queda arriba, a la altura de la primera. */}
               <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
                 {header === undefined
                   ? <h2 id={titleId} className="text-base font-bold leading-snug text-ink [overflow-wrap:anywhere]">{title}</h2>
-                  : <><h2 id={titleId} className="sr-only">{title}</h2>{header}</>}
+                  : <><h2 id={titleId} className="sr-only font-semibold">{title}</h2>{header}</>}
               </div>
               <button type="button" onClick={onClose} aria-label={closeLabel} className="btn btn-ghost btn-icon">
                 <X size={20} aria-hidden />

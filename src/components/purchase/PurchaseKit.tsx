@@ -78,16 +78,19 @@ export const Step = forwardRef<HTMLElement, {
 
 // ── Imagen del producto ──────────────────────────────────────────────────────
 /** Cómo va la imagen en su recuadro: "contain" dibujo suelto (completo, sobre fondo oscuro); "cover" ilustración con
- *  lo importante al centro; "cover-top" portada alta con el logo arriba (Fortnite, Discord, Rocket League). */
-export type ImgFit = "contain" | "cover" | "cover-top";
+ *  lo importante al centro; "cover-top" portada alta con el logo arriba (pavos, Club, Rocket League); "poster" portada
+ *  alta (3:4) con letras hasta abajo: entera, y con la etiqueta fuera para no tapar ninguna. */
+export type ImgFit = "contain" | "cover" | "cover-top" | "poster";
 const FIT_CLASS: Record<ImgFit, string> = {
-  contain: "object-contain", cover: "object-cover", "cover-top": "object-cover object-top",
+  contain: "object-contain", cover: "object-cover", "cover-top": "object-cover object-top", poster: "object-contain",
 };
+// Todo lo de Discord dice «1 MONTH», «3 MONTHS»… en el arte: recortado, dos opciones se veían iguales.
+const fitOf = (src: string | undefined, fit: ImgFit = "contain"): ImgFit => (src?.startsWith("/discord/") ? "poster" : fit);
 // Muchos dibujos traen un margen transparente enorme y quedaban diminutos: se amplían (por carpeta) hasta llenar su
 // recuadro (medido con todas las imágenes de cada juego, para no cortar ninguna).
 const ZOOM: Record<string, number> = {
   "genshin-impact": 1.25, "honkai-star-rail": 1.7, "honor-of-kings": 1.6, "mobile-legends": 1.7, "pokemon-go": 1.25,
-  "team-fight-tactics": 1.3, "wuthering-waves": 2, "zenless-zone-zero": 1.45, "wildrift": 1.1, "discord": 1.22,
+  "team-fight-tactics": 1.3, "wuthering-waves": 2, "zenless-zone-zero": 1.45, "wildrift": 1.1,
   "/fortnite/club-v2.webp": 1.06, // trae un borde blanco
 };
 
@@ -95,7 +98,8 @@ const ZOOM: Record<string, number> = {
 function ProductImage({ src, fit = "contain", pad = "inset-2 sm:inset-2.5", size, className = "" }: {
   src: string; fit?: ImgFit; pad?: string; size: (zoom: number) => string; className?: string;
 }) {
-  const zoom = fit === "cover" ? 1 : ZOOM[src] ?? ZOOM[src.split("/")[1]] ?? 1;
+  // "poster": el 1 % tapa la línea que queda en el borde cuando el recuadro no mide píxeles enteros.
+  const zoom = fit === "cover" ? 1 : fit === "poster" ? 1.01 : ZOOM[src] ?? ZOOM[src.split("/")[1]] ?? 1;
   return (
     <span className={`absolute block ${fit === "contain" ? pad : "inset-0"}`}
       style={zoom === 1 ? undefined : { transform: `scale(${zoom})`, transformOrigin: fit === "cover-top" ? "50% 25%" : undefined }}>
@@ -147,11 +151,15 @@ export function OptionGrid({ options, selected, onSelect, label, oneRow = false 
   const few = withImages && n <= 2;                                       // una o dos: tarjetas a lo ancho
   const lines = few || options.some((o) => o.title.length > 40);          // nombres muy largos: una por fila en el celular
   const three = n === 3 || n === 5 || n === 6 || n === 9;                 // sin tarjetas sueltas en la última fila
-  const tall = withImages && options.some((o) => o.imgFit === "cover-top");
+  const fits = options.map((o) => fitOf(o.img, o.imgFit));
+  const poster = withImages && fits.includes("poster");
+  const tall = withImages && fits.includes("cover-top");
   const cols = !withImages ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
     : few ? "grid-cols-1 sm:grid-cols-2"
+    : poster && n === 4 ? `${lines ? "grid-cols-1" : "grid-cols-2"} sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4`
     : `${lines ? "grid-cols-1" : "grid-cols-2"} sm:grid-cols-3 ${oneRow ? "xl:grid-cols-5" : three ? "" : "xl:grid-cols-4"}`;
-  const pic = few ? "w-[104px] self-stretch min-h-[104px]"
+  const pic = poster ? (few ? "w-[104px] self-stretch min-h-[139px]" : lines ? "w-[104px] self-stretch min-h-[139px] sm:aspect-[3/4] sm:min-h-0 sm:w-full" : "w-full aspect-[3/4]")
+    : few ? "w-[104px] self-stretch min-h-[104px]"
     : `${lines ? "w-[104px] self-stretch min-h-[104px] sm:min-h-0" : tall ? "w-full aspect-square" : "w-full h-[92px]"} sm:h-auto sm:w-full ${three && !tall && !oneRow ? "sm:aspect-[4/3]" : "sm:aspect-square"}`;
   const inGroup = options.some((o) => o.id === selected);
   // Los precios de una fila quedan a la misma altura aunque unos tengan rebaja y otros no.
@@ -163,7 +171,7 @@ export function OptionGrid({ options, selected, onSelect, label, oneRow = false 
         const active = o.id === selected;
         const off = offerOf(o.price, o.priceOld);
         const badge = o.badge && (
-          <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${BADGE_CLASS[o.badge] ?? "badge-popular"}`}>{o.badgeLabel ?? o.badge}</span>
+          <span className={`whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-bold ${BADGE_CLASS[o.badge] ?? "badge-popular"}`}>{o.badgeLabel ?? o.badge}</span>
         );
         return (
           <button key={o.id} type="button" role="radio" aria-checked={active} onClick={() => onSelect(o.id)}
@@ -173,15 +181,15 @@ export function OptionGrid({ options, selected, onSelect, label, oneRow = false 
               active ? "bg-primary-soft ring-2 ring-primary" : "bg-card ring-1 ring-line hover:bg-card-hover hover:ring-primary"}`}>
             {o.img && (
               <span className={`stage relative block flex-shrink-0 overflow-hidden ${pic}`}>
-                <ProductImage src={o.img} fit={o.imgFit} className="transition-transform duration-200 group-hover:scale-[1.04]"
-                  size={(z) => few ? `${104 * z}px` : `(min-width: 1280px) ${(three ? 232 : 172) * z}px, (min-width: 640px) ${30 * z}vw, ${(tall ? 172 : 104) * z}px`} />
-                {badge && <span className="absolute bottom-1.5 left-1.5 flex">{badge}</span>}
+                <ProductImage src={o.img} fit={fits[i]} className="transition-transform duration-200 group-hover:scale-[1.04]"
+                  size={(z) => few ? `${104 * z}px` : `(min-width: 1280px) ${(three ? 232 : 172) * z}px, (min-width: 640px) ${30 * z}vw, ${(tall || (poster && !lines) ? 172 : 104) * z}px`} />
+                {badge && !poster && <span className="absolute bottom-1.5 left-1.5 flex">{badge}</span>}
               </span>
             )}
             <span className={`flex min-w-0 flex-1 flex-col p-2.5 sm:p-3.5 ${few ? "justify-center" : ""}`}>
               <span className={`text-sm font-bold leading-snug text-ink sm:text-[15px] ${!o.img || few ? "pr-6" : lines ? "max-sm:pr-6" : ""}`}>{o.title}</span>
               {o.subtitle && <span className="mt-0.5 text-[13px] leading-snug text-muted">{o.subtitle}</span>}
-              {!o.img && badge && <span className="mt-1.5 flex">{badge}</span>}
+              {(!o.img || poster) && badge && <span className="mt-1.5 flex">{badge}</span>}
               <span className={`flex pt-1.5 ${few ? "flex-wrap items-baseline gap-x-2 gap-y-0.5"
                 : lines ? "mt-auto flex-wrap items-baseline gap-x-2 gap-y-0.5 sm:flex-col sm:flex-nowrap" : "mt-auto flex-col gap-y-0.5"}`}>
                 <span className="whitespace-nowrap text-[17px] font-bold leading-tight tabular-nums text-ink sm:text-xl">
@@ -199,7 +207,8 @@ export function OptionGrid({ options, selected, onSelect, label, oneRow = false 
               </span>
             </span>
             {active && (
-              <span aria-hidden className="absolute right-2 top-2 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-primary text-on-primary shadow-soft">
+              <span aria-hidden className={`absolute right-2 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-primary text-on-primary shadow-soft ${
+                !poster || few ? "top-2" : lines ? "top-2 sm:bottom-3 sm:top-auto" : "bottom-2 sm:bottom-3"}`}>
                 <Check size={14} strokeWidth={3} />
               </span>
             )}
@@ -365,8 +374,8 @@ export function OrderSummary({ img, imgFit = "contain", title, rows, price, pric
       {chosen ? (
         <div className="mt-4 flex items-center gap-3.5">
           {img && (
-            <span className="stage relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl">
-              <ProductImage src={img} fit={imgFit} pad="inset-1" size={(z) => `${64 * z}px`} />
+            <span className={`stage relative flex-shrink-0 overflow-hidden ${fitOf(img, imgFit) === "poster" ? "h-[84px] w-[63px] rounded-lg" : "h-16 w-16 rounded-xl"}`}>
+              <ProductImage src={img} fit={fitOf(img, imgFit)} pad="inset-1" size={(z) => `${64 * z}px`} />
             </span>
           )}
           <p className="min-w-0 flex-1 break-words text-[15px] font-bold leading-snug text-ink">{title}</p>
@@ -406,7 +415,6 @@ export function OrderSummary({ img, imgFit = "contain", title, rows, price, pric
       )}
 
       <div className="mt-4 space-y-2.5">
-        <OffHoursNotice variant="compact" />
         {notice && (
           <p role="alert" className="rounded-xl px-3.5 py-2.5 text-[13px] font-semibold leading-snug" style={toneBox("danger")}>{notice}</p>
         )}
@@ -420,6 +428,8 @@ export function OrderSummary({ img, imgFit = "contain", title, rows, price, pric
             <span aria-live="polite">{added ? (EN ? "Added to cart" : "¡Agregado al carrito!") : inCart ? (EN ? "In your cart" : "Ya está en tu carrito") : (EN ? "Add to cart" : "Agregar al carrito")}</span>
           </button>
         )}
+        {/* Debajo: sale cuando la página ya se ve (depende de la hora del cliente) y encima bajaba el botón. */}
+        <OffHoursNotice variant="compact" />
       </div>
 
       <ul className="mt-4 grid grid-cols-3 gap-2 text-center text-xs leading-tight text-muted">

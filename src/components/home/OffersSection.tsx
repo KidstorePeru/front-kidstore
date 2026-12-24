@@ -7,6 +7,7 @@ import { CalendarClock } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
+import { LinkVeil } from "@/components/ui/LinkPending";
 import { games } from "@/data";
 import { limaDateTime } from "@/lib/limaDate";
 import { bestDeals, discountOf, productHref, productShown, storeProducts, type StoreProduct } from "@/lib/storeProducts";
@@ -21,9 +22,11 @@ export function DealCard({ p, className = "" }: { p: StoreProduct; className?: s
     <Link href={productHref(p)} className={`game-card flex flex-col active:scale-[0.98] ${className}`}>
       <span className="stage relative block aspect-square overflow-hidden">
         <Image src={p.img} alt="" fill quality={90} sizes="(max-width: 1023px) 172px, 260px" className="object-contain p-4" />
-        {off >= 5 && <span className="badge-oferta absolute left-2 top-2 rounded-lg px-2 py-1 text-sm font-extrabold leading-none tabular-nums">−{off} %</span>}
+        <LinkVeil />
       </span>
-      <div className="flex flex-1 flex-col p-3 sm:p-4">
+      <div className="relative flex flex-1 flex-col p-3 pt-4 sm:p-4 sm:pt-5">
+        {/* Entre la foto y el texto: encima de la foto tapaba el nombre impreso en las portadas. */}
+        {off >= 5 && <span className="badge-oferta absolute -top-3 left-3 rounded-lg px-2 py-1 text-sm font-extrabold leading-none tabular-nums sm:left-4">−{off} %</span>}
         <p className="truncate text-xs font-semibold text-muted">{[GAME_NAME.get(p.game), EN ? p.kindEN : p.kind].filter(Boolean).join(" · ")}</p>
         <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-ink sm:text-[15px]">{EN ? p.nameEN : p.name}</h3>
         <p className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2">

@@ -1,6 +1,7 @@
 "use client";
 // Preguntas antes de cambiar el estado de un pedido: un toque no basta para lo delicado.
 import { autoConfirmNote } from "@/lib/autoOrders";
+import { refunded } from "../chat/types";
 import { WarningList } from "../chat/Warnings";
 import { deliveryWarnings, hasDanger, paymentWarnings, type OrderWarning, type WarnContext } from "../priceCheck";
 import { ask } from "./ask";
@@ -50,9 +51,9 @@ export async function askStatusChange(o: Order, to: string, ctx: WarnContext): P
   const buys = to === "procesando" ? autoConfirmNote(o) : "";
   const odd = to === "procesando" ? paymentWarnings(o, ctx).filter((w) => w.tone === "danger").map((w) => `• ${w.text}`) : [];
   if ((STEP[to] ?? 0) < (STEP[o.status] ?? 0)) {
-    const refunded = o.status === "reembolsado" && `Ya le devolviste ${money1(o.refundAmount ?? o.total, o.currency)}${o.refundedAt ? ` el ${formatDate(o.refundedAt)}` : ""}: sigue solo si te volvió a pagar.`;
+    const back = o.status === "reembolsado" && `Ya le devolviste ${money1(refunded(o)?.amount ?? o.total, o.currency)}${o.refundedAt ? ` el ${formatDate(o.refundedAt)}` : ""}: sigue solo si te volvió a pagar.`;
     return (await ask({ title: `¿Regresar el pedido #${o.id} a «${statusOf(to).label}»?`, tone: "danger", confirm: "Sí, regresarlo",
-      body: [refunded, `Ahora está en «${statusOf(o.status).label}». Los pedidos normalmente solo avanzan: hazlo solo para corregir un error.`, odd.length > 0 && `Esto no cuadra:\n${odd.join("\n")}`, buys].filter(Boolean).join("\n\n") })) && {};
+      body: [back, `Ahora está en «${statusOf(o.status).label}». Los pedidos normalmente solo avanzan: hazlo solo para corregir un error.`, odd.length > 0 && `Esto no cuadra:\n${odd.join("\n")}`, buys].filter(Boolean).join("\n\n") })) && {};
   }
   if (to === "procesando") return (await askPayment(o, ctx, true)) ? {} : null;
   return {};

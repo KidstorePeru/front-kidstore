@@ -43,7 +43,7 @@ export const NITRO: DiscordProduct[] = [
     id:"dn1", slug:"discord-nitro-boost-mensual",
     name:"Discord Nitro Boost Mensual",    nameEN:"Discord Nitro Boost Monthly",
     subtitle:"Suscripción mensual con acceso a todas las funciones premium", subtitleEN:"Monthly subscription with access to all premium features",
-    badge:"Popular", img:"/discord/nitroboost1month-v2.webp",
+    badge:"Popular", img:"/discord/nitroboost1month-v3.webp",
     description:"Obtén Discord Nitro por 1 mes. Incluye emojis animados, avatar animado, mayor límite de carga de archivos, calidad de video mejorada y más.",
     descriptionEN:"Get Discord Nitro for 1 month. Includes animated emojis, animated avatar, higher file upload limit, improved video quality and more.",
     price:18.00, priceOld:23.99, format:"Digital", region:"Global",

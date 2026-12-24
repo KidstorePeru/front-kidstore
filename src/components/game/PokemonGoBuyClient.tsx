@@ -2,7 +2,7 @@
 // Pokémon GO con la plantilla de compra (igual que los pavos de Fortnite y Wild Rift): todo en una página.
 //   /games/pokemon-go           → Pokémonedas, nada elegido.
 //   /games/pokemon-go/pases     → Pases, nada elegido.
-//   /games/pokemon-go/entradas  → Entradas, nada elegido.
+//   /games/pokemon-go/entradas  → Entradas, nada elegido. Sin eventos a la venta (pestaña oculta) lleva a /games/pokemon-go.
 //   /games/pokemon-go/<slug>    → esa opción ya elegida, en su grupo.
 // Al elegir, la dirección cambia a la de esa opción sin recargar.
 // Se pide con qué inicia sesión y el nombre de entrenador (paso 2): el
@@ -49,7 +49,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
   const { toggle: toggleWish, isWished } = useWishlist();
 
   const vis = useGameVisibility(SLUG);
-  const { overrides } = useVisibility();
+  const { overrides, ready } = useVisibility();
   const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.pokemongo); // acceso por el chat del pedido (no WhatsApp)
   const TABS = vis.filterTabs([
     { id:"coins" as const,    icon: Coins,        label: EN ? "PokéCoins" : "Pokémonedas" },
@@ -62,6 +62,11 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
 
   // Pestaña oculta desde el panel (o sin productos): se avisa y se ofrecen las demás.
   const hidden = options.length === 0 || !vis.tabVisible(group);
+  // Las entradas son de eventos con fecha: un enlace viejo lleva al juego. Antes se espera al panel, que puede tenerlas a la vista.
+  const goToGame = ready && hidden && group === "entradas";
+  useEffect(() => {
+    if (goToGame) router.replace(pokemonGoTabHref("coins"));
+  }, [goToGame, router]);
 
   // Quien llega desde el enlace viejo (?tab=…) ve la dirección limpia.
   useEffect(() => {
@@ -219,13 +224,13 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
             viaChat
               ? { title:"Send us the access", text:"Upload your payment screenshot and, in your order chat, send us your account access with the secure button." }
               : { title:"We message you", text:"We contact you on WhatsApp to access your account safely and ask for the verification code if needed." },
-            { title: coins ? "Get your PokéCoins" : group === "pases" ? "Get your pass" : "Get your ticket", text:"It arrives in your account within minutes." },
+            { title: coins ? "Get your PokéCoins" : group === "pases" ? "Get your pass" : "Get your ticket", text: coins ? "They arrive in your account within minutes." : "It arrives in your account within minutes." },
           ] : [
             { title:"Eliges y pagas", text:`Elige ${coins ? "la cantidad" : group === "pases" ? "el pase" : "la entrada"}, dinos tu nombre de entrenador y con qué inicias sesión, y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
             viaChat
               ? { title:"Nos envías el acceso", text:"Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro." }
               : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
-            { title: coins ? "Recibes tus Pokémonedas" : group === "pases" ? "Recibes tu pase" : "Recibes tu entrada", text:"Llega a tu cuenta en pocos minutos." },
+            { title: coins ? "Recibes tus Pokémonedas" : group === "pases" ? "Recibes tu pase" : "Recibes tu entrada", text: coins ? "Llegan a tu cuenta en pocos minutos." : "Llega a tu cuenta en pocos minutos." },
           ]}
           faqs={EN ? [
             { q:"What do you need from my account?", a:"Your trainer name and the account you sign in with (Pokémon Trainer Club, Facebook or Google). Accounts from any region." },

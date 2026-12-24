@@ -2,7 +2,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, BadgeCheck, MessagesSquare, Star } from "lucide-react";
-import { coverCrop } from "@/components/ui/GameCard";
+import { coverCrop, isWide, prefetchFor } from "@/components/ui/GameCard";
+import { LinkIcon, LinkVeil } from "@/components/ui/LinkPending";
 import SearchBar from "@/components/ui/SearchBar";
 import { SeasonChip, SeasonSky } from "@/seasons/decor";
 import type { Game } from "@/types";
@@ -39,16 +40,19 @@ export default function HomeHero({ EN, user, games, stats }: { EN: boolean; user
           <ul className="relative -mx-4 mt-5 flex gap-3 overflow-x-auto px-4 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
             {covers.slice(0, 10).map((g, i) => (
               <li key={g.slug} className="w-[78px] flex-shrink-0 sm:w-[96px]">
-                <Link href={`/games/${g.slug}`} className="block rounded-2xl text-center active:scale-95">
-                  <Image src={g.image} alt="" width={96} height={96} loading={i < 5 ? "eager" : "lazy"} sizes="96px"
-                    className={`aspect-square w-full rounded-2xl object-cover ring-1 ring-white/10 ${coverCrop(g)}`} />
+                <Link href={`/games/${g.slug}`} prefetch={prefetchFor(g)} className="block rounded-2xl text-center active:scale-95">
+                  <span className="relative block overflow-hidden rounded-2xl ring-1 ring-white/10">
+                    <Image src={g.image} alt="" width={96} height={96} loading={i < 5 ? "eager" : "lazy"} sizes={isWide(g) ? "171px" : "96px"}
+                      className={`aspect-square w-full object-cover ${coverCrop(g)}`} />
+                    <LinkVeil size={20} />
+                  </span>
                   <span className="mt-1.5 block truncate text-xs font-semibold text-ink">{g.name}</span>
                 </Link>
               </li>
             ))}
             <li className="w-[78px] flex-shrink-0 sm:w-[96px]">
               <Link href="/games" className="block rounded-2xl text-center">
-                <span className="flex aspect-square w-full items-center justify-center rounded-2xl bg-card text-primary ring-1 ring-white/10"><ArrowRight size={22} aria-hidden /></span>
+                <span className="flex aspect-square w-full items-center justify-center rounded-2xl bg-card text-primary ring-1 ring-white/10"><LinkIcon size={22}><ArrowRight size={22} aria-hidden /></LinkIcon></span>
                 <span className="mt-1.5 block truncate text-xs font-semibold text-ink">{EN ? "All games" : "Ver todos"}</span>
               </Link>
             </li>
@@ -76,9 +80,10 @@ export default function HomeHero({ EN, user, games, stats }: { EN: boolean; user
               {SHIFT.map((shift, col) => (
                 <div key={col} className={`flex flex-col gap-4 xl:gap-5 ${shift}`}>
                   {covers.filter((_, i) => i % 3 === col).map((g) => (
-                    <Link key={g.slug} href={`/games/${g.slug}`} aria-label={g.name}
+                    <Link key={g.slug} href={`/games/${g.slug}`} prefetch={prefetchFor(g)} aria-label={g.name}
                       className="relative block aspect-[4/5] overflow-hidden rounded-[18px] bg-card shadow-float ring-1 ring-white/10 transition-transform duration-200 hover:-translate-y-1.5 hover:ring-2 hover:ring-primary focus-visible:ring-2">
-                      <Image src={g.image} alt="" fill sizes="(max-width: 1279px) 130px, 180px" className="object-cover" />
+                      <Image src={g.image} alt="" fill sizes={isWide(g) ? "(max-width: 1279px) 290px, 400px" : "(max-width: 1279px) 130px, 180px"} className="object-cover" />
+                      <LinkVeil />
                     </Link>
                   ))}
                 </div>

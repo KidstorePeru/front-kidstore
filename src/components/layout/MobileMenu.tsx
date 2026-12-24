@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { ArrowRight, ChevronRight, CircleHelp, Heart, LayoutGrid, LogOut, MessageCircle, MessagesSquare, PackageSearch, ShoppingBag, Star, UserPlus } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { coverCrop } from "@/components/ui/GameCard";
+import { LinkIcon, LinkVeil } from "@/components/ui/LinkPending";
 import SearchBar from "@/components/ui/SearchBar";
 import { ThemeSelect } from "@/components/ui/ThemeToggle";
 import { LangCurrency, UserAvatar } from "@/components/layout/HeaderParts";
@@ -52,7 +53,10 @@ function GameShortcuts({ games, onPick }: { games: Game[]; onPick: (href: string
       {games.slice(0, 8).map((g) => (
         <li key={g.slug}>
           <Link href={`/games/${g.slug}`} replace onClick={() => onPick(`/games/${g.slug}`)} className="block rounded-xl text-center active:scale-95">
-            <Image src={g.image} alt="" width={88} height={88} className={`aspect-square w-full rounded-xl object-cover ${coverCrop(g)}`} />
+            <span className="relative block overflow-hidden rounded-xl">
+              <Image src={g.image} alt="" width={88} height={88} className={`aspect-square w-full object-cover ${coverCrop(g)}`} />
+              <LinkVeil size={20} />
+            </span>
             <span className="mt-1 block text-xs font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{g.name}</span>
           </Link>
         </li>
@@ -78,7 +82,7 @@ export default function MobileMenu({ open, onClose, games }: { open: boolean; on
         <span className="text-primary" aria-hidden>{icon}</span>
         <span className="flex-1">{text}</span>
         {extra}
-        <ChevronRight size={17} className="text-subtle" aria-hidden />
+        <LinkIcon size={17} className="text-primary"><ChevronRight size={17} className="text-subtle" aria-hidden /></LinkIcon>
       </Link>
     </li>
   );
@@ -95,7 +99,7 @@ export default function MobileMenu({ open, onClose, games }: { open: boolean; on
             <span className="block truncate text-[15px] font-bold text-ink">{user.fullName || user.username}</span>
             <span className="block text-[13px] font-semibold text-primary">{EN ? "My account" : "Mi cuenta"}</span>
           </span>
-          <ChevronRight size={18} className="text-primary" aria-hidden />
+          <LinkIcon size={18} className="text-primary"><ChevronRight size={18} className="text-primary" aria-hidden /></LinkIcon>
         </Link>
       ) : (
         <div className="mb-3 grid grid-cols-2 gap-2.5">
@@ -116,7 +120,7 @@ export default function MobileMenu({ open, onClose, games }: { open: boolean; on
       <div className="mb-2.5 mt-6 flex items-center justify-between">
         <h3 className="text-[15px] font-semibold text-ink">{EN ? "Games" : "Juegos"}</h3>
         <Link href="/games" replace onClick={go("/games")} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-primary">
-          <LayoutGrid size={16} aria-hidden /> {EN ? "All games" : "Todos los juegos"} <ArrowRight size={15} aria-hidden />
+          <LayoutGrid size={16} aria-hidden /> {EN ? "All games" : "Todos los juegos"} <LinkIcon size={15}><ArrowRight size={15} aria-hidden /></LinkIcon>
         </Link>
       </div>
       <GameShortcuts games={games} onPick={leave} />

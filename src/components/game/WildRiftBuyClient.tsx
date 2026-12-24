@@ -202,13 +202,13 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
             viaChat
               ? { title:"Send us the access", text:"Upload your payment screenshot and, in your order chat, send us your account access with the secure button." }
               : { title:"We message you", text:"We contact you on WhatsApp to access your account safely and ask for the verification code if needed." },
-            { title:`Get your ${what}`, text:"It arrives in your account in 5–10 minutes." },
+            { title:`Get your ${what}`, text: cores ? "They arrive in your account in 5–10 minutes." : "It arrives in your account in 5–10 minutes." },
           ] : [
             { title:"Eliges y pagas", text:`Elige ${cores ? "la cantidad" : "el paquete"}, dinos con qué inicias sesión y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
             viaChat
               ? { title:"Nos envías el acceso", text:"Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro." }
               : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
-            { title: cores ? "Recibes tus Wild Cores" : "Recibes tu paquete", text:"Llega a tu cuenta en 5–10 minutos." },
+            { title: cores ? "Recibes tus Wild Cores" : "Recibes tu paquete", text: cores ? "Llegan a tu cuenta en 5–10 minutos." : "Llega a tu cuenta en 5–10 minutos." },
           ]}
           faqs={EN ? [
             { q:"Is there any requirement?", a:"Your account must be on LAN or LAS, and we need access to the account you use to sign in to Wild Rift (Riot, Google, Facebook or Xbox)." },

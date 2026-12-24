@@ -18,13 +18,13 @@ export interface Faq {
 export const GAME_LINES: { slug: string; es: string; en: string }[] = [
   { slug: "fortnite",           es: "Fortnite (Pavos, paquetes, pases, Club y regalos de la tienda)", en: "Fortnite (V-Bucks, bundles, passes, Crew and Item Shop gifts)" },
   { slug: "roblox",             es: "Roblox (Robux, Roblox Plus)",                            en: "Roblox (Robux, Roblox Plus)" },
-  { slug: "genshin-impact",     es: "Genshin Impact (Cristales Génesis, Crononúcleos, Welkin)", en: "Genshin Impact (Genesis Crystals, Chronal Nexus, Welkin)" },
+  { slug: "genshin-impact",     es: "Genshin Impact (Cristales de Génesis, Crononúcleos, Welkin)", en: "Genshin Impact (Genesis Crystals, Chronal Nexus, Welkin)" },
   { slug: "honkai-star-rail",   es: "Honkai: Star Rail (Esquirlas Oníricas, Pase del Expreso)", en: "Honkai: Star Rail (Oneiric Shards, Express Supply Pass)" },
   { slug: "zenless-zone-zero",  es: "Zenless Zone Zero (Fotogramas, Inter-Knot Membership)",   en: "Zenless Zone Zero (Monochrome, Inter-Knot Membership)" },
   { slug: "wuthering-waves",    es: "Wuthering Waves (Lunita, Suscripción Mensual)",          en: "Wuthering Waves (Lunite, Monthly Subscription)" },
   { slug: "marvel-rivals",      es: "Marvel Rivals (Lattices)",                               en: "Marvel Rivals (Lattices)" },
   { slug: "wild-rift",          es: "Wild Rift (Wild Cores, paquetes)",                       en: "Wild Rift (Wild Cores, bundles)" },
-  { slug: "pokemon-go",         es: "Pokémon GO (Pokémonedas, pases, entradas)",              en: "Pokémon GO (PokéCoins, passes, tickets)" },
+  { slug: "pokemon-go",         es: "Pokémon GO (Pokémonedas, pases)",                        en: "Pokémon GO (PokéCoins, passes)" },
   { slug: "honor-of-kings",     es: "Honor of Kings (Tokens)",                                en: "Honor of Kings (Tokens)" },
   { slug: "free-fire",          es: "Free Fire (Diamantes, Pase Booyah, tarjetas semanal y mensual)", en: "Free Fire (Diamonds, Booyah Pass, weekly and monthly memberships)" },
   { slug: "blood-strike",       es: "Blood Strike (Oro)",                                     en: "Blood Strike (Gold)" },
@@ -45,7 +45,7 @@ export function faqList(EN: boolean, slugs: string[]): Faq[] {
     q: EN ? "What games and products do you sell?" : "¿Qué juegos y productos venden?",
     a: EN
       ? `We sell in-game currency top-ups and digital products for ${lines.length} games and platforms:\n\n${gameLines}`
-      : `Vendemos recargas de monedas in-game y productos digitales para ${lines.length} juegos y plataformas:\n\n${gameLines}`,
+      : `Vendemos recargas de monedas de juegos y productos digitales para ${lines.length} juegos y plataformas:\n\n${gameLines}`,
   },
   {
     Icon: Clock, category: "delivery",

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { ArrowRight, MessageCircle, PackageSearch, UserPlus } from "lucide-react";
+import { LinkIcon } from "@/components/ui/LinkPending";
 import { whatsappLink } from "@/config/site";
 import { hoursText, openingLabel } from "@/lib/serviceHours";
 import { useServiceHours } from "@/lib/useServiceHours";
@@ -33,11 +34,11 @@ export default function HelpBand({ EN, loggedIn }: { EN: boolean; loggedIn: bool
           </p>
           <div className="mt-auto flex flex-wrap gap-3 pt-5">
             {loggedIn ? (
-              <Link href="/profile?tab=pedidos" className="btn btn-primary">{EN ? "My orders" : "Mis pedidos"} <ArrowRight size={17} aria-hidden /></Link>
+              <Link href="/profile?tab=pedidos" className="btn btn-primary">{EN ? "My orders" : "Mis pedidos"} <LinkIcon size={17}><ArrowRight size={17} aria-hidden /></LinkIcon></Link>
             ) : (
               <>
-                <Link href="/mi-pedido" className="btn btn-primary"><PackageSearch size={18} aria-hidden /> {EN ? "Track my order" : "Seguir mi pedido"}</Link>
-                <Link href="/register" className="btn btn-secondary"><UserPlus size={18} aria-hidden /> {EN ? "Create account" : "Crear cuenta"}</Link>
+                <Link href="/mi-pedido" className="btn btn-primary"><LinkIcon size={18}><PackageSearch size={18} aria-hidden /></LinkIcon> {EN ? "Track my order" : "Seguir mi pedido"}</Link>
+                <Link href="/register" className="btn btn-secondary"><LinkIcon size={18}><UserPlus size={18} aria-hidden /></LinkIcon> {EN ? "Create account" : "Crear cuenta"}</Link>
               </>
             )}
           </div>

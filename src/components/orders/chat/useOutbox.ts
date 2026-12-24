@@ -78,12 +78,15 @@ export function useOutbox({ token, EN, messages, online }: { token: string; EN: 
     busy.current = false;
   }, [token, EN, change]);
 
+  /** Pone los mensajes en la cola y devuelve sus identificadores. */
   const send = useCallback((list: { text?: string; image?: { data: string; preview: string } }[], after: number) => {
-    commit((l) => [...l, ...list.map((m): OutItem => ({
+    const added = list.map((m): OutItem => ({
       clientId: newClientId(), kind: m.image ? "image" : "text", text: m.text ?? "", data: m.image?.data, preview: m.image?.preview,
       state: "queued", at: new Date(realNow()).toISOString(), after,
-    }))]);
+    }));
+    commit((l) => [...l, ...added]);
     pump();
+    return added.map((i) => i.clientId);
   }, [commit, pump]);
   const retry = useCallback((id: string) => { change(id, { state: "queued" }); pump(); }, [change, pump]);
   const discard = useCallback((id: string) => commit((l) => l.filter((i) => i.clientId !== id)), [commit]);
@@ -123,3 +126,4 @@ export function useOutbox({ token, EN, messages, online }: { token: string; EN: 
 
   return { pending, keyOf, send, retry, discard };
 }
+export type Outbox = ReturnType<typeof useOutbox>;

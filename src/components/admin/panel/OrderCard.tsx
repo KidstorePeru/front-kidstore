@@ -6,6 +6,7 @@ import { AUTO_TAG, autoStage } from "@/lib/autoOrders";
 import { tone, toneBox } from "@/lib/tones";
 import AutoBox from "../AutoBox";
 import { useShopIndex, useUsdRate } from "../chat/shop";
+import { refunded } from "../chat/types";
 import { deliveryFields, differentAccounts, itemDetailsLine, productKind } from "../orderFields";
 import { orderWarnings, realItems } from "../priceCheck";
 import { ProductThumb } from "../ProductThumb";
@@ -56,6 +57,7 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
   const next = NEXT_STATUS[o.status], options = otherStatuses(o);
   const primary = !o.hasProof && next && options.includes(next) ? next : null;
   const others = options.filter((k) => k !== primary);
+  const given = refunded(o);
   const notes = typeof o.formData.notes === "string" ? o.formData.notes.trim() : "";
 
   async function change(to: string) {
@@ -85,8 +87,9 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
         </div>
       )}
 
-      <div className="grid gap-x-8 gap-y-7 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 space-y-7">
+      {/* En una sola columna (hasta 1280 px), «Qué hacer» va primero: el chat queda a la vista al abrir el pedido. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-7 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 max-xl:contents xl:space-y-7">
           {o.hasProof && <ProofPanel order={o} now={now} ctx={ctx} onOpenChat={onOpenChat} />}
           <AutoBox order={o} status={o.status} now={now} />
           <section>
@@ -120,8 +123,8 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
           </section>
         </div>
 
-        <div className="min-w-0 space-y-7">
-          <section>
+        <div className="min-w-0 max-xl:contents xl:space-y-7">
+          <section className="max-xl:order-first">
             <SectionTitle right={<CopyBtn text={orderSummaryText(o)} label="Copiar resumen" />}>Qué hacer</SectionTitle>
             <div className="space-y-2.5">
               {o.hasProof && (
@@ -143,9 +146,9 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
               {error && <p role="alert" className="flex gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] font-semibold text-danger"><TriangleAlert size={16} aria-hidden className="mt-0.5 flex-shrink-0" /> {error}</p>}
               {o.hasProof && o.status === "procesando" && <p className="text-[13px] leading-relaxed text-muted">Para entregarlo usa <b className="text-ink">Marcar entregado</b> dentro del chat: así le llegan el aviso y las capturas.</p>}
               {o.status === "reembolsado" ? (
-                <p className="rounded-xl px-3 py-2.5 text-[13px]" style={tone("pink")}><b>Reembolsado{o.refundAmount != null ? `: ${money1(o.refundAmount, o.currency)}` : ""}</b>{o.refundedAt ? ` el ${formatDate(o.refundedAt)}` : ""}{o.statusNote ? ` · Motivo: ${o.statusNote}` : ""}</p>
+                <p className="rounded-xl px-3 py-2.5 text-[13px]" style={tone("pink")}><b>Reembolsado{given ? `: ${money1(given.amount, o.currency)}${given.times > 1 ? ` en ${given.times} veces` : ""}` : ""}</b>{o.refundedAt ? `${given && given.times > 1 ? ", la última" : ""} el ${formatDate(o.refundedAt)}` : ""}{o.statusNote ? ` · Motivo: ${o.statusNote}` : ""}</p>
               ) : o.hasProof && ["verificar", "procesando", "entregado"].includes(o.status) && (
-                <p className="text-[13px] leading-relaxed text-muted">¿Hay que devolver el dinero? En el chat pulsa <b className="text-ink">Reembolsar</b> y sube la captura de la devolución.</p>
+                <p className="text-[13px] leading-relaxed text-muted">¿Hay que devolver el dinero? En el chat pulsa <b className="text-ink">Más → Reembolsar</b> y sube la captura de la devolución.</p>
               )}
               {o.status === "cancelado" && o.statusNote && <p className="text-[13px] text-muted">Motivo: {o.statusNote}</p>}
             </div>
@@ -186,35 +189,37 @@ function OrderCard({ order: o, open, now, known, onToggle, onOpenChat, onFind, o
   const strong = customerSignals(o, known).filter((s) => s.tone === "warn");
   return (
     <article id={`pedido-${o.dbId}`} className={`panel scroll-mt-4 overflow-hidden ${open ? "border-line-strong" : ""}`}>
-      <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2.5 px-4 py-3.5 transition-colors hover:bg-card-hover lg:grid-cols-[minmax(230px,1fr)_minmax(0,auto)_96px_164px] lg:px-5">
+      <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3.5 transition-colors hover:bg-card-hover lg:px-5 xl:grid-cols-[minmax(300px,1fr)_minmax(0,auto)_96px_164px]">
         <div className="min-w-0">
           <h3 className="flex items-baseline gap-2 text-[15px] [font-family:inherit]">
             {/* El botón ocupa toda la fila; el del chat va aparte, por encima. */}
             <button type="button" aria-expanded={open} onClick={() => onToggle(o.dbId)} className="min-w-0 truncate text-left font-bold text-ink after:absolute after:inset-0 after:content-['']">{o.customerName}</button>
             <span className="flex-shrink-0 text-[13px] font-semibold tabular-nums text-muted">#{o.id}</span>
-            <span className="flex-shrink-0 text-[13px] text-subtle max-sm:hidden">{relativeTime(o.createdAt, now)}</span>
           </h3>
-          <p className="mt-0.5 truncate text-[13px] text-muted">{itemsText(o)}</p>
+          <p className="mt-0.5 flex gap-2 text-[13px] text-muted"><span className="truncate">{itemsText(o)}</span><span className="flex-shrink-0 text-subtle max-sm:hidden">{relativeTime(o.createdAt, now)}</span></p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 max-lg:order-last max-lg:col-span-2 lg:justify-end">
-          <StatusPill status={o.status} />
-          {o.newProof && <Tag t="violet" title="Tras el rechazo mandó otra captura por el chat: falta revisarla"><Receipt size={13} aria-hidden /> Mandó otra captura</Tag>}
-          {tags.map((t) => <Tag key={t.key} t={t.tone} title={t.tip}><TriangleAlert size={13} aria-hidden /> {t.text}</Tag>)}
-          {o.chatProblem && <Tag t="danger" title="El cliente avisó de un problema"><MessageCircleWarning size={13} aria-hidden /> Problema</Tag>}
-          {o.chatUnread > 0 && <Tag t="ok" title="Mensajes sin leer"><MessageCircle size={13} aria-hidden /> {o.chatUnread}</Tag>}
-          {auto && <Tag t={AUTO_TAG[auto].tone} title={AUTO_TAG[auto].title}><Zap size={13} aria-hidden /> {AUTO_TAG[auto].text}</Tag>}
-          {strong.map((s) => <Tag key={s.key} t="warn" title={s.tip}>{s.text}</Tag>)}
-          {isStalePending(o, now) && <Tag title="Ya no cuenta como pendiente en Inicio">Más de 48 h sin pagar</Tag>}
-          <RegionTags items={o.items} />
-          <span className="text-xs text-subtle sm:hidden">{relativeTime(o.createdAt, now)}</span>
+        {/* Hasta 1280 px, las etiquetas y el chat (o WhatsApp) comparten la segunda fila; en la PC va todo en una. */}
+        <div className="flex items-end justify-between gap-3 max-xl:order-last max-xl:col-span-2 xl:contents">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-xl:self-center xl:justify-end">
+            <StatusPill status={o.status} />
+            {o.newProof && <Tag t="violet" title="Tras el rechazo mandó otra captura por el chat: falta revisarla"><Receipt size={13} aria-hidden /> Mandó otra captura</Tag>}
+            {tags.map((t) => <Tag key={t.key} t={t.tone} title={t.tip}><TriangleAlert size={13} aria-hidden /> {t.text}</Tag>)}
+            {o.chatProblem && <Tag t="danger" title="El cliente avisó de un problema"><MessageCircleWarning size={13} aria-hidden /> Problema</Tag>}
+            {o.chatUnread > 0 && <Tag t="ok" title="Mensajes sin leer"><MessageCircle size={13} aria-hidden /> {o.chatUnread}</Tag>}
+            {auto && <Tag t={AUTO_TAG[auto].tone} title={AUTO_TAG[auto].title}><Zap size={13} aria-hidden /> {AUTO_TAG[auto].text}</Tag>}
+            {strong.map((s) => <Tag key={s.key} t="warn" title={s.tip}>{s.text}</Tag>)}
+            {isStalePending(o, now) && <Tag title="Ya no cuenta como pendiente en Inicio">Más de 48 h sin pagar</Tag>}
+            <RegionTags items={o.items} />
+            <span className="text-xs text-subtle sm:hidden">{relativeTime(o.createdAt, now)}</span>
+          </div>
+          <div className="flex flex-shrink-0 items-center justify-end gap-1 xl:order-last">
+            <span className="relative z-10">
+              {o.hasProof ? <button type="button" onClick={() => onOpenChat(o.dbId)} aria-label={`Abrir el chat del pedido #${o.id}`} className="btn btn-secondary btn-sm max-xl:min-h-11"><MessageCircle size={15} aria-hidden /> Chat</button> : <WhatsAppButton order={o} className="btn btn-secondary btn-sm max-xl:min-h-11" />}
+            </span>
+            <ChevronDown size={18} aria-hidden className={`mx-2 flex-shrink-0 text-subtle transition-transform max-lg:hidden ${open ? "rotate-180" : ""}`} />
+          </div>
         </div>
         <div className="text-right"><p className="text-[15px] font-bold tabular-nums text-ink">{money1(o.total, o.currency)}</p><p className="text-xs text-subtle">{paymentName(o.paymentMethod)}</p></div>
-        <div className="hidden items-center justify-end gap-1 lg:flex">
-          <span className="relative z-10">
-            {o.hasProof ? <button type="button" onClick={() => onOpenChat(o.dbId)} aria-label={`Abrir el chat del pedido #${o.id}`} className="btn btn-secondary btn-sm"><MessageCircle size={15} aria-hidden /> Chat</button> : <WhatsAppButton order={o} />}
-          </span>
-          <ChevronDown size={18} aria-hidden className={`mx-2 flex-shrink-0 text-subtle transition-transform ${open ? "rotate-180" : ""}`} />
-        </div>
       </div>
       {open && <Detail order={o} now={now} known={known} onOpenChat={onOpenChat} onFind={onFind} onSearch={onSearch} />}
     </article>

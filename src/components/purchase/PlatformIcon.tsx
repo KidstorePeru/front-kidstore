@@ -1,6 +1,9 @@
+import { Mail } from "lucide-react";
+
 // Íconos de las cuentas con las que se inicia sesión (Epic, Riot, Xbox, Google, Trainer Club…), para los chips
 // de "¿Con qué inicias sesión?" de las páginas de compra.
 export default function PlatformIcon({ id, size = 22 }: { id: string; size?: number }) {
+  if (id === "email") return <Mail size={size} aria-hidden />;
   if (id === "ptc") return ( // Pokémon Trainer Club: una Poké Ball sencilla
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width={size} height={size}>
       <circle cx="12" cy="12" r="9" /><path d="M3 12h6m6 0h6" /><circle cx="12" cy="12" r="3" />

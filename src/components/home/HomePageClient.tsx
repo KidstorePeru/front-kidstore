@@ -13,6 +13,7 @@ import HowToBuy from "@/components/home/HowToBuy";
 import HomeReviews from "@/components/home/HomeReviews";
 import HelpBand from "@/components/home/HelpBand";
 import GamesGrid, { CategoryFilter } from "@/components/game/GamesGrid";
+import { LinkIcon } from "@/components/ui/LinkPending";
 import PayLogos from "@/components/ui/PayLogos";
 import { games, categories } from "@/data";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -59,7 +60,7 @@ export default function HomePageClient({ clock, reviews: fromServer }: { clock: 
             <div className="flex items-center justify-between gap-3">
               <h2 id="home-games" className="section-title">{EN ? "Choose your game" : "Elige tu juego"}</h2>
               <Link href="/games" className="inline-flex min-h-11 flex-shrink-0 items-center gap-1.5 text-sm font-bold text-primary hover:underline">
-                {EN ? "See all" : "Ver todos"} <ArrowRight size={15} aria-hidden />
+                {EN ? "See all" : "Ver todos"} <LinkIcon size={15}><ArrowRight size={15} aria-hidden /></LinkIcon>
               </Link>
             </div>
             <CategoryFilter cats={cats} value={cat} onPick={setCat} className="mb-5 mt-2" />

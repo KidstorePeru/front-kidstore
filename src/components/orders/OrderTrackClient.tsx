@@ -43,7 +43,7 @@ function OrderPage({ token }: { token: string }) {
     else setState((s) => (s === "ok" ? s : "error")); // sin conexión: se mantiene lo último que se vio
   }, [token]);
 
-  const chat = useOrderChat(token, state === "ok" && !!order?.hasProof);
+  const chat = useOrderChat(token, state === "ok" && !!order?.hasProof, order?.items);
   const hasChat = !!order?.hasProof && !chat.gone;
 
   // Con chat, el estado llega solo por ahí: aquí basta con cargarlo una vez. Sin chat se consulta cada 15 s mientras la

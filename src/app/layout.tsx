@@ -29,10 +29,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: "KidStore — Recarga tus juegos favoritos al mejor precio",
   description:
-    "Recarga V-Bucks, Robux, Cristales Génesis, Wild Cores y más al mejor precio de Perú. " +
+    "Recarga V-Bucks, Robux, Cristales de Génesis, Wild Cores y más al mejor precio de Perú. " +
     "Entrega rápida y pago 100% seguro con Yape, Plin, BCP, PayPal y Binance.",
   keywords: [
-    "recarga juegos", "V-Bucks", "Robux", "Cristales Génesis", "Wild Rift",
+    "recarga juegos", "V-Bucks", "Robux", "Cristales de Génesis", "Wild Rift",
     "Fortnite Perú", "recargas gaming", "KidStore",
   ],
   applicationName: "KidStore",
@@ -81,10 +81,8 @@ export default function RootLayout({
       <head>
         {/* Tema e idioma guardados, antes de pintar (sin parpadeo); ver src/lib/themeBoot.ts */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
-        {/* Las letras que se ven primero, sin esperar a leer el CSS. */}
-        {["Manrope-Regular", "Manrope-Bold", "ReadexPro-Bold"].map((f) => (
-          <link key={f} rel="preload" href={`/fonts/${f}.woff2`} as="font" type="font/woff2" crossOrigin="anonymous" />
-        ))}
+        {/* Solo la letra del texto: pedir más antes que el CSS retrasa lo primero que se ve (medido el 24 dic 2026). */}
+        <link rel="preload" href="/fonts/Manrope-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         {/* Temporada (Halloween…) decidida antes de pintar; ver src/seasons/bootScript.ts */}
         <script dangerouslySetInnerHTML={{ __html: seasonBootScript(SEASON_CSS_VERSION) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_JSON_LD }} />

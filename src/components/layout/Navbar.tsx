@@ -17,6 +17,7 @@ import { useAuthModal } from "@/components/auth/AuthModal";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { useUnreadMessages } from "@/lib/unread";
+import { LinkIcon } from "@/components/ui/LinkPending";
 import SearchBar from "@/components/ui/SearchBar";
 import CartDrawer from "@/components/ui/CartDrawer";
 import { ThemeButton } from "@/components/ui/ThemeToggle";
@@ -44,7 +45,9 @@ function skipToMain(e: MouseEvent) {
   if (!main) return;
   e.preventDefault();
   main.tabIndex = -1;
-  main.focus();
+  // Sin desplazar: al enfocarlo, el navegador lo pega arriba y la cabecera fija taparía sus primeros enlaces.
+  main.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 export default function Navbar() {
@@ -142,13 +145,13 @@ export default function Navbar() {
                   <UserIcon size={19} aria-hidden /> {EN ? "Sign in" : "Ingresar"}
                 </button>
               )}
-              <Link href="/wishlist" aria-label={wishLabel} className={ICON}><Heart size={20} aria-hidden /><CountBadge n={wish.length} /></Link>
+              <Link href="/wishlist" aria-label={wishLabel} className={ICON}><LinkIcon size={20}><Heart size={20} aria-hidden /></LinkIcon><CountBadge n={wish.length} /></Link>
             </div>
 
             {/* Celular y tableta */}
             <button type="button" onClick={() => setSearchOpen(true)} aria-label={EN ? "Search" : "Buscar"} className={`${ICON} md:hidden`}><Search size={21} aria-hidden /></button>
             <Link href={orders.href} aria-label={orders.text + unreadText} className={`${ICON} max-[339px]:hidden lg:hidden`}>
-              <PackageSearch size={21} aria-hidden /><UnreadDot n={unread} />
+              <LinkIcon size={21}><PackageSearch size={21} aria-hidden /></LinkIcon><UnreadDot n={unread} />
             </Link>
 
             <button type="button" onClick={() => setCartOpen(true)} aria-label={cartLabel} className={ICON}><ShoppingCart size={21} aria-hidden /><CountBadge n={cartCount} /></button>
@@ -159,7 +162,7 @@ export default function Navbar() {
         <nav aria-label={EN ? "Games" : "Juegos"} className="hidden border-t border-line-soft lg:block">
           <div className="mx-auto flex max-w-[1400px] items-center px-3.5 xl:px-3">
             <Link href="/games" aria-current={pathname === "/games" ? "page" : undefined} className={tab(pathname === "/games")}>
-              <LayoutGrid size={16} aria-hidden /> {EN ? "All games" : "Todos los juegos"}
+              <LinkIcon size={16}><LayoutGrid size={16} aria-hidden /></LinkIcon> {EN ? "All games" : "Todos los juegos"}
             </Link>
             <ul className="flex min-w-0 flex-1 items-center">
               {top.map((g, i) => {
@@ -167,15 +170,15 @@ export default function Navbar() {
                 return (
                   <li key={g.slug} className={i >= 7 ? "hidden 2xl:block" : i >= 5 ? "hidden xl:block" : ""}>
                     <Link href={`/games/${g.slug}`} aria-current={on ? "page" : undefined} className={tab(on)}>
-                      <Image src={g.image} alt="" width={20} height={20} className={`h-5 w-5 rounded-md object-cover ${coverCrop(g)}`} /> {g.name}
+                      <LinkIcon size={20} className="text-primary"><Image src={g.image} alt="" width={20} height={20} className={`h-5 w-5 rounded-md object-cover ${coverCrop(g)}`} /></LinkIcon> {g.name}
                     </Link>
                   </li>
                 );
               })}
             </ul>
-            <Link href="/faq" aria-current={pathname === "/faq" ? "page" : undefined} className={`${tab(pathname === "/faq")} max-xl:hidden`}><CircleHelp size={16} aria-hidden /> {EN ? "Help" : "Ayuda"}</Link>
+            <Link href="/faq" aria-current={pathname === "/faq" ? "page" : undefined} className={`${tab(pathname === "/faq")} max-xl:hidden`}><LinkIcon size={16}><CircleHelp size={16} aria-hidden /></LinkIcon> {EN ? "Help" : "Ayuda"}</Link>
             <Link href={orders.href} className={tab(pathname === "/mi-pedido")} aria-current={pathname === "/mi-pedido" ? "page" : undefined}>
-              <PackageSearch size={16} aria-hidden /> {orders.text}
+              <LinkIcon size={16}><PackageSearch size={16} aria-hidden /></LinkIcon> {orders.text}
               {unread > 0 && <span className="pill bg-primary py-0.5 text-on-primary">{unread}<span className="sr-only">{EN ? "unread" : "sin leer"}</span></span>}
             </Link>
           </div>

@@ -14,7 +14,7 @@ export function useT() {
 /** Badge translation map — translates Spanish badges to English */
 const BADGE_EN: Record<string, string> = {
   "Popular":     "Popular",
-  "Oferta":      "Sale",
+  "Oferta":      "Deal",
   "Mejor valor": "Best value",
   "Nuevo":       "New",
 };

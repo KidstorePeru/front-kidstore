@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import PokemonGoBuyClient from "@/components/game/PokemonGoBuyClient";
 import { ALL_POKEMON_GO_PRODUCTS } from "@/data/pokemongo";
+import { isVisible, tabKey } from "@/config/visibility";
 import { productMetadata } from "@/lib/seo";
 
 interface Props {
@@ -17,7 +18,11 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_POKEMON_GO_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("pokemon-go", product.tab, `${product.name} — Pokémon GO — KidStore`, `Compra ${product.name} para Pokémon GO en soles. Cuentas de cualquier región, entrega en minutos.`);
+  return {
+    ...productMetadata("pokemon-go", product.tab, `${product.name} — Pokémon GO — KidStore`, `Compra ${product.name} para Pokémon GO en soles. Cuentas de cualquier región, entrega en minutos.`),
+    // Entrada de un evento que ya pasó: Google no la guarda.
+    ...(!isVisible(tabKey("pokemon-go", product.tab)) ? { robots: { index: false, follow: true } } : {}),
+  };
 }
 
 // Cada grupo (Pokémonedas / Pases / Entradas) es una sola página; el producto del enlace llega ya elegido.

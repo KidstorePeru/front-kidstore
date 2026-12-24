@@ -5,6 +5,7 @@ import type { ClubState } from "@/lib/club";
 import { lostSession } from "../panel/api";
 import { CHAT_OPEN, type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, lastId, mergeMessages } from "@/lib/orderChat";
 import { softPing, useActive, watchChat } from "./activity";
+import { READ_MS } from "./net";
 import { settle } from "./store";
 import type { LiveState } from "./types";
 
@@ -49,18 +50,21 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
   // Cambiar de activa a inactiva (o al revés) corta la espera y la vuelve a pedir: así «leído» es siempre verdad.
   useEffect(() => {
     let alive = true, quick = true, fails = 0;
-    const ctrl = new AbortController(), leave = active ? watchChat(dbId) : undefined;
+    let ctrl: AbortController | undefined;
+    const leave = active ? watchChat(dbId) : undefined;
     if (active) read();
     (async () => {
       while (alive) {
         const qs = new URLSearchParams({ after: String(conn.current.last), seen: active ? "1" : "0" });
         if (!quick) { qs.set("wait", "1"); if (conn.current.since) qs.set("since", conn.current.since); }
         let data: AdminChatResponse | null = null;
+        // Un poco más de lo que puede tardar: con la red colgada el chat se quedaba mudo sin decir nada.
+        const cut = ctrl = new AbortController(), timer = setTimeout(() => cut.abort(), READ_MS);
         try {
-          const res = await fetch(`/api/admin-orders/${dbId}/messages?${qs}`, { signal: ctrl.signal, cache: "no-store" });
+          const res = await fetch(`/api/admin-orders/${dbId}/messages?${qs}`, { signal: cut.signal, cache: "no-store" });
           if (res.status === 401) { lostSession(); return; } // vuelve aquí después de entrar
           data = await res.json().catch(() => null);
-        } catch { /* sin conexión o cortado a propósito */ }
+        } catch { /* sin conexión o cortado a propósito */ } finally { clearTimeout(timer); }
         if (!alive) return;
         if (data?.success) {
           const d = data;
@@ -85,7 +89,7 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
         }
       }
     })();
-    return () => { alive = false; ctrl.abort(); leave?.(); };
+    return () => { alive = false; ctrl?.abort(); leave?.(); };
   }, [dbId, active]);
 
   /** Refleja al instante un cambio hecho desde aquí; el servidor trae el resto enseguida. */

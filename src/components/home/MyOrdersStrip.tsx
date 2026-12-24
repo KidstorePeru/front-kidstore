@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, MessageCircle, RotateCw } from "lucide-react";
 import StatusPill from "@/components/orders/StatusPill";
+import { LinkIcon, LinkVeil } from "@/components/ui/LinkPending";
 import { useAuth } from "@/context/AuthContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
@@ -90,7 +91,7 @@ export default function MyOrdersStrip({ EN }: { EN: boolean }) {
                         )}
                       </span>
                     </span>
-                    <ArrowRight size={18} className="flex-shrink-0 text-subtle" aria-hidden />
+                    <LinkIcon size={18} className="text-primary"><ArrowRight size={18} className="flex-shrink-0 text-subtle" aria-hidden /></LinkIcon>
                   </Link>
                 );
               })}
@@ -104,8 +105,9 @@ export default function MyOrdersStrip({ EN }: { EN: boolean }) {
               {again.slice(0, 4).map((p) => (
                 <Link key={`${p.game}/${p.slug}`} href={productHref(p)}
                   className="flex w-[238px] flex-shrink-0 items-center gap-3 rounded-2xl border border-line bg-card p-2.5 pr-3.5 transition-colors hover:border-primary">
-                  <span className="stage flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl">
+                  <span className="stage relative flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl">
                     <Image src={p.img} alt="" width={52} height={52} className="h-[52px] w-[52px] object-contain" />
+                    <LinkVeil size={18} />
                   </span>
                   <span className="min-w-0">
                     <span className="line-clamp-2 text-sm font-semibold leading-tight text-ink">{EN ? p.nameEN : p.name}</span>

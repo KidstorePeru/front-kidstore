@@ -302,13 +302,13 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
             { title:"Eliges cómo activarlo", text:`Cuando verificamos tu pago, ${viaChat ? "en el chat de tu pedido" : "por WhatsApp"} eliges: un código para activarlo tú mismo en kidstoreperu.net, o que lo activemos nosotros con el acceso a tu cuenta.` },
             { title:"Disfrutas del Club", text:"Con el código lo activas tú cuando quieras; si lo activamos nosotros, queda listo en 5–10 minutos." },
           ]) : p && !gift ? (EN ? [
-            { title:"Choose and pay", text:`Pick the Crew, tell us how you sign in and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
+            { title:"Choose and pay", text:`Pick the Crew and how many months, and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
             viaChat
               ? { title:"Send us the access", text:"Upload your payment screenshot and, in your order chat, send us your account access with the secure button." }
               : { title:"We message you", text:"We contact you on WhatsApp to access your account safely and ask for the verification code if needed." },
             { title:"Enjoy the Crew", text:"We activate it on your account in 5–10 minutes." },
           ] : [
-            { title:"Eliges y pagas", text:`Elige el Club, dinos con qué inicias sesión y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
+            { title:"Eliges y pagas", text:`Elige el Club y los meses, y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
             viaChat
               ? { title:"Nos envías el acceso", text:"Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro." }
               : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },

@@ -1,14 +1,16 @@
 "use client";
 import type { ReactNode } from "react";
 import {
-  Ban, CircleX, Clock, Gamepad2, ImagePlus, KeyRound, Lock, MessageCircle, ReceiptText, Undo2, UserPlus, type LucideIcon,
+  Ban, CircleCheck, CircleX, Clock, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircle, ReceiptText, RotateCw, Undo2, UserPlus, type LucideIcon,
 } from "lucide-react";
 import { whatsappLink } from "@/config/site";
 import { type OrderRefund, refundMoney } from "@/lib/orderChat";
 import { type DeliveryKind, type DirectMode, accessGameName } from "@/lib/paymentProof";
 import type { Tone } from "@/lib/tones";
+import { type AccessState, accountGame, accountLogin, accountProducts } from "./access";
 import { CopyBox } from "./chat/CodeCards";
 import StepCard, { OffHoursLine, TAGS, TextLink } from "./StepCard";
+import type { NewProof } from "./useNewProof";
 
 /** Enviar el acceso a la cuenta, mandar una imagen o pasar el Club a código. */
 export type StepDo = "access" | "image" | "code";
@@ -25,13 +27,17 @@ export interface Step {
   /** Depende de que el equipo atienda: fuera de horario se dice cuándo. */
   hours?: boolean;
   extra?: ReactNode;
+  /** Debajo del botón. */
+  below?: ReactNode;
 }
 
 /** En qué va el pedido y la única acción que toca ahora (el Club con código y lo entregado tienen su propia tarjeta). */
-export function buildStep({ EN, isNew, closed, status, note, kind, mode, accessSent, canSendAccess, refund, refundShot, newProof, clubCode }: {
+export function buildStep({ EN, isNew, closed, status, note, kind, mode, access, accessSent, canSendAccess, refund, refundShot, newProof, clubCode }: {
   EN: boolean; isNew: boolean;
   /** Fuera del horario de atención: no se promete nada para «hoy». */
   closed: boolean; status: string; note: string | null; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; canSendAccess: boolean;
+  /** Cuentas que pide el pedido y cuáles faltan. */
+  access: AccessState;
   refund: OrderRefund | null; newProof: boolean;
   /** La captura del reembolso está en el chat. */
   refundShot: boolean;
@@ -78,24 +84,38 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, accessS
         : (EN ? "We don't need your password or any access. We'll let you know here when it's done."
               : "No necesitamos tu contraseña ni ningún acceso. Te avisamos aquí cuando esté listo.") };
   }
+  const send = { label: EN ? "Send access securely" : "Enviar acceso de forma segura", icon: Lock, do: "access", green: true } as const;
+  if (status === "processing" && !accessSent && access.accounts.length > 1) {
+    // Varias cuentas: le sigue tocando a él hasta que lleguen todas.
+    const { accounts, open, left } = access, got = accounts.length - left;
+    const next = open.length === 1 ? open[0] : null;
+    return { icon: KeyRound, tone: "ok", turn: true, hours: true,
+      title: next ? (EN ? `We still need the access for ${accountProducts(next, EN)}` : `Falta el acceso de ${accountProducts(next, EN)}`)
+        : !got ? (EN ? "Send us the access to each account" : "Envíanos el acceso de cada cuenta")
+        : left === 1 ? (EN ? "We still need the access to one account" : "Falta el acceso de una cuenta")
+        : (EN ? `We still need ${left} accesses` : `Faltan ${left} accesos`),
+      text: next ? (EN ? `It's your ${accountLogin(next)} account. It's encrypted and deleted when we finish.` : `Es tu cuenta de ${accountLogin(next)}. Va cifrado y se borra al terminar.`)
+        : (got ? (EN ? `We already have ${got} of ${accounts.length}. ` : `Ya tenemos ${got} de ${accounts.length}. `) : "")
+          + (left === 1 ? (EN ? "It's encrypted and deleted when we finish." : "Va cifrado y se borra al terminar.")
+            : (EN ? "Send them one at a time: they're encrypted and deleted when we finish." : "Envíalos uno por uno: van cifrados y se borran al terminar.")),
+      // Si un acceso de antes no dice de qué producto es, no se sabe cuál falta: la lista va sin marcas.
+      below: <Accounts EN={EN} access={access} sure={open.length === left} />,
+      action: canSendAccess ? send : undefined };
+  }
   if (status === "processing" && !accessSent) {
     const game = accessGameName(kind);
     return { icon: KeyRound, tone: "ok", turn: true, hours: true,
       title: game ? (EN ? `Send us your ${game} account access` : `Envíanos el acceso a tu cuenta de ${game}`)
-        : kind === "multi" ? (EN ? "Send us the access to each account" : "Envíanos el acceso de cada cuenta")
         : (EN ? "Send us your account access" : "Envíanos el acceso a tu cuenta"),
-      text: kind === "multi"
-        ? (EN ? "One for each game in your order: send them one at a time. They're encrypted and deleted when we finish."
-              : "Una por cada juego de tu pedido: envíalas una por una. Van cifradas y se borran al terminar.")
-        : (EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar."),
-      action: canSendAccess ? { label: EN ? "Send access securely" : "Enviar acceso de forma segura", icon: Lock, do: "access", green: true } : undefined,
+      text: EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar.",
+      action: canSendAccess ? send : undefined,
       link: clubCode ? { label: EN ? "I'd rather activate it myself with a code" : "Mejor lo activo yo con un código", do: "code" } : undefined };
   }
   if (status === "processing") {
     return { icon: Gamepad2, tone: "primary", turn: false, hours: true,
-      title: closed ? (EN ? "We have your account access" : "Ya tenemos el acceso a tu cuenta") : (EN ? "We're loading your order" : "Estamos cargando tu pedido"),
+      title: closed ? (access.accounts.length > 1 ? (EN ? "We have the access to your accounts" : "Ya tenemos el acceso a tus cuentas") : (EN ? "We have your account access" : "Ya tenemos el acceso a tu cuenta")) : (EN ? "We're loading your order" : "Estamos cargando tu pedido"),
       text: EN ? "Keep your email at hand: if you get a verification code, type it in the chat." : "Ten tu correo a mano: si te llega un código de verificación, escríbelo en el chat.",
-      link: canSendAccess ? { label: kind === "multi" ? (EN ? "Send the access to another account" : "Enviar el acceso de otra cuenta") : (EN ? "Send the access again" : "Volver a enviar el acceso"), do: "access" } : undefined };
+      link: canSendAccess ? { label: access.accounts.length > 1 ? (EN ? "Send an access again" : "Volver a enviar un acceso") : (EN ? "Send the access again" : "Volver a enviar el acceso"), do: "access" } : undefined };
   }
   if (status === "rejected") {
     return newProof
@@ -122,17 +142,68 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, accessS
   return null;
 }
 
-export default function NextStep({ step, EN, onDo, children }: { step: Step; EN: boolean; onDo: (what: StepDo) => void; children?: ReactNode }) {
+/** Las cuentas del pedido: cuál llegó y cuál falta. */
+function Accounts({ EN, access, sure }: { EN: boolean; access: AccessState; sure: boolean }) {
+  return (
+    <ul className="divide-y divide-line border-y border-line" aria-label={EN ? "Accounts for this order" : "Cuentas de este pedido"}>
+      {access.accounts.map((a) => {
+        const got = sure && !access.open.includes(a);
+        return (
+          <li key={a.game} className="flex items-center gap-3 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{accountProducts(a, EN)}</span>
+              <span className="block text-[13px] text-muted">{accountGame(a)}</span>
+            </span>
+            {sure && (got
+              ? <span className="flex flex-shrink-0 items-center gap-1 text-[13px] font-semibold text-ok"><CircleCheck size={16} aria-hidden /> {EN ? "Received" : "Recibido"}</span>
+              : <span className="flex flex-shrink-0 items-center gap-1 text-[13px] font-semibold text-warn"><Clock size={16} aria-hidden /> {EN ? "Missing" : "Falta"}</span>)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Enviar la captura del pago: sale apenas la elige y aquí mismo se ve si está saliendo o si falló. */
+function ProofAction({ EN, label, main, proof, onPick }: { EN: boolean; label: string; main: boolean; proof: NewProof; onPick: () => void }) {
+  const { busy, error, failed } = proof;
+  const sending = EN ? "Sending your screenshot…" : "Enviando tu captura…";
+  return (
+    <>
+      <p role="status" className="sr-only">{busy ? sending : ""}</p>
+      {error && !busy && (
+        <div role="alert" className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
+          {failed?.preview && <img src={failed.preview} alt={EN ? "Your screenshot" : "Tu captura"} className="h-14 w-11 flex-shrink-0 rounded-lg border border-line object-cover object-top" />}
+          <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-danger">{error}</p>
+        </div>
+      )}
+      {busy ? <button type="button" disabled className="btn btn-secondary w-full disabled:opacity-100"><Loader2 size={17} aria-hidden className="animate-spin" /> {sending}</button>
+        : failed ? (
+          <>
+            <button type="button" onClick={failed.retry} className="btn btn-primary w-full"><RotateCw size={17} aria-hidden /> {EN ? "Retry" : "Reintentar"}</button>
+            <TextLink onClick={onPick}>{EN ? "Choose another screenshot" : "Elegir otra captura"}</TextLink>
+          </>
+        ) : main ? <button type="button" onClick={onPick} className="btn btn-primary w-full"><ImagePlus size={17} aria-hidden /> {label}</button>
+        : <TextLink onClick={onPick}>{label}</TextLink>}
+    </>
+  );
+}
+
+export default function NextStep({ step, EN, proof, onDo, children }: { step: Step; EN: boolean; proof: NewProof; onDo: (what: StepDo) => void; children?: ReactNode }) {
   const Icon = step.action?.icon;
   const tag = step.turn ? TAGS.turn : TAGS.wait;
+  const image = step.action?.do === "image" ? step.action : step.link?.do === "image" ? step.link : null;
   return (
     <StepCard icon={step.icon} tone={step.tone} tag={EN ? tag.en : tag.es} title={step.title} text={step.text}>
       <>
         {step.extra}
-        {step.action && Icon && (
+        {image && <ProofAction EN={EN} label={image.label} main={image === step.action} proof={proof} onPick={() => onDo("image")} />}
+        {step.action && Icon && !image && (
           <button type="button" onClick={() => onDo(step.action!.do)} className={`btn w-full ${step.action.green ? "btn-success" : "btn-primary"}`}><Icon size={17} aria-hidden /> {step.action.label}</button>
         )}
-        {step.link && <TextLink onClick={() => onDo(step.link!.do)}>{step.link.label}</TextLink>}
+        {step.link && !image && <TextLink onClick={() => onDo(step.link!.do)}>{step.link.label}</TextLink>}
+        {step.below}
         {step.hours && <OffHoursLine EN={EN} />}
         {children}
       </>

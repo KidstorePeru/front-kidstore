@@ -10,6 +10,7 @@ import { auditText, deviceTitle, type AuditEntry, type AuditKind } from "@/lib/a
 import { chatDay, isNewDay } from "@/lib/orderChat";
 import { deviceLabel, devicePushState } from "@/lib/push";
 import { qrMatrix, qrPath } from "@/lib/qr";
+import { timeoutSignal } from "@/lib/timeoutSignal";
 import { tone, toneBox, type Tone } from "@/lib/tones";
 import { canTestCode, inGroups, newTotpSecret, otpauthUrl, testCode } from "@/lib/totpSetup";
 
@@ -32,7 +33,7 @@ const when = (iso: string) => `${chatDay(iso).replace(/^(Hoy|Ayer)$/, (d) => d.t
 
 async function call<T>(url: string, init?: RequestInit): Promise<Load<T>> {
   try {
-    const res = await fetch(url, { cache: "no-store", ...init, signal: AbortSignal.timeout(20_000) });
+    const res = await fetch(url, { cache: "no-store", ...init, signal: timeoutSignal(20_000) });
     if (res.status === 401) {
       window.location.replace(`/admin/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
       return { state: "loading" };

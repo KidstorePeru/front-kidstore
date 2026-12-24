@@ -22,6 +22,8 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
   const s = (k: string) => (d[k] === undefined || d[k] === null ? "" : String(d[k]).slice(0, 120));
   const order = s("orderId") || s("order_id") || s("order");
   const of = order ? ` del pedido #${order}` : " de un pedido";
+  // Los cierres de chat y las recargas se anotaban con el número interno: el servidor les añade `order_id`, el que se busca.
+  const inOrder = (did: string) => (s("order_id") ? { text: `Pedido #${s("order_id")}: ${did[0].toLowerCase()}${did.slice(1)}` } : { text: did, note: order ? `Número interno ${order}` : undefined });
   const where = [s("device"), s("ip") && `IP ${s("ip")}`].filter(Boolean).join(" · ") || undefined;
 
   switch (action) {
@@ -35,7 +37,7 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
     case "user_email":        return { kind: "account", text: `Un cliente cambió el correo de su cuenta${s("username") ? ` (${s("username")})` : ""}`,
       note: [s("from") && s("to") && `De ${s("from")} a ${s("to")}`, Number(d.orders) > 0 && `${d.orders} ${Number(d.orders) === 1 ? "pedido pasó" : "pedidos pasaron"} al correo nuevo`].filter(Boolean).join(" · ") || undefined };
     case "chat_access_view":  return { kind: "access", text: `Se vieron los datos de acceso${of}` };
-    case "chat_state":        return { kind: "chat", text: s("state") === "open" ? "Se reabrió el chat de un pedido" : "Se cerró el chat de un pedido", note: order ? `Número interno ${order}` : undefined };
+    case "chat_state":        return { kind: "chat", ...inOrder(s("state") === "open" ? "Se reabrió el chat" : "Se cerró el chat") };
     case "review_status":     return { kind: "review", text: `${REVIEW[s("status")] ?? "Se cambió"} la reseña n.º ${s("reviewId") || "?"}` };
     case "review_featured":   return { kind: "review", text: `${d.featured === true ? "Se destacó" : "Se dejó de destacar"} la reseña n.º ${s("reviewId") || "?"}` };
     case "complaint_reply":   return { kind: "complaint", text: `Se respondió el reclamo ${s("code")}`.trim() };
@@ -46,9 +48,9 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
     case "auto.settings":     return { kind: "settings", text: "Se cambiaron los ajustes de las entregas automáticas" };
     case "auto.test":         return { kind: "auto", text: "Se probó el permiso de compra del proveedor" };
     case "auto.game":         return { kind: "settings", text: `Entregas automáticas de ${GAMES[s("game")] ?? (s("game") || "un juego")}: ${d.on === true ? "encendidas" : d.on === false ? "apagadas" : "cambiadas"}` };
-    case "auto.target":       return { kind: "auto", text: "Se corrigió el ID de una recarga", note: order ? `Número interno ${order}` : undefined };
-    case "auto.retry":        return { kind: "auto", text: "Se reintentó una recarga automática", note: order ? `Número interno ${order}` : undefined };
-    case "auto.manual":       return { kind: "auto", text: "Se marcó una recarga como hecha a mano", note: order ? `Número interno ${order}` : undefined };
+    case "auto.target":       return { kind: "auto", ...inOrder("Se corrigió el ID de una recarga") };
+    case "auto.retry":        return { kind: "auto", ...inOrder("Se reintentó una recarga automática") };
+    case "auto.manual":       return { kind: "auto", ...inOrder("Se marcó una recarga como hecha a mano") };
   }
   // Acciones de acceso y avisos: el nombre exacto lo pone el servidor.
   if (s("device").endsWith(KNOWS_PASSWORD)) return { kind: "alert", text: "Alguien puso bien tu contraseña y falló el código de 6 cifras", note: `Si no fuiste tú, cámbiala ya. ${(where ?? "").replace(KNOWS_PASSWORD, "")}` };

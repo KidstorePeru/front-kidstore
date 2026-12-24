@@ -6,6 +6,7 @@ import {
 } from "@/lib/orderChat";
 import type { DeliveryKind, DirectMode, DirectWay } from "@/lib/paymentProof";
 import type { ClubState } from "@/lib/club";
+import { accessState, accountKind } from "../access";
 
 /** Lo que devuelve el servidor al leer el chat. */
 interface ChatResponse extends ChatDeliveryState {
@@ -66,7 +67,7 @@ const AWAY_FOR = 10 * 60_000;
  * Lee el chat del pedido. Los mensajes llegan al instante: la consulta espera en el servidor hasta que haya novedades
  * (máx. 25 s) y se repite. Trae también el estado del pedido, así que la página no necesita consultarlo aparte.
  */
-export function useOrderChat(token: string, enabled: boolean) {
+export function useOrderChat(token: string, enabled: boolean, items: { id: string; name: string }[] | undefined) {
   const [snap, setSnap] = useState<ChatSnapshot>(START);
   const last = useRef(0);
 
@@ -160,16 +161,18 @@ export function useOrderChat(token: string, enabled: boolean) {
   const facts = useMemo(() => {
     const list = snap.messages;
     const last = (test: (m: ChatMessage) => unknown) => list.findLast(test);
-    // Los Robux pasaron a «Vía Cuenta»: el acceso que envió antes era de otra cuenta, así que falta el de Roblox.
-    const askedAgain = last((m) => m.auto === "via_account")?.id ?? 0;
+    const access = accessState(items ?? [], list), { accounts, open, left } = access;
     const accesses = list.filter((m) => m.kind === "access" && m.accessAvailable);
-    const access = accesses.find((m) => m.id > askedAgain);
     const statusAt = (s: string) => last((m) => m.kind === "status" && m.status === s);
     const rejected = statusAt("rejected");
+    // Con una sola por enviar (o una sola en todo el pedido) se habla de esa cuenta, aunque el pedido sea de varios juegos.
+    const only = open.length === 1 ? open[0] : accounts.length === 1 ? accounts[0] : null;
     return {
-      accessSent: !!access,
-      accessAt: access?.at,
-      accessKind: (askedAgain > 0 && !access && accesses.length > 0 ? "roblox" : snap.kind) as DeliveryKind,
+      /** Cuentas que pide el pedido y cuáles faltan. */
+      access,
+      accessSent: accounts.length ? left === 0 : accesses.length > 0,
+      accessAt: (accounts.length > 1 ? accesses.at(-1) : accesses[0])?.at,
+      accessKind: (only ? accountKind(only) : snap.kind) as DeliveryKind,
       clubCode: last((m) => m.clubCode)?.clubCode ?? null,
       activationLink: last((m) => m.activationLink)?.activationLink ?? null,
       activationAt: last((m) => m.activationLink)?.at ?? "",
@@ -180,7 +183,7 @@ export function useOrderChat(token: string, enabled: boolean) {
       rejectedAt: rejected?.at,
       cancelledAt: statusAt("cancelled")?.at,
     };
-  }, [snap.messages, snap.kind, snap.order?.status, snap.proofAgain]);
+  }, [snap.messages, snap.kind, snap.order?.status, snap.proofAgain, items]);
 
   return { ...snap, ...facts, patch };
 }

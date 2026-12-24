@@ -9,7 +9,7 @@ export const revalidate = 300;
 export const metadata = pageMetadata({
   title: "KidStore — Recarga tus juegos favoritos al mejor precio",
   description:
-    "Recarga V-Bucks, Robux, Cristales Génesis, Wild Cores y más al mejor precio de Perú. " +
+    "Recarga V-Bucks, Robux, Cristales de Génesis, Wild Cores y más al mejor precio de Perú. " +
     "Entrega rápida y pago 100% seguro.",
   path: "/",
 });

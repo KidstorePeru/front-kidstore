@@ -116,6 +116,9 @@ export const groupHref = (def: GameDef, id: string) => (id === def.groups[0].id 
 const T = (EN: boolean, t: L2) => (EN ? t[1] : t[0]);
 const PAY: L2 = ["paga con Yape, Plin, transferencia, PayPal o Binance Pay", "pay with Yape, Plin, bank transfer, PayPal or Binance Pay"];
 const MINUTES: L2 = ["En minutos", "In minutes"];
+const THEY_ARRIVE: L2 = ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."];
+/** Monedas que en inglés van en singular («Get your Monochrome»). */
+const IT_ARRIVES: L2 = [THEY_ARRIVE[0], "It arrives in your account within minutes."];
 const row = (EN: boolean, label: L2, value: string | L2) => ({ label: T(EN, label), value: typeof value === "string" ? value : T(EN, value) });
 const DELIVERY: L2 = ["Entrega", "Delivery"];
 const REGION: L2 = ["Región", "Region"];
@@ -128,9 +131,9 @@ const base = (p: { slug: string; name: string; nameEN?: string; img: string; pri
   gets: p.amount ? [p.amount, p.amountEN || p.amount] : undefined,
 });
 
-/** Paquete con regalo: «Recibes 310 + 31 de regalo». */
-const withBonus = (p: Parameters<typeof base>[0] & { units: number; bonus?: number }): BuyItem => ({ ...base(p), gets: p.bonus
-  ? [`${p.units.toLocaleString("es-PE")} + ${p.bonus} de regalo`, `${p.units.toLocaleString("en-US")} + ${p.bonus} bonus`] : undefined });
+/** «Recibes 2.180 + 218 de regalo», con los miles escritos como en el nombre del producto. */
+const bonusText = (units: number, bonus: number): L2 => [`${robuxNumber(units, false)} + ${robuxNumber(bonus, false)} de regalo`, `${robuxNumber(units, true)} + ${robuxNumber(bonus, true)} bonus`];
+const withBonus = (p: Parameters<typeof base>[0] & { units: number; bonus?: number }): BuyItem => ({ ...base(p), gets: p.bonus ? bonusText(p.units, p.bonus) : undefined });
 const BONUS = (what: L2, [n, extra]: [number, number]): { q: L2; a: L2 } => ({
   q: [`¿El regalo de ${what[0]} ya está incluido?`, `Is the ${what[1]} bonus already included?`],
   a: [`Sí. La cantidad que ves es el total que recibes: por ejemplo, ${n + extra} son ${n} + ${extra} de regalo.`,
@@ -268,7 +271,7 @@ const FIRST_DOUBLE = (what: L2): { q: L2; a: L2 } => ({
 });
 
 // ── HoYoverse (Genshin, Honkai: Star Rail, Zenless Zone Zero) ────────────────
-function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; name: L2; namePh: L2; currency: L2; done: L2; passDone: L2; note?: (EN: boolean, tabs: string[]) => ReactNode }) {
+function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; name: L2; namePh: L2; currency: L2; done: L2; doneText: L2; passDone: L2; note?: (EN: boolean, tabs: string[]) => ReactNode }) {
   return ({ group, sel, EN, viaChat, tabs }: Ctx, firstGroup: string): Plan => {
     const chip = o.servers ? serverChip(o.servers) : null;
     const coins = group === firstGroup;
@@ -289,7 +292,7 @@ function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; nam
       how: accessHow(EN, viaChat, {
         what: coins ? ["la cantidad", "the amount"] : ["el pase", "the pass"],
         ask: [`, dinos ${o.servers ? "tu servidor y " : ""}${o.name[0].replace(/^Tu /, "tu ")}`, `, tell us ${o.servers ? "your server and " : ""}${o.name[1].replace(/^Your /, "your ")}`],
-        done: coins ? o.done : o.passDone,
+        done: coins ? o.done : o.passDone, doneText: coins ? o.doneText : undefined,
         account: [`${o.servers ? "El servidor de tu cuenta y t" : "T"}u ${o.name[0].replace(/^Tu /, "")}. El acceso a tu cuenta de HoYoverse nos lo envías después de pagar.`,
                   `${o.servers ? "Your account server and y" : "Y"}our ${o.name[1].replace(/^Your /, "")}. You send us your HoYoverse account access after paying.`],
         faqs: coins ? [FIRST_DOUBLE(o.currency)] : [],
@@ -306,13 +309,13 @@ const GENSHIN: { game: string; servers: L2[]; name: L2; namePh: L2 } = {
 const genshinPlan = hoyoPlan({
   ...GENSHIN,
   currency: ["Cristales", "Crystals"],
-  done: ["Recibes tus Cristales", "Get your Crystals"], passDone: ["Recibes tu Bendición", "Get your Blessing"],
+  done: ["Recibes tus Cristales", "Get your Crystals"], doneText: THEY_ARRIVE, passDone: ["Recibes tu Bendición", "Get your Blessing"],
 });
 // Crononúcleos: mismo proceso que los Cristales. Se avisa para qué son, porque es fácil confundirlos.
 const nexusPlan = hoyoPlan({
   ...GENSHIN,
   currency: ["Crononúcleos", "Chronal Nexus"],
-  done: ["Recibes tus Crononúcleos", "Get your Chronal Nexus"], passDone: ["Recibes tus Crononúcleos", "Get your Chronal Nexus"],
+  done: ["Recibes tus Crononúcleos", "Get your Chronal Nexus"], doneText: IT_ARRIVES, passDone: ["Recibes tus Crononúcleos", "Get your Chronal Nexus"],
   note: (EN, tabs) => (
     <InfoList title={T(EN, ["¿Para qué sirven los Crononúcleos?", "What is Chronal Nexus for?"])} items={EN
       ? ["Buying Miliastra Wonderland outfits in the in-game shop.", "Exchanging it for Arcane Keystones, for a chance at rare outfits in that mode.",
@@ -323,16 +326,16 @@ const nexusPlan = hoyoPlan({
 });
 const hsrPlan = hoyoPlan({
   game: "Honkai: Star Rail",
-  servers: [["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["HK, MO, TW", "HK, MO, TW"]],
+  servers: [["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["HK/MO/TW", "HK/MO/TW"]],
   name: ["Tu nombre de Trailblazer", "Your Trailblazer name"], namePh: ["Tu nombre en Honkai: Star Rail", "Your name in Honkai: Star Rail"],
   currency: ["Esquirlas", "Shards"],
-  done: ["Recibes tus Esquirlas", "Get your Shards"], passDone: ["Recibes tu pase", "Get your pass"],
+  done: ["Recibes tus Esquirlas", "Get your Shards"], doneText: THEY_ARRIVE, passDone: ["Recibes tu pase", "Get your pass"],
 });
 const zzzPlan = hoyoPlan({
   game: "Zenless Zone Zero", servers: null, fixedServer: ["América", "America"],
-  name: ["Tu nombre en el juego", "Your in-game name"], namePh: ["Tu nick en Zenless Zone Zero", "Your nick in Zenless Zone Zero"],
+  name: ["Tu nombre en el juego", "Your in-game name"], namePh: ["Tu nombre en Zenless Zone Zero", "Your name in Zenless Zone Zero"],
   currency: ["Fotogramas", "Monochrome"],
-  done: ["Recibes tus Fotogramas", "Get your Monochrome"], passDone: ["Recibes tu membresía", "Get your membership"],
+  done: ["Recibes tus Fotogramas", "Get your Monochrome"], doneText: IT_ARRIVES, passDone: ["Recibes tu membresía", "Get your membership"],
 });
 
 // ── Wuthering Waves: por cuenta o solo por UID (precio distinto) ─────────────
@@ -347,8 +350,8 @@ const WW_METHOD: Chip = {
   ],
 };
 const WW_LOGIN = loginChip("Wuthering Waves", [
-  { id: "kuro", label: "Kuro" }, { id: "email", label: ["Correo", "Email"] },
-  { id: "facebook", label: "Facebook", icon: true }, { id: "gmail", label: "Gmail" },
+  { id: "kuro", label: "Kuro", icon: true }, { id: "email", label: ["Correo", "Email"], icon: true },
+  { id: "facebook", label: "Facebook", icon: true }, { id: "google", label: "Google", icon: true },
 ]);
 const WW_SERVER = serverChip([["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["SEA", "SEA"]]);
 const wwItem = (p: WWProduct): BuyItem => ({
@@ -583,8 +586,8 @@ export const GAME_DEFS = {
               work: ["Revisamos la captura y cargamos tu recarga con tu UID. No necesitas darnos tu contraseña.", "We check the screenshot and top up with your UID. You don't need to give us your password."],
               done, doneText: ["Llega a tu cuenta en pocos minutos.", "It arrives in your account within minutes."], faqs })
           : accessHow(EN, viaChat, { what, ask: [", dinos con qué inicias sesión y tu nombre en el juego", ", tell us how you sign in and your in-game name"], done,
-              account: ["Con qué inicias sesión (Kuro, correo, Facebook o Gmail) y tu nombre en el juego. El acceso nos lo envías después de pagar.",
-                        "How you sign in (Kuro, email, Facebook or Gmail) and your in-game name. You send us the access after paying."], faqs }),
+              account: ["Con qué inicias sesión (Kuro, correo, Facebook o Google) y tu nombre en el juego. El acceso nos lo envías después de pagar.",
+                        "How you sign in (Kuro, email, Facebook or Google) and your in-game name. You send us the access after paying."], faqs }),
       };
     },
   },
@@ -593,9 +596,7 @@ export const GAME_DEFS = {
     facts: [["fast", "En minutos", "In minutes"], ["region", "Región Global", "Global region"]],
     groups: [
       { id: "tokens", tab: ["Tokens", "Tokens"], icon: Coins,
-        items: TOKENS.map((p) => ({ ...base(p), gets: p.bonus
-          ? [`${p.tokens.toLocaleString("es-PE")} + ${p.bonus} de regalo`, `${p.tokens.toLocaleString("en-US")} + ${p.bonus} bonus`] as L2
-          : undefined })),
+        items: TOKENS.map((p) => ({ ...base(p), gets: p.bonus ? bonusText(p.tokens, p.bonus) : undefined })),
         section: ["Tokens", "Tokens"],
         title: ["Recarga de Tokens de Honor of Kings", "Honor of Kings Tokens top-up"],
         step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
@@ -803,7 +804,7 @@ export const GAME_DEFS = {
       access: "Riot Games",
       rows: [row(EN, REGION, "Global"), row(EN, DELIVERY, MINUTES)],
       how: accessHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [", dinos con qué inicias sesión", ", tell us how you sign in"],
-        done: ["Recibes tus TFT Coins", "Get your TFT Coins"],
+        done: ["Recibes tus TFT Coins", "Get your TFT Coins"], doneText: THEY_ARRIVE,
         account: ["Solo con qué inicias sesión (Riot, Facebook, Xbox o PlayStation). El acceso nos lo envías después de pagar.",
                   "Just how you sign in (Riot, Facebook, Xbox or PlayStation). You send us the access after paying."] }),
     }),
@@ -829,7 +830,7 @@ export const GAME_DEFS = {
       ),
       rows: [row(EN, REGION, ["Turquía", "Turkey"]), row(EN, DELIVERY, MINUTES)],
       how: accessHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [", dinos con qué inicias sesión en Epic Games", ", tell us how you sign in to Epic Games"],
-        done: ["Recibes tus Créditos", "Get your Credits"],
+        done: ["Recibes tus Créditos", "Get your Credits"], doneText: THEY_ARRIVE,
         account: ["Con qué inicias sesión en Epic Games. Nosotros nos encargamos del cambio de región. El acceso nos lo envías después de pagar.",
                   "How you sign in to Epic Games. We take care of the region change. You send us the access after paying."] }),
     }),

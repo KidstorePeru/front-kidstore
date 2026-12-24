@@ -12,8 +12,6 @@ const MAX_AT_ONCE = 6;
 export interface ComposerHandle {
   /** Pone un texto para completar y deja el cursor al final. */
   write: (text: string) => void;
-  /** Abre la galería del aparato. */
-  pick: () => void;
   add: (files: File[]) => void;
 }
 interface Draft { id: string; data?: string; preview?: string }
@@ -70,7 +68,7 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
       }
     }
   }
-  useImperativeHandle(ref, () => ({ write, pick: () => file.current?.click(), add }));
+  useImperativeHandle(ref, () => ({ write, add }));
 
   const clean = isBlank(text) ? "" : text.trim();
   const over = clean.length > CHAT_MAX_TEXT;

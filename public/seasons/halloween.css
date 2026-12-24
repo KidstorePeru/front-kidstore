@@ -313,7 +313,8 @@
 @media (max-width: 640px) {
   [data-season="halloween"] .season-section { padding-left: 12px; padding-right: 12px; border-radius: 18px; }
   [data-season="halloween"] .season-section::after { background-size: 72px, 72px; height: 80px; }
-  [data-season="halloween"] .season-section::before { height: 58px; width: 18px; background-size: 18px auto; }
+  /* Hilo corto: la araña se queda en el margen de arriba, sin bajar hasta el título ni sus enlaces. */
+  [data-season="halloween"] .season-section:is(*, :nth-of-type(2n))::before { height: 22px; width: 18px; background-size: 18px auto; }
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════

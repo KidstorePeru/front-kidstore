@@ -24,7 +24,7 @@ export default function TermsPage() {
         <P>
           {isEN
             ? <>KidStore is a <strong>digital store</strong> specializing in in-game currency top-ups and digital products for multiple games: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pok&eacute;mon GO, Honor of Kings, Free Fire, Blood Strike, Mobile Legends, Stumble Guys, Teamfight Tactics</strong> and <strong>Discord</strong>.</>
-            : <>KidStore es una <strong>tienda digital</strong> especializada en recargas de monedas in-game y productos digitales para m&uacute;ltiples juegos: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pok&eacute;mon GO, Honor of Kings, Free Fire, Blood Strike, Mobile Legends, Stumble Guys, Teamfight Tactics</strong> y <strong>Discord</strong>.</>}
+            : <>KidStore es una <strong>tienda digital</strong> especializada en recargas de monedas de juegos y productos digitales para m&uacute;ltiples juegos: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, Wild Rift, Pok&eacute;mon GO, Honor of Kings, Free Fire, Blood Strike, Mobile Legends, Stumble Guys, Teamfight Tactics</strong> y <strong>Discord</strong>.</>}
         </P>
       </Section>
 
@@ -73,7 +73,7 @@ export default function TermsPage() {
         <P>
           {isEN
             ? <>We sell <strong>in-game currencies</strong> (V-Bucks, Robux, Genesis Crystals, Wild Cores, Lattice, Pok&eacute;Coins, Tokens, TFT Coins, etc.), <strong>battle passes</strong>, <strong>subscriptions</strong> (Fortnite Club, Welkin Moon, Discord Nitro) and <strong>server boosts</strong>. Each <Link href="/games">game page</Link> shows the full product catalog.</>
-            : <>Vendemos <strong>monedas in-game</strong> (V-Bucks, Robux, Cristales G&eacute;nesis, Wild Cores, Lattice, Pok&eacute;Monedas, Tokens, TFT Coins, etc.), <strong>pases de batalla</strong>, <strong>suscripciones</strong> (Club Fortnite, Welkin Moon, Discord Nitro) y <strong>mejoras de servidor</strong> de Discord. Cada <Link href="/games">p&aacute;gina de juego</Link> muestra el cat&aacute;logo completo.</>}
+            : <>Vendemos <strong>monedas de juegos</strong> (V-Bucks, Robux, Cristales de G&eacute;nesis, Wild Cores, Lattice, Pok&eacute;Monedas, Tokens, TFT Coins, etc.), <strong>pases de batalla</strong>, <strong>suscripciones</strong> (Club Fortnite, Welkin Moon, Discord Nitro) y <strong>mejoras de servidor</strong> de Discord. Cada <Link href="/games">p&aacute;gina de juego</Link> muestra el cat&aacute;logo completo.</>}
         </P>
       </Section>
 

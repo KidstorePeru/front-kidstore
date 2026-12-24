@@ -10,7 +10,8 @@ import { chatDay, type ChatMessage, chatTime, isNewDay, refundMoney, statusLine 
 import { tone, type Tone } from "@/lib/tones";
 import { cleanText } from "../orderFields";
 import { CopyButton } from "./bits";
-import { oddHosts, posing } from "./claims";
+import { oddHosts, posing, quote } from "./claims";
+import { call } from "./net";
 import type { OutMessage } from "./store";
 
 /** Mensajes seguidos de la misma persona en menos de 5 minutos: van juntos y la hora sale solo en el último. */
@@ -222,21 +223,17 @@ function AccessCard({ m, dbId, guard }: { m: ChatMessage; dbId: string; guard: (
   async function reveal() {
     if (!(await guard())) return;
     setLoading(true); setError("");
-    try {
-      const res = await fetch(`/api/admin-orders/${dbId}/messages/${m.id}/access`, { cache: "no-store" });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json?.access) setError(json?.error || "No se pudo abrir.");
-      else setData(json.access);
-    } catch {
-      setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
-    } finally {
-      setLoading(false);
-    }
+    const { ok, status, json } = await call(`/api/admin-orders/${dbId}/messages/${m.id}/access`, { cache: "no-store" });
+    setLoading(false);
+    if (ok && json.access) setData(json.access as { login: string; password: string });
+    else setError(!status ? "No se pudo conectar con el servidor. Inténtalo de nuevo." : typeof json.error === "string" ? json.error : "No se pudo abrir.");
   }
+  // De qué producto es (cuando el pedido pide más de una cuenta).
+  const { item } = m, product = item ? quote(item, 80) : "";
 
   return (
     <div className="min-w-[230px]">
-      <p className="flex items-center gap-1.5 font-bold"><Lock size={16} aria-hidden className="text-ok" /> Acceso a la cuenta</p>
+      <p className="flex items-start gap-1.5 font-bold"><Lock size={16} aria-hidden className="mt-[3px] flex-shrink-0 text-ok" /> <span className="min-w-0 break-words">Acceso a la cuenta{product && ` · ${product}`}</span></p>
       {!m.accessAvailable ? <p className="mt-0.5 text-[13px] text-muted">Ya se borró (pedido terminado o pasaron 24 h).</p>
         : data ? (
           <div className="mt-2">

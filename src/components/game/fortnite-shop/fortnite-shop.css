@@ -488,6 +488,17 @@
     padding: 0 9px;
   }
 }
+/* el campo sigue a 16 px (con menos, el iPhone acerca la página): solo se achica el texto guía, para que se lea entero */
+@media (max-width: 23.99rem) {
+  .fns-search input::placeholder {
+    font-size: 14px;
+  }
+}
+@media (max-width: 21.99rem) {
+  .fns-search {
+    flex-basis: 100%;
+  }
+}
 
 /* ══════════════════════════════════════════════════════
    Secciones y grupos
@@ -2091,8 +2102,11 @@
 @media (min-width: 48rem) {
   .fns-modal__card {
     display: grid;
-    grid-template-columns: 1.08fr 1fr;
+    grid-template-columns: 0.9fr 1fr;
     height: min(740px, calc(100vh - 32px));
+  }
+  .fns-modal__card--bundle {
+    height: min(840px, calc(100vh - 32px));
   }
   .fns-modal__media {
     height: auto;
@@ -2125,11 +2139,108 @@
     scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
   }
   .fns-buy {
-    padding: 16px 28px 20px;
+    padding: 14px 28px 18px;
     box-shadow: 0 -20px 32px -16px rgba(0, 0, 0, 0.7);
+  }
+  /* los botones, en una fila si caben: lo que ocupa la compra se le quita a la lista del lote */
+  .fns-buy__actions {
+    flex-flow: row wrap;
+  }
+  .fns-buy__btn--cart {
+    flex: 1 1 auto;
+    width: auto;
+    height: 46px;
+  }
+  .fns-buy__row {
+    flex: 1 1 auto;
   }
   .fns-modal__title {
     font-size: 2.25rem;
+  }
+  /* el nombre entero (hasta dos líneas): hay que poder ver si ya se tiene alguno */
+  .fns-modal__items strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    line-height: 1.2;
+  }
+}
+@media (min-width: 64rem) {
+  .fns-modal__card {
+    width: min(1180px, 100%);
+    grid-template-columns: 1fr 1.15fr;
+  }
+  .fns-modal__card:not(.fns-modal__card--bundle) {
+    height: min(660px, calc(100vh - 32px));
+  }
+  /* en un lote, primero qué incluye; el texto del objeto, después */
+  .fns-modal__card--bundle :is(.fns-modal__desc, .fns-modal__tag) {
+    order: 1;
+  }
+  .fns-modal__card--bundle .fns-buy__net--detail {
+    order: 2;
+  }
+}
+/* etiqueta y ayuda del usuario de Epic en la misma línea */
+@media (min-width: 75rem) {
+  .fns-buy__field {
+    display: grid;
+    grid-template: "label help" auto "input input" auto / auto 1fr;
+    align-items: baseline;
+    gap: 6px 16px;
+  }
+  .fns-buy__label { grid-area: label; }
+  .fns-buy__help { grid-area: help; text-align: right; }
+  .fns-buy__input { grid-area: input; }
+}
+/* portátiles (con la barra del navegador quedan unos 650 px de alto) y tabletas */
+@media (min-width: 64rem) and (max-height: 45rem), (min-width: 48rem) and (max-width: 74.99rem) {
+  .fns-modal__body {
+    gap: 12px;
+    padding-block: 20px 16px;
+  }
+  .fns-modal__head {
+    gap: 6px;
+  }
+  .fns-modal__title {
+    font-size: 1.875rem;
+  }
+  .fns-modal__block h3 {
+    margin-bottom: 8px;
+  }
+  .fns-modal__items li {
+    padding: 4px;
+  }
+  .fns-modal__item-img {
+    width: 40px;
+    height: 40px;
+  }
+}
+/* en un portátil, la segunda fila del lote depende de estos píxeles */
+@media (min-width: 64rem) and (max-height: 45rem) {
+  .fns-modal__body {
+    gap: 10px;
+    padding-top: 16px;
+  }
+  .fns-modal__chips {
+    flex-wrap: nowrap;
+    max-width: 100%;
+  }
+  .fns-chip {
+    flex: none;
+  }
+  .fns-chip--muted {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .fns-buy {
+    gap: 8px;
+    padding-block: 12px 14px;
   }
 }
 @media (max-width: 47.99rem) {
@@ -2170,6 +2281,9 @@
   }
   .fns-modal__items span {
     font-size: 12px;
+  }
+  .fns-modal__gift {
+    order: 1; /* después de la lista */
   }
 }
 
@@ -2431,6 +2545,11 @@
   font-size: 0.8125rem;
   line-height: 1.35;
   text-decoration: none;
+}
+.fns-buy__net--detail { display: none; }
+@media (min-width: 48rem) {
+  .fns-buy__net--detail { display: flex; margin-top: 0; }
+  .fns-buy__net--buy { display: none; }
 }
 .fns-buy__net:hover { background: rgba(247, 255, 25, 0.14); }
 .fns-buy__net svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 1px; color: #f7ff19; }

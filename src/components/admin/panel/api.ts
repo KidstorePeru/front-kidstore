@@ -22,9 +22,15 @@ export function lostSession() {
   leaving = true;
   window.location.replace(loginUrl());
 }
-/** `fetch` del panel: si la sesión ya no vale, lleva a la entrada. */
-export async function adminFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  const res = await fetch(url, { cache: "no-store", ...init });
+export const UNSURE = "No hubo respuesta a tiempo: no sabemos si se guardó. Revisa cómo quedó el pedido y, si sigue igual, inténtalo de nuevo.";
+
+/** `fetch` del panel: si la sesión ya no vale, lleva a la entrada. Con la red colgada no espera para siempre: 65 s, algo más
+ *  de lo que espera nuestro propio servidor (60 s como mucho), así que si hay red siempre contesta él antes. */
+export async function adminFetch(url: string, { timeoutMs = 65_000, signal, ...init }: RequestInit & { timeoutMs?: number } = {}): Promise<Response> {
+  const cut = new AbortController();
+  setTimeout(() => cut.abort(), timeoutMs); // vale también mientras se lee la respuesta
+  if (signal?.aborted) cut.abort(); else signal?.addEventListener("abort", () => cut.abort(), { once: true });
+  const res = await fetch(url, { cache: "no-store", ...init, signal: cut.signal });
   if (res.status === 401) lostSession();
   return res;
 }
@@ -124,7 +130,7 @@ export async function pushStatus(dbId: string, uiStatus: string, opts: PushOpts 
   const { accept = [], again } = extra;
   try {
     const res = await adminFetch("/api/admin-orders/status", {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
+      method: "PATCH", headers: { "Content-Type": "application/json" }, ...(images?.length ? { timeoutMs: 120_000 } : {}),
       body: JSON.stringify({ id: Number(dbId), status: api, ...(from ? { from: STATUS[from]?.api ?? from } : {}), ...(note ? { note } : {}),
         ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}), ...(link ? { link } : {}), ...(quiet && api === "cancelled" ? { notify: false } : {}),
         ...(accept.length ? { accept } : {}), ...(again ? { again } : {}) }),
@@ -148,10 +154,13 @@ export async function pushStatus(dbId: string, uiStatus: string, opts: PushOpts 
     }
     // Ya se le devolvió dinero una vez: un segundo reembolso se confirma aparte.
     if (json?.code === "REFUND_AGAIN" && !again) {
-      const p = (json.previous ?? {}) as { amount?: number; currency?: string; at?: string };
-      const before = `${p.amount != null ? money1(Number(p.amount), p.currency) : "el dinero"}${p.at ? ` el ${formatDate(p.at)}` : ""}`;
+      // `amount`: la suma de todo lo devuelto; `total` (el del pedido) solo viene si con este se pasaría.
+      const p = (json.previous ?? {}) as { amount?: number | null; currency?: string; at?: string }, total = typeof json.total === "number" ? json.total : null;
+      const before = p.amount != null ? money1(p.amount, p.currency) : "el dinero";
       const ok = await ask({ title: "A este cliente ya le devolviste dinero", tone: "danger", confirm: "Sí, es otro reembolso",
-        body: `Ya figura que le devolviste ${before}.\n\nSigue solo si acabas de hacer OTRA transferencia${amount != null ? ` de ${money1(amount, p.currency)}` : ""}.` });
+        body: [`Ya figura que le devolviste ${before}.${p.at ? ` La última vez fue el ${formatDate(p.at)}.` : ""}`,
+          total !== null && `Ojo: con este le habrías devuelto ${money1((p.amount ?? 0) + (amount ?? total), p.currency)}, más de lo que pagó (${money1(total, p.currency)}).`,
+          `Sigue solo si acabas de hacer OTRA transferencia${amount != null ? ` de ${money1(amount, p.currency)}` : ""}.`].filter(Boolean).join("\n\n") });
       return ok ? pushStatus(dbId, uiStatus, opts, { accept, again: true }) : `No se cambió: ya le habías devuelto ${before}.`;
     }
     // Hay una recarga comprándose sola: el cliente podría recibirla dos veces (o después de cancelar). Se pregunta antes.
@@ -171,7 +180,9 @@ export async function pushStatus(dbId: string, uiStatus: string, opts: PushOpts 
       return back === true ? pushStatus(dbId, "rechazado", { note, from: "verificar" }) : back;
     }
     return error || `No se pudo cambiar el estado (error ${res.status}).`;
-  } catch {
-    return "No se pudo conectar con el servidor. Inténtalo de nuevo.";
+  } catch (err) {
+    if (!(err instanceof DOMException && err.name === "AbortError")) return "No se pudo conectar con el servidor. Inténtalo de nuevo.";
+    window.dispatchEvent(new CustomEvent<string>(RELOAD_EVENT, { detail: dbId }));
+    return UNSURE;
   }
 }

@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BellOff, BellRing, CircleCheck, Loader2, Smartphone, TriangleAlert } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
-import { devicePushState, deviceLabel, subscribeDevice, type PushState } from "@/lib/push";
+import { devicePushState, deviceLabel, isIOS, isStandalone, pushSupported, subscribeDevice, type PushState } from "@/lib/push";
 import { tone } from "@/lib/tones";
 import { adminFetch } from "./panel/api";
 import { snack } from "./panel/ask";
@@ -15,6 +15,14 @@ import { NOTICE, type Notice } from "./panel/notices";
 const FLAG = "kidstore_admin_push"; // este dispositivo activó los avisos del panel
 
 type Server = { ready: boolean; publicKey: string | null; devices: number };
+
+/** Lo que ya se sabe sin preguntar: si este dispositivo nunca los activó, su tarjeta sale con la página y no empuja lo demás
+ *  al llegar la respuesta. */
+function firstGuess(): PushState | "loading" {
+  try { if (localStorage.getItem(FLAG) === "1") return "loading"; } catch { return "loading"; /* sin almacenamiento */ }
+  if (!pushSupported()) return isIOS() && !isStandalone() ? "ios-install" : "unsupported";
+  return Notification.permission === "denied" ? "denied" : "off";
+}
 
 async function post(action: "subscribe" | "unsubscribe" | "test", body: unknown) {
   try {
@@ -40,21 +48,21 @@ export interface AdminPush {
 }
 
 export function useAdminPush(): AdminPush {
-  const [state, setState] = useState<PushState | "loading">("loading");
+  const [state, setState] = useState(firstGuess);
   const [server, setServer] = useState<Server | null>(null);
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);
   const endpoint = useRef<string | null>(null);
+  const asking = useRef<Promise<Server> | null>(null);
 
   useEffect(() => {
     let alive = true;
+    asking.current = adminFetch("/api/admin-push").then((r) => r.json()).catch(() => null)
+      .then((srv) => (srv?.success ? { ready: !!srv.ready, publicKey: srv.publicKey ?? null, devices: srv.devices ?? 0 } : { ready: false, publicKey: null, devices: 0 }));
+    const answer = asking.current;
     (async () => {
-      const [dev, srv] = await Promise.all([
-        devicePushState().catch(() => ({ state: "unsupported" as PushState, sub: null })),
-        adminFetch("/api/admin-push").then((r) => r.json()).catch(() => null),
-      ]);
+      const [dev, s] = await Promise.all([devicePushState().catch(() => ({ state: "unsupported" as PushState, sub: null })), answer]);
       if (!alive) return;
-      const s: Server = srv?.success ? { ready: !!srv.ready, publicKey: srv.publicKey ?? null, devices: srv.devices ?? 0 } : { ready: false, publicKey: null, devices: 0 };
       setServer(s);
       const flagged = localStorage.getItem(FLAG) === "1";
       let st = dev.state;
@@ -75,13 +83,15 @@ export function useAdminPush(): AdminPush {
 
   const enable = useCallback(async () => {
     if (state === "denied" || state === "ios-install" || state === "unsupported") { setHelp(true); return; }
-    if (!server?.ready || !server.publicKey) {
+    setBusy(true);
+    const srv = server ?? await asking.current; // el botón ya se ve antes de que responda el servidor
+    if (!srv?.ready || !srv.publicKey) {
       snack({ text: "Los avisos aún no están configurados en el servidor (faltan las claves VAPID).", ok: false });
+      setBusy(false);
       return;
     }
-    setBusy(true);
     try {
-      const sub = await subscribeDevice(server.publicKey);
+      const sub = await subscribeDevice(srv.publicKey);
       const r = await post("subscribe", { subscription: sub.toJSON(), label: deviceLabel() });
       if (!r.ok) throw new Error(r.error || "No se pudieron activar los avisos.");
       localStorage.setItem(FLAG, "1");
@@ -210,7 +220,8 @@ export function AdminPushBanner({ push }: { push: AdminPush }) {
         <p className="text-[15px] font-bold text-ink">Activa los avisos en este dispositivo</p>
         <p className="text-[13px] leading-snug text-muted">
           Te avisamos al instante de pedidos nuevos, pagos por verificar y mensajes, aunque tengas el panel cerrado o el celular bloqueado.
-          {server && server.devices > 0 ? ` Ya los tienen ${server.devices} ${server.devices === 1 ? "dispositivo" : "dispositivos"} del equipo.` : ""}
+          {/* Su sitio se guarda desde el principio: al llegar la respuesta no se mueve nada. */}
+          <span className={server?.ready ? "" : "invisible"}> {server?.devices === 1 ? "Ya los tiene 1 dispositivo" : server?.devices ? `Ya los tienen ${server.devices} dispositivos` : "Todavía no los tiene ningún dispositivo"} del equipo.</span>
         </p>
       </div>
       <button type="button" onClick={() => void push.enable()} disabled={busy} className="btn btn-secondary flex-shrink-0">

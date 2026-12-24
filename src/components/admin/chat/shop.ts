@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { SHOP_LANGS } from "@/components/game/fortnite-shop/i18n";
 import { type ApiEntry, buildShop, type Offer } from "@/components/game/fortnite-shop/model";
 import { validUsdRate } from "@/lib/rates";
+import { timeoutSignal } from "@/lib/timeoutSignal";
 import { isShopGift, type ShopIndex } from "./catalog";
 
 const KEEP_MS = 10 * 60_000;
@@ -13,7 +14,7 @@ const DAY = 86_400_000;
 async function offers(lang: keyof typeof SHOP_LANGS): Promise<Offer[] | null> {
   try {
     const t = SHOP_LANGS[lang];
-    const res = await fetch(`/api/fortnite-shop?language=${encodeURIComponent(t.apiLang)}`, { signal: AbortSignal.timeout(35_000), cache: "no-store" });
+    const res = await fetch(`/api/fortnite-shop?language=${encodeURIComponent(t.apiLang)}`, { signal: timeoutSignal(35_000), cache: "no-store" });
     const json = await res.json();
     const entries = json?.data?.entries as ApiEntry[] | undefined;
     if (!res.ok || !Array.isArray(entries) || !entries.length) return null;

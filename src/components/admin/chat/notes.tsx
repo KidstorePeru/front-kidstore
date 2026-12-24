@@ -11,7 +11,8 @@ export const hasClub = (o: ChatOrder, live: LiveState) => !!live.club || o.items
 /** Prueba de Discord Nitro: se entrega con un link de activación (se pega al marcar Entregado). */
 export const isLinkOrder = (o: ChatOrder) => directModes(o.items.map((i) => i.slug ?? "")).includes("key");
 
-export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSent: boolean): NoteInfo[] {
+/** `access`: ver fortniteAccess en what.ts. */
+export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSent: boolean, access = false): NoteInfo[] {
   const out: NoteInfo[] = [], unpaid = UNPAID.includes(status), { club, after } = live;
 
   if (status === "reembolsado") {
@@ -36,6 +37,7 @@ export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSe
         club?.codeSent && club.choice === "access" ? { tone: "danger" as const, Icon: Ticket, text: "Le enviaste un código y ahora pide que lo actives tú con su cuenta. Anula primero el código en kidstoreperu.net: si no, el Club se cobra dos veces." }
         : club?.codeSent ? { tone: "ok" as const, Icon: CheckCheck, text: "Código del Club enviado: el cliente lo canjea en kidstoreperu.net. Cuando termines, márcalo Entregado." }
         : club?.choice === "code" ? { tone: "warn" as const, Icon: Ticket, text: "Eligió activarlo él mismo: envíale el código (o pega el mensaje en la caja del chat)." }
+        : access ? { tone: "warn" as const, Icon: KeyRound, text: "Ya mandó su acceso: ábrelo en el chat y actívalo." }
         : club?.choice === "access" ? { tone: "info" as const, Icon: KeyRound, text: "Eligió que lo actives tú con su cuenta: espera su acceso (botón seguro)." }
         : club?.option ? { tone: "gray" as const, Icon: Hourglass, text: "Club Global: el cliente aún no elige (código o su cuenta). Si te lo pide, envíale el código igual." }
         : { tone: "info" as const, Icon: KeyRound, text: "Lleva el Club Global junto a otros productos de su cuenta: se activa con su acceso (o envíale un código si lo pide)." }

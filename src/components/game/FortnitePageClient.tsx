@@ -50,7 +50,7 @@ function TabBots({ EN, shopHref }: { EN: boolean; shopHref: string | null }) {
           <NoticeBox tone="info" icon={<Clock size={19} />} title={EN ? "Why add a bot?" : "¿Por qué agregar un bot?"}>
             {EN
               ? <>To send you gifts in Fortnite we must be friends for at least <b>48 hours</b> before your order. Add any of these IDs from the Epic Games app and then place your order.</>
-              : <>Para enviarte regalos en Fortnite debemos ser amigos por al menos <b>48 horas</b> antes de tu pedido. Agrega cualquiera de estos IDs desde la app de Epic Games y luego realiza tu compra.</>}
+              : <>Para enviarte regalos en Fortnite debemos ser amigos por al menos <b>48 horas</b> antes de tu pedido. Agrega cualquiera de estos ID desde la app de Epic Games y luego realiza tu compra.</>}
           </NoticeBox>
         </div>
 

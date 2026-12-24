@@ -7,6 +7,7 @@ import { Loader2, TriangleAlert, Zap } from "lucide-react";
 import type { ChatOrder } from "@/components/admin/AdminChat";
 import { tone, toneBox, type Tone } from "@/lib/tones";
 import { itemName } from "./chat/catalog";
+import { inTime, recheck, SHORT_MS } from "./chat/net";
 import { ask } from "./panel/ask";
 import { AUTO_LABEL, AUTO_SERVERS, AUTO_ZONES, autoIdName, autoReadyText, autoTargetLines, autoValid, correctTarget, isRunning, isStuck, markAutoManual, moveToAccount, retryAuto, type AutoReply, type AutoRow, type AutoStatus, type AutoTarget } from "@/lib/autoOrders";
 
@@ -14,6 +15,7 @@ const ROW_TONE: Record<AutoStatus, Tone> = {
   queued: "info", sending: "info", processing: "info", completed: "ok", manual: "ok", failed: "danger", held: "warn", cancelled: "gray",
 };
 const TWICE = "Si ya la hiciste a mano, cancela: el cliente la recibiría dos veces.";
+const LATE: AutoReply = { error: "No hubo respuesta a tiempo: no sabemos si se hizo. Espera a ver cómo queda este pedido antes de repetirlo." };
 const CLOSED = "Este pedido ya se había entregado o reembolsado antes: cómprala solo si de verdad falta.";
 const CLOSED_ROBUX = "Este pedido ya se había entregado o reembolsado antes: revisa primero si los Robux de verdad faltan.";
 
@@ -63,7 +65,9 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
     groups.set(k, [...(groups.get(k) ?? []), t]);
   }
   const badTarget = [...groups.values()].some(([t]) => !t.uid || t.noServer);
-  const main: Tone = stuck.length || cancelled || missing || orphan || badTarget ? "warn" : running || awaiting ? "info" : "ok";
+  // Nada se compra ni se va a comprar solo: hay que enviarlos a mano.
+  const plain = !rows.length && !missing && !awaiting;
+  const main: Tone = plain ? "gray" : stuck.length || cancelled || missing || orphan || badTarget ? "warn" : running || awaiting ? "info" : "ok";
 
   async function act(what: () => Promise<AutoReply>) {
     setBusy(true); setError(null); setNote(null);
@@ -72,10 +76,11 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
     if (r.error) setError(r.error); else setFix(null);
     if (r.note) setNote(r.note);
   }
+  const limit = async (p: Promise<AutoReply>) => { const r = await inTime(p, SHORT_MS); if (!r) recheck(order.dbId); return r ?? LATE; };
   /** Una por una, justo las de la lista que aceptó: el pedido puede tener otras anuladas o ya hechas a mano. */
   const retryEach = (list: AutoRow[]) => act(async () => {
     let out: AutoReply = {};
-    for (const r of list) { const x = await retryAuto(order.dbId, { row: r.id }); if (x.error) out = x; }
+    for (const r of list) { const x = await limit(retryAuto(order.dbId, { row: r.id })); if (x.error) out = x; if (x === LATE) break; }
     return out;
   });
 
@@ -101,7 +106,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
 
   const manualButton = (r: AutoRow) => several && (
     <button type="button" disabled={busy} className={`${act1} btn-secondary`}
-      onClick={async () => { if (await ask({ title: `¿Ya hiciste a mano «${nameOf(r)}»?`, body: "No se volverá a comprar sola. Si era lo último que faltaba, el pedido pasa a Entregado y se le avisa al cliente.", confirm: "Sí, ya la hice" })) void act(() => markAutoManual(order.dbId, r.id)); }}>Ya la hice a mano</button>
+      onClick={async () => { if (await ask({ title: `¿Ya hiciste a mano «${nameOf(r)}»?`, body: "No se volverá a comprar sola. Si era lo último que faltaba, el pedido pasa a Entregado y se le avisa al cliente.", confirm: "Sí, ya la hice" })) void act(() => limit(markAutoManual(order.dbId, r.id))); }}>Ya la hice a mano</button>
   );
   const actions = "mt-1.5 flex flex-wrap items-center gap-2";
 
@@ -128,7 +133,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
 
   return (
     <div className="space-y-2 rounded-xl px-3 py-2.5 text-[13px] leading-snug" style={{ ...toneBox(main), color: "var(--text-muted)" }}>
-      <p className="flex items-center gap-1.5 font-bold text-ink"><Zap size={15} style={{ color: `var(--${main})` }} aria-hidden /> Entrega automática
+      <p className="flex items-center gap-1.5 font-bold text-ink">{plain ? "Robux por usuario" : <><Zap size={15} style={{ color: `var(--${main})` }} aria-hidden /> Entrega automática</>}
         {rows.some((r) => r.simulated) && <span className="pill" style={tone("gray")}>Prueba</span>}
         {busy && <Loader2 size={13} className="animate-spin" aria-label="Guardando" />}
       </p>
@@ -146,7 +151,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
                 {r.status === "completed" && r.charged != null ? <> · costó ${Number(r.charged).toFixed(2)}</> : null}
                 {r.reason ? <span className="block">{r.reason}</span> : null}
                 {paid && isStuck(r) && (fix?.key === `r${r.id}` ? fixForm(r.game, "Corregir y comprar",
-                  async (uid, server) => { if (await sure(r)) void act(() => retryAuto(order.dbId, { row: r.id, uid, ...(server ? { server } : {}) })); },
+                  async (uid, server) => { if (await sure(r)) void act(() => limit(retryAuto(order.dbId, { row: r.id, uid, ...(server ? { server } : {}) }))); },
                   (itemOf(r)?.quantity ?? 1) > 1 ? "Vale para todas las unidades de este producto que falten." : undefined) : (
                   <span className={actions}>
                     <button type="button" disabled={busy} onClick={async () => { if (await sure(r)) void retryEach([r]); }} className={`${act1} btn-primary`}>Reintentar</button>
@@ -172,7 +177,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
         <div className="flex flex-wrap items-center gap-2">
           <span>{reopened ? CLOSED : `Pagado y aún sin comprar: ${autoReadyText(ready, items.length).replace("se compra y se entrega", "se puede comprar y entregar")}.`}</span>
           <button type="button" disabled={busy} className={`${act1} btn-primary`}
-            onClick={async () => { if (await buy(`¿Comprar ahora ${ready > 1 ? "las recargas" : "la recarga"} de este pedido?`, `${order.autoTargets?.length ? `${autoTargetLines(order.autoTargets, items)}\n\n` : ""}${reopened ? `${CLOSED} ` : ""}${TWICE}`)) void act(() => retryAuto(order.dbId)); }}>Comprar ahora</button>
+            onClick={async () => { if (await buy(`¿Comprar ahora ${ready > 1 ? "las recargas" : "la recarga"} de este pedido?`, `${order.autoTargets?.length ? `${autoTargetLines(order.autoTargets, items)}\n\n` : ""}${reopened ? `${CLOSED} ` : ""}${TWICE}`)) void act(() => limit(retryAuto(order.dbId))); }}>Comprar ahora</button>
         </div>
       )}
       {[...groups].map(([k, list]) => {
@@ -184,7 +189,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
             {t.uid && t.noServer && <span className="block font-semibold text-warn">Falta su {hasZone(t.game) ? "Zone ID (el número entre paréntesis junto al ID)" : "servidor"}: así no se comprará. Pídeselo al cliente y corrígelo.</span>}
             {!t.uid && <span className="block font-semibold text-warn">Ese dato no es válido: así no se comprará. Pídeselo al cliente y corrígelo.</span>}
             {list.some((x) => x.many) && <span className="block font-semibold text-warn">Son más de 5 unidades: por seguridad no se compran solas, van a mano.</span>}
-            {fix?.key === key ? fixForm(t.game, "Guardar", (uid, server) => void act(() => correctTarget(order.dbId, t.item, uid, server)), "Solo lo guarda en el pedido: todavía no compra nada.")
+            {fix?.key === key ? fixForm(t.game, "Guardar", (uid, server) => void act(() => limit(correctTarget(order.dbId, t.item, uid, server))), "Solo lo guarda en el pedido: todavía no compra nada.")
               : <span className={actions}><button type="button" disabled={busy} onClick={() => openFix(key, { ...t, uid: t.uid ?? t.raw })} className={`${act1} btn-secondary`}>Corregir {id.the}</button></span>}
           </div>
         );
@@ -193,7 +198,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
         <div className="flex flex-wrap items-center gap-2">
           <span>{reopened ? CLOSED_ROBUX : rows.length ? "¿Roblox no acepta su usuario?" : "Envía los Robux a su usuario. ¿Roblox no lo acepta?"}</span>
           <button type="button" disabled={busy} className={`${act1} btn-secondary`}
-            onClick={async () => { if (await buy("¿Pasar los Robux que faltan a «Vía Cuenta»?", `${reopened ? `${CLOSED_ROBUX}\n\n` : ""}Al cliente le llega un aviso con el botón seguro para enviarte su acceso, y tú los cargas entrando a su cuenta, al mismo precio. Pregúntale antes si está de acuerdo.${odd.length ? `\n\nOjo: por cuenta no vendemos ${odd.map((i) => i.name).join(" ni ")} (solo ${VIA_CUENTA.map((p) => robuxNumber(p.robux, false)).join(", ")}). Acuerda con el cliente cuántos recibirá.` : ""}`, "Pasar a Vía Cuenta")) void act(() => moveToAccount(order.dbId)); }}>Pasar a Vía Cuenta</button>
+            onClick={async () => { if (await buy("¿Pasar los Robux que faltan a «Vía Cuenta»?", `${reopened ? `${CLOSED_ROBUX}\n\n` : ""}Al cliente le llega un aviso con el botón seguro para enviarte su acceso, y tú los cargas entrando a su cuenta, al mismo precio. Pregúntale antes si está de acuerdo.${odd.length ? `\n\nOjo: por cuenta no vendemos ${odd.map((i) => i.name).join(" ni ")} (solo ${VIA_CUENTA.map((p) => robuxNumber(p.robux, false)).join(", ")}). Acuerda con el cliente cuántos recibirá.` : ""}`, "Pasar a Vía Cuenta")) void act(() => limit(moveToAccount(order.dbId))); }}>Pasar a Vía Cuenta</button>
         </div>
       )}
       {paid && stuck.length > 1 && (

@@ -1,5 +1,6 @@
 "use client";
 // Piezas de las reseñas: promedio con estrellas, barras 5-4-3-2-1, tarjeta de reseña y visor de captura.
+import { useState } from "react";
 import { BadgeCheck, Pin, Star } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import Stars from "./Stars";
@@ -88,11 +89,15 @@ export function ReviewCard({ r, EN, onZoom, showGame = false, photo = "cover", c
   r: PublicReview; EN: boolean; onZoom: (r: PublicReview) => void; showGame?: boolean; photo?: "cover" | "thumb"; className?: string;
 }) {
   const thumb = photo === "thumb";
-  const image = r.hasImage && (
+  // Si la foto no carga, la reseña queda solo con su texto (sin el recuadro vacío).
+  const [failed, setFailed] = useState(false);
+  const image = r.hasImage && !failed && (
     <button type="button" onClick={() => onZoom(r)} aria-label={EN ? "View delivery screenshot" : "Ver captura de la entrega"}
       className={thumb ? "h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl border border-line" : "block aspect-[16/10] w-full overflow-hidden border-b border-line"}>
       {/* eslint-disable-next-line @next/next/no-img-element -- imagen servida por el backend */}
-      <img src={reviewImage(r.id)} alt="" loading="lazy" className="h-full w-full object-cover" />
+      <img src={reviewImage(r.id)} alt="" loading="lazy" onError={() => setFailed(true)}
+        ref={(img) => { if (img?.complete && !img.naturalWidth) setFailed(true); /* falló antes de que React estuviera listo */ }}
+        className="h-full w-full object-cover" />
     </button>
   );
   const games = r.games.map((g) => g.name).join(", ");

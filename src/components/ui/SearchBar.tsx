@@ -1,11 +1,11 @@
 "use client";
 // Buscador de la tienda: sugiere juegos y productos al escribir. Enter (o la lupa) lleva directo si solo hay un resultado
 // posible, o a /games con lo escrito si hay varios.
-import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, useTransition, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { ArrowRight, MessageCircle, Search, SearchX, X } from "lucide-react";
+import { ArrowRight, Loader2, MessageCircle, Search, SearchX, X } from "lucide-react";
 import { coverCrop } from "@/components/ui/GameCard";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
@@ -44,6 +44,7 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [going, startGoing] = useTransition(); // hasta que llega la página elegida
   const inline = variant === "page";
   const hero = variant === "hero";
 
@@ -80,9 +81,14 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
   }
   function go(href: string) {
     leave(href);
-    if (replace) router.replace(href); else router.push(href);
+    startGoing(() => { if (replace) router.replace(href); else router.push(href); });
   }
-  const onPick = (href: string) => (e: MouseEvent) => { if (!e.ctrlKey && !e.metaKey) leave(href); };
+  // La lista se cierra al elegir: la espera se ve en el botón del buscador.
+  const onPick = (href: string) => (e: MouseEvent) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // en otra pestaña o ventana
+    e.preventDefault();
+    go(href);
+  };
 
   /** Un solo destino posible: ese producto, su pestaña o su juego. Con varios, la lista completa. */
   function target(): string | null {
@@ -159,7 +165,7 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
             </span>
             <span className="flex-shrink-0 text-right">
               <span className="block text-sm font-bold text-ink">{formatPrice(p.price)}</span>
-              {off >= 5 && <span className="block text-xs font-bold text-danger">−{off} %</span>}
+              {off >= 5 && <span className="block text-xs font-bold text-ok">−{off} %</span>}
             </span>
           </Link>
         );
@@ -182,7 +188,9 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
           onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(-1); }}
           onFocus={() => { setOpen(true); if (hero) makeRoom(); }}
           onKeyDown={onKeyDown}
-          className={`field text-ellipsis [&::-webkit-search-cancel-button]:hidden ${hero ? "min-h-14 rounded-2xl pl-11 pr-28 text-base sm:pl-13" : "min-h-11 bg-page pl-10 pr-24"}`}
+          className={`field text-ellipsis [&::-webkit-search-cancel-button]:hidden ${hero ? "min-h-14 rounded-2xl pl-11 text-base sm:pl-13" : "min-h-11 bg-page pl-10"} ${
+            // El sitio de la X, solo cuando está: en un celular de 360 px cortaba el texto guía.
+            query ? (hero ? "pr-28" : "pr-24") : (hero ? "pr-16" : "pr-12")}`}
         />
         {query && (
           <button type="button" onClick={() => { setQuery(""); setActive(-1); input.current?.focus(); }} aria-label={EN ? "Clear" : "Borrar"}
@@ -192,8 +200,9 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
         )}
         <button type="submit" aria-label={EN ? "Search" : "Buscar"}
           className={`btn btn-primary absolute top-1/2 -translate-y-1/2 p-0 ${hero ? "right-1.5 min-h-11 w-12 rounded-xl" : "right-1 min-h-9 w-10 rounded-lg"}`}>
-          {hero ? <ArrowRight size={20} aria-hidden /> : <Search size={17} aria-hidden />}
+          {going ? <Loader2 size={hero ? 20 : 17} className="animate-spin" aria-hidden /> : hero ? <ArrowRight size={20} aria-hidden /> : <Search size={17} aria-hidden />}
         </button>
+        {going && <span role="status" className="sr-only">{EN ? "Opening…" : "Abriendo…"}</span>}
       </div>
 
       <div hidden={!show}

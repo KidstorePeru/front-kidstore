@@ -5,15 +5,26 @@
   --mine-line: transparent;
   --paper-ink: 0.055;
   position: relative;
-  background: color-mix(in srgb, var(--primary) 5%, var(--bg));
+  background: var(--bg);
+}
+/* color-mix no existe en iPhone con iOS anterior a 16.2: ahí queda el color de debajo. */
+@supports (color: color-mix(in srgb, red, red)) {
+  .paper { background: color-mix(in srgb, var(--primary) 5%, var(--bg)); }
 }
 /* En oscuro, el lila pleno de marca deslumbra en bloques grandes: las burbujas propias van en un violeta más hondo. */
 :global([data-theme="dark"]) .paper {
-  --mine: color-mix(in srgb, var(--primary) 34%, var(--card));
+  --mine: #4c4574;
   --on-mine: var(--text);
-  --mine-line: color-mix(in srgb, var(--primary) 46%, var(--card));
+  --mine-line: #5d538d;
   --paper-ink: 0.05;
-  background: color-mix(in srgb, var(--primary) 3%, var(--sunken));
+  background: var(--sunken);
+}
+@supports (color: color-mix(in srgb, red, red)) {
+  :global([data-theme="dark"]) .paper {
+    --mine: color-mix(in srgb, var(--primary) 34%, var(--card));
+    --mine-line: color-mix(in srgb, var(--primary) 46%, var(--card));
+    background: color-mix(in srgb, var(--primary) 3%, var(--sunken));
+  }
 }
 .paper::before {
   content: "";

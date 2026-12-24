@@ -59,7 +59,7 @@ export const en: Translations = {
     descYape:         "Pay with Yape and contact us via WhatsApp or Messenger.",
     descPlin:         "Pay with Plin and contact us via WhatsApp or Messenger.",
     descTransfer:     "Pay with BCP, Interbank or BBVA. Attach the receipt via WhatsApp.",
-    descPaypal:       "Pay with PayPal. A surcharge for paying in dollars is added, plus the PayPal fee (5.4% + US$0.30): about 13–18% in total, depending on the amount.",
+    descPaypal:       "Pay with PayPal. A surcharge for paying in dollars is added, plus the PayPal fee (5.4% + US$0.30).",
     descBinance:      "Pay with Binance Pay. 3% fee on total in USD.",
   },
 

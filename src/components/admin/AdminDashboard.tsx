@@ -1,28 +1,22 @@
 "use client";
 // Panel de administración: marco, navegación y avisos. Cada sección vive en su archivo (./panel y ./Tab…).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CloudOff } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { onPushOpen } from "@/lib/push";
 import { clearDrafts, TabChats, type StatusOpts } from "./AdminChat";
-import AdminGuide from "./AdminGuide";
 import { AdminBell, AdminPushBanner, AdminPushHelp, useAdminPush } from "./AdminPush";
-import TabEntregas from "./TabEntregas";
-import TabReclamos, { type ComplaintDrafts } from "./TabReclamos";
-import TabResenas from "./TabResenas";
-import TabSeguridad from "./TabSeguridad";
-import TabTemporada from "./TabTemporada";
+import type { ComplaintDrafts } from "./TabReclamos";
 import { adminFetch, loginUrl, pushStatus, rememberPlace } from "./panel/api";
 import { AskHost, SnackHost } from "./panel/ask";
 import { relativeTime } from "./panel/format";
 import { NoticeToasts, type Notice } from "./panel/notices";
+import { AdminGuide, preloadSections, TabEntregas, TabFlujo, TabProductos, TabReclamos, TabResenas, TabSeguridad, TabTemporada } from "./panel/sections";
 import { BottomNav, MobileMenu, NAV, Sidebar, Topbar, type Badges } from "./panel/shell";
 import TabClientes from "./panel/TabClientes";
-import TabFlujo from "./panel/TabFlujo";
 import TabInicio from "./panel/TabInicio";
 import TabPedidos from "./panel/TabPedidos";
-import TabProductos from "./panel/TabProductos";
 import { CLIENTS_VIEW, ORDERS_VIEW, type ClientsView, type ComplaintsSummary, type GoTo, type OrdersView, type SetView } from "./panel/types";
 import { useNotices } from "./panel/useNotices";
 import { useOrders } from "./panel/useOrders";
@@ -81,7 +75,8 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   const show = useCallback((t: string, origin: string | null) => {
     if (main.current) scrolls.current.set(current.current, main.current.scrollTop);
     current.current = t;
-    setTab(t); setFrom(origin); setMenu(false);
+    setMenu(false);
+    startTransition(() => { setTab(t); setFrom(origin); }); // con el código de la sección ya bajado, entra sin pasar por el hueco de carga
   }, []);
   /** Cambia de pestaña y lo anota en el historial: el «atrás» del celular vuelve a la anterior y recargar no te saca de aquí. */
   const go = useCallback((t: string, origin: string | null = null) => {
@@ -136,15 +131,26 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   useEffect(() => {
     try { if (Object.values(drafts.replies).some(Boolean)) sessionStorage.setItem(REPLIES_KEY, JSON.stringify(drafts.replies)); else sessionStorage.removeItem(REPLIES_KEY); } catch { /* sin almacenamiento */ }
   }, [drafts.replies]);
+  // Inicio sale entero de una vez: un reclamo urgente va arriba del todo y, si llegara después, empujaría lo que ibas a tocar.
+  const [asked, setAsked] = useState(false);
   const loadComplaints = useCallback(async () => {
     const res = await adminFetch("/api/admin-complaints?summary=1").catch(() => null);
     const json = res?.ok ? await res.json().catch(() => null) : null;
     if (json?.success) setComplaints(json);
+    setAsked(true);
   }, []);
   useEffect(() => {
     const first = setTimeout(() => void loadComplaints(), 0), iv = setInterval(() => void loadComplaints(), 60_000);
-    return () => { clearTimeout(first); clearInterval(iv); };
+    const enough = setTimeout(() => setAsked(true), 2_500); // si tarda, los pedidos no esperan más
+    return () => { clearTimeout(first); clearInterval(iv); clearTimeout(enough); };
   }, [loadComplaints]);
+  const urgentLaw = !!(complaints?.soon || complaints?.overdue);
+
+  useEffect(() => {
+    if (!synced) return;
+    const timer = setTimeout(preloadSections, 4_000);
+    return () => clearTimeout(timer);
+  }, [synced]);
 
   // ── Lo que falta por hacer ──
   const waiting = useMemo(() => waitingList(orders, now), [orders, now]);
@@ -177,7 +183,7 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar tab={tab} back={from && from !== tab ? NAV.find((n) => n.id === from)?.label ?? null : null}
           onBack={() => { if (window.history.state?.ksPanel === from) window.history.back(); else go(from ?? "dashboard"); }}
-          sync={lastSync ? `Actualizado ${relativeTime(new Date(lastSync).toISOString(), now)}` : ""} onReload={() => reload(true)} onMenu={() => setMenu(true)}
+          sync={lastSync ? `Actualizado ${relativeTime(new Date(lastSync).toISOString(), now)}` : ""} onReload={() => reload(true)} onMenu={() => setMenu(true)} alert={urgentLaw ? "hay reclamos por vencer" : ""}
           bell={<AdminBell push={push} notices={notices.log} unseen={notices.unseen} onSeen={notices.seeAll} onOpen={openNotice} />} />
 
         {failed && synced && (
@@ -187,11 +193,11 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
         )}
         {tab === "chats" && <NoticeToasts inline items={notices.live} onOpen={openNotice} onClose={notices.close} />}
 
-        <main ref={main} id="contenido" tabIndex={-1} className={`relative min-h-0 flex-1 outline-none ${tab === "chats" ? "overflow-hidden p-2 lg:p-4 [&>*]:!h-full" : "overflow-y-auto overflow-x-hidden px-4 py-5 lg:px-6 lg:py-6"}`}>
+        <main ref={main} id="contenido" tabIndex={-1} className={`relative min-h-0 flex-1 outline-none ${tab === "chats" ? "overflow-hidden p-2 lg:p-4 [&>*]:!h-full" : "overflow-y-auto overflow-x-hidden px-4 py-5 [scrollbar-gutter:stable] lg:px-6 lg:py-6"}`}>
           {tab === "dashboard" && (
             <>
               <div className="mx-auto max-w-[1560px]"><AdminPushBanner push={push} /></div>
-              <TabInicio name={admin.name} orders={orders} waiting={waiting} now={now} synced={synced} failed={failed} history={history} complaints={complaints} onGo={goTo} onOpenChat={openChat} onRetry={retry} />
+              <TabInicio name={admin.name} orders={orders} waiting={waiting} now={now} synced={synced && asked} failed={failed && !synced} history={history} complaints={complaints} onGo={goTo} onOpenChat={openChat} onRetry={retry} />
             </>
           )}
           {tab === "pedidos" && <TabPedidos orders={orders} clientes={clientes} now={now} synced={synced} failed={failed} history={history} view={ordersView} setView={patchOrders} onOpenChat={openChat} onRetry={retry} />}

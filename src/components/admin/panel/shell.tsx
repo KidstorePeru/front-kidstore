@@ -150,8 +150,9 @@ export function BottomNav({ tab, badges, onGo }: { tab: string; badges: Badges; 
   );
 }
 
-export function Topbar({ tab, back, onBack, sync, onReload, onMenu, bell }: {
-  tab: string; back: string | null; onBack: () => void; sync: string; onReload: () => Promise<void>; onMenu: () => void; bell: ReactNode;
+/** `alert`: algo urgente que en el celular solo se ve al abrir el menú. */
+export function Topbar({ tab, back, onBack, sync, onReload, onMenu, bell, alert }: {
+  tab: string; back: string | null; onBack: () => void; sync: string; onReload: () => Promise<void>; onMenu: () => void; bell: ReactNode; alert: string;
 }) {
   const item = NAV.find((n) => n.id === tab);
   const [busy, setBusy] = useState(false);
@@ -172,7 +173,9 @@ export function Topbar({ tab, back, onBack, sync, onReload, onMenu, bell }: {
       <button type="button" onClick={() => void reload()} aria-label="Actualizar" title={`Actualizar${sync ? ` · ${sync.toLowerCase()}` : ""}`} className="btn btn-ghost btn-icon"><RefreshCw size={18} aria-hidden className={busy ? "animate-spin" : ""} /></button>
       {bell}
       <Link href="/" target="_blank" className="btn btn-secondary btn-sm hidden lg:inline-flex"><ExternalLink size={15} aria-hidden /> Ver tienda</Link>
-      <button type="button" onClick={onMenu} aria-label="Abrir menú" className="btn btn-ghost btn-icon lg:hidden"><Menu size={22} aria-hidden /></button>
+      <button type="button" onClick={onMenu} aria-label={`Abrir menú${alert ? `: ${alert}` : ""}`} className="btn btn-ghost btn-icon relative lg:hidden">
+        <Menu size={22} aria-hidden />{alert && <span aria-hidden className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface)] bg-[var(--danger)]" />}
+      </button>
     </header>
   );
 }

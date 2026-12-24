@@ -3,16 +3,18 @@
 // vista; en el celular va justo debajo de «qué sigue» y los datos quedan plegados.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BellRing, Bookmark, CircleHelp, ImagePlus, Lock, MessageCircle, ShoppingBag, Store, Ticket } from "lucide-react";
+import { BellRing, Bookmark, CircleHelp, ImagePlus, Loader2, Lock, MessageCircle, ShoppingBag, Store, Ticket } from "lucide-react";
 import { whatsappLink } from "@/config/site";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { showNetInvite } from "@/lib/netInvite";
-import type { OrderRefund } from "@/lib/orderChat";
+import { lastId, type OrderRefund } from "@/lib/orderChat";
 import { deliveryKind, directMode, needsAccess, netInviteKind } from "@/lib/paymentProof";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { customerReplies } from "./chat/quickReplies";
 import type { OrderChatData } from "./chat/useOrderChat";
+import { useOutbox } from "./chat/useOutbox";
+import { accessState } from "./access";
 import AccessDialog from "./AccessDialog";
 import ClubStep from "./ClubStep";
 import DeliveredStep from "./DeliveredStep";
@@ -25,6 +27,7 @@ import { ProgressBar, ProgressLine, progressSteps } from "./OrderProgress";
 import { canAskPush, PushAsk, PushSettings, useOrderPush } from "./OrderPushOptIn";
 import { StepBones } from "./OrderSkeleton";
 import StatusPill from "./StatusPill";
+import { useNewProof } from "./useNewProof";
 
 export interface TrackedOrder {
   orderId: number;
@@ -46,6 +49,8 @@ export interface TrackedOrder {
     details?: Record<string, string> | null;
   }[];
 }
+
+const NONE: never[] = [];
 
 export default function OrderView({ order, chat, token, isNew, EN, full, onFull }: {
   order: TrackedOrder;
@@ -71,6 +76,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const mode = chat && loaded ? chat.mode : directMode(ids);
   const club = chat?.club ?? null;
   const accessSent = chat?.accessSent ?? false;
+  const accounts = chat?.access ?? accessState([], []);
   const newProof = chat?.newProof ?? false;
   // Club de Fortnite Global: elige mientras el pedido está en curso y aún no envió el acceso.
   const clubPick = !!club?.option && status === "processing" && !accessSent;
@@ -102,7 +108,13 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
     requestAnimationFrame(() => chatRef.current?.write(EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: "));
   }
 
-  const onDo = (what: StepDo) => { if (what === "access") setAccess(true); else if (what === "image") chatRef.current?.pickImage(); else chooseClub("code"); };
+  // «Enviar otra captura» sale apenas elige la foto, sin pasar por la caja del chat (lo que se adjunta ahí sí se revisa antes).
+  const out = useOutbox({ token, EN, messages: chat?.messages ?? NONE, online: !!chat && loaded && !chat.offline });
+  const proof = useNewProof(out, lastId(chat?.messages ?? NONE), EN);
+  const proofFile = useRef<HTMLInputElement>(null);
+  const pickProof = () => proofFile.current?.click();
+
+  const onDo = (what: StepDo) => { if (what === "access") setAccess(true); else if (what === "image") pickProof(); else chooseClub("code"); };
 
   // "Ahora no" a la reseña se recuerda en este navegador (esto solo se pinta en el cliente).
   const laterKey = `ks-review-later:${token}`;
@@ -140,7 +152,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   // ── Qué sigue ─────────────────────────────────────────────
   const closed = useServiceHours()?.open === false;
   const step = chat ? buildStep({
-    EN, isNew, closed, status, note, kind, mode, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick,
+    EN, isNew, closed, status, note, kind, mode, access: accounts, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick,
   }) : null;
   const turn = clubByCode ? !!chat?.clubCode || !club?.choice : !!step?.turn;
   const waiting = !!step && !step.turn && ["payment_review", "processing", "rejected"].includes(status);
@@ -155,7 +167,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
     ) : clubByCode ? (
       <ClubStep EN={EN} choice={club?.choice ?? null} code={chat.clubCode} busy={clubBusy} error={clubError} canSendAccess={chat.canSendAccess} onChoose={chooseClub} />
     ) : step ? (
-      <NextStep step={step} EN={EN} onDo={onDo}>
+      <NextStep step={step} EN={EN} proof={proof} onDo={onDo}>
         {askPush && <PushAsk push={push} EN={EN} />}
         {saveNow && (
           <div className="space-y-2 border-t border-line pt-3">
@@ -172,11 +184,17 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const lastAuto = (...kinds: string[]) => chat?.messages.findLast((m) => m.auto && kinds.includes(m.auto))?.id;
   const inChat = (id: number | undefined, node: React.ReactNode) => (id ? { id, node } : null);
   const bubble = needs
-    ? inChat(lastAuto("confirmed", "via_account", "club_access"), <button type="button" onClick={() => setAccess(true)} className="btn btn-success w-full gap-1.5 whitespace-nowrap px-2 text-sm"><Lock size={15} aria-hidden /> {EN ? "Send access securely" : "Enviar acceso de forma segura"}</button>)
+    ? inChat(lastAuto("confirmed", "via_account", "club_access", "access"), <button type="button" onClick={() => setAccess(true)} className="btn btn-success w-full gap-1.5 whitespace-nowrap px-2 text-sm"><Lock size={15} aria-hidden /> {EN ? "Send access securely" : "Enviar acceso de forma segura"}</button>)
     : clubByCode && !club?.choice && !chat?.clubCode
       ? inChat(lastAuto("confirmed"), <button type="button" onClick={toStep} className="btn btn-success w-full"><Ticket size={16} aria-hidden /> {EN ? "Choose my option" : "Elegir mi opción"}</button>)
       : status === "rejected" && !newProof && chat?.canWrite
-        ? inChat(lastAuto("rejected"), <button type="button" onClick={() => chatRef.current?.pickImage()} className="btn btn-primary w-full"><ImagePlus size={16} aria-hidden /> {EN ? "Send another screenshot" : "Enviar otra captura"}</button>)
+        ? inChat(lastAuto("rejected"), <>
+          {/* La que no salió ya se ve aquí abajo con «Reintentar»; esto es para el archivo que no sirve. */}
+          {proof.error && !proof.failed && <p role={full ? "alert" : undefined} className="mb-2 text-sm font-semibold leading-snug text-danger">{proof.error}</p>}
+          <button type="button" onClick={pickProof} disabled={proof.busy} className={`btn w-full disabled:opacity-100 ${proof.busy ? "btn-secondary" : "btn-primary"}`}>
+            {proof.busy ? <><Loader2 size={16} aria-hidden className="animate-spin" /> {EN ? "Sending your screenshot…" : "Enviando tu captura…"}</> : <><ImagePlus size={16} aria-hidden /> {EN ? "Send another screenshot" : "Enviar otra captura"}</>}
+          </button>
+        </>)
         : null;
   const pin = needs && step ? { title: step.title, label: EN ? "Send access" : "Enviar acceso", onClick: () => setAccess(true) }
     : clubByCode && !club?.choice && !chat?.clubCode ? { title: EN ? "Choose how to activate your Crew" : "Elige cómo activar tu Club", label: EN ? "Choose" : "Elegir", onClick: toStep }
@@ -219,8 +237,8 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
 
       {chat && (
         <div className="min-w-0 lg:sticky lg:top-[calc(var(--nav)+20px)] lg:col-start-1 lg:row-span-3 lg:row-start-1">
-          <OrderChat ref={chatRef} token={token} orderNo={order.orderId} EN={EN} chat={chat} full={full} onFull={onFull} action={bubble} pin={pin} onReopen={reportProblem} reopening={problemBusy}
-            replies={loaded ? customerReplies({ EN, status, kind, mode, accessSent, club, problem: chat.info.problem, newProof, reason: !!note, slugs: ids }) : []} />
+          <OrderChat ref={chatRef} token={token} orderNo={order.orderId} EN={EN} chat={chat} out={out} full={full} onFull={onFull} action={bubble} pin={pin} onReopen={reportProblem} reopening={problemBusy}
+            replies={loaded ? customerReplies({ EN, status, kind, mode, accessSent: accessSent || accounts.left < accounts.accounts.length, club, problem: chat.info.problem, newProof, reason: !!note, slugs: ids }) : []} />
         </div>
       )}
 
@@ -249,7 +267,9 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
         <Link href="/games" className="btn btn-ghost w-full"><Store size={17} aria-hidden /> {EN ? "Back to the store" : "Volver a la tienda"}</Link>
       </div>
 
-      {chat && <AccessDialog open={access} onClose={() => setAccess(false)} EN={EN} base={base} kind={kind} />}
+      <input ref={proofFile} type="file" accept="image/*" hidden aria-label={EN ? "Payment screenshot" : "Captura del pago"}
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) proof.take(f); }} />
+      {chat && <AccessDialog open={access} onClose={() => setAccess(false)} EN={EN} base={base} state={accounts} />}
     </div>
   );
 }

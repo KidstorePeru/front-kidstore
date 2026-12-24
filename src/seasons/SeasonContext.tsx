@@ -5,6 +5,7 @@
 // activa; el resto del año no se descarga nada.
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { timeoutSignal } from "@/lib/timeoutSignal";
 import {
   CACHE_KEY, PREVIEW_KEY, PREVIEW_PARAM, SEASON_IDS, fromServer, initialSeason, parsePreviewParam,
   type CachedSeason, type PreviewValue, type SeasonId,
@@ -91,7 +92,7 @@ export function SeasonProvider({ children, cssVersion }: { children: ReactNode; 
     const check = async () => {
       let state: CachedSeason | null = null;
       try {
-        const res = await fetch(`${API_URL}/season`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+        const res = await fetch(`${API_URL}/season`, { cache: "no-store", signal: timeoutSignal(8000) });
         state = res.ok ? fromServer(await res.json()) : null;
       } catch {
         state = null;

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, BadgeCheck } from "lucide-react";
 import { ReviewCard, ReviewSummary, ReviewZoom } from "@/components/reviews/ReviewParts";
+import { LinkIcon } from "@/components/ui/LinkPending";
 import type { PublicReview, ReviewsResponse } from "@/lib/reviews";
 
 export default function HomeReviews({ EN, data }: { EN: boolean; data: ReviewsResponse }) {
@@ -24,7 +25,7 @@ export default function HomeReviews({ EN, data }: { EN: boolean; data: ReviewsRe
             </p>
           </div>
           <Link href="/resenas" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-primary hover:underline">
-            {EN ? "See all reviews" : "Ver todas las reseñas"} <ArrowRight size={15} aria-hidden />
+            {EN ? "See all reviews" : "Ver todas las reseñas"} <LinkIcon size={15}><ArrowRight size={15} aria-hidden /></LinkIcon>
           </Link>
         </div>
         <div className="grid items-start gap-5 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-8">

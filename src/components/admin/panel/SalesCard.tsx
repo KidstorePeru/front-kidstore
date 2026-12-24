@@ -60,7 +60,7 @@ export default function SalesCard({ orders, now, history }: { orders: Order[]; n
       {partial ? <OldOrders history={history} /> : !data.currencies.length ? (
         <p className="px-5 py-10 text-center text-sm text-muted">{period === "hoy" ? "Todavía no hay cobros hoy. En cuanto confirmes un pago, sale aquí." : "No hay cobros en estas fechas."}</p>
       ) : (
-        <div className="grid xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="divide-y divide-line-soft">
             {data.currencies.map((c) => (
               <div key={c.currency} className="p-4 lg:p-5">

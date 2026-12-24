@@ -20,6 +20,8 @@ export interface ChatMessage {
   hasImage?: boolean;
   /** Solo en mensajes "access": el acceso cifrado sigue guardado (aún no se borró). */
   accessAvailable?: boolean;
+  /** Solo en mensajes "access": para qué producto es, si el pedido pide más de una cuenta (los de antes no lo dicen). */
+  item?: string;
   /** Mensaje automático de KidStore (received, confirmed, access, delivered, rejected). */
   auto?: string;
   /** Captura de la entrega que subió el equipo al marcar el pedido como entregado. */

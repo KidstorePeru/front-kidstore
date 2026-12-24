@@ -8,12 +8,16 @@ import { useT } from "@/i18n";
 import { gameNameOf } from "@/lib/cartVisibility";
 import { itemDetails, regionLabel } from "./itemDetails";
 
+// Fotos altas con fondo propio: llenan el cuadro, como en su ficha (gameBuyConfigs: imgFit "cover"). Enteras quedaban
+// como un rectángulo angosto dentro del cuadro.
+const FILLS = /^\/(free-fire|blood-strike|stumble-guys)\//;
+
 /** Imagen del producto sobre fondo oscuro (varias llevan letras blancas). */
 export function ItemThumb({ item, size = 64 }: { item: Pick<CartItem, "img">; size?: number }) {
   return (
     <span className="stage relative flex flex-shrink-0 items-center justify-center overflow-hidden rounded-[10px]" style={{ width: size, height: size }}>
       {item.img
-        ? <Image src={item.img} alt="" fill sizes="80px" className="object-contain p-1" />
+        ? <Image src={item.img} alt="" fill sizes="80px" className={FILLS.test(item.img) ? "object-cover" : "object-contain p-1"} />
         : <Gamepad2 size={size * 0.4} color="#C9BBFF" aria-hidden />}
     </span>
   );

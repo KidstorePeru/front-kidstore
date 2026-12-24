@@ -11,6 +11,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { SeasonGreeting } from "@/seasons/decor";
 import BookNotice from "@/components/complaints/BookNotice";
+import { LinkIcon } from "@/components/ui/LinkPending";
 import PayLogos from "@/components/ui/PayLogos";
 
 const NETWORKS = [
@@ -26,15 +27,17 @@ const NETWORKS = [
     d: "M20.32 4.37A19.8 19.8 0 0 0 15.44 3c-.21.38-.46.89-.63 1.29a18.4 18.4 0 0 0-5.6 0A13 13 0 0 0 8.57 3 19.7 19.7 0 0 0 3.7 4.37 20.6 20.6 0 0 0 .1 17.77a19.9 19.9 0 0 0 6.07 3.06 14 14 0 0 0 1.27-2.07 12.9 12.9 0 0 1-2-.96l.49-.38a14.2 14.2 0 0 0 12.14 0l.49.38c-.64.38-1.31.7-2 .96.37.73.8 1.42 1.27 2.07a19.8 19.8 0 0 0 6.07-3.06A20.5 20.5 0 0 0 20.32 4.37ZM8.02 15.08c-1.18 0-2.15-1.09-2.15-2.42s.95-2.42 2.15-2.42 2.17 1.09 2.15 2.42c0 1.33-.95 2.42-2.15 2.42Zm7.97 0c-1.18 0-2.15-1.09-2.15-2.42s.95-2.42 2.15-2.42 2.17 1.09 2.15 2.42c0 1.33-.95 2.42-2.15 2.42Z" },
 ];
 
-const LINK = "inline-flex min-h-10 items-center text-sm text-muted transition-colors hover:text-primary hover:underline lg:min-h-8";
-const LEGAL = "inline-flex min-h-10 items-center transition-colors hover:text-primary hover:underline lg:min-h-8";
+const LINK = "relative inline-flex min-h-10 items-center text-sm text-muted transition-colors hover:text-primary hover:underline lg:min-h-8";
+const LEGAL = "relative inline-flex min-h-10 items-center transition-colors hover:text-primary hover:underline lg:min-h-8";
+/** Al lado del texto y fuera de su caja: al salir no mueve nada. */
+const Opening = () => <LinkIcon size={14} className="absolute left-full ml-1.5 text-primary" />;
 const TITLE = "mb-2 text-[15px] font-semibold text-ink";
 
 function LinkColumn({ title, links }: { title: string; links: [string, string][] }) {
   return (
     <nav aria-label={title}>
       <h2 className={TITLE}>{title}</h2>
-      <ul>{links.map(([text, href]) => <li key={href}><Link href={href} className={LINK}>{text}</Link></li>)}</ul>
+      <ul>{links.map(([text, href]) => <li key={href}><Link href={href} className={LINK}>{text}<Opening /></Link></li>)}</ul>
     </nav>
   );
 }
@@ -97,7 +100,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-9 border-t border-line pt-6">
-          <h2 className="sr-only">{t.footer.paymentMethods}</h2>
+          <h2 className="sr-only font-semibold">{t.footer.paymentMethods}</h2>
           <PayLogos className="lg:justify-center" />
         </div>
 
@@ -105,10 +108,10 @@ export default function Footer() {
 
         <div className="mt-6 flex flex-col items-start gap-x-8 gap-y-2 border-t border-line pt-5 text-[13px] text-muted lg:flex-row lg:items-center lg:justify-between">
           <nav aria-label={t.footer.legal} className="flex flex-wrap gap-x-5 lg:order-2">
-            <Link href="/terms" className={LEGAL}>{terms}</Link>
-            <Link href="/privacy" className={LEGAL}>{privacy}</Link>
-            <Link href="/refunds" className={LEGAL}>{refunds}</Link>
-            <Link href="/libro-de-reclamaciones" className={LEGAL}>{t.footer.complaintsBook}</Link>
+            <Link href="/terms" className={LEGAL}>{terms}<Opening /></Link>
+            <Link href="/privacy" className={LEGAL}>{privacy}<Opening /></Link>
+            <Link href="/refunds" className={LEGAL}>{refunds}<Opening /></Link>
+            <Link href="/libro-de-reclamaciones" className={LEGAL}>{t.footer.complaintsBook}<Opening /></Link>
           </nav>
           <p suppressHydrationWarning>© {new Date().getFullYear()} {t.footer.copyright}</p>
         </div>

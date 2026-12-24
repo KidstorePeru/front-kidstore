@@ -12,7 +12,7 @@ import SalesCard from "./SalesCard";
 import { itemsText, limaDay, money1, relativeTime } from "./format";
 import { StatusPill } from "./status";
 import { isStalePending, type Reason, type Waiting } from "./waiting";
-import { Chips, LoadError, Loading, WhatsAppButton } from "./ui";
+import { Chips, LoadError, WhatsAppButton } from "./ui";
 import type { ComplaintsSummary, GoTo, History, Order } from "./types";
 
 const REASON: Record<Reason, { label: string; tone: Tone; Icon: LucideIcon; go: string }> = {
@@ -42,16 +42,16 @@ function WaitingRow({ w, now, onOpen }: { w: Waiting; now: number; onOpen: () =>
     <li className="relative">
       {w.level !== "calm" && <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: `var(--${wait.tone})` }} />}
       <button type="button" onClick={onOpen} className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3.5 text-left transition-colors hover:bg-card-hover @2xl:grid-cols-[104px_minmax(0,1fr)_auto_84px] @2xl:py-3 @4xl:grid-cols-[108px_minmax(0,1fr)_auto_96px_128px] @4xl:px-5">
-        <span className="@max-2xl:order-3 @max-2xl:col-span-2 @max-2xl:flex @max-2xl:flex-wrap @max-2xl:items-center @max-2xl:gap-1.5">
+        <span className="order-3 col-span-2 flex flex-wrap items-center gap-1.5 @2xl:order-none @2xl:col-span-1 @2xl:block">
           <span className="pill tabular-nums" style={tone(wait.tone)} title={w.gift ? "Regalo de Fortnite: Epic pide 48 h de amistad" : wait.tip}><Clock size={13} aria-hidden /> {relativeTime(new Date(w.since).toISOString(), now)}</span>
           <span className="contents @2xl:hidden">{why}{unread}<RegionTags items={o.items} /></span>
         </span>
-        <span className="min-w-0 @max-2xl:order-1">
+        <span className="order-1 min-w-0 @2xl:order-none">
           <span className="flex items-center gap-2"><b className="truncate text-sm text-ink">{o.customerName}</b><span className="flex-shrink-0 text-[13px] tabular-nums text-subtle">#{o.id}</span><span className="hidden items-center gap-1.5 @2xl:flex">{unread}<RegionTags items={o.items} /></span></span>
           <span className="mt-0.5 block truncate text-[13px] text-muted">{itemsText(o)}</span>
         </span>
         <span className="hidden justify-end @2xl:flex">{why}</span>
-        <b className="text-right text-sm tabular-nums text-ink @max-2xl:order-2 @max-2xl:self-start">{money1(o.total, o.currency)}</b>
+        <b className="text-right text-sm tabular-nums text-ink order-2 self-start @2xl:order-none @2xl:self-auto">{money1(o.total, o.currency)}</b>
         <span className="hidden items-center justify-end gap-1.5 text-[13px] font-bold text-primary @4xl:flex">{r.go} <ArrowRight size={15} aria-hidden className="transition-transform group-hover:translate-x-0.5" /></span>
       </button>
     </li>
@@ -70,6 +70,30 @@ function Todo({ Icon, t, n, title, help, onClick, children }: { Icon: LucideIcon
     </li>
   );
 }
+
+/** Mientras llegan los pedidos: el mismo dibujo que va a salir, para que nada salte de sitio. */
+const Skeleton = () => (
+  <>
+    <div role="status" className="panel @container overflow-hidden">
+      <span className="sr-only">Cargando los pedidos…</span>
+      <div aria-hidden className="flex flex-col gap-3 border-b border-line-soft p-4 @4xl:flex-row @4xl:items-center @4xl:justify-between @4xl:px-5">
+        <p className="text-lg font-bold text-ink [font-family:'Readex_Pro',sans-serif]">Esperan algo de ti</p>
+        <span className="flex animate-pulse gap-2 overflow-hidden pb-1 sm:pb-0">{[84, 116, 128].map((w) => <span key={w} className="h-10 flex-shrink-0 rounded-full bg-sunken lg:h-9" style={{ width: w }} />)}</span>
+      </div>
+      <ul aria-hidden className="divide-y divide-line-soft">
+        {Array.from({ length: FIRST }, (_, i) => (
+          <li key={i} className="flex h-[107px] animate-pulse flex-col justify-center gap-2.5 px-4 @2xl:h-[67px] @4xl:px-5" style={{ opacity: 1 - i * 0.13 }}>
+            <span className="h-3.5 w-2/5 rounded bg-sunken" /><span className="h-3 w-3/5 rounded bg-sunken" /><span className="h-6 w-44 rounded-full bg-sunken @2xl:hidden" />
+          </li>
+        ))}
+      </ul>
+    </div>
+    <div aria-hidden className="panel hidden overflow-hidden xl:block">
+      <p className="border-b border-line-soft px-4 py-4 text-base font-bold text-ink [font-family:'Readex_Pro',sans-serif]">Además</p>
+      {[0, 1].map((i) => <div key={i} className="flex h-[88px] animate-pulse items-center gap-3 px-4" style={{ opacity: 1 - i * 0.3 }}><span className="h-10 w-10 flex-shrink-0 rounded-xl bg-sunken" /><span className="h-3.5 w-1/2 rounded bg-sunken" /></div>)}
+    </div>
+  </>
+);
 
 /** Los más recientes que esperan pago: escribirles queda a un toque. */
 const UnpaidList = ({ list, now }: { list: Order[]; now: number }) => (
@@ -136,10 +160,11 @@ export default function TabInicio({ name, orders, waiting, now, synced, failed, 
   const abandoned = orders.filter((o) => isStalePending(o, now));
   const unpaid = orders.filter((o) => o.status === "pendiente" && !isStalePending(o, now)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const reviews = orders.filter((o) => o.reviewStatus === "pending").length;
-  const law = complaints?.open ?? 0, lawSoon = !!complaints?.soon;
+  const law = complaints?.open ?? 0, late = !!complaints?.overdue, urgent = late || !!complaints?.soon;
+  const lawTodo = law > 0 && <Todo key="law" Icon={BookMarked} t={urgent ? "danger" : "info"} n={law} title={law === 1 ? "reclamo por responder" : "reclamos por responder"} onClick={() => onGo("reclamos")}
+    help={late ? "Hay hojas con el plazo vencido: respóndelas ya." : urgent ? "Alguna vence en 3 días hábiles o menos: respóndela hoy." : "La ley te da 15 días hábiles para responder."} />;
   const todos: ReactNode[] = [
-    law > 0 && <Todo key="law" Icon={BookMarked} t={lawSoon ? "danger" : "info"} n={law} title={law === 1 ? "reclamo por responder" : "reclamos por responder"} onClick={() => onGo("reclamos")}
-      help={complaints?.overdue ? "Hay hojas con el plazo vencido: respóndelas ya." : lawSoon ? "Alguna vence en 3 días hábiles o menos: respóndela hoy." : "La ley te da 15 días hábiles para responder."} />,
+    !urgent && lawTodo,
     unpaid.length > 0 && (
       <Todo key="unpaid" Icon={Clock} t="warn" n={unpaid.length} title={unpaid.length === 1 ? "pedido esperando pago" : "pedidos esperando pago"} help="Por WhatsApp, de las últimas 48 h: escríbeles." onClick={() => onGo("pedidos", { status: "pendiente" })}>
         <UnpaidList list={unpaid.slice(0, 3)} now={now} />
@@ -160,7 +185,7 @@ export default function TabInicio({ name, orders, waiting, now, synced, failed, 
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
           <h2 className="text-[22px] font-bold leading-tight text-ink sm:text-2xl">{hello}, {name.split(" ")[0]}</h2>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 text-sm text-muted max-sm:min-h-10">
             {!synced ? (failed ? "Ahora no se puede ver quién espera." : "Un momento, estamos trayendo los pedidos.") : !waiting.length ? "Nadie está esperando. Te avisaremos con un sonido cuando llegue algo."
               : <>{waiting.length === 1 ? "Te espera 1 persona" : <>Te esperan <b className="text-ink">{waiting.length} pedidos</b></>}.{longest ? <> El que más lleva esperando, desde <b className="text-ink">{relativeTime(new Date(longest.since).toISOString(), now)}</b>.</> : null}</>}
           </p>
@@ -168,8 +193,16 @@ export default function TabInicio({ name, orders, waiting, now, synced, failed, 
         <span className="pill py-1.5" style={tone(isOpen ? "ok" : "gray")}><span aria-hidden className="h-2 w-2 rounded-full bg-current" /> {isOpen ? "En horario de atención" : `Cerrado · abrimos ${openingLabel(nextOpening(now), false)}`}</span>
       </div>
 
-      <div className={`grid items-start gap-5 ${synced && todos.length ? "xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]" : ""}`}>
-        {!synced ? (failed ? <LoadError what="los pedidos" onRetry={onRetry} /> : <Loading label="Cargando los pedidos…" n={4} h={72} />) : (
+      {/* Un plazo legal por vencer (o vencido) va antes que todo, también en el celular. */}
+      {synced && urgent && lawTodo && (
+        <section aria-label="Urgente" className="panel relative overflow-hidden">
+          <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-[var(--danger)]" />
+          <ul>{lawTodo}</ul>
+        </section>
+      )}
+
+      <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-5 ${(synced ? todos.length > 0 : !failed) ? "xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]" : ""}`}>
+        {!synced ? (failed ? <LoadError what="los pedidos" onRetry={onRetry} /> : <Skeleton />) : (
           <section className="panel @container overflow-hidden" aria-labelledby="esperan">
             <div className="flex flex-col gap-3 border-b border-line-soft p-4 @4xl:flex-row @4xl:items-center @4xl:justify-between @4xl:px-5">
               <h2 id="esperan" className="text-lg font-bold text-ink">Esperan algo de ti</h2>
@@ -220,13 +253,13 @@ export default function TabInicio({ name, orders, waiting, now, synced, failed, 
         </section>
       )}
 
-      <section className="flex flex-wrap items-center gap-2 px-1 text-[13px] text-muted" aria-label="Cómo avanza un pedido">
+      {(synced || failed) && <section className="flex flex-wrap items-center gap-2 px-1 text-[13px] text-muted" aria-label="Cómo avanza un pedido">
         <span className="font-semibold">Cómo avanza un pedido:</span>
         {["verificar", "procesando", "entregado"].map((st, i) => (
           <span key={st} className="flex items-center gap-2">{i > 0 && <ArrowRight size={14} aria-hidden className="text-subtle" />}<StatusPill status={st} /></span>
         ))}
         <button type="button" onClick={() => onGo("guia")} className="min-h-10 font-bold text-primary underline-offset-2 hover:underline">Ver la guía completa</button>
-      </section>
+      </section>}
 
       {cleaning && <AbandonedDialog orders={abandoned} now={now} onClose={() => setCleaning(false)} />}
     </div>

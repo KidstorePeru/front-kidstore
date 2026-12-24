@@ -68,7 +68,7 @@ export function usePlayerCheck({ product, uid, server, min = 5, person = true }:
     const running = pending.current.get(k);
     if (running) return running;
     const run = api<Reply>("/player-check", {
-      method: "POST", body: k, signal: AbortSignal.timeout(20_000),
+      method: "POST", body: k, // se corta sola a los 20 s (lib/api)
     }).then(({ data }): Result => {
       const r: Result = !data ? { status: "unavailable" } : !data.enabled ? { status: "off" } : { ...data, status: data.status ?? "unavailable" };
       if (data?.enabled) setOn(true);

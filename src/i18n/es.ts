@@ -58,7 +58,7 @@ export const es = {
     descYape:         "Paga con Yape y contáctanos por WhatsApp o Messenger.",
     descPlin:         "Paga con Plin y contáctanos por WhatsApp o Messenger.",
     descTransfer:     "Paga con BCP, Interbank y BBVA. Adjunta el comprobante por WhatsApp.",
-    descPaypal:       "Paga con PayPal. Se suma un recargo por pago en dólares más la comisión de PayPal (5.4% + US$0.30): en total, aprox. 13–18 % según el monto.",
+    descPaypal:       "Paga con PayPal. Se suma un recargo por pago en dólares más la comisión de PayPal (5.4% + US$0.30).",
     descBinance:      "Paga con Binance Pay. Comisión del 3% sobre el total en USD.",
   },
 

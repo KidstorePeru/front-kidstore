@@ -5,6 +5,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { type ChatMessage, newClientId } from "@/lib/orderChat";
 import { prepareProof } from "@/lib/paymentProof";
 import { lostSession } from "../panel/api";
+import { call, PHOTOS_MS } from "./net";
 
 export const MAX_SHOTS = 6;
 export interface Shot { id: number; data: string; preview: string }
@@ -104,18 +105,15 @@ const chains = new Map<string, Promise<void>>(); // los mensajes de un chat sale
 /** Envía un mensaje. `clientId` lo identifica: si se corta la señal y se reintenta, el servidor no lo guarda dos veces. */
 export async function postMessage(orderId: string, clientId: string, m: Outgoing): Promise<{ id?: number; error?: string; lost?: boolean }> {
   const { text, image, clubCode, activationLink } = m;
-  try {
-    const res = await fetch(`/api/admin-orders/${orderId}/messages`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clientId, ...(clubCode ? { clubCode } : activationLink ? { activationLink } : image ? { image: { data: image.data } } : { text }) }),
-    });
-    const json = await res.json().catch(() => ({}));
-    if (res.status === 401) return { error: "Tu sesión se cerró: vuelve a entrar al panel.", lost: true };
-    if (!res.ok || !json?.success) return { error: typeof json?.error === "string" ? json.error : `No se envió (error ${res.status}).` };
-    return { id: Number(json.id) || undefined };
-  } catch {
-    return { error: "Sin conexión: no se envió." };
-  }
+  const { ok, status, json, late } = await call(`/api/admin-orders/${orderId}/messages`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ clientId, ...(clubCode ? { clubCode } : activationLink ? { activationLink } : image ? { image: { data: image.data } } : { text }) }),
+  }, image ? PHOTOS_MS : undefined);
+  if (late) return { error: "No hubo respuesta: no sabemos si llegó. Reintenta, no se repetirá." };
+  if (!status) return { error: "Sin conexión: no se envió." };
+  if (status === 401) return { error: "Tu sesión se cerró: vuelve a entrar al panel.", lost: true };
+  if (!ok || !json.success) return { error: typeof json.error === "string" ? json.error : `No se envió (error ${status}).` };
+  return { id: Number(json.id) || undefined };
 }
 
 async function deliver(id: string, clientId: string, onSent: (m: Outgoing) => void) {

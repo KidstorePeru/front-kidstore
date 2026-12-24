@@ -41,6 +41,8 @@ export const SHOP_LANGS = {
     giftTitle: "¿Cómo funcionan los lotes?",
     giftText:
       "Epic solo permite regalar un lote si la persona no tiene ninguno de sus objetos. Si ya posee alguno, el envío del lote completo queda bloqueado. Antes de comprar un lote, revisa que no tengas nada de lo que incluye.",
+    ownedTitle: "¿Ya tienes algo de este lote?",
+    ownedText: "Epic no deja regalártelo: se bloquea el envío completo. Revisa la lista antes de comprar.",
     bundle: "Lote",
     jamTrack: "Pista de improvisación",
     // Tipo que la oficial muestra en la franja de la tarjeta (según lo que incluye la oferta)
@@ -132,6 +134,8 @@ export const SHOP_LANGS = {
     giftTitle: "How do bundles work?",
     giftText:
       "Epic only allows gifting a bundle if the recipient owns none of its items. If they already own one, gifting the whole bundle is blocked. Before buying a bundle, check that you do not own anything it includes.",
+    ownedTitle: "Already own something in this bundle?",
+    ownedText: "Epic won't let us gift it: the whole bundle is blocked. Check the list before buying.",
     bundle: "Bundle",
     jamTrack: "Jam Track",
     outfitBonus: "Outfit & Bonus",

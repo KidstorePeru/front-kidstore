@@ -222,6 +222,13 @@
   /* Un solo aro de foco en toda la web, solo con el teclado. */
   :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   dialog:focus-visible, [tabindex="-1"]:focus-visible { outline: none; }
+  /* Al pasar con el teclado, lo enfocado no queda debajo de la cabecera fija y las pestañas, ni de la barra de compra. Va en
+     cada elemento y no como scroll-padding de la página, que se sumaría a los scroll-mt-* de las secciones con enlace propio. */
+  main :focus-visible { scroll-margin-block: 126px 96px; }
+  @media (min-width: 1024px) { main :focus-visible { scroll-margin-block: 170px 96px; } }
+  @media (max-width: 1023px) { main .fns-section :focus-visible { scroll-margin-block: 176px 0; } } /* con su barra de secciones y sin la de compra */
+  main .sticky:not(dialog *) :focus-visible { scroll-margin-block: 112px 0; } /* ya va fijo: solo cuidar la cabecera */
+  main dialog :focus-visible { scroll-margin-block: 0; }
 
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary { cursor: pointer; }
 
@@ -519,6 +526,8 @@ dialog[data-ks-dialog="sheet"] > .ks-panel {
   dialog[data-ks-dialog][open]::backdrop { animation: ks-fade 0.2s ease; }
   dialog[data-ks-dialog="center"][open] > .ks-panel, dialog[data-ks-dialog="sheet"][open] > .ks-panel { animation: ks-rise 0.24s cubic-bezier(0.16,1,0.3,1); }
   dialog[data-ks-dialog="drawer"][open] > .ks-panel { animation: ks-slide 0.28s cubic-bezier(0.32,0.72,0,1); }
+  /* La cerró el navegador y vuelve a su sitio: sin animación, para que no parpadee. */
+  dialog[data-ks-dialog][open][data-ks-again]::backdrop, dialog[data-ks-dialog][open][data-ks-again] > .ks-panel { animation: none; }
 }
 @keyframes ks-fade  { from { opacity: 0; } }
 @keyframes ks-rise  { from { opacity: 0; transform: translateY(14px) scale(0.985); } }

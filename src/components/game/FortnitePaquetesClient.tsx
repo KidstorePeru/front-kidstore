@@ -181,14 +181,14 @@ export default function FortnitePaquetesClient({ slug, clock: serverClock }: { s
             selected={p?.slug ?? null}
             onSelect={choose}
             options={options.map((o) => ({
-              id: o.slug, img: o.img, imgFit: "cover-top", price: regionPrice(o, region) ?? o.price, priceOld: regionPriceOld(o, region), title: name(o),
+              id: o.slug, img: o.img, imgFit: "poster", price: regionPrice(o, region) ?? o.price, priceOld: regionPriceOld(o, region), title: name(o),
               badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
             }))}
           />
           {offerEnd != null && (
             <p className="mt-3 text-[13px] leading-snug text-muted">
-              {EN ? <>Bundles marked <b>Sale</b> keep that price until {limaDateTime(offerEnd, true)} (Peru time).</>
-                  : <>Los paquetes con la etiqueta <b>Oferta</b> tienen ese precio hasta el {limaDateTime(offerEnd, false)} (hora de Perú).</>}
+              {EN ? <>Bundles marked <b>{badge("Oferta")}</b> keep that price until {limaDateTime(offerEnd, true)} (Peru time).</>
+                  : <>Los paquetes con la etiqueta <b>{badge("Oferta")}</b> tienen ese precio hasta el {limaDateTime(offerEnd, false)} (hora de Perú).</>}
             </p>
           )}
           {errors.pack && <StepError>{chooseText}</StepError>}
@@ -228,7 +228,7 @@ export default function FortnitePaquetesClient({ slug, clock: serverClock }: { s
         />}
       summary={
         <OrderSummary
-          img={p?.img} imgFit="cover-top" title={p ? title : chooseText} state={state}
+          img={p?.img} imgFit="poster" title={p ? title : chooseText} state={state}
           rows={p ? [
             { label: EN ? "Region" : "Región", value: regionName(region, EN) },
             { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },

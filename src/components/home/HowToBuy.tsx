@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { LinkIcon } from "@/components/ui/LinkPending";
 import Reveal from "@/components/ui/Reveal";
 
 export default function HowToBuy({ EN }: { EN: boolean }) {
@@ -18,7 +19,7 @@ export default function HowToBuy({ EN }: { EN: boolean }) {
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
             <h2 id="how-title" className="section-title">{EN ? "How to buy" : "Cómo comprar"}</h2>
             <Link href="/refunds" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-primary hover:underline">
-              {EN ? "What if something goes wrong?" : "¿Qué pasa si algo sale mal?"} <ArrowRight size={15} aria-hidden />
+              {EN ? "What if something goes wrong?" : "¿Qué pasa si algo sale mal?"} <LinkIcon size={15}><ArrowRight size={15} aria-hidden /></LinkIcon>
             </Link>
           </div>
           <Reveal as="ol" className="mt-5 grid gap-0 md:grid-cols-3 md:gap-8">

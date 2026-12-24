@@ -9,10 +9,12 @@ import { newClientId } from "@/lib/orderChat";
 import { isKnownMethod, limaDateTime, money, paymentLabel } from "../orderFields";
 import { hasDanger, type OrderWarning } from "../priceCheck";
 import { ErrorLine, Note } from "./bits";
+import { What } from "./Products";
 import { ShotPicker } from "./shots";
 import { MAX_SHOTS, postMessage, readShots, type Shot } from "./store";
-import { REFUND_REASONS, REJECT_REASONS, type ChatOrder, type StatusOpts } from "./types";
+import { REFUND_REASONS, refunded, REJECT_REASONS, type ChatOrder, type StatusOpts } from "./types";
 import { WarningList } from "./Warnings";
+import type { Delivery } from "./what";
 
 export type SheetKind = "confirm" | "deliver" | "refund" | "reject" | "club";
 
@@ -92,7 +94,7 @@ export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, 
   /** Compra automática: qué se comprará y para quién. */
   auto: string; autoOk: boolean;
   /** Lo que hay que entregar y a quién: nombre del catálogo y datos de la cuenta. */
-  what: { products: string; account: string };
+  what: Delivery[];
   onOpen?: (dbId: string) => void;
 }) {
   const red = hasDanger(warnings), n = warnings.filter((w) => w.tone === "danger").length;
@@ -104,12 +106,7 @@ export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, 
           <Busy on={busy} Icon={ShieldCheck} /> {busy ? "Confirmando…" : !red ? "Confirmar pago" : checked ? "Confirmar de todos modos" : "Marca la casilla para seguir"}
         </button>
       )}>
-      {!auto && (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px] leading-snug [&_dd]:break-words [&_dd]:font-semibold [&_dd]:text-ink">
-          <dt>Entregas</dt><dd>{what.products}</dd>
-          {what.account && <><dt>Para</dt><dd>{what.account}</dd></>}
-        </dl>
-      )}
+      {!auto && <What list={what} />}
       <p>Confírmalo solo si ya viste <b>{money(order.total, order.currency)}</b> en tu cuenta{isKnownMethod(order.paymentMethod) ? ` de ${paymentLabel(order.paymentMethod)}` : ""}. La captura sola no basta: se puede editar.</p>
       {warnings.length > 0 && (
         <section>
@@ -124,7 +121,8 @@ export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, 
   );
 }
 
-export function DeliverSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, isLink, linkSent, byCode, clubWarning, warnings, onOpen }: Base & {
+export function DeliverSheet({ order, busy, error, onClose, onStatus, what, shots, wide, dragging, isLink, linkSent, byCode, clubWarning, warnings, onOpen }: Base & {
+  what: Delivery[];
   /** Lo que no cuadra en el pedido (priceCheck → deliveryWarnings). */
   warnings: OrderWarning[]; onOpen?: (dbId: string) => void;
   shots: ShotsState; wide: boolean; dragging: boolean; isLink: boolean; linkSent: boolean; clubWarning: string | null;
@@ -148,6 +146,7 @@ export function DeliverSheet({ order, busy, error, onClose, onStatus, shots, wid
             : n ? `Entregar con ${withShots}` : "Entregar sin captura"}
         </button>
       )}>
+      <What list={what} />
       <Doubts list={warnings} checked={checked} onCheck={setChecked} onOpen={onOpen} />
       {byCode ? <p>Ya tiene su <b>código del Club</b> en el chat. Al marcarlo Entregado le llega el aviso para canjearlo; la captura es opcional.</p>
         : isLink ? <p>Pega el <b>link de activación</b> del Nitro. Las capturas son opcionales; si subes alguna, que no se vean correos ni datos de su cuenta.</p>
@@ -189,6 +188,8 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
   const num = Math.round(Number(amount) * 100) / 100;
   const ok = amount.trim() !== "" && Number.isFinite(num) && num > 0 && num <= order.total + 0.005, part = ok && num < order.total - 0.005;
   const must = codes.length > 0 || linkSent;
+  // El aviso cuenta TODO lo devuelto: con dos reembolsos, el último solo dice una parte.
+  const back = refunded(order), over = !!back && ok && back.amount + num > order.total + 0.005;
   return (
     <Shell title={`Reembolsar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!reason}
       main={(
@@ -199,7 +200,7 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
       )}>
       <p>Primero devuélvele el dinero{isKnownMethod(order.paymentMethod) ? ` (pagó por ${paymentLabel(order.paymentMethod)})` : " desde tu app"} y luego sube aquí la captura. El cliente verá en el chat el monto y la captura, y le llega un correo. El pedido queda como <b>Reembolsado</b>.</p>
       {order.refundedAt && (
-        <Note note={{ id: "again", tone: "danger", Icon: TriangleAlert, text: `Ya le devolviste ${order.refundAmount != null ? money(order.refundAmount, order.currency) : "dinero"} el ${limaDateTime(order.refundedAt)}: sigue solo si es otro reembolso.` }} />
+        <Note note={{ id: "again", tone: "danger", Icon: TriangleAlert, text: `Ya le devolviste ${back ? money(back.amount, order.currency) : "dinero"}${back && back.times > 1 ? ` en ${back.times} veces, la última` : ""} el ${limaDateTime(order.refundedAt)}: sigue solo si es otro reembolso.${over ? ` Con este serían ${money(back.amount + num, order.currency)}, más que el pedido (${money(order.total, order.currency)}).` : ""}` }} />
       )}
       {codes.length > 0 && (
         <MustCheck checked={checked} onChange={setChecked}>Ya anulé en kidstoreperu.net {codes.length === 1 ? `el código ${codes[0]}` : `los códigos ${codes.join(", ")}`} o comprobé que no sirve. <span className="font-normal text-muted">Si no, puede activar el Club aunque le devuelvas el dinero.</span></MustCheck>

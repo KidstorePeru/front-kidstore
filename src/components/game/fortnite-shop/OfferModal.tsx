@@ -57,7 +57,7 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
       if (e.key === "Escape") onClose();
       if (e.key !== "Tab" || !dialogRef.current) return;
       // El tabulador da la vuelta dentro de la ventana.
-      const all = [...dialogRef.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input")];
+      const all = [...dialogRef.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input")].filter((el) => el.getClientRects().length);
       const at = document.activeElement, edge = e.shiftKey ? all[0] : all[all.length - 1];
       if (at === edge || (e.shiftKey && at === dialogRef.current)) {
         e.preventDefault();
@@ -147,12 +147,21 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
     router.push("/checkout");
   }
 
+  // La web automática entrega este regalo sola, 24/7 y sin contraseña. En el celular va bajo los botones; en computadora,
+  // al final del detalle, para que la compra fija deje ver qué incluye el lote.
+  const netLink = (where: string) => (
+    <a className={`fns-buy__net ${where}`} href={netUrl("/store", "fortnite-tienda-objeto")} target="_blank" rel="noopener">
+      <BoltIcon />
+      <span><strong>{t.netTitle}</strong> {t.netText}</span>
+    </a>
+  );
+
   const waHref = whatsappLink(t.waMsg(offer.title, offer.typeLabel ?? "", offer.price.formattedFinal, localPrice));
 
   return (
     <div className="fns-modal" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
-        className="fns-modal__card"
+        className={`fns-modal__card${offer.isBundle ? " fns-modal__card--bundle" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="fns-modal-title"
@@ -263,6 +272,15 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
               </dl>
             )}
 
+            {offer.isBundle && (
+              <div className="fns-modal__gift">
+                <InfoIcon size={16} />
+                <p>
+                  <strong>{t.ownedTitle}</strong> {t.ownedText}
+                </p>
+              </div>
+            )}
+
             {loading && <p className="fns-modal__desc" role="status">{t.loadingDetails}</p>}
 
             {offer.included.length > 1 && (
@@ -306,14 +324,7 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
               </section>
             )}
 
-            {offer.isBundle && (
-              <div className="fns-modal__gift">
-                <InfoIcon size={16} />
-                <p>
-                  <strong>{t.giftTitle}</strong> {t.giftText}
-                </p>
-              </div>
-            )}
+            {!gone && netLink("fns-buy__net--detail")}
           </div>
 
           {/* ── Compra KidStore ── */}
@@ -390,11 +401,7 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
                   </a>
                 )}
               </div>
-              {/* La web automática entrega este regalo sola, 24/7 y sin contraseña */}
-              <a className="fns-buy__net" href={netUrl("/store", "fortnite-tienda-objeto")} target="_blank" rel="noopener">
-                <BoltIcon />
-                <span><strong>{t.netTitle}</strong> {t.netText}</span>
-              </a>
+              {netLink("fns-buy__net--buy")}
             </div>}
           </div>
         </div>
