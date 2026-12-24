@@ -7,6 +7,7 @@ import {
 import { usePathname } from "next/navigation";
 import { applyTheme, useTheme, type Theme } from "@/lib/theme";
 import { USD_FALLBACK, validUsdRate } from "@/lib/rates";
+import { amountText } from "@/lib/money";
 
 export type Lang     = "ES" | "EN";
 export type Currency = "PEN" | "USD";
@@ -70,7 +71,7 @@ const PreferencesContext = createContext<Preferences>({
   setLang:        () => {},
   setCurrency:    () => {},
   setTheme:       () => {},
-  formatPrice:    (p) => `S/ ${p.toFixed(2)}`,
+  formatPrice:    (p) => `S/ ${amountText(p)}`,
   currencySymbol: "S/",
   ratesReady:     false,
   ratesLive:      false,
@@ -139,7 +140,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const formatPrice = useCallback((penPrice: number): string => {
     const sym       = SYMBOLS[currency];
     const converted = penPrice * rates[currency];
-    return `${sym} ${converted.toFixed(2)}`;
+    return `${sym} ${amountText(converted)}`;
   }, [currency, rates]);
 
   const currencySymbol = SYMBOLS[currency];

@@ -91,6 +91,7 @@ const fitOf = (src: string | undefined, fit: ImgFit = "contain"): ImgFit => (src
 const ZOOM: Record<string, number> = {
   "genshin-impact": 1.25, "honkai-star-rail": 1.7, "honor-of-kings": 1.6, "mobile-legends": 1.7, "pokemon-go": 1.25,
   "team-fight-tactics": 1.3, "wuthering-waves": 2, "zenless-zone-zero": 1.45, "wildrift": 1.1,
+  "league-of-legends": 1.15,
   "/fortnite/club-v2.webp": 1.06, // trae un borde blanco
 };
 

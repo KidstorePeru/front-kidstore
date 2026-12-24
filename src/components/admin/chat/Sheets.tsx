@@ -5,6 +5,7 @@ import { Loader2, PackageCheck, ShieldCheck, Ticket, TriangleAlert, Undo2, XCirc
 import Dialog from "@/components/ui/Dialog";
 import { parseActivationLink } from "@/lib/activationLink";
 import { type ClubState, clubCodeText, parseClubCode } from "@/lib/club";
+import { parseAmount } from "@/lib/complaints";
 import { newClientId } from "@/lib/orderChat";
 import { isKnownMethod, limaDateTime, money, paymentLabel } from "../orderFields";
 import { hasDanger, type OrderWarning } from "../priceCheck";
@@ -185,7 +186,7 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
   const [reason, setReason] = useState("");
   const [checked, setChecked] = useState(false);
   const id = useId(), n = shots.shots.length, sym = order.currency === "USD" ? "$" : "S/";
-  const num = Math.round(Number(amount) * 100) / 100;
+  const num = parseAmount(amount) ?? NaN; // «1,379.00», «1379» y «19,90» valen lo mismo que se lee
   const ok = amount.trim() !== "" && Number.isFinite(num) && num > 0 && num <= order.total + 0.005, part = ok && num < order.total - 0.005;
   const must = codes.length > 0 || linkSent;
   // El aviso cuenta TODO lo devuelto: con dos reembolsos, el último solo dice una parte.
@@ -195,7 +196,7 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
       main={(
         <button type="button" disabled={busy || !n || !ok || (must && !checked)} className="btn btn-danger"
           onClick={() => onStatus("reembolsado", { note: reason.trim() || undefined, images: shots.shots.map((s) => ({ data: s.data })), amount: num })}>
-          <Busy on={busy} Icon={Undo2} /> {busy ? "Guardando el reembolso…" : !ok ? "Confirmar reembolso" : !n ? "Falta la captura" : must && !checked ? "Falta marcar la casilla" : `Confirmar reembolso de ${sym} ${num.toFixed(2)}`}
+          <Busy on={busy} Icon={Undo2} /> {busy ? "Guardando el reembolso…" : !ok ? "Confirmar reembolso" : !n ? "Falta la captura" : must && !checked ? "Falta marcar la casilla" : `Confirmar reembolso de ${money(num, order.currency)}`}
         </button>
       )}>
       <p>Primero devuélvele el dinero{isKnownMethod(order.paymentMethod) ? ` (pagó por ${paymentLabel(order.paymentMethod)})` : " desde tu app"} y luego sube aquí la captura. El cliente verá en el chat el monto y la captura, y le llega un correo. El pedido queda como <b>Reembolsado</b>.</p>
@@ -214,7 +215,7 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
           <div className="relative w-36">
             <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-muted">{sym}</span>
             <input id={id} inputMode="decimal" autoComplete="off" value={amount} disabled={busy} aria-invalid={!!amount.trim() && !ok}
-              onChange={(e) => setAmount(e.target.value.replace(",", ".").replace(/[^\d.]/g, ""))} className="field pl-10 font-bold tabular-nums" />
+              onChange={(e) => setAmount(e.target.value.replace(/^\s*s\/\s?\.?/i, "").replace(/[^\d.,]/g, ""))} className="field pl-10 font-bold tabular-nums" />
           </div>
           <span className="text-[13px]">de {money(order.total, order.currency)}{part ? " · reembolso parcial" : ok ? " · todo el pedido" : ""}</span>
           {part && <button type="button" onClick={() => setAmount(order.total.toFixed(2))} className="btn btn-ghost btn-sm min-h-10 px-2 text-primary">Poner el total</button>}

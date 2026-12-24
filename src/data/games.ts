@@ -15,6 +15,7 @@ import { ALL_BLOOD_STRIKE_PRODUCTS }   from "./bloodstrike";
 import { ALL_MOBILE_LEGENDS_PRODUCTS } from "./mobilelegends";
 import { ALL_STUMBLE_GUYS_PRODUCTS }   from "./stumbleguys";
 import { ALL_TFT_PRODUCTS }           from "./tft";
+import { ALL_LOL_PRODUCTS }           from "./leagueoflegends";
 import { ALL_DISCORD_PRODUCTS }       from "./discord";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "./rocketleague";
 
@@ -98,6 +99,13 @@ export const games: Game[] = [
     category: "battle-royale", tags: ["Battle Royale", "Nuevo"],
     popular: true,
     products: summarize(ALL_FREE_FIRE_PRODUCTS),
+  },
+  {
+    id: "18", name: "League of Legends", slug: "league-of-legends",
+    image: "/games/league-of-legends.jpg", banner: "/games/league-of-legends.jpg", logoAt: "top",
+    category: "moba", tags: ["MOBA", "Nuevo"],
+    popular: true,
+    products: summarize(ALL_LOL_PRODUCTS),
   },
   {
     id: "6", name: "Genshin Impact", slug: "genshin-impact",

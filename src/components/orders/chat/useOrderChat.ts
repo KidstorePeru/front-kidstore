@@ -67,7 +67,7 @@ const AWAY_FOR = 10 * 60_000;
  * Lee el chat del pedido. Los mensajes llegan al instante: la consulta espera en el servidor hasta que haya novedades
  * (máx. 25 s) y se repite. Trae también el estado del pedido, así que la página no necesita consultarlo aparte.
  */
-export function useOrderChat(token: string, enabled: boolean, items: { id: string; name: string }[] | undefined) {
+export function useOrderChat(token: string, enabled: boolean, items: { id: string; name: string; details?: Record<string, string> | null }[] | undefined) {
   const [snap, setSnap] = useState<ChatSnapshot>(START);
   const last = useRef(0);
 

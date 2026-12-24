@@ -11,6 +11,7 @@ import { ORDER_STATUS, orderStatus } from "@/lib/orderStatus";
 import { normalizeText } from "@/lib/search";
 import { Empty, Thumb } from "./parts";
 import type { MyOrder, useMyOrders } from "./useMyOrders";
+import { amountText } from "@/lib/money";
 
 // Bizum y EUR ya no se ofrecen (nov 2026); se mantienen para mostrar pedidos antiguos.
 const PAYMENT: Record<string, [es: string, en: string]> = {
@@ -164,7 +165,7 @@ function OrderCard({ o, EN, now, again }: { o: MyOrder; EN: boolean; now: number
               <span className="line-clamp-2">{it.name}</span>
               {it.quantity > 1 && <span className="text-[13px] font-medium text-muted">{EN ? "Quantity" : "Cantidad"}: {it.quantity}</span>}
             </p>
-            {o.items.length > 1 && o.currency === "PEN" && <span className="flex-shrink-0 text-sm font-semibold tabular-nums text-muted">S/ {(it.price * it.quantity).toFixed(2)}</span>}
+            {o.items.length > 1 && o.currency === "PEN" && <span className="flex-shrink-0 text-sm font-semibold tabular-nums text-muted">S/ {amountText(it.price * it.quantity)}</span>}
           </li>
         ))}
         {more > 0 && <li className="text-[13px] font-medium text-muted">{EN ? `And ${more} more products` : `Y ${more} productos más`}</li>}
@@ -173,7 +174,7 @@ function OrderCard({ o, EN, now, again }: { o: MyOrder; EN: boolean; now: number
       <div className="mt-auto flex items-center justify-between gap-3 pt-4">
         <p className="leading-tight">
           <span className="block text-[13px] text-subtle">Total · {pay}</span>
-          <span className="text-lg font-bold tabular-nums text-ink">{SYMBOL[o.currency] ?? o.currency} {o.total.toFixed(2)}</span>
+          <span className="text-lg font-bold tabular-nums text-ink">{SYMBOL[o.currency] ?? o.currency} {amountText(o.total)}</span>
         </p>
         {o.trackToken && (
           <Link href={`/mi-pedido?c=${encodeURIComponent(o.trackToken)}`} className={`btn flex-shrink-0 px-4 text-sm ${unread ? "btn-primary" : active ? "btn-soft" : "btn-secondary"}`}

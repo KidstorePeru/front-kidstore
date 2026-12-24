@@ -37,7 +37,7 @@ const STEPS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
 const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   {
     Icon: KeyRound, t: "info", title: "Entrando a su cuenta",
-    body: <>Pavos, paquetes, Club vía Xbox y la mayoría de juegos. El cliente envía el acceso con el <b>botón seguro</b> del chat. Si llega un código de verificación, usa el atajo <b>«Pedir código»</b> (ya dice de dónde llega: Epic, Riot, HoYoverse…); mientras estás dentro, <b>«No inicies sesión»</b>. En Wild Rift la cuenta debe ser de <b>LAN o LAS</b>; los pedidos <b>«Región Ucrania»</b> se compran en grivnas desde la PC, en su cuenta con esa región.</>,
+    body: <>Pavos, paquetes, Club vía Xbox y la mayoría de juegos. El cliente envía el acceso con el <b>botón seguro</b> del chat. Si llega un código de verificación, usa el atajo <b>«Pedir código»</b> (ya dice de dónde llega: Epic, Riot, HoYoverse…); mientras estás dentro, <b>«No inicies sesión»</b>. En Wild Rift y League of Legends la cuenta debe ser de <b>LAN o LAS</b>; los pedidos <b>«Región Ucrania»</b> se compran en grivnas desde la PC, en su cuenta con esa región.</>,
   },
   {
     Icon: Ticket, t: "cyan", title: "Club de Fortnite Global: con código o con su cuenta",
@@ -218,7 +218,7 @@ export default function AdminGuide() {
           <ul className={`panel space-y-3 p-4 lg:p-5 ${TEXT}`}>
             <li><b>Ver todos:</b> pulsa <b>Atajos</b> o escribe <b>/</b> en la caja. Sigue escribiendo para buscar (por ejemplo <b>/codigo</b> o <b>/bot</b>).</li>
             <li><b>Con el teclado:</b> ↑ ↓ para elegir, <b>Enter</b> o <b>Tab</b> para usarlo, <b>Esc</b> para cerrar.</li>
-            <li><b>Por juego:</b> Fortnite (cuenta o regalo con bots), Club de Xbox, Wild Rift, Pokémon GO, Genshin, Honkai: Star Rail, Zenless, Wuthering Waves, Teamfight Tactics, Rocket League, Roblox (cuenta o grupo), Discord (cuenta, código o servidor) y recargas por UID.</li>
+            <li><b>Por juego:</b> Fortnite (cuenta o regalo con bots), Club de Xbox, League of Legends, Wild Rift, Pokémon GO, Genshin, Honkai: Star Rail, Zenless, Wuthering Waves, Teamfight Tactics, Rocket League, Roblox (cuenta o grupo), Discord (cuenta, código o servidor) y recargas por UID.</li>
             <li><b>«Confirmar datos»:</b> le muestra al cliente los datos que dejó (Epic ID, UID, usuario…) para que los revise antes de entregar.</li>
           </ul>
           <div className={`panel p-4 lg:p-5 ${TEXT}`}>

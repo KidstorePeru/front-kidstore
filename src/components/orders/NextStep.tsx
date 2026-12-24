@@ -152,7 +152,7 @@ function Accounts({ EN, access, sure }: { EN: boolean; access: AccessState; sure
       {access.accounts.map((a) => {
         const got = sure && !access.open.includes(a);
         return (
-          <li key={a.game} className="flex items-center gap-3 py-2">
+          <li key={a.key} className="flex items-center gap-3 py-2">
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{accountProducts(a, EN)}</span>
               <span className="block text-[13px] text-muted">{accountGame(a)}</span>

@@ -32,6 +32,7 @@ const ACCOUNT: Record<string, string> = {
   zzz: "tu cuenta de HoYoverse (la que usas en Zenless Zone Zero)",
   wuwa: "tu cuenta de Wuthering Waves (la que usas para iniciar sesión: Kuro, correo, Facebook o Google)",
   tft: "tu cuenta de Riot Games (la que usas en Teamfight Tactics: Riot, Facebook, Xbox o PlayStation)",
+  lol: "tu cuenta de League of Legends (la que usas para iniciar sesión: Riot, Google, Facebook, Xbox o PlayStation; debe ser de LAN o LAS)",
   rocketleague: "tu cuenta de Epic Games (la que usas en Rocket League)",
   roblox: "tu cuenta de Roblox",
   discord: "tu cuenta de Discord",
@@ -39,7 +40,7 @@ const ACCOUNT: Record<string, string> = {
 const CODE_FROM: Record<string, string> = {
   access: "Epic Games", xbox: "Xbox o Epic Games", wildrift: "Riot, Google, Facebook o Xbox",
   pokemongo: "la Central de Entrenadores Pokémon, Facebook o Google", genshin: "HoYoverse", hsr: "HoYoverse", zzz: "HoYoverse",
-  wuwa: "Kuro Games, Facebook o Google", tft: "Riot, Facebook, Xbox o PlayStation", rocketleague: "Epic Games",
+  wuwa: "Kuro Games, Facebook o Google", tft: "Riot, Facebook, Xbox o PlayStation", lol: "Riot, Google, Facebook, Xbox o PlayStation", rocketleague: "Epic Games",
   roblox: "Roblox", discord: "Discord", multi: "alguna de tus cuentas",
 };
 // Con qué se puede iniciar sesión (para preguntarle cuál usa).
@@ -48,6 +49,7 @@ const LOGIN_WITH: Partial<Record<GameKey, string>> = {
   pokemongo: "Central de Entrenadores Pokémon, Facebook o Google",
   wuwa: "Kuro, correo, Facebook o Google",
   tft: "Riot, Facebook, Xbox o PlayStation",
+  lol: "Riot, Google, Facebook, Xbox o PlayStation",
 };
 
 const firstName = (n: string) => (n || "").trim().split(/\s+/)[0]?.slice(0, 30) || "";
@@ -105,15 +107,18 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     const account = kind === "multi"
       ? `las cuentas de cada juego de tu pedido (${games.join(" y ")}). Envíanos el acceso de cada una por separado`
       : ACCOUNT[kind] ?? ACCOUNT.access;
+    // Mismo aviso que el mensaje automático (back: lib/chatAuto.js).
+    const servers = order.items.filter((i) => gameOf(i.slug ?? "") === "lol").map((i) => i.details?.server);
+    const two = servers.includes("LAN") && servers.includes("LAS") ? " En League of Legends son dos cuentas, una de LAN y otra de LAS: envíanos el acceso de cada una." : "";
     game.push(
-      { id: "acc-button", label: "🔐 Botón seguro", text: `Para cargar tu pedido necesitamos entrar a ${account}.\n\n👉 Toca el botón verde «Enviar acceso de forma segura» (arriba del chat). Tu contraseña viaja cifrada y se borra sola al terminar.\n\n⚠️ Nunca escribas tu contraseña en un mensaje del chat.` },
+      { id: "acc-button", label: "🔐 Botón seguro", text: `Para cargar tu pedido necesitamos entrar a ${account}.${two}\n\n👉 Toca el botón verde «Enviar acceso de forma segura» (arriba del chat). Tu contraseña viaja cifrada y se borra sola al terminar.\n\n⚠️ Nunca escribas tu contraseña en un mensaje del chat.` },
       { id: "acc-code", label: "🔢 Pedir código", text: `Te acaba de llegar un código de verificación de ${CODE_FROM[kind] ?? CODE_FROM.access} a tu correo o celular. ¿Nos lo escribes aquí, por favor?` },
       { id: "acc-wrong", label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
       { id: "acc-nologin", label: "⏳ No inicies sesión", text: `Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en ${gameName} ni cambies tu contraseña hasta que te avisemos 🙏` },
     );
     const login = kind in LOGIN_WITH ? LOGIN_WITH[kind as GameKey] : undefined;
     if (login) game.push({ id: "acc-loginwith", label: "❓ ¿Con qué inicias sesión?", text: `¿Con qué inicias sesión en ${gameName}: ${login}?` });
-    if (kind === "wildrift") game.push({ id: "wr-region", label: "🌎 Región LAN/LAS", text: "Tu cuenta de Wild Rift debe ser de LAN o LAS. ¿Nos confirmas que es de una de esas regiones?" });
+    if (kind === "wildrift" || kind === "lol") game.push({ id: "wr-region", label: "🌎 Región LAN/LAS", text: `Tu cuenta de ${gameName} debe ser de LAN o LAS. ¿Nos confirmas que es de una de esas regiones?` });
     if (slugs.some(isUkraineItem)) game.push({ id: "ua-region", label: "🇺🇦 Región Ucrania", text: "Tu pedido es para una cuenta de Epic Games con región Ucrania. ¿Nos confirmas que tu cuenta tiene esa región?" });
   }
 

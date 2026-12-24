@@ -1,5 +1,6 @@
 // Datos de cada método de pago y cuentas de la compra. El precio en dólares lo repite el panel para revisar pedidos
 // (components/admin/priceCheck.ts): si cambia aquí, cambiar también allí.
+import { amountText } from "@/lib/money";
 import type { useT } from "@/i18n";
 
 export type PaymentId = "yape" | "plin" | "transferencia" | "paypal" | "binance";
@@ -49,7 +50,7 @@ export function payLabel(id: PaymentId, total: string, EN: boolean): string {
 export const paysInUsd = (id: PaymentId) => id === "paypal" || id === "binance";
 export const methodsFor = (currency: string): PaymentId[] => (currency === "USD" ? ["paypal", "binance"] : ["yape", "plin", "transferencia"]);
 
-export const money = (amount: number, usd: boolean) => `${usd ? "$" : "S/"} ${amount.toFixed(2)}`;
+export const money = (amount: number, usd: boolean) => `${usd ? "$" : "S/"} ${amountText(amount)}`;
 
 export interface PriceBreakdown {
   subtotal:    number;

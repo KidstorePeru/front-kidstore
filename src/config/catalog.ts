@@ -25,6 +25,7 @@ import { ALL_BLOOD_STRIKE_PRODUCTS }   from "@/data/bloodstrike";
 import { ALL_MOBILE_LEGENDS_PRODUCTS } from "@/data/mobilelegends";
 import { ALL_STUMBLE_GUYS_PRODUCTS }   from "@/data/stumbleguys";
 import { ALL_TFT_PRODUCTS }           from "@/data/tft";
+import { ALL_LOL_PRODUCTS }           from "@/data/leagueoflegends";
 import { ALL_DISCORD_PRODUCTS }       from "@/data/discord";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "@/data/rocketleague";
 
@@ -133,6 +134,11 @@ export const CATALOG: CatalogGame[] = [
     slug: "stumble-guys", name: "Stumble Guys",
     tabs: [{ id: "gemas", label: "Gemas" }],
     products: prods(ALL_STUMBLE_GUYS_PRODUCTS, "gemas"),
+  },
+  {
+    slug: "league-of-legends", name: "League of Legends",
+    tabs: [{ id: "rp", label: "RP" }],
+    products: prods(ALL_LOL_PRODUCTS, "rp"),
   },
   {
     slug: "team-fight-tactics", name: "Teamfight Tactics",

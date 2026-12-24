@@ -38,6 +38,7 @@ const BY_ID: Ask = { data: ["uid"] }, ID_AND_SERVER: Ask = { data: ["uid", "serv
 export const DIRECT: Record<string, Ask> = {
   pavos: { data: [], signIn: EPIC }, rlcreditos: { data: [], signIn: EPIC },
   wrcores: { data: [], signIn: "riot google facebook xbox" }, tftcoins: { data: [], signIn: "riot facebook xbox playstation" },
+  lolrp: { data: ["server"], signIn: "riot google facebook xbox playstation" },
   pgocoins: { data: ["gameName"], signIn: "ptc facebook google" }, wwlunita: KURO, wwpase: KURO,
   gicristales: HOYO, gicrononucleos: HOYO, giwelkin: HOYO, hsresquirlas: HOYO, hsrpase: HOYO, zzzfotogramas: HOYO, zzzpase: HOYO,
   mrlattices: { data: ["user"] }, hoktokens: BY_ID, ffdiamantes: BY_ID, bsoro: BY_ID, sggemas: BY_ID,

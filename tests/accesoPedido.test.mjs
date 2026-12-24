@@ -14,7 +14,7 @@ register(
       return next(s, c);
     }`),
 );
-const { accessState, accountGame, accountLogin, accountProducts, accountsOf, mayShare } = await import("../src/components/orders/access.ts");
+const { accessState, accountGame, accountLogin, accountProducts, accountsOf, mayShare, sharersOf } = await import("../src/components/orders/access.ts");
 
 const pavos = { id: "pavos-2400", name: "2.400 V-Bucks" };
 const cristales = { id: "cristales-300", name: "300 Cristales de Génesis" };
@@ -27,7 +27,7 @@ const sent = (id, item) => ({ id, kind: "access", accessAvailable: true, item })
 const open = (items, messages) => accessState(items, messages).open.map((a) => a.game);
 
 test("una cuenta por juego, no por producto; los regalos y lo que va sin acceso no piden ninguna", () => {
-  assert.deepEqual(accountsOf([cristales, cristales, luna]), [{ game: "genshin", ids: [cristales.id, luna.id], names: [cristales.name, luna.name] }]);
+  assert.deepEqual(accountsOf([cristales, cristales, luna]), [{ key: "genshin", game: "genshin", refs: [cristales.id, luna.id], names: [cristales.name, luna.name] }]);
   assert.deepEqual(accountsOf([regalo, cristales, porUsuario]).map((a) => a.game), ["genshin"]);
   assert.deepEqual(accessState([regalo], []), { accounts: [], open: [], left: 0 });
 });
@@ -56,7 +56,7 @@ test("Robux que pasan a «Vía Cuenta»: falta la de Roblox aunque la página a�
   assert.deepEqual(open(items, [sent(3), moved]), ["roblox"]);
   assert.deepEqual(open(items, [sent(3, pavos.name), moved]), ["roblox"]);
   assert.equal(accessState(items, [sent(3), moved, sent(9)]).left, 0);
-  assert.deepEqual(accountsOf([porUsuario], true)[0].ids, ["cuenta-1000-robux"]); // el código que ahora tiene el pedido
+  assert.deepEqual(accountsOf([porUsuario], true)[0].refs, ["cuenta-1000-robux"]); // el código que ahora tiene el pedido
 });
 
 test("el Club que ya fue con un código no pide su cuenta", () => {
@@ -71,4 +71,30 @@ test("cómo se nombra cada cuenta, y cuáles suelen ser la misma", () => {
   assert.equal(mayShare(genshin, star), true);
   assert.equal(mayShare(genshin, fortnite), false);
   assert.equal(mayShare(genshin, genshin), false);
+});
+
+const rp = (server, id = "lol-1380-rp", name = "1.380 RP") => ({ id, name, details: { server, platform: "Riot" } });
+
+test("League of Legends en LAN y en LAS son dos cuentas, aunque sea el mismo producto", () => {
+  const items = [rp("LAN"), rp("LAS"), rp("LAS", "lol-575-rp", "575 RP")];
+  const [lan, las] = accountsOf(items);
+  assert.deepEqual([lan.refs, las.refs], [["lol-1380-rp@LAN"], ["lol-1380-rp@LAS", "lol-575-rp@LAS"]]);
+  assert.deepEqual([lan.names, las.names], [["1.380 RP · LAN"], ["1.380 RP · LAS", "575 RP · LAS"]]);
+  assert.notEqual(lan.key, las.key);
+  assert.equal(mayShare(lan, las), false);
+  assert.deepEqual([lan, las].map(accountLogin), ["Riot Games", "Riot Games"]);
+  assert.deepEqual(accessState(items, [sent(1, "1.380 RP · LAN")]).open.map((a) => a.server), ["LAS"]);
+  assert.equal(accessState(items, [sent(1, "1.380 RP · LAN"), sent(2, "575 RP · LAS")]).left, 0);
+  // Todo en el mismo servidor, o sin servidor: una sola
+  assert.equal(accountsOf([rp("LAN"), rp("LAN", "lol-575-rp", "575 RP")]).length, 1);
+  assert.deepEqual(accountsOf([rp("cualquier cosa")])[0].refs, ["lol-1380-rp"]);
+  // Los otros de Riot sí suelen usar la misma cuenta, y su servidor no los separa
+  const [wr] = accountsOf([{ id: "wild-cores-425", name: "425 Wild Cores", details: { server: "LAN" } }]);
+  assert.equal(wr.server, undefined);
+  assert.ok(mayShare(wr, lan) && mayShare(lan, wr));
+  // «Uso esta misma cuenta para…»: desde Wild Rift no se ofrecen LAN y LAS a la vez; desde una de ellas, sí Wild Rift
+  const keys = (a, list) => sharersOf(a, list).map((b) => b.key);
+  assert.deepEqual(keys(wr, [wr, lan, las]), []);
+  assert.deepEqual(keys(lan, [wr, lan, las]), ["wildrift"]);
+  assert.deepEqual(keys(wr, [wr, las]), ["lolLAS"]);
 });

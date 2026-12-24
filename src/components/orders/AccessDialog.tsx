@@ -4,7 +4,7 @@ import { Eye, EyeOff, Loader2, Lock, ShieldCheck } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { api } from "@/lib/api";
 import { accessGameName } from "@/lib/paymentProof";
-import { type AccessState, type Account, accountGame, accountKind, accountLogin, accountProducts, mayShare } from "./access";
+import { type AccessState, type Account, accountGame, accountKind, accountLogin, accountProducts, sharersOf } from "./access";
 
 /**
  * Acceso a la cuenta por un canal aparte del chat: se guarda cifrado, solo lo ve el asesor y se borra solo al terminar el
@@ -13,12 +13,12 @@ import { type AccessState, type Account, accountGame, accountKind, accountLogin,
 export default function AccessDialog({ open, onClose, EN, base, state }: { open: boolean; onClose: () => void; EN: boolean; base: string; state: AccessState }) {
   // Las que faltan; si ya llegaron todas, puede volver a mandar cualquiera.
   const choices = state.open.length ? state.open : state.accounts;
-  const [picked, setPicked] = useState<Account["game"] | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   // Sube cuando la cuenta de la ventana deja de faltar: el formulario de la siguiente empieza vacío.
   const [round, setRound] = useState(0);
-  const account = choices.find((a) => a.game === picked) ?? choices[0];
+  const account = choices.find((a) => a.key === picked) ?? choices[0];
   // La cuenta se fija al abrir: aunque cambie la lista, lo que está escribiendo sigue siendo de la misma.
-  if (open && account && account.game !== picked) { setPicked(account.game); if (picked) setRound(round + 1); }
+  if (open && account && account.key !== picked) { setPicked(account.key); if (picked) setRound(round + 1); }
   const game = account && (state.accounts.length > 1 ? accountLogin(account) : accessGameName(accountKind(account)));
   return (
     <Dialog open={open} onClose={onClose} variant="sheet" width={440} keepOnOutside closeOnBack closeLabel={EN ? "Close" : "Cerrar"}
@@ -31,7 +31,7 @@ export default function AccessDialog({ open, onClose, EN, base, state }: { open:
 function AccessForm({ EN, base, choices, account, onPick, onDone }: {
   EN: boolean; base: string; choices: Account[];
   /** La cuenta de la que es este acceso. */
-  account: Account | undefined; onPick: (game: Account["game"]) => void; onDone: () => void;
+  account: Account | undefined; onPick: (key: string) => void; onDone: () => void;
 }) {
   const id = useId();
   const [login, setLogin] = useState("");
@@ -39,7 +39,7 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
   const [show, setShow] = useState(false);
   const [same, setSame] = useState(false);
   // Otras que faltan y suelen usar esa misma cuenta (los juegos de HoYoverse, los de Riot, los de Epic).
-  const others = account ? choices.filter((a) => mayShare(a, account)) : [];
+  const others = account ? sharersOf(account, choices) : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -53,7 +53,7 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
       method: "POST",
       body: JSON.stringify({ login: login.trim(), password, items }),
     });
-    const items = [account, ...(same ? others : [])].flatMap((a) => a?.ids[0] ?? []);
+    const items = [account, ...(same ? others : [])].flatMap((a) => a?.refs[0] ?? []);
     let { data, error: err, status } = await send(items);
     // Un servidor que aún no sabe de productos guarda un solo acceso por envío.
     for (const id of data?.success && !data.items ? items.slice(1) : []) ({ data, error: err, status } = await send([id]));
@@ -75,8 +75,8 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
           <legend className="field-label">{EN ? "Which product is this account for?" : "¿Para qué producto es esta cuenta?"}</legend>
           <div className="space-y-2">
             {choices.map((a) => (
-              <label key={a.game} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-3.5 py-2 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
-                <input type="radio" name={`${id}-a`} checked={a === account} onChange={() => { onPick(a.game); setSame(false); }} className="h-[18px] w-[18px] flex-shrink-0 accent-[var(--primary)]" />
+              <label key={a.key} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-3.5 py-2 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
+                <input type="radio" name={`${id}-a`} checked={a === account} onChange={() => { onPick(a.key); setSame(false); }} className="h-[18px] w-[18px] flex-shrink-0 accent-[var(--primary)]" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{accountProducts(a, EN)}</span>
                   <span className="block text-[13px] text-muted">{accountGame(a)}</span>

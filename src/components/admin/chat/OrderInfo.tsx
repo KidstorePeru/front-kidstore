@@ -117,7 +117,7 @@ export function OrderInfo({ order, status, real, notes, auto, customer, usd, onO
         <Heading>Pago</Heading>
         <Rows>
           <Row label="Total" value={`${money(order.total, order.currency)} ${isKnownMethod(order.paymentMethod) ? "por" : "·"} ${paymentLabel(order.paymentMethod)}`} />
-          {usd != null && <Row label="Al cambio de hoy, con comisión" value={`≈ $ ${usd.toFixed(2)}`} />}
+          {usd != null && <Row label="Al cambio de hoy, con comisión" value={`≈ ${money(usd, "USD")}`} />}
           <Row label="Pedido hecho (hora de Perú)" value={limaDateTime(order.createdAt) || "—"} />
         </Rows>
       </section>

@@ -2,6 +2,7 @@
 // pago y el resumen en texto. Lo usan el chat del pedido (AdminChat) y la pestaña Pedidos.
 import { GAMES, fnRegion, gameOf, idNameOf, productGroup, usesZone } from "@/lib/paymentProof";
 import { cleanText, hasReversedText, realItem } from "./chat/catalog";
+import { amountText } from "@/lib/money";
 
 export { cleanText, hasReversedText };
 
@@ -38,7 +39,7 @@ export const paymentLabel = (m: string) => {
 };
 
 /** Los precios de los productos siempre se guardan en soles; el total va en la moneda del pedido. */
-export const money = (n: number, currency = "PEN") => `${currency === "USD" ? "$" : "S/"} ${(Number(n) || 0).toFixed(2)}`;
+export const money = (n: number, currency = "PEN") => `${currency === "USD" ? "$" : "S/"} ${amountText(Number(n) || 0)}`;
 
 /** Fecha y hora del pedido en hora de Perú (el panel se puede abrir desde cualquier país). */
 export function limaDateTime(iso: string): string {
@@ -93,7 +94,7 @@ const GROUP_LABEL: Record<string, string> = {
   wwlunitauid: "Lunita · por UID", wwpaseuid: "Suscripción Mensual · por UID",
   hoktokens: "Tokens · por ID de jugador", ffdiamantes: "Diamantes · por ID de jugador",
   ffbooyah: "Pase Booyah · por ID de jugador", fftarjetas: "Tarjeta de Diamantes · por ID de jugador", bsoro: "Oro · por ID de jugador",
-  mldiamantes: "Diamantes · por ID y Zone ID", mlsemanal: "Pase Semanal · por ID y Zone ID", sggemas: "Gemas · por ID de usuario", tftcoins: "TFT Coins", rlcreditos: "Créditos",
+  mldiamantes: "Diamantes · por ID y Zone ID", mlsemanal: "Pase Semanal · por ID y Zone ID", sggemas: "Gemas · por ID de usuario", tftcoins: "TFT Coins", lolrp: "RP · con su cuenta", rlcreditos: "Créditos",
   rbxusuario: "Robux · solo con su usuario", rbxpass: "Robux · comprando su Gamepass",
   rbxrobux: "Robux · con su cuenta", rbxplus: "Roblox Plus", rbxgrupo: "Robux · desde el grupo",
   dcnitro: "Nitro · con su cuenta", dcprueba: "Nitro de prueba 3 meses · se envía un link", dcmejoras: "Mejoras del servidor",

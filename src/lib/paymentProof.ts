@@ -23,6 +23,7 @@ export const GAMES = {
   mlbb: "Mobile Legends",
   stumbleguys: "Stumble Guys",
   tft: "Teamfight Tactics",
+  lol: "League of Legends",
   rocketleague: "Rocket League",
   roblox: "Roblox",
   discord: "Discord",
@@ -89,6 +90,7 @@ const GROUPS: GroupDef[] = [
   { id: "mlsemanal", game: "mlbb", list: ["ml-pase-semanal"], mode: "uid" },
   { id: "sggemas", game: "stumbleguys", test: /^sg-\d+-gemas$/, mode: "uid" },
   { id: "tftcoins", game: "tft", test: /^tft-coins-\d+$/ },
+  { id: "lolrp", game: "lol", test: /^lol-\d+-rp$/ },
   { id: "rlcreditos", game: "rocketleague", test: /^creditos-\d+$/ },
   { id: "rbxusuario", game: "roblox", test: /^usuario-\d+-robux$/, mode: "user" },
   { id: "rbxpass", game: "roblox", test: /^gamepass-\d+$/, mode: "pass" },
@@ -223,7 +225,7 @@ export function directMode(all: string[]): DirectMode | null {
 
 // Cuenta con la que se entra a esos juegos (no se llama como el juego).
 const LOGIN_ACCOUNT: Partial<Record<GameKey, string>> = {
-  rocketleague: "Epic Games", tft: "Riot Games", genshin: "HoYoverse", hsr: "HoYoverse", zzz: "HoYoverse",
+  rocketleague: "Epic Games", tft: "Riot Games", lol: "Riot Games", genshin: "HoYoverse", hsr: "HoYoverse", zzz: "HoYoverse",
 };
 
 /** Cuenta que pedimos (para "Acceso a tu cuenta de …"); null si es Fortnite/Epic o varios. */

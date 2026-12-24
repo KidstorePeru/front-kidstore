@@ -3,13 +3,17 @@ import type { ChatMessage } from "@/lib/orderChat";
 import { accessGameName, CLUB_CODE_PRODUCT, deliveryKind, type GameKey, gameOf, GAMES, needsAccess } from "@/lib/paymentProof";
 
 export interface Account {
+  /** Una por juego; en League of Legends, una por servidor. */
+  key: string;
   game: GameKey | "fortnite";
-  ids: string[];
+  server?: string;
+  /** Sus productos, como los entiende el servidor al recibir el acceso («lol-1380-rp@LAN»). */
+  refs: string[];
   /** Productos del pedido que se cargan en ella. */
   names: string[];
 }
 export interface AccessState {
-  /** Todas las que pide el pedido: una por juego, no por producto ni por unidad. */
+  /** Todas las que pide el pedido: una por juego (o servidor), no por producto ni por unidad. */
   accounts: Account[];
   /** Las que faltan (si no se sabe cuáles, las posibles). */
   open: Account[];
@@ -18,23 +22,27 @@ export interface AccessState {
 export type AccessMessage = Pick<ChatMessage, "id" | "kind" | "auto" | "accessAvailable" | "clubCode" | "item">;
 
 const label = (name: string) => name.replace(/\s+/g, " ").trim().slice(0, 80).trim();
+type Item = { id: string; name: string; details?: Record<string, string> | null };
+/** Una cuenta de League of Legends es de LAN o de LAS: con las dos en el pedido, son dos cuentas. */
+const serverOf = (id: string, d: Item["details"]) => (gameOf(id) === "lol" && (d?.server === "LAN" || d?.server === "LAS") ? d.server : undefined);
 
 /** `moved`: los Robux con solo el usuario pasaron a «Vía Cuenta» y esta página aún tiene los productos de antes. */
-export function accountsOf(items: { id: string; name: string }[], moved = false): Account[] {
+export function accountsOf(items: Item[], moved = false): Account[] {
   const out = new Map<string, Account>();
   for (const it of items) {
     const id = moved ? it.id.replace(/^usuario-(?=\d+-robux$)/, "cuenta-") : it.id;
     if (!needsAccess(deliveryKind([id]))) continue; // regalos y lo que va sin acceso
-    const game = gameOf(id) ?? "fortnite", name = label(it.name);
-    const a = out.get(game) ?? { game, ids: [], names: [] };
-    if (!a.ids.includes(id)) a.ids.push(id);
+    const game = gameOf(id) ?? "fortnite", server = serverOf(id, it.details), key = game + (server ?? "");
+    const name = label(it.name) && server ? `${label(it.name)} · ${server}` : label(it.name), ref = server ? `${id}@${server}` : id;
+    const a = out.get(key) ?? { key, game, ...(server && { server }), refs: [], names: [] };
+    if (!a.refs.includes(ref)) a.refs.push(ref);
     if (name && !a.names.includes(name)) a.names.push(name);
-    out.set(game, a);
+    out.set(key, a);
   }
   return [...out.values()];
 }
 
-export function accessState(items: { id: string; name: string }[], messages: AccessMessage[]): AccessState {
+export function accessState(items: Item[], messages: AccessMessage[]): AccessState {
   const accounts = accountsOf(items, messages.some((m) => m.auto?.startsWith("via_account")));
   // Pasó a «Vía Cuenta»: lo que mandó antes sin decir de qué era es de otra cuenta, así que falta la de Roblox.
   const moved = messages.findLast((m) => m.auto === "via_account")?.id ?? 0;
@@ -42,14 +50,14 @@ export function accessState(items: { id: string; name: string }[], messages: Acc
   const is = (a: Account, m: AccessMessage) => !!m.item && a.names.includes(m.item);
   let open = accounts.filter((a) => !sent.some((m) => is(a, m)));
   // El Club ya fue con un código: no hace falta su cuenta.
-  if (accounts.length > 1 && messages.some((m) => m.clubCode)) open = open.filter((a) => a.ids.some((id) => id !== CLUB_CODE_PRODUCT));
+  if (accounts.length > 1 && messages.some((m) => m.clubCode)) open = open.filter((a) => a.refs.some((id) => id !== CLUB_CODE_PRODUCT));
   const loose = sent.filter((m) => !accounts.some((a) => is(a, m)));
   if (loose.some((m) => m.id < moved)) open = open.filter((a) => a.game === "roblox");
   const left = Math.max(0, open.length - loose.filter((m) => m.id > moved).length);
   return { accounts, open: left ? open : [], left };
 }
 
-export const accountKind = (a: Account) => deliveryKind(a.ids);
+export const accountKind = (a: Account) => deliveryKind(a.refs.map((r) => r.split("@")[0]));
 export const accountGame = (a: Account) => (a.game === "fortnite" ? "Fortnite" : GAMES[a.game]);
 /** Con qué se entra: «HoYoverse», «Riot Games», «Fortnite»… */
 export const accountLogin = (a: Account) => accessGameName(accountKind(a)) ?? "Fortnite";
@@ -62,6 +70,10 @@ export function accountProducts(a: Account, EN: boolean): string {
 
 // Juegos de la misma empresa: es común entrar a todos con una sola cuenta.
 const FAMILY: Partial<Record<Account["game"], string>> = {
-  fortnite: "epic", rocketleague: "epic", wildrift: "riot", tft: "riot", genshin: "hoyoverse", hsr: "hoyoverse", zzz: "hoyoverse",
+  fortnite: "epic", rocketleague: "epic", wildrift: "riot", tft: "riot", lol: "riot", genshin: "hoyoverse", hsr: "hoyoverse", zzz: "hoyoverse",
 };
-export const mayShare = (a: Account, b: Account) => a !== b && !!FAMILY[a.game] && FAMILY[a.game] === FAMILY[b.game];
+// La de LAN y la de LAS nunca son la misma.
+export const mayShare = (a: Account, b: Account) => a.key !== b.key && !!FAMILY[a.game] && FAMILY[a.game] === FAMILY[b.game] && !(a.server && b.server);
+/** Otras que faltan y suelen usar esa misma cuenta. Si de un juego faltan dos (LAN y LAS), no se ofrece: no se sabe cuál es. */
+export const sharersOf = (a: Account, choices: Account[]) =>
+  choices.filter((b) => mayShare(b, a) && !choices.some((c) => c.key !== a.key && c.key !== b.key && c.game === b.game));

@@ -46,7 +46,7 @@ export default function HomeHero({ EN, user, games, stats }: { EN: boolean; user
                       className={`aspect-square w-full object-cover ${coverCrop(g)}`} />
                     <LinkVeil size={20} />
                   </span>
-                  <span className="mt-1.5 block truncate text-xs font-semibold text-ink">{g.name}</span>
+                  <span className="mt-1.5 line-clamp-2 text-xs font-semibold leading-tight text-ink">{g.name}</span>
                 </Link>
               </li>
             ))}

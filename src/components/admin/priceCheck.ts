@@ -4,6 +4,7 @@
 // y entre sí. Ojo: un precio del catálogo puede haber cambiado de verdad desde el pedido.
 import type { AutoTarget } from "@/lib/autoOrders";
 import { USD_FALLBACK } from "@/lib/rates";
+import { amountText } from "@/lib/money";
 import { clubXboxOption, giftVbucks, isShopGift, movedSlug, realItem, type RealItem, type ShopIndex } from "./chat/catalog";
 import { posing, quote, textDoubts } from "./chat/claims";
 import { accountClashes, detailLabel, FORM_TO_DETAIL, hasReversedText, isKnownMethod, paymentLabel } from "./orderFields";
@@ -126,7 +127,7 @@ export function worthChecking(o: { status?: string; createdAt: string; updatedAt
   return isUnpaid(o);
 }
 
-const S = (n: number) => `S/ ${n.toFixed(2)}`;
+const S = (n: number) => `S/ ${amountText(n)}`;
 const SOLES = ["yape", "plin", "transferencia"], DOLLARS = ["paypal", "binance"];
 
 /** Cada producto del pedido como es de verdad (nombre, imagen y precio según su código). */
@@ -220,7 +221,7 @@ export function orderWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderWarn
   if (totalOff(o, ctx.usdRate)) {
     const usd = expectedUsd(o, ctx.usdRate);
     out.push({ id: "total", tone: "danger", text: usd != null
-      ? `El total es $ ${o.total.toFixed(2)} y con el cambio de hoy serían ≈ $ ${usd.toFixed(2)}.`
+      ? `El total es $ ${amountText(o.total)} y con el cambio de hoy serían ≈ $ ${amountText(usd)}.`
       : `El total es ${S(o.total)} y los productos suman ${S(sumOf(o.items))}.` });
   }
 

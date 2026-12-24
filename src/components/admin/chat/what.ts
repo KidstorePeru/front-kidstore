@@ -19,6 +19,6 @@ export function deliveriesOf(o: Pick<ChatOrder, "items" | "formData">, names: st
 
 /** Ya mandó la cuenta de Fortnite y todavía se puede abrir (si el pedido pide además la de otro juego, esa no cuenta). */
 export function fortniteAccess(o: Pick<ChatOrder, "items">, messages: ChatMessage[]): boolean {
-  const { accounts, open } = accessState(o.items.map((i) => ({ id: i.slug ?? "", name: i.name })), messages);
+  const { accounts, open } = accessState(o.items.map((i) => ({ id: i.slug ?? "", name: i.name, details: i.details })), messages);
   return messages.some((m) => m.kind === "access" && m.accessAvailable) && accounts.some((a) => a.game === "fortnite") && !open.some((a) => a.game === "fortnite");
 }

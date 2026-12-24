@@ -29,6 +29,7 @@ const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.bloodstrike, label: "Blood Strike",     what: "el Oro de Blood Strike (por ID de jugador)" },
   { key: PROOF_FLOW_KEYS.mlbb,     label: "Mobile Legends",      what: "los Diamantes y el Pase Semanal de Mobile Legends (por ID y Zone ID)" },
   { key: PROOF_FLOW_KEYS.stumbleguys, label: "Stumble Guys",     what: "las Gemas de Stumble Guys (por ID de usuario)" },
+  { key: PROOF_FLOW_KEYS.lol,      label: "League of Legends",   what: "los RP de League of Legends (LAN y LAS)" },
   { key: PROOF_FLOW_KEYS.tft,      label: "Teamfight Tactics",   what: "las TFT Coins" },
   { key: PROOF_FLOW_KEYS.rocketleague, label: "Rocket League",   what: "los Créditos de Rocket League" },
   { key: PROOF_FLOW_KEYS.roblox,   label: "Roblox",              what: "los Robux (por usuario, por cuenta, por grupo y por Gamepass) y Roblox Plus" },

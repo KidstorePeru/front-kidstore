@@ -1,5 +1,6 @@
 // Libro de Reclamaciones (dic 2026): tipos, textos y revisión del formulario.
 // Las reglas son las mismas de back/src/lib/complaints.js (el servidor vuelve a comprobarlas): si cambias una, cambia la otra.
+import { amountText } from "./money";
 
 export type ComplaintKind = "reclamo" | "queja";
 export interface Person { name: string; address: string; phone: string; email: string }
@@ -84,7 +85,7 @@ export function parseAmount(raw: string): number | null {
     .replace(/[\s.,]*(soles|sol|d[oó]lares|d[oó]lar|usd|pen)?[\s.,]*$/i, "")
     .replace(/(\d)\s(?=\d{3}(\D|$))/g, "$1"); // «1 250.50»
   if (/^[.,]\d{1,2}$/.test(v)) return Number(`0.${v.slice(1)}`);
-  const m = v.match(/^(\d{1,3}([.,])\d{3}(?:\2\d{3})*|\d+)(?:[.,](\d{1,2}))?$/);
+  const m = v.match(/^([1-9]\d{0,2}([.,])\d{3}(?:\2\d{3})*|\d+)(?:[.,](\d{1,2}))?$/);
   if (!m) return null;
   const n = Number(`${m[1].replace(/[.,]/g, "")}.${m[3] ?? "0"}`);
   return n <= 100_000 ? n : null;
@@ -137,6 +138,6 @@ export function toPayload(f: ComplaintForm, requestId: string, lang: "ES" | "EN"
 }
 
 export const kindLabel = (k: ComplaintKind, EN = false) => (k === "queja" ? (EN ? "Grievance (queja)" : "Queja") : EN ? "Complaint (reclamo)" : "Reclamo");
-export const amountLabel = (item: Complaint["item"]) => (item.amount === null ? "" : `${item.currency === "USD" ? "$" : "S/"}\u00a0${item.amount.toFixed(2)}`);
+export const amountLabel = (item: Complaint["item"]) => (item.amount === null ? "" : `${item.currency === "USD" ? "$" : "S/"}\u00a0${amountText(item.amount)}`);
 export const limaDate = (iso: string, EN = false, time = true) =>
   new Date(iso).toLocaleString(EN ? "en-US" : "es-PE", { timeZone: "America/Lima", dateStyle: "long", ...(time ? { timeStyle: "short" as const } : {}) });

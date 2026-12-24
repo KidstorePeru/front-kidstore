@@ -1,4 +1,5 @@
 import { realNow } from "./clock";
+import { amountText } from "./money";
 import { isOpenAt } from "./serviceHours";
 // Chat del pedido (dic 2026): tipos y textos compartidos entre la página "Mi pedido" y el panel.
 // Los mensajes nuevos llegan con "long polling": la consulta espera en el servidor hasta 25 s
@@ -89,7 +90,7 @@ export interface ChatOrderState {
 
 /** "S/ 45.00" o "$12.50". */
 export const refundMoney = (r: { amount: number; currency?: string }) =>
-  `${r.currency === "USD" ? "$" : "S/"} ${Number(r.amount).toFixed(2)}`;
+  `${r.currency === "USD" ? "$" : "S/"} ${amountText(Number(r.amount))}`;
 
 /** Añade mensajes nuevos sin duplicar (por id) y en orden. */
 export function mergeMessages(prev: ChatMessage[], next: ChatMessage[]): ChatMessage[] {

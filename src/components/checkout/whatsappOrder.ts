@@ -4,6 +4,7 @@ import { gameNameOf } from "@/lib/cartVisibility";
 import { fnRegion, usesZone } from "@/lib/paymentProof";
 import { isShopGift, platformLabel, serverLabel } from "./itemDetails";
 import { methodLabel, money, paysInUsd, type PaymentId } from "./payment";
+import { amountText } from "@/lib/money";
 
 export function whatsappOrderText(paying: Paying, EN: boolean): string {
   const { items, contact } = paying;
@@ -27,7 +28,7 @@ export function whatsappOrderText(paying: Paying, EN: boolean): string {
   const productos = items.map(item => {
     const od = item.orderData;
     const game = gameNameOf(item); // «110 Diamantes» solo no dice de qué juego es
-    let line = `\u00B7 ${item.name}${game && !item.name.includes(game) ? ` (${game})` : ""} x${item.quantity} - S/ ${(item.price * item.quantity).toFixed(2)}`;
+    let line = `\u00B7 ${item.name}${game && !item.name.includes(game) ? ` (${game})` : ""} x${item.quantity} - S/ ${amountText(item.price * item.quantity)}`;
     const region = fnRegion(item.slug); // pavos y paquetes de Fortnite: Global o Ucrania
     if (region)       line += `\n   \uD83C\uDF0D ${EN ? "Region" : "Regi\u00F3n"}: ${region === "ua" ? (EN ? "Ukraine" : "Ucrania") : "Global"}`;
     if (od?.gameName) line += `\n   \uD83D\uDC64 ${L.ign}: ${od.gameName}`;

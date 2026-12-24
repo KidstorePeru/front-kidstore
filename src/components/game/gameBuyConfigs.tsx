@@ -26,6 +26,7 @@ import { ORO } from "@/data/bloodstrike";
 import { DIAMANTES_ML, PASES_ML } from "@/data/mobilelegends";
 import { GEMAS } from "@/data/stumbleguys";
 import { TFT_COINS } from "@/data/tft";
+import { RP } from "@/data/leagueoflegends";
 import { CREDITOS } from "@/data/rocketleague";
 import { SOLO_USUARIO, VIA_CUENTA, ROBLOX_PLUS, VIA_GRUPO, VIA_GAMEPASS, GRUPOS, gamepassPrice, plusTierBenefits, robuxNumber } from "@/data/roblox";
 import { NITRO, MEJORAS } from "@/data/discord";
@@ -148,8 +149,8 @@ const bonusText = (units: number, bonus: number): L2 => [`${robuxNumber(units, f
 const withBonus = (p: Parameters<typeof base>[0] & { units: number; bonus?: number }): BuyItem => ({ ...base(p), gets: p.bonus ? bonusText(p.units, p.bonus) : undefined });
 const BONUS = (what: L2, [n, extra]: [number, number]): { q: L2; a: L2 } => ({
   q: [`¿El regalo de ${what[0]} ya está incluido?`, `Is the ${what[1]} bonus already included?`],
-  a: [`Sí. La cantidad que ves es el total que recibes: por ejemplo, ${n + extra} son ${n} + ${extra} de regalo.`,
-      `Yes. The amount shown is the total you get: for example, ${n + extra} is ${n} + ${extra} bonus.`],
+  a: [`Sí. La cantidad que ves es el total que recibes: por ejemplo, ${robuxNumber(n + extra, false)} son ${bonusText(n, extra)[0]}.`,
+      `Yes. The amount shown is the total you get: for example, ${robuxNumber(n + extra, true)} is ${bonusText(n, extra)[1]}.`],
 });
 const WHERE_ID: L2 = ["¿Dónde encuentro mi ID?", "Where do I find my ID?"];
 const DIGITS = (id: string): Pick<Field, "valid" | "wrong"> => ({
@@ -361,6 +362,12 @@ const WW_METHOD: Chip = {
     { id: "uid", label: ["Solo con tu UID (sin contraseña)", "UID only (no password)"], wide: true },
   ],
 };
+const LOL_LOGIN = loginChip("League of Legends", [
+  { id: "riot", label: "Riot", icon: true }, { id: "google", label: "Google", icon: true },
+  { id: "facebook", label: "Facebook", icon: true }, { id: "xbox", label: "Xbox", icon: true },
+  { id: "playstation", label: "PlayStation", icon: true },
+]);
+const LOL_SERVER = serverChip([["LAN", "LAN"], ["LAS", "LAS"]]);
 const WW_LOGIN = loginChip("Wuthering Waves", [
   { id: "kuro", label: "Kuro", icon: true }, { id: "email", label: ["Correo", "Email"], icon: true },
   { id: "facebook", label: "Facebook", icon: true }, { id: "google", label: "Google", icon: true },
@@ -819,6 +826,31 @@ export const GAME_DEFS = {
         done: ["Recibes tus TFT Coins", "Get your TFT Coins"], doneText: THEY_ARRIVE,
         account: ["Solo con qué inicias sesión (Riot, Facebook, Xbox o PlayStation). El acceso nos lo envías después de pagar.",
                   "Just how you sign in (Riot, Facebook, Xbox or PlayStation). You send us the access after paying."] }),
+    }),
+  },
+  lol: {
+    slug: "league-of-legends", name: "League of Legends", flow: "lol",
+    facts: [["fast", "En minutos", "In minutes"], ["region", "Solo LAN y LAS", "LAN and LAS only"]],
+    groups: [
+      { id: "rp", tab: ["RP", "RP"], icon: Coins, items: RP.map(withBonus),
+        section: ["RP", "RP"],
+        title: ["Recarga de RP de League of Legends", "League of Legends RP top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+    ],
+    plan: ({ sel, EN, viaChat }) => ({
+      chips: [LOL_SERVER, LOL_LOGIN],
+      access: "Riot Games",
+      rows: [row(EN, REGION, "LAN / LAS"), ...serverRow(EN, LOL_SERVER, sel), row(EN, DELIVERY, MINUTES)],
+      how: accessHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [", dinos tu servidor y con qué inicias sesión", ", tell us your server and how you sign in"],
+        done: ["Recibes tus RP", "Get your RP"], doneText: IT_ARRIVES,
+        account: ["Tu servidor (LAN o LAS) y con qué inicias sesión (Riot, Google, Facebook, Xbox o PlayStation). El acceso nos lo envías después de pagar.",
+                  "Your server (LAN or LAS) and how you sign in (Riot, Google, Facebook, Xbox or PlayStation). You send us the access after paying."],
+        faqs: [
+          { q: ["¿Para qué servidores sirve?", "Which servers does it work for?"],
+            a: ["Solo para cuentas de LAN (Latinoamérica Norte) y LAS (Latinoamérica Sur). Si tu cuenta es de otro servidor, escríbenos antes de comprar.",
+                "Only for accounts on LAN (Latin America North) and LAS (Latin America South). If your account is on another server, message us before buying."] },
+          BONUS(["RP", "RP"], [1275, 105]),
+        ] }),
     }),
   },
   rocketleague: {

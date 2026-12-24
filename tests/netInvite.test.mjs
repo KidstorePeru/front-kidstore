@@ -124,3 +124,13 @@ test("atajos del panel para comprar otra vez", () => {
   }
   assert.match(find(["club-turquia"]).text, /Espera a que termine.*pierdes el nuevo y no hay reembolso/);
 });
+
+test("atajo «Botón seguro»: con League of Legends en LAN y en LAS dice que son dos cuentas, como el mensaje automático", () => {
+  const text = (...items) => quickReplies({ customerName: "Ana", total: 1, currency: "PEN", formData: {}, items: items.map(([slug, server]) => ({ slug, name: slug, quantity: 1, price: 1, details: { server } })) }, "procesando")
+    .flatMap((g) => g.replies).find((r) => r.id === "acc-button").text;
+  const TWO = /son dos cuentas, una de LAN y otra de LAS/;
+  assert.match(text(["lol-1380-rp", "LAN"], ["lol-1380-rp", "LAS"]), TWO);
+  assert.match(text(["wild-cores-425", "LAN"], ["lol-1380-rp", "LAN"], ["lol-575-rp", "LAS"]), TWO);
+  assert.doesNotMatch(text(["lol-1380-rp", "LAN"], ["lol-575-rp", "LAN"]), TWO);
+  assert.doesNotMatch(text(["wild-cores-425", "LAN"], ["lol-575-rp", "LAS"]), TWO);
+});

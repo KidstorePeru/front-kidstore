@@ -175,10 +175,10 @@ export default function PaymentSheet(p: PaymentSheetProps) {
             <StepTitle n={2} done={!missing && p.proofRequired}>{EN ? "Pay the exact amount" : "Paga el monto exacto"}</StepTitle>
             <div className={`mt-4 grid items-start gap-x-6 gap-y-4 ${info.qr ? "md:grid-cols-[264px_minmax(0,1fr)]" : ""}`}>
               <div className="min-w-0 md:order-2">
-                <div className="flex items-center justify-between gap-3 rounded-2xl bg-primary-soft px-4 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl bg-primary-soft px-4 py-3.5">
                   <div>
                     <p className="text-[13px] font-medium text-muted">{EN ? "Total to pay" : "Total a pagar"}</p>
-                    <p id="monto-pago" className="select-all whitespace-nowrap font-readex text-[32px] font-bold leading-tight tracking-tight text-ink">{amount}</p>
+                    <p id="monto-pago" onCopy={(e) => { e.preventDefault(); e.clipboardData.setData("text/plain", p.total.toFixed(2)); }} className="select-all whitespace-nowrap font-readex text-[32px] font-bold leading-tight tracking-tight text-ink">{amount}</p>
                   </div>
                   <CopyButton text={p.total.toFixed(2)} target="monto-pago" name={EN ? "Amount" : "Monto"} label={EN ? "Copy amount" : "Copiar monto"} EN={EN} className="btn-secondary" />
                 </div>

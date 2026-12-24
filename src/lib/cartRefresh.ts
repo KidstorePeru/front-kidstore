@@ -21,6 +21,7 @@ import { ALL_POKEMON_GO_PRODUCTS } from "@/data/pokemongo";
 import { ROBLOX_CATALOG } from "@/data/roblox";
 import { ALL_ROCKET_LEAGUE_PRODUCTS, BULK_PRICES } from "@/data/rocketleague";
 import { ALL_TFT_PRODUCTS } from "@/data/tft";
+import { ALL_LOL_PRODUCTS } from "@/data/leagueoflegends";
 import { ALL_WILDRIFT_PRODUCTS } from "@/data/wildrift";
 import { ALL_WW_PRODUCTS } from "@/data/wutheringwaves";
 import { ALL_ZZZ_PRODUCTS } from "@/data/zenlesszonezero";
@@ -44,7 +45,7 @@ const CATALOG = new Map<string, Named>();
 for (const list of [
   ALL_FORTNITE_PRODUCTS, ALL_DISCORD_PRODUCTS, ALL_GENSHIN_PRODUCTS, ALL_HSR_PRODUCTS, ALL_HOK_PRODUCTS,
   ALL_MARVEL_RIVALS_PRODUCTS, ALL_POKEMON_GO_PRODUCTS, ROBLOX_CATALOG, ALL_ROCKET_LEAGUE_PRODUCTS,
-  ALL_TFT_PRODUCTS, ALL_WILDRIFT_PRODUCTS, ALL_ZZZ_PRODUCTS,
+  ALL_TFT_PRODUCTS, ALL_LOL_PRODUCTS, ALL_WILDRIFT_PRODUCTS, ALL_ZZZ_PRODUCTS,
   ALL_FREE_FIRE_PRODUCTS, ALL_BLOOD_STRIKE_PRODUCTS, ALL_MOBILE_LEGENDS_PRODUCTS, ALL_STUMBLE_GUYS_PRODUCTS,
 ] as Named[][]) {
   for (const p of list) if (typeof p.price === "number" && !CATALOG.has(p.slug)) CATALOG.set(p.slug, p);

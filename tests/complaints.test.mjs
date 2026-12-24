@@ -2,7 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { EMPTY_FORM, checkForm, parseAmount, toPayload, typedCurrency, validDoc, validRuc } from "../src/lib/complaints.ts";
+import { loadPage } from "./paginas.mjs";
+
+const { EMPTY_FORM, checkForm, parseAmount, toPayload, typedCurrency, validDoc, validRuc } = await loadPage("lib/complaints.ts");
 
 const full = (extra = {}) => ({
   ...EMPTY_FORM, kind: "reclamo", name: "Ana Prueba", docNumber: "12345678", address: "Av. Ejemplo 123", phone: "999 888 777", email: "ana@example.com",
@@ -28,7 +30,7 @@ test("teléfonos y correos como se escriben de verdad", () => {
 test("montos escritos de varias formas", () => {
   for (const [raw, n] of [["19.90", 19.9], ["19,90", 19.9], ["S/ 19.90", 19.9], ["S/.19.90", 19.9], ["1,250.50", 1250.5], ["1.250", 1250], ["1250", 1250], ["0", 0], ["19.90.", 19.9], ["S/ 19.90.", 19.9], ["19.90 soles.", 19.9], [".50", 0.5], ["S/.50", 50],
     ["$ 5", 5], ["US$ 5.5", 5.5], ["1 250.50", 1250.5], ["100,000", 100000], ["12,345.6", 12345.6]]) assert.equal(parseAmount(raw), n, raw);
-  for (const raw of ["", "abc", "-5", "999999999", "2 x 19.90", "19.90 x 2", "20-25", "19.9012", "S/", "."]) assert.equal(parseAmount(raw), null, raw);
+  for (const raw of ["", "abc", "-5", "999999999", "2 x 19.90", "19.90 x 2", "20-25", "19.9012", "S/", ".", "0.500", "0,500", "00.500"]) assert.equal(parseAmount(raw), null, raw);
 });
 
 test("la moneda escrita junto al monto", () => {
