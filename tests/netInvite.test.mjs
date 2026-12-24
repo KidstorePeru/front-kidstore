@@ -118,7 +118,7 @@ test("atajos del panel para comprar otra vez", () => {
     assert.equal(reply?.label, kind ? LABEL[kind] : undefined, ids.join() || "vacío");
     if (!reply) continue;
     assert.ok(reply.text.length < 400, `${kind}: ${reply.text.length} caracteres`); // el correo de «mensaje nuevo» corta en 400
-    assert.ok(reply.text.includes(`https://www.kidstoreperu.net${NET_INVITE_LINK[kind].path}?utm_source=chat`), kind);
+    assert.ok(reply.text.includes(`https://www.kidstoreperu.net${NET_INVITE_LINK[kind].path}\n`), kind);
     assert.doesNotMatch(reply.text, /al instante|siempre|más barato/i);
     assert.equal(find(ids, "procesando"), undefined);
   }

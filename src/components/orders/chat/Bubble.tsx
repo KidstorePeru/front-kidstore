@@ -4,10 +4,14 @@ import { CircleAlert, HandCoins, ImageOff, Lock, PackageCheck, ReceiptText, Rota
 import type { ChatMessage } from "@/lib/orderChat";
 import type { OutItem } from "./useOutbox";
 import { ClubCard, NitroCard } from "./CodeCards";
+import TeamText from "./TeamText";
 import styles from "./chat.module.css";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 export const imageUrl = (token: string, id: number) => `${API_URL}/orders/track/${encodeURIComponent(token)}/messages/${id}/image`;
+
+/** Nuestros mensajes, con sus enlaces. En los celulares angostos el enlace va más pequeño para que entre en una línea. */
+const teamText = (text: string) => <TeamText text={text} track linkClass="text-primary max-[399px]:text-[13px]" />;
 
 /** Cómo se llama una imagen del chat: comprobante, entrega, reembolso o imagen suelta. */
 export function imageLabel(m: Pick<ChatMessage, "proof" | "newProof" | "delivery" | "refund">, EN: boolean) {
@@ -53,7 +57,7 @@ export default function Bubble({ m, out, mine, first, fresh, EN, token, onOpen, 
         {special && <span className="flex items-center gap-1.5 px-3 py-2 text-[13px] font-semibold"><Icon size={15} aria-hidden /> {imageLabel(m!, EN)}</span>}
         <Picture src={m ? imageUrl(token, m.id) : out?.preview ?? ""} dim={!!out && out.state !== "sent"} EN={EN}
           label={m ? imageLabel(m, EN) : (EN ? "Image" : "Imagen")} onOpen={m ? () => onOpen(m.id) : undefined} />
-        {m?.text && <span className="block whitespace-pre-wrap px-3 py-2 text-[15px] [overflow-wrap:anywhere]">{m.text}</span>}
+        {m?.text && <span className="block whitespace-pre-wrap px-3 py-2 text-[15px] [overflow-wrap:anywhere]">{mine ? m.text : teamText(m.text)}</span>}
       </div>
     );
   } else {
@@ -74,7 +78,7 @@ export default function Bubble({ m, out, mine, first, fresh, EN, token, onOpen, 
           </span>
         ) : m?.activationLink && !mine ? <>{who}<NitroCard url={m.activationLink} at={m.at} EN={EN} /></>
           : m?.clubCode && !mine ? <>{who}<ClubCard code={m.clubCode} EN={EN} /></>
-          : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{who}{mine ? (m?.text ?? out?.text) : <TeamText text={m?.text ?? ""} />}</span>}
+          : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{who}{mine ? (m?.text ?? out?.text) : teamText(m?.text ?? "")}</span>}
         {/* En la computadora la misma acción ya está a la vista, en la columna de al lado. */}
         {action && <span className="mt-3 block lg:hidden">{action}</span>}
       </div>
@@ -117,17 +121,4 @@ function Picture({ src, label, dim, onOpen, EN }: { src: string; label: string; 
   return onOpen
     ? <button type="button" onClick={onOpen} aria-label={EN ? `Open: ${label}` : `Ver: ${label}`} className={`${box} cursor-zoom-in`}>{img}</button>
     : <span className={box}>{img}</span>;
-}
-
-/** Mensaje del equipo: los enlaces (p. ej. el link de activación del Nitro) se pueden tocar. */
-function TeamText({ text }: { text: string }) {
-  const parts = text.split(/(https?:\/\/[^\s<>"]+|\bkidstoreperu\.net\/[a-z]+)/g);
-  return <>{parts.map((part, i) => {
-    if (i % 2 === 0) return part;
-    const [, url, tail] = part.match(/^(.*?)([.,;:!?)\]]*)$/) ?? [part, part, ""];
-    const own = !url.startsWith("http"); // nuestra otra web se escribe sin https para que se lea mejor
-    const href = own ? `https://www.${url}?utm_source=chat` : url;
-    return <span key={i}><a href={href} target="_blank" rel="noopener noreferrer nofollow"
-      className={`font-semibold text-primary underline underline-offset-2 ${own ? "whitespace-nowrap" : "[overflow-wrap:anywhere]"}`}>{url}</a>{tail}</span>;
-  })}</>;
 }
