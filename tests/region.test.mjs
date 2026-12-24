@@ -1,5 +1,6 @@
 // Región de los pavos y paquetes de Fortnite (Global / Ucrania) en el panel, y el carrito cuando el catálogo cambia.
 // Ejecutar: npm test
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
@@ -42,7 +43,8 @@ test("la lista de deseos muestra el precio de hoy y no lo retirado", () => {
   const xbox = w("club-xbox", 54.9);
   const out = refreshWishes([w("club-turquia", 22.9), w("mainframe-break-pack", 22.9), w("pase-musical", 34.9), xbox, w("pack-vibras-tranquilas", 1)]);
   assert.deepEqual(out.map((x) => [x.slug, x.name, x.price]), [["club-turquia", "n-club-turquia", 19.9], ["club-xbox", "n-club-xbox", 54.9], ["pack-vibras-tranquilas", "n-pack-vibras-tranquilas", 22.9]]);
-  assert.equal(out[1], xbox); // sus meses no se guardan: queda como estaba
+  assert.deepEqual(out[1], { ...xbox, img: out[1].img }); // sus meses no se guardan: el precio queda como estaba
+  assert.ok(out.every((x) => existsSync(new URL(`../public${x.img}`, import.meta.url)))); // con la foto de hoy, no la que se guardó
 });
 
 test("todo lo que se puede guardar hoy sigue en la lista de deseos", async () => {

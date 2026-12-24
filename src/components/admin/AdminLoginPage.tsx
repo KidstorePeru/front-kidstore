@@ -6,6 +6,7 @@ import Image from "next/image";
 import { ArrowLeft, ChevronDown, CircleAlert, Clock, Eye, EyeOff, Loader2, LockKeyhole, MessageCircle, ReceiptText, Truck } from "lucide-react";
 import { AdminLoginError, lastAdminEmail, useAdminAuth } from "@/context/AdminAuthContext";
 import { ThemeButton } from "@/components/ui/ThemeToggle";
+import { clearDrafts } from "./chat/store";
 import { safeNext } from "@/lib/loginGuard";
 import { toneBox } from "@/lib/tones";
 
@@ -75,7 +76,9 @@ export default function AdminLoginPage() {
     setSending(true);
     setError(null);
     try {
+      const before = lastAdminEmail().toLowerCase();
       await loginAdmin(who.email, who.password, step === "code" ? { code, remember: form.get("remember") === "on" } : undefined);
+      if (before !== who.email.toLowerCase()) clearDrafts(); // lo que otra persona dejó a medias en este equipo
       router.replace(wanted() ?? "/admin"); // «Entrando…» sigue hasta que se abre el panel
     } catch (e) {
       busy.current = false;

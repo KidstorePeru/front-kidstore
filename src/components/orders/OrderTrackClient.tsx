@@ -67,7 +67,7 @@ function OrderPage({ token }: { token: string }) {
   }, [isNew, token]);
 
   if (state === "loading") return <OrderSkeleton EN={EN} />;
-  if (state === "notfound") return <div className="py-6 lg:py-12"><FindOrder EN={EN} notFound={!!token} /></div>;
+  if (state === "notfound") return <div className="pb-6 pt-3 sm:pt-6 lg:pb-12 lg:pt-5"><FindOrder EN={EN} notFound={!!token} /></div>;
   if (state === "error" || !order) return <LoadError EN={EN} onRetry={load} />;
   return <OrderView order={order} chat={hasChat ? chat : null} token={token} isNew={isNew} EN={EN} full={full} onFull={setFull} />;
 }

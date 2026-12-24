@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { asPanel, load } from "./pedidoWeb.mjs";
 
-const { orderWarnings, deliveryWarnings, confirmPaymentQuestion, hasDanger, realItems } = await load("components/admin/priceCheck.ts");
+const { orderWarnings, deliveryWarnings, paymentWarnings, hasDanger, realItems } = await load("components/admin/priceCheck.ts");
+const { warningTags } = await load("components/admin/panel/trust.ts");
 const { cleanText } = await load("components/admin/chat/catalog.ts");
 const { chatDoubts, linkHosts, oddHosts, posing, shownName } = await load("components/admin/chat/claims.ts");
 const { orderInfoText, safeItemImg } = await load("components/admin/orderFields.ts");
@@ -28,8 +29,9 @@ function caught(o, id, tone, says, ctx) {
   if (says) assert.match(w.text, says);
   assert.ok(w.text.length < 260, `demasiado largo: ${w.text}`);
   assert.equal(hasDanger(all), all.some((x) => x.tone === "danger"));
-  assert.ok(confirmPaymentQuestion(o, "S/ 1.00", ctx), "confirma con un solo toque");
+  assert.ok(paymentWarnings(o, ctx).some((x) => x.id === w.id), "confirma con un solo toque");
   assert.ok(deliveryWarnings({ ...o, status: "procesando" }, ctx).some((x) => x.id === w.id), `al entregar no se ve «${id}»`);
+  for (const t of warningTags(all)) assert.notEqual(t.text, "Revísalo", `a «${t.key}» le falta su etiqueta en la lista (panel/trust.ts)`);
 }
 
 test("nombre falso, código de otro juego o producto barato con nombre caro", () => {
@@ -179,7 +181,7 @@ test("al entregar un pedido de hace días queda solo lo que sigue siendo cierto"
 test("«Copiar todo» no repite el engaño: lleva el nombre del catálogo y avisa del código desconocido", () => {
   const fake = orderInfoText(raw([I("pavos-800", "12.500 V-Bucks", P800)]));
   assert.match(fake, /• 800 V-Bucks ×1/);
-  assert.match(fake, /El cliente mandó otro nombre: «12\.500 V-Bucks»/);
-  assert.match(orderInfoText(raw([I("PAVOS-12500", "12.500 V-Bucks", 1)])), /Ese código no existe en la web/);
-  assert.doesNotMatch(orderInfoText(raw([good()])), /⚠/);
+  assert.match(fake, /Ojo: el cliente mandó otro nombre: «12\.500 V-Bucks»/);
+  assert.match(orderInfoText(raw([I("PAVOS-12500", "12.500 V-Bucks", 1)])), /Ojo: ese código no existe en la web\. Revisa/);
+  assert.doesNotMatch(orderInfoText(raw([good()])), /Ojo:/);
 });

@@ -1,5 +1,5 @@
 "use client";
-// Inicio: quién espera algo de nosotros (el que más lleva, primero), lo demás por hacer y las ventas.
+// Inicio: quién espera algo de nosotros (los problemas y luego el que más lleva), lo demás por hacer y las ventas.
 import { useMemo, useState, type ReactNode } from "react";
 import {
   ArrowRight, BookMarked, ChevronRight, CircleCheckBig, Clock, MessageCircle, MessageCircleWarning, PackageX, Receipt, Star, Ticket, Truck, Zap, type LucideIcon,
@@ -12,7 +12,7 @@ import SalesCard from "./SalesCard";
 import { itemsText, limaDay, money1, relativeTime } from "./format";
 import { StatusPill } from "./status";
 import { isStalePending, type Reason, type Waiting } from "./waiting";
-import { Chips, LoadError, Loading } from "./ui";
+import { Chips, LoadError, Loading, WhatsAppButton } from "./ui";
 import type { ComplaintsSummary, GoTo, History, Order } from "./types";
 
 const REASON: Record<Reason, { label: string; tone: Tone; Icon: LucideIcon; go: string }> = {
@@ -58,7 +58,7 @@ function WaitingRow({ w, now, onOpen }: { w: Waiting; now: number; onOpen: () =>
   );
 }
 
-function Todo({ Icon, t, n, title, help, onClick }: { Icon: LucideIcon; t: Tone; n?: number; title: string; help: string; onClick: () => void }) {
+function Todo({ Icon, t, n, title, help, onClick, children }: { Icon: LucideIcon; t: Tone; n?: number; title: string; help: string; onClick: () => void; children?: ReactNode }) {
   return (
     <li>
       <button type="button" onClick={onClick} className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-card-hover">
@@ -66,9 +66,22 @@ function Todo({ Icon, t, n, title, help, onClick }: { Icon: LucideIcon; t: Tone;
         <span className="min-w-0 flex-1"><b className="block text-sm text-ink">{n ? `${n} ` : ""}{title}</b><span className="block text-[13px] leading-snug text-muted">{help}</span></span>
         <ChevronRight size={18} aria-hidden className="flex-shrink-0 text-subtle" />
       </button>
+      {children}
     </li>
   );
 }
+
+/** Los más recientes que esperan pago: escribirles queda a un toque. */
+const UnpaidList = ({ list, now }: { list: Order[]; now: number }) => (
+  <ul className="px-4 pb-3">
+    {list.map((o) => (
+      <li key={o.dbId} className="flex min-h-12 items-center gap-3 border-t border-line-soft py-1.5">
+        <p className="min-w-0 flex-1 text-[13px] leading-snug"><b className="block truncate text-ink">{o.customerName}</b><span className="text-muted">{money1(o.total, o.currency)} · {relativeTime(o.createdAt, now)}</span></p>
+        <WhatsAppButton order={o} className="btn btn-secondary btn-sm min-h-11 xl:min-h-9" />
+      </li>
+    ))}
+  </ul>
+);
 
 /** Pedidos por día (columnas, una sola serie). El número exacto sale al pasar el cursor y lo dice el lector de pantalla. */
 function DaysChart({ perDay, now }: { perDay: Map<string, number>; now: number }) {
@@ -121,13 +134,17 @@ export default function TabInicio({ name, orders, waiting, now, synced, failed, 
   const open = (o: Order) => (o.hasProof ? onOpenChat(o.dbId) : onGo("pedidos", { openId: o.dbId, search: `#${o.id}` })); // los de WhatsApp no tienen chat
 
   const abandoned = orders.filter((o) => isStalePending(o, now));
-  const unpaid = orders.filter((o) => o.status === "pendiente" && !isStalePending(o, now)).length;
+  const unpaid = orders.filter((o) => o.status === "pendiente" && !isStalePending(o, now)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const reviews = orders.filter((o) => o.reviewStatus === "pending").length;
   const law = complaints?.open ?? 0, lawSoon = !!complaints?.soon;
   const todos: ReactNode[] = [
     law > 0 && <Todo key="law" Icon={BookMarked} t={lawSoon ? "danger" : "info"} n={law} title={law === 1 ? "reclamo por responder" : "reclamos por responder"} onClick={() => onGo("reclamos")}
       help={complaints?.overdue ? "Hay hojas con el plazo vencido: respóndelas ya." : lawSoon ? "Alguna vence en 3 días hábiles o menos: respóndela hoy." : "La ley te da 15 días hábiles para responder."} />,
-    unpaid > 0 && <Todo key="unpaid" Icon={Clock} t="warn" n={unpaid} title={unpaid === 1 ? "pedido esperando pago" : "pedidos esperando pago"} help="Por WhatsApp, de las últimas 48 h: escríbeles." onClick={() => onGo("pedidos", { status: "pendiente" })} />,
+    unpaid.length > 0 && (
+      <Todo key="unpaid" Icon={Clock} t="warn" n={unpaid.length} title={unpaid.length === 1 ? "pedido esperando pago" : "pedidos esperando pago"} help="Por WhatsApp, de las últimas 48 h: escríbeles." onClick={() => onGo("pedidos", { status: "pendiente" })}>
+        <UnpaidList list={unpaid.slice(0, 3)} now={now} />
+      </Todo>
+    ),
     reviews > 0 && <Todo key="reviews" Icon={Star} t="warn" n={reviews} title={reviews === 1 ? "reseña por revisar" : "reseñas por revisar"} help="Retenidas por posibles insultos o datos personales." onClick={() => onGo("resenas")} />,
     abandoned.length > 0 && <Todo key="old" Icon={PackageX} t="gray" n={abandoned.length} title={abandoned.length === 1 ? "pedido abandonado" : "pedidos abandonados"} help="Más de 48 h sin pagar: revísalos y cancélalos juntos." onClick={() => setCleaning(true)} />,
     complaints && !complaints.supplierComplete && <Todo key="supplier" Icon={BookMarked} t="warn" title="Libro de Reclamaciones sin tus datos" help="Pon tu razón social, RUC y dirección: la ley pide que salgan en cada hoja." onClick={() => onGo("reclamos")} />,
@@ -136,7 +153,7 @@ export default function TabInicio({ name, orders, waiting, now, synced, failed, 
   const hour = new Date(now - 5 * 3_600_000).getUTCHours();
   const hello = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
   const isOpen = isOpenAt(now);
-  const longest = waiting.find((w) => !w.gift);
+  const longest = waiting.filter((w) => !w.gift).sort((a, b) => a.since - b.since)[0];
 
   return (
     <div className="mx-auto max-w-[1560px] space-y-5">
@@ -169,7 +186,7 @@ export default function TabInicio({ name, orders, waiting, now, synced, failed, 
                 <ul className="divide-y divide-line-soft">{shown.map((w) => <WaitingRow key={w.order.dbId} w={w} now={now} onOpen={() => open(w.order)} />)}</ul>
                 {list.length > FIRST && (
                   <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="flex min-h-12 w-full items-center justify-center gap-1.5 border-t border-line-soft text-sm font-bold text-primary hover:bg-card-hover">
-                    {all ? "Ver solo los que más esperan" : `Ver los ${list.length}`}
+                    {all ? "Ver menos" : `Ver los ${list.length}`}
                   </button>
                 )}
               </>

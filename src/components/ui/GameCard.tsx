@@ -11,7 +11,7 @@ import { gamePrices } from "@/lib/storeProducts";
 const DEAL_FROM = 30;
 
 /** Recorte cuadrado de la portada sin cortar el nombre del juego. */
-export const coverCrop = (game: Game) => (game.logoAt === "top" ? "object-top" : game.logoAt === "bottom" ? "object-bottom" : "object-center");
+export const coverCrop = (game?: Pick<Game, "logoAt">) => (game?.logoAt === "top" ? "object-top" : game?.logoAt === "bottom" ? "object-bottom" : "object-center");
 
 export default function GameCard({ game, eager = false }: { game: Game; eager?: boolean }) {
   const { formatPrice, lang } = usePreferences();

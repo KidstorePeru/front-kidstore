@@ -7,6 +7,7 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
+export const dynamicParams = false; // un producto que no existe es un 404 del servidor
 export async function generateStaticParams() {
   return ALL_ZZZ_PRODUCTS.map((p) => ({ slug: p.slug }));
 }

@@ -28,7 +28,7 @@ function Lines({ problem, onRemove }: Omit<SummaryProps, "method">) {
 
 /** Subtotal, comisiones del método y total. */
 export function Totals({ method }: { method: PaymentId }) {
-  const { rates, lang } = usePreferences();
+  const { rates, ratesReady, ratesLive, lang } = usePreferences();
   const { totalPrice } = useCart();
   const t = useT();
   const usd = paysInUsd(method);
@@ -53,6 +53,13 @@ export function Totals({ method }: { method: PaymentId }) {
         <dt className="text-[15px] font-bold text-ink">{t.checkout.total}</dt>
         <dd className="whitespace-nowrap font-readex text-xl font-bold tracking-tight text-ink">{money(b.total, usd)}</dd>
       </div>
+      {usd && ratesReady && !ratesLive && (
+        <div className="rounded-xl bg-warn-soft px-3 py-2 text-[13px] leading-snug text-ink">
+          <dt className="sr-only">{lang === "EN" ? "Exchange rate" : "Tipo de cambio"}</dt>
+          <dd>{lang === "EN" ? `We couldn't check today's exchange rate, so we're using S/ ${(1 / rates.USD).toFixed(2)} per dollar. You pay the total shown here.`
+            : `No pudimos consultar el tipo de cambio de hoy: usamos S/ ${(1 / rates.USD).toFixed(2)} por dólar. Pagas el total que ves aquí.`}</dd>
+        </div>
+      )}
     </dl>
   );
 }

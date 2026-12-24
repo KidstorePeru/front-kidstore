@@ -25,6 +25,7 @@ import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/Pur
 import {
   HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, type BuyState,
 } from "@/components/purchase/PurchaseKit";
+import { useKeptChoice } from "@/components/purchase/useKeptChoice";
 
 const SLUG = "fortnite";
 
@@ -60,6 +61,10 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
+  useKeptChoice(`${SLUG}/pavos`, {
+    items: PAVOS, select: setSelected, data: { region, platform },
+    restore: (d) => { setRegion(d.region); setPlatform(d.platform); },
+  });
   const amountRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
 

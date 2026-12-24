@@ -1,4 +1,4 @@
-// Qué chat atender después: el que lleva más tiempo esperando (misma lista que «Inicio» → panel/waiting.ts).
+// Qué chat atender después: el primero de la lista de «Inicio» (panel/waiting.ts).
 import { waitingList } from "../panel/waiting";
 import type { Order } from "../panel/types";
 import type { ChatOrder } from "./types";
@@ -10,15 +10,14 @@ const WHY = {
   codigo: "espera su código del Club", entregar: "pagado, falta entregar", mensaje: "te escribió",
 } as const;
 
-/** Primero los problemas; luego, por tiempo de espera. Los regalos que todavía cumplen sus 48 h de Epic no cuentan. */
+/** Los regalos que todavía cumplen sus 48 h de Epic no cuentan. */
 export function nextPending(orders: ChatOrder[], now: number, except?: string | null): NextChat | null {
-  const list = waitingList(orders as Order[], now).filter((w) => w.order.hasProof && w.order.dbId !== except && !w.gift);
-  const w = list.find((x) => x.reason === "problema") ?? list[0];
+  const w = waitingList(orders as Order[], now).find((x) => x.order.hasProof && x.order.dbId !== except && !x.gift);
   return w ? { order: w.order, why: WHY[w.reason], since: w.since } : null;
 }
 
-/** «espera hace 28 min» · «acaba de llegar» */
-export const waiting = (since: number, now: number) => (now - since < 60_000 ? "acaba de llegar" : `espera hace ${waited(since, now)}`);
+/** «espera desde hace 28 min» · «acaba de llegar» */
+export const waiting = (since: number, now: number) => (now - since < 60_000 ? "acaba de llegar" : `espera desde hace ${waited(since, now)}`);
 
 /** «ahora» · «8 min» · «3 h» · «2 días» */
 export function waited(from: number, now: number): string {

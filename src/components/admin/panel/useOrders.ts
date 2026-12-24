@@ -89,9 +89,15 @@ export function useOrders(onNews: (orders: Order[], quiet: boolean) => void) {
 
     // Por si los avisos al instante fallan, repaso cada 10 s (una vez por minuto si funcionan).
     const tick = setInterval(() => s.tick(Date.now() - okAt < 45_000), 10_000);
-    // Al volver a la pestaña o recuperar la conexión: se retoma la espera de inmediato y se repasa lo que esté viejo.
-    const wake = () => { if (document.visibilityState === "visible") { awake = true; ctrl?.abort(); s.tick(okAt > 0); } };
+    // Al volver a la ventana o recuperar la conexión: se retoma la espera de inmediato (si la sesión ya no vale, el servidor
+    // lo dice ahí mismo) y se repasa lo que esté viejo. Volver dispara dos avisos seguidos: basta con el primero.
+    let wokeAt = 0;
+    const wake = () => {
+      if (document.visibilityState !== "visible" || Date.now() - wokeAt < 1_000) return;
+      wokeAt = Date.now(); awake = true; ctrl?.abort(); s.tick(okAt > 0);
+    };
     document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
     window.addEventListener("online", wake);
 
     // Lo que se cambia desde este panel se ve al instante (sin esperar al servidor, que va detrás).
@@ -100,7 +106,7 @@ export function useOrders(onNews: (orders: Order[], quiet: boolean) => void) {
       if (!d?.dbId) return;
       const at = new Date().toISOString();
       s.patch(d.dbId, (o) => ({
-        ...o, status: d.ui, updatedAt: at, newProof: d.ui === o.status && o.newProof,
+        ...o, status: d.ui, updatedAt: at, newProof: false,
         ...(d.ui !== o.status ? { chatState: null, chatProblem: false } : {}),
         ...(d.ui === "entregado" ? { deliveredAt: at } : {}),
         ...(["rechazado", "cancelado", "reembolsado"].includes(d.ui) ? { statusNote: d.note || undefined } : {}),
@@ -120,7 +126,7 @@ export function useOrders(onNews: (orders: Order[], quiet: boolean) => void) {
     return () => {
       alive = false; ctrl?.abort(); s.stop(); clearInterval(tick);
       if (sync.current === s) sync.current = null;
-      document.removeEventListener("visibilitychange", wake); window.removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", wake); window.removeEventListener("focus", wake); window.removeEventListener("online", wake);
       window.removeEventListener(STATUS_EVENT, onStatus); window.removeEventListener(AUTO_FIXED_EVENT, onFixed); window.removeEventListener(RELOAD_EVENT, onReload);
     };
   }, [loadUsers]);

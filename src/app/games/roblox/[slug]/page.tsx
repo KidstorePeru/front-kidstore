@@ -8,6 +8,7 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
+export const dynamicParams = false; // un producto que no existe es un 404 del servidor
 export async function generateStaticParams() {
   return ROBLOX_CATALOG.map((p) => ({ slug: p.slug }));
 }

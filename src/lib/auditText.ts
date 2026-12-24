@@ -28,7 +28,7 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
     case "order_status": {
       const from = STATUS[s("from")] ?? s("from"), to = STATUS[s("to")] ?? s("to");
       return { kind: "order", text: `Pedido #${order || "?"}: ${from ? `de «${from}» a ` : "pasó a "}«${to}»`,
-        note: [d.auto === true && "Lo hizo la entrega automática", d.silent === true && "Sin avisar al cliente", s("amount") && `Monto devuelto: ${s("amount")}`].filter(Boolean).join(" · ") || undefined };
+        note: [d.auto === true && "Lo hizo la entrega automática", d.silent === true && "Sin avisar al cliente", d.again === true && "También se rechazó la captura nueva", s("amount") && `Monto devuelto: ${s("amount")}`].filter(Boolean).join(" · ") || undefined };
     }
     case "order_via_account": return { kind: "order", text: `El pedido #${order || "?"} pasó a entregarse entrando a la cuenta del cliente` };
     // Un cliente cambió su correo: si no fue él, aquí queda cuál tenía.

@@ -11,9 +11,10 @@ import { askPayment } from "./askStatus";
 import { formatDate, money1, relativeTime } from "./format";
 import { paymentName } from "./status";
 import { SectionTitle } from "./ui";
+import type { WarnContext } from "../priceCheck";
 import type { Order } from "./types";
 
-export default function ProofPanel({ order, now, onOpenChat }: { order: Order; now: number; onOpenChat: (dbId: string) => void }) {
+export default function ProofPanel({ order, now, ctx, onOpenChat }: { order: Order; now: number; ctx: WarnContext; onOpenChat: (dbId: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -28,13 +29,9 @@ export default function ProofPanel({ order, now, onOpenChat }: { order: Order; n
   const canReject = order.status === "verificar" || order.status === "procesando" || order.newProof;
 
   async function set(ui: string, note?: string) {
-    if (ui === "procesando" && !(await askPayment(order))) return; // pregunta solo si algo no cuadra o si va a comprar una recarga
+    if (ui === "procesando" && !(await askPayment(order, ctx))) return; // pregunta solo si algo no cuadra o si va a comprar una recarga
     setBusy(true); setError("");
-    let r: true | string = true, from = order.status;
-    // Rechazar también la captura nueva: el pedido ya está rechazado, así que antes vuelve a «Pago por verificar»; si no, al
-    // cliente no le llegaría el motivo nuevo.
-    if (ui === order.status) { r = await pushStatus(order.dbId, "verificar", { from }); from = "verificar"; }
-    if (r === true) r = await pushStatus(order.dbId, ui, { note, from });
+    const r = await pushStatus(order.dbId, ui, { note, from: order.status });
     setBusy(false);
     if (r !== true) return setError(r);
     setRejecting(false); setReason("");

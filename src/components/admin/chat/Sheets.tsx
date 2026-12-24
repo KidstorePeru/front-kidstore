@@ -117,17 +117,19 @@ export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, 
           <WarningList list={warnings} onOpen={onOpen} />
         </section>
       )}
-      {auto && <p className={`whitespace-pre-line break-words rounded-xl px-3.5 py-3 text-[13px] text-ink ${autoOk ? "bg-info-soft" : "bg-warn-soft"}`}>{auto.replace(/^[^\p{L}\p{N}]+/u, "").replace(/⚠️?\s*/g, "")}</p>}
+      {auto && <p className={`whitespace-pre-line break-words rounded-xl px-3.5 py-3 text-[13px] text-ink ${autoOk ? "bg-info-soft" : "bg-warn-soft"}`}>{auto}</p>}
       {red && <MustCheck checked={checked} onChange={setChecked}>Ya lo revisé con el cliente o con mi cuenta y quiero confirmarlo igual.</MustCheck>}
       {error && <ErrorLine>{error}</ErrorLine>}
     </Shell>
   );
 }
 
-export function DeliverSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, isLink, linkSent, clubWarning, warnings, onOpen }: Base & {
+export function DeliverSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, isLink, linkSent, byCode, clubWarning, warnings, onOpen }: Base & {
   /** Lo que no cuadra en el pedido (priceCheck → deliveryWarnings). */
   warnings: OrderWarning[]; onOpen?: (dbId: string) => void;
   shots: ShotsState; wide: boolean; dragging: boolean; isLink: boolean; linkSent: boolean; clubWarning: string | null;
+  /** Solo lleva el Club y ya tiene su código: no hay nada que fotografiar. */
+  byCode: boolean;
 }) {
   const [input, setInput] = useState("");
   const link = parseActivationLink(input), bad = !!input.trim() && !link, n = shots.shots.length, id = useId();
@@ -137,7 +139,7 @@ export function DeliverSheet({ order, busy, error, onClose, onStatus, shots, wid
     <Shell title={`Entregar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!input.trim()}
       main={(
         <button type="button" disabled={busy || hold || (isLink && (input.trim() ? !link : !linkSent))}
-          onClick={() => onStatus("entregado", { images: shots.shots.map((s) => ({ data: s.data })), link: link ?? undefined })} className="btn btn-success">
+          onClick={() => onStatus("entregado", { images: shots.shots.map((s) => ({ data: s.data })), link: link ?? undefined })} className={`btn ${hasDanger(warnings) ? "btn-danger" : "btn-success"}`}>
           <Busy on={busy} Icon={PackageCheck} />
           {busy ? (n ? `Subiendo ${n === 1 ? "la captura" : withShots}…` : "Entregando…")
             : link && !hold ? (n ? `Entregar con el link y ${withShots}` : "Entregar con el link")
@@ -147,9 +149,9 @@ export function DeliverSheet({ order, busy, error, onClose, onStatus, shots, wid
         </button>
       )}>
       <Doubts list={warnings} checked={checked} onCheck={setChecked} onOpen={onOpen} />
-      {isLink
-        ? <p>Pega el <b>link de activación</b> del Nitro. Las capturas son opcionales; si subes alguna, que no se vean correos ni datos de su cuenta.</p>
-        : <p>Sube las capturas de la entrega (saldo de pavos, recarga hecha…). El cliente las verá en el chat y la primera puede ir en su reseña pública: <b>que no se vean correos ni datos de su cuenta</b>.</p>}
+      {byCode ? <p>Ya tiene su <b>código del Club</b> en el chat. Al marcarlo Entregado le llega el aviso para canjearlo; la captura es opcional.</p>
+        : isLink ? <p>Pega el <b>link de activación</b> del Nitro. Las capturas son opcionales; si subes alguna, que no se vean correos ni datos de su cuenta.</p>
+        : <p>Sube las capturas de la entrega (el saldo, la recarga hecha…). El cliente las verá en el chat y la primera puede ir en su reseña pública: <b>que no se vean correos ni datos de su cuenta</b>.</p>}
       {clubWarning && <Note note={{ id: "club", tone: "warn", Icon: TriangleAlert, text: clubWarning }} />}
       {isLink && (
         <div>
@@ -195,7 +197,7 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
           <Busy on={busy} Icon={Undo2} /> {busy ? "Guardando el reembolso…" : !ok ? "Confirmar reembolso" : !n ? "Falta la captura" : must && !checked ? "Falta marcar la casilla" : `Confirmar reembolso de ${sym} ${num.toFixed(2)}`}
         </button>
       )}>
-      <p>Primero devuélvele el dinero desde tu app (Yape, Plin, banco…) y luego sube aquí la captura. El cliente verá en el chat el monto y la captura, y le llega un correo. El pedido queda como <b>Reembolsado</b>.</p>
+      <p>Primero devuélvele el dinero{isKnownMethod(order.paymentMethod) ? ` (pagó por ${paymentLabel(order.paymentMethod)})` : " desde tu app"} y luego sube aquí la captura. El cliente verá en el chat el monto y la captura, y le llega un correo. El pedido queda como <b>Reembolsado</b>.</p>
       {order.refundedAt && (
         <Note note={{ id: "again", tone: "danger", Icon: TriangleAlert, text: `Ya le devolviste ${order.refundAmount != null ? money(order.refundAmount, order.currency) : "dinero"} el ${limaDateTime(order.refundedAt)}: sigue solo si es otro reembolso.` }} />
       )}

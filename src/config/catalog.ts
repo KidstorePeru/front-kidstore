@@ -152,6 +152,5 @@ export const CATALOG: CatalogGame[] = [
     slug: "rocket-league", name: "Rocket League",
     tabs: [{ id: "creditos", label: "Créditos" }, { id: "paquetes", label: "Paquetes" }],
     products: prods(ALL_ROCKET_LEAGUE_PRODUCTS, "creditos"),
-    extras: [{ key: "rocket-league:bulk-credits", label: "Selector de créditos a granel" }],
   },
 ];

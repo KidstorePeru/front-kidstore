@@ -83,7 +83,7 @@ export const CREDITOS: RocketLeagueProduct[] = [
   },
 ];
 
-// Bulk pricing table — used in the bulk selector component
+// Créditos sueltos: ya no se venden, pero un carrito guardado puede traerlos (cartRefresh)
 export const BULK_PRICES: BulkPrice[] = [
   { credits: 50,   priceOld: 1.49,   price: 1.90  },
   { credits: 100,  priceOld: 2.97,   price: 2.90  },

@@ -33,6 +33,9 @@ const AUTO = {
   stuck: { t: "warn", text: "Revisar recarga", title: "Una recarga no salió sola: abre el pedido para ver por qué" },
 } as const;
 
+/** Al pasar al siguiente, la lista lleva hasta él (se llama solo cuando ese chat pasa a ser el elegido). */
+const reveal = (el: HTMLElement | null) => { el?.scrollIntoView({ block: "nearest" }); };
+
 export function ChatList({ chats, selected, reading, now, filter, onFilter, query, onQuery, next, onOpen, loading, error, onRetry, className = "" }: {
   chats: ChatOrder[];
   selected: string | null;
@@ -107,7 +110,7 @@ export function ChatList({ chats, selected, reading, now, filter, onFilter, quer
             const on = o.dbId === selected, auto = autoStage(o, now), { real, danger } = look(o);
             const unread = o.dbId === reading ? 0 : o.chatUnread, draft = on ? null : drafts.of(o.dbId), at = Date.parse(o.chatLastAt ?? o.createdAt) || now;
             return (
-              <li key={o.dbId}>
+              <li key={o.dbId} ref={on ? reveal : undefined}>
                 <button type="button" onClick={() => onOpen(o.dbId)} aria-current={on ? "true" : undefined}
                   className={`flex w-full items-start gap-3 border-l-[3px] py-3 pl-3 pr-3.5 text-left transition-colors ${on ? "border-primary bg-primary-soft" : "border-transparent hover:bg-card-hover"}`}>
                   <span className="relative flex-shrink-0">

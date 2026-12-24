@@ -26,6 +26,7 @@ import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/Pur
 import {
   HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, type BuyState,
 } from "@/components/purchase/PurchaseKit";
+import { useKeptChoice } from "@/components/purchase/useKeptChoice";
 
 const SLUG = "fortnite";
 const BASE = `/games/${SLUG}/paquetes`;
@@ -61,6 +62,7 @@ export default function FortnitePaquetesClient({ slug, clock: serverClock }: { s
 
   // Enlace a un paquete oculto o ya retirado: se queda en la lista, sin nada elegido.
   useEffect(() => {
+    if (window.location.pathname === BASE) return; // cambiar la dirección vuelve a dibujar la página: sin esto, no pararía
     if (selected && !p && !hidden && !allOptions.some((o) => o.slug === selected)) window.history.replaceState(null, "", BASE);
   }, [selected, p, hidden, allOptions]);
   // Quien llega desde el enlace viejo (?tab=paquetes) ve la dirección limpia.
@@ -72,6 +74,10 @@ export default function FortnitePaquetesClient({ slug, clock: serverClock }: { s
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
+  useKeptChoice(`${SLUG}/paquetes`, {
+    items: PAQUETES, select: setSelected, data: { region, platform },
+    restore: (d) => { setRegion(d.region); setPlatform(d.platform); },
+  });
   const packRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
 

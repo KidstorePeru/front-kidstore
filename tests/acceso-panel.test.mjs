@@ -241,6 +241,18 @@ test("la sesión dura 12 h sin uso, se renueva al usarla y nunca pasa de 30 día
   assert.ok(last > t0 + 29 * 24 * H && last < t0 + 30 * 24 * H, `duró ${(last - t0) / H / 24} días`);
 });
 
+test("si la sesión se cierra en otra pestaña, el panel que espera novedades se entera al momento", async () => {
+  const cookie = jar(await login(req(good))), t0 = Date.now();
+  globalThis.fetch = () => new Promise(() => {}); // el back espera hasta 25 s a que cambie algo
+  const waiting = (await import("../src/app/api/admin-orders/events/route.ts")).GET(new Request("https://www.example.com/api/admin-orders/events?since=1&wait=1", { headers: { cookie, "sec-fetch-site": "same-origin" } }));
+  await sleep(20);
+  assert.equal((await logout(req("{}", { cookie }))).status, 200);
+  const res = await waiting;
+  assert.equal(res.status, 401);
+  assert.equal(res.headers.getSetCookie().length, 0, "sin alargar una sesión cerrada");
+  assert.ok(Date.now() - t0 < 2_500, `tardó ${Date.now() - t0} ms`);
+});
+
 test("aviso al dueño: solo cuando entra un equipo nuevo", async () => {
   const cookie = jar(await login(req(good)));
   await login(req(good, { cookie }));
@@ -294,6 +306,10 @@ test("estado de un pedido: «sin avisar» solo al cancelar, y el estado de parti
 });
 
 test("equipos con avisos: se quita uno o «all»; un número imposible no llega a la base", async () => {
+  const me = "a1".repeat(32);
+  assert.equal((await admin("admin-push/devices")).call.path, "/admin/push/devices");
+  assert.equal((await admin("admin-push/devices", { query: `?me=${me}&otro=1` })).call.path, `/admin/push/devices?me=${me}`);
+  for (const bad of [me.slice(1), me + "a", me.toUpperCase(), "https://push.example/x"]) assert.deepEqual([(await admin("admin-push/devices", { query: `?me=${encodeURIComponent(bad)}` })).status, calls.length], [400, 0], bad);
   const del = (id) => admin("admin-push/devices/[id]", { method: "DELETE", params: { id } });
   assert.equal((await del("all")).call.path, "/admin/push/devices/all");
   assert.equal((await del("12")).call.path, "/admin/push/devices/12");

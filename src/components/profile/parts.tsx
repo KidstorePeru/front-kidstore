@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Gamepad2 } from "lucide-react";
+import { coverCrop } from "@/components/ui/GameCard";
 import { useVisibility } from "@/context/VisibilityContext";
 import { gameKey } from "@/config/visibility";
 import { games } from "@/data";
@@ -43,7 +44,7 @@ export function Thumb({ src, size }: { src?: string | null; size: number }) {
 }
 
 /** Nada que mostrar todavía: portadas de juegos, qué va a haber aquí y por dónde empezar. */
-export function Empty({ title, desc, children }: { title: string; desc: string; children?: ReactNode }) {
+export function Empty({ title, desc, as: Title = "h2", children }: { title: string; desc: string; as?: "h1" | "h2"; children?: ReactNode }) {
   const { isVisible } = useVisibility();
   const covers = games.filter((g) => isVisible(gameKey(g.slug))).slice(0, 3);
   return (
@@ -52,11 +53,11 @@ export function Empty({ title, desc, children }: { title: string; desc: string; 
         {covers.map((g, i) => (
           <span key={g.slug} className="relative -mx-2.5 h-28 w-[84px] overflow-hidden rounded-xl border-2 border-card shadow-float"
             style={{ rotate: `${(i - 1) * 9}deg`, translate: `0 ${i === 1 ? -6 : 4}px`, zIndex: i === 1 ? 1 : 0 }}>
-            <Image src={g.image} alt="" fill sizes="84px" className="object-cover" />
+            <Image src={g.image} alt="" fill sizes="84px" className={`object-cover ${coverCrop(g)}`} />
           </span>
         ))}
       </div>
-      <h2 className="text-xl font-bold text-ink">{title}</h2>
+      <Title className="text-xl font-bold text-ink">{title}</Title>
       <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-muted">{desc}</p>
       {children && <div className="mt-6 flex flex-wrap justify-center gap-3">{children}</div>}
     </div>

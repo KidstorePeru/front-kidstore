@@ -40,8 +40,9 @@ export interface Waiting { order: Order; reason: Reason; reasons: Reason[]; sinc
 const GIFT_MS = 48 * HOUR;
 const onlyGifts = (o: Order) => deliveryKind(o.items.map((i) => i.slug)) === "gift";
 
-/** Pedidos que esperan algo del equipo: problemas, pagos por verificar, pagados por entregar y mensajes sin leer. El que
- *  lleva más tiempo, primero; los regalos que todavía cumplen sus 48 h, al final. */
+/** Pedidos que esperan algo del equipo: problemas, pagos por verificar, pagados por entregar y mensajes sin leer. Primero los
+ *  problemas (recién llegados quedaban fuera de los primeros seis); luego, el que lleva más tiempo; los regalos que todavía
+ *  cumplen sus 48 h, al final. */
 export function waitingList(orders: Order[], now: number): Waiting[] {
   const out: Waiting[] = [];
   for (const o of orders) {
@@ -60,7 +61,7 @@ export function waitingList(orders: Order[], now: number): Waiting[] {
     const gift = reasons.every((r) => r === "entregar") && now - created < GIFT_MS && onlyGifts(o);
     out.push({ order: o, reason: reasons[0], reasons, since, level: gift ? "calm" : waitLevel(since, now), gift });
   }
-  return out.sort((a, b) => Number(a.gift) - Number(b.gift) || a.since - b.since);
+  return out.sort((a, b) => Number(b.reason === "problema") - Number(a.reason === "problema") || Number(a.gift) - Number(b.gift) || a.since - b.since);
 }
 
 /** Lo que falta por hacer (el número de Inicio y de la pestaña del navegador). */

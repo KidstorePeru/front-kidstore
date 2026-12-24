@@ -77,12 +77,6 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   const patchOrders = useCallback<SetView<OrdersView>>((c) => setOrdersView((v) => ({ ...v, ...(typeof c === "function" ? c(v) : c) })), []);
   const patchClients = useCallback<SetView<ClientsView>>((c) => setClientsView((v) => ({ ...v, ...(typeof c === "function" ? c(v) : c) })), []);
 
-  // El panel tiene su propia barra de desplazamiento: sin esto, al abrir una ventana todo se corre unos píxeles.
-  useEffect(() => {
-    document.documentElement.style.scrollbarGutter = "auto";
-    return () => { document.documentElement.style.scrollbarGutter = ""; };
-  }, []);
-
   const current = useRef(tab);
   const show = useCallback((t: string, origin: string | null) => {
     if (main.current) scrolls.current.set(current.current, main.current.scrollTop);

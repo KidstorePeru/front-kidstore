@@ -2,7 +2,7 @@
 // precio, la imagen y el código de cada producto los manda el navegador del cliente y podrían venir alterados. Aquí se
 // comparan con el catálogo (mismas reglas del carrito: lib/cartRefresh.ts → currentOf), con la tienda de Fortnite del día
 // y entre sí. Ojo: un precio del catálogo puede haber cambiado de verdad desde el pedido.
-import { autoConfirmNote, type AutoTarget } from "@/lib/autoOrders";
+import type { AutoTarget } from "@/lib/autoOrders";
 import { USD_FALLBACK } from "@/lib/rates";
 import { clubXboxOption, giftVbucks, isShopGift, movedSlug, realItem, type RealItem, type ShopIndex } from "./chat/catalog";
 import { posing, quote, textDoubts } from "./chat/claims";
@@ -250,6 +250,13 @@ export function orderWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderWarn
   return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
 }
 
+/** Lo que hay que mirar antes de dar por bueno un pago, también en un pedido viejo. */
+export function paymentWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderWarning[] {
+  const list = orderWarnings(o, { ...ctx, always: true }).filter((w) => w.tone !== "info");
+  if ((o.currency || "PEN").toUpperCase() !== "USD" || ctx.usdRate) return list;
+  return [...list, { id: "rate", tone: "warn", text: "Todavía no tenemos el tipo de cambio de hoy: compara tú los dólares con la suma en soles." }];
+}
+
 /** Lo que hay que mirar otra vez al entregar. Pasados unos días el precio y el catálogo pudieron cambiar de verdad: queda
  *  solo lo que sigue siendo cierto. */
 export function deliveryWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderWarning[] {
@@ -259,21 +266,3 @@ export function deliveryWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderW
 
 /** ¿Tiene algo rojo? */
 export const hasDanger = (list: OrderWarning[]) => list.some((w) => w.tone === "danger");
-
-/** Lo que no cuadra en un pedido, en una frase (null = todo bien). */
-export function priceWarning(o: PayableOrder, ctx: WarnContext = {}): string | null {
-  const list = orderWarnings(o, { ...ctx, always: true }).filter((w) => w.tone !== "info");
-  return list.length ? list.map((w) => w.text).join(" ") : null;
-}
-
-/** Pregunta antes de confirmar un pago con un solo toque: solo si algo no cuadra o si se va a comprar una recarga
- *  (no se puede deshacer). null = no hace falta preguntar. `ctx`: con el cambio y la tienda del día se nota más. */
-export function confirmPaymentQuestion(o: PayableOrder, money: string, ctx: WarnContext = {}): string | null {
-  const list = orderWarnings(o, { ...ctx, always: true }).filter((w) => w.tone !== "info"), auto = autoConfirmNote(o);
-  if (!list.length && !auto) return null;
-  return [
-    `¿Confirmar el pago? Hazlo solo si ya viste ${money} en tu cuenta.`,
-    list.length > 0 && `⚠ Revisa antes:\n${list.map((w) => `• ${w.text}`).join("\n")}`,
-    auto,
-  ].filter(Boolean).join("\n\n");
-}

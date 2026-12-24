@@ -64,9 +64,13 @@ function withAvatar(user: User): User {
   } catch { return user; }
 }
 
+// Sin almacenamiento (bloqueado o lleno) la cuenta vive aquí durante la visita, igual que su token (lib/api.ts).
+let unsaved: User | null = null;
+
 const stored = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 
 function getSession(): User | null {
+  if (unsaved) return unsaved;
   try {
     const u = JSON.parse(localStorage.getItem(SESSION_KEY) ?? "null") as User | null;
     // Dañada o de una versión muy vieja: sin usuario y correo no hay cuenta que mostrar.
@@ -78,15 +82,14 @@ function getSession(): User | null {
     return withAvatar(u);
   } catch { return null; }
 }
-/** false = el navegador no dejó guardar (sin espacio o almacenamiento bloqueado). */
-function saveSession(user: User | null): boolean {
+function saveSession(user: User | null) {
+  unsaved = null;
   try {
-    if (!user) { localStorage.removeItem(SESSION_KEY); return true; }
+    if (!user) { localStorage.removeItem(SESSION_KEY); return; }
     const { avatar, ...rest } = user;
     void avatar;
     localStorage.setItem(SESSION_KEY, JSON.stringify(rest));
-    return true;
-  } catch { return false; }
+  } catch { unsaved = user; }
 }
 function saveAvatar(id: User["id"], avatar: string | undefined) {
   try {
@@ -158,11 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function startSession(res: SessionResponse) {
     setToken(res.token ?? null);
     const u = withAvatar(res.user);
-    if (!saveSession(u) || (res.token && getToken() !== res.token)) {
-      closeSession(false);
-      throw new AuthError(EN ? "Your browser isn't letting us keep you signed in. Leave private mode or free up some space and try again."
-        : "Tu navegador no nos deja guardar tu sesión. Sal del modo privado o libera espacio e inténtalo de nuevo.", 507, "NO_STORAGE");
-    }
+    saveSession(u);
     if (res.device) { try { localStorage.setItem(DEVICE_KEY, res.device); } catch { /* sin espacio: entra igual */ } }
     setUser(u);
     setExpired(false);

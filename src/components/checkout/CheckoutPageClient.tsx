@@ -260,15 +260,19 @@ function Checkout() {
 
   if (done) return <OrderSuccess order={done.order} token={done.token} />;
 
+  // Se dice en cuanto pasa (un regalo que vence con la página abierta), sin esperar a que toque pagar.
+  const blockedNow = (list: CartItem[], paid: boolean) => (list.some((i) => problem(i)) ? blockedText(list, paid) : "");
+  const alertText = notice || blockedNow(items, false);
+
   const waitRates = paysInUsd(method) && !ratesReady;
   const payButton = (
     <button type="submit" form={FORM_ID} disabled={waitRates} className="btn btn-primary btn-lg w-full px-4">
-      {waitRates ? <><Loader2 size={18} className="animate-spin" aria-hidden /> {EN ? "Working out the total…" : "Calculando el total…"}</> : label}
+      {waitRates ? <><Loader2 size={18} className="animate-spin" aria-hidden /> {EN ? "Checking the exchange rate…" : "Consultando el tipo de cambio…"}</> : label}
     </button>
   );
-  const alert = notice && (
+  const alert = alertText && (
     <p role="alert" className="flex items-start gap-2 text-sm font-semibold leading-snug text-danger">
-      <CircleAlert size={17} className="mt-px flex-shrink-0" aria-hidden /> {notice}
+      <CircleAlert size={17} className="mt-px flex-shrink-0" aria-hidden /> {alertText}
     </p>
   );
 
@@ -328,7 +332,7 @@ function Checkout() {
 
       {/* Celular: total y botón siempre a la vista. Mientras escribe en un campo se aparta, para no tapar el teclado. */}
       {items.length > 0 && (
-        <div className={`sticky bottom-0 z-30 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden ${notice ? "" : "group-has-[.field:focus]/compra:static"}`}>
+        <div className={`sticky bottom-0 z-30 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden ${alertText ? "" : "group-has-[.field:focus]/compra:static"}`}>
           <div className="mx-auto max-w-[640px] space-y-2.5">{alert}{payButton}</div>
         </div>
       )}
@@ -338,7 +342,7 @@ function Checkout() {
         open={!!paying} onClose={closePay}
         method={(paying?.method ?? method) as PaymentId} total={paying?.total ?? total} orderNumber={paying?.number ?? ""}
         proofRequired={proofRequired} proof={proof} onPick={pickProof} preparing={preparing} proofError={proofError}
-        sending={sending} sentTo={sentTo} error={saveError} onConfirm={send}
+        sending={sending} sentTo={sentTo} error={saveError || (paying && !sending && !sentTo ? blockedNow(paying.items, true) : "")} onConfirm={send}
       />
     </>
   );

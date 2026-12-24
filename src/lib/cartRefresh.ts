@@ -29,7 +29,7 @@ import { baseSlug, isUkraineItem } from "@/lib/paymentProof";
 
 interface Named {
   slug: string; name?: string; nameEN?: string; amount?: string; amountEN?: string;
-  price?: number; priceUA?: number; priceOld?: number; availableUntil?: number; offer?: FortniteOffer;
+  img?: string; price?: number; priceUA?: number; priceOld?: number; availableUntil?: number; offer?: FortniteOffer;
 }
 type Current = Pick<CartItem, "name" | "price" | "priceOld">;
 
@@ -49,6 +49,10 @@ for (const list of [
 ] as Named[][]) {
   for (const p of list) if (typeof p.price === "number" && !CATALOG.has(p.slug)) CATALOG.set(p.slug, p);
 }
+
+/** La foto vigente: la que se guardó puede ya no existir (se cambian de nombre al mejorarlas). */
+const imgOf = (slug: string, saved: string) =>
+  (CATALOG.get(baseSlug(slug)) ?? ALL_WW_PRODUCTS.find((p) => p.slug === slug.replace(/-(cuenta|uid)$/, "")))?.img || saved;
 
 /** Slug con el que un producto de la lista de deseos entra al carrito. Wuthering Waves se vende
  *  por método ("-cuenta" / "-uid"): desde la lista entra "Vía Cuenta", el método por defecto de su página. */
@@ -133,9 +137,10 @@ export function currentOf(item: CartItem, EN: boolean, now = realNow()): Current
  *  (su precio depende de los meses, que la lista no guarda). */
 export function refreshWishes(items: WishlistItem[], now = realNow()): WishlistItem[] {
   return items.flatMap((it) => {
-    if (it.slug === "club-xbox") return [it];
+    const img = imgOf(it.slug, it.img);
+    if (it.slug === "club-xbox") return [{ ...it, img }];
     const cur = currentOf({ ...it, slug: cartSlugForWish(it.slug), quantity: 1 }, false, now);
-    return cur ? [{ ...it, price: cur.price, priceOld: cur.priceOld }] : [];
+    return cur ? [{ ...it, img, price: cur.price, priceOld: cur.priceOld }] : [];
   });
 }
 
@@ -154,9 +159,10 @@ export function refreshCartFull(items: CartItem[], EN: boolean, now = realNow())
     const cur = currentOf(it, EN, now);
     // Sin precio (un regalo guardado a medias) tampoco se vende: el servidor rechazaría el pedido ya pagado.
     if (!cur || !(cur.price >= 0.01)) { changed = true; removed.push({ slug: it.slug, name: goneName(it, EN) }); continue; }
-    if (cur.name !== it.name || cur.price !== it.price || cur.priceOld !== it.priceOld || it.promoEnd != null) {
+    const img = imgOf(it.slug, it.img);
+    if (cur.name !== it.name || cur.price !== it.price || cur.priceOld !== it.priceOld || img !== it.img || it.promoEnd != null) {
       changed = true;
-      out.push({ ...it, ...cur, promoEnd: undefined });
+      out.push({ ...it, ...cur, img, promoEnd: undefined });
     } else out.push(it);
   }
   return { items: changed ? out : items, removed };

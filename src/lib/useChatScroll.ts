@@ -39,8 +39,13 @@ export function useChatScroll(ref: RefObject<HTMLElement | null>, { count, mine,
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // Solo se suelta del final si la pantalla SUBE: una foto que crece al cargar aleja el final sin que nadie se mueva.
+    let top = el.scrollTop;
     const onScroll = () => {
-      stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+      const up = el.scrollTop < top;
+      top = el.scrollTop;
+      if (el.scrollHeight - top - el.clientHeight < 120) stick.current = true;
+      else if (up) stick.current = false;
       setAway(!stick.current);
       if (stick.current) setUnseen(0);
     };

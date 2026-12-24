@@ -4,8 +4,12 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL!;
 // privadas del backend (perfil, contraseña, historial de pedidos) lo exigen.
 export const TOKEN_KEY = "kidstore_token";
 
+// Si el navegador no deja guardar (almacenamiento bloqueado o lleno), la sesión dura lo que la página abierta.
+let unsaved: string | null = null;
+
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
+  if (unsaved) return unsaved;
   try {
     return localStorage.getItem(TOKEN_KEY);
   } catch {
@@ -14,11 +18,12 @@ export function getToken(): string | null {
 }
 
 export function setToken(token: string | null) {
+  unsaved = null;
   try {
     if (token) localStorage.setItem(TOKEN_KEY, token);
     else localStorage.removeItem(TOKEN_KEY);
   } catch {
-    /* almacenamiento no disponible */
+    unsaved = token;
   }
 }
 

@@ -1,10 +1,10 @@
 "use client";
-// Menú y buscador del celular y la tableta: cada uno ocupa la pantalla y un paso del historial («atrás» los cierra), por eso
-// sus enlaces reemplazan ese paso en vez de sumar otro.
-import { useCallback, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+// Menú y buscador del celular y la tableta: cada uno ocupa la pantalla y un paso del historial («atrás» los cierra). Siguen a
+// la vista hasta que la página nueva está lista.
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { ArrowRight, ChevronRight, CircleHelp, Heart, LayoutGrid, LogOut, MessageCircle, MessagesSquare, PackageSearch, ShoppingBag, Star, UserPlus } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { coverCrop } from "@/components/ui/GameCard";
@@ -19,12 +19,9 @@ import { whatsappLink } from "@/config/site";
 import { useUnreadMessages } from "@/lib/unread";
 import type { Game } from "@/types";
 
-/**
- * Salir de una ventana hacia otra página. Si el enlace es de la misma página (solo cambian los parámetros), primero se cierra
- * la ventana y luego se navega; devuelve true cuando ya se encargó él.
- */
+/** Cierra la ventana al llegar a otra página. Un enlace a la misma (solo cambian los parámetros) no cambia de página: ese la
+ *  cierra al tocarlo. */
 function useLeave(open: boolean, onClose: () => void) {
-  const router = useRouter();
   const pathname = usePathname();
   const shown = useRef(pathname);
   useEffect(() => {
@@ -32,12 +29,7 @@ function useLeave(open: boolean, onClose: () => void) {
     shown.current = pathname;
     if (open) onClose();
   }, [pathname, open, onClose]);
-  return useCallback((href: string) => {
-    if (href.split(/[?#]/)[0] !== pathname) return false;
-    onClose();
-    window.setTimeout(() => router.push(href), 140); // deja que la ventana devuelva su paso del historial
-    return true;
-  }, [pathname, onClose, router]);
+  return useCallback((href: string) => { if (href.split(/[?#]/)[0] === pathname) onClose(); }, [pathname, onClose]);
 }
 
 export function MobileSearch({ open, onClose, games }: { open: boolean; onClose: () => void; games: Game[] }) {
@@ -54,12 +46,12 @@ export function MobileSearch({ open, onClose, games }: { open: boolean; onClose:
   );
 }
 
-function GameShortcuts({ games, onPick }: { games: Game[]; onPick: (href: string) => boolean }) {
+function GameShortcuts({ games, onPick }: { games: Game[]; onPick: (href: string) => void }) {
   return (
     <ul className="grid grid-cols-4 gap-x-2.5 gap-y-3">
       {games.slice(0, 8).map((g) => (
         <li key={g.slug}>
-          <Link href={`/games/${g.slug}`} replace onClick={(e) => { if (onPick(`/games/${g.slug}`)) e.preventDefault(); }} className="block rounded-xl text-center active:scale-95">
+          <Link href={`/games/${g.slug}`} replace onClick={() => onPick(`/games/${g.slug}`)} className="block rounded-xl text-center active:scale-95">
             <Image src={g.image} alt="" width={88} height={88} className={`aspect-square w-full rounded-xl object-cover ${coverCrop(g)}`} />
             <span className="mt-1 block text-xs font-semibold leading-tight text-ink [overflow-wrap:anywhere]">{g.name}</span>
           </Link>
@@ -77,7 +69,7 @@ export default function MobileMenu({ open, onClose, games }: { open: boolean; on
   const unreadCount = useUnreadMessages();
   const unread = user ? unreadCount : 0;
   const leave = useLeave(open, onClose);
-  const go = (href: string) => (e: MouseEvent) => { if (leave(href)) e.preventDefault(); };
+  const go = (href: string) => () => leave(href);
   const auth = (mode: "login" | "register") => { onClose(); window.setTimeout(() => openModal(mode), 160); };
 
   const row = (href: string, icon: ReactNode, text: string, extra?: ReactNode) => (

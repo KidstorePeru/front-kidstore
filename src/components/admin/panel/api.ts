@@ -164,6 +164,12 @@ export async function pushStatus(dbId: string, uiStatus: string, opts: PushOpts 
       const ok = await ask({ title: "Falta una recarga de este pedido", body: `${error}\n\n¿Ya la hiciste a mano y quieres marcarlo Entregado?`, tone: "danger", confirm: "Sí, ya la hice" });
       return ok ? pushStatus(dbId, uiStatus, opts, { accept: [...accept, "queued"], again }) : "No se cambió: todavía falta una recarga automática.";
     }
+    // Rechazar también la captura nueva de un pago ya rechazado va en un solo paso. Si el servidor no lo acepta así, el pedido
+    // vuelve antes a «Pago por verificar»: sin eso, al cliente no le llegaría el motivo nuevo.
+    if (uiStatus === "rechazado" && from === "rechazado" && !json?.code) {
+      const back = await pushStatus(dbId, "verificar", { from });
+      return back === true ? pushStatus(dbId, "rechazado", { note, from: "verificar" }) : back;
+    }
     return error || `No se pudo cambiar el estado (error ${res.status}).`;
   } catch {
     return "No se pudo conectar con el servidor. Inténtalo de nuevo.";

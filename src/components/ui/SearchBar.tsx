@@ -20,8 +20,8 @@ import { discountOf, gamePrices, productHref, productShown, storeProducts } from
 interface Props {
   /** "bar": cabecera; "hero": grande, en la portada; "page": dentro de una ventana, con los resultados debajo. */
   variant?: "bar" | "hero" | "page";
-  /** Antes de ir a un resultado (la ventana del celular se cierra sola). Si devuelve true, él se encarga de navegar. */
-  onGo?: (href: string) => boolean | void;
+  /** Al ir a un resultado (la ventana del celular se cierra sola). */
+  onGo?: (href: string) => void;
   /** Reemplaza la página en el historial (dentro de una ventana que ya ocupa un paso). */
   replace?: boolean;
   inputRef?: React.RefObject<HTMLInputElement | null>;
@@ -72,18 +72,17 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
   const show = text.length > 0 && (inline || open);
   const optionId = (i: number) => `${listId}-${i}`;
 
-  function leave(href: string): boolean {
+  function leave(href: string) {
     setOpen(false);
     setActive(-1);
-    const handled = onGo?.(href) === true;
+    onGo?.(href);
     if (!inline) setQuery("");
-    return handled;
   }
   function go(href: string) {
-    if (leave(href)) return;
+    leave(href);
     if (replace) router.replace(href); else router.push(href);
   }
-  const onPick = (href: string) => (e: MouseEvent) => { if (!e.ctrlKey && !e.metaKey && leave(href)) e.preventDefault(); };
+  const onPick = (href: string) => (e: MouseEvent) => { if (!e.ctrlKey && !e.metaKey) leave(href); };
 
   /** Un solo destino posible: ese producto, su pestaña o su juego. Con varios, la lista completa. */
   function target(): string | null {

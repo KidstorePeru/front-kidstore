@@ -8,15 +8,16 @@ import {
 import AutoBox from "@/components/admin/AutoBox";
 import Dialog from "@/components/ui/Dialog";
 import { parseActivationLink } from "@/lib/activationLink";
-import { autoConfirmNote, autoValid } from "@/lib/autoOrders";
+import { autoConfirmNote, autoValid, needsHands } from "@/lib/autoOrders";
 import { clubMessageCode } from "@/lib/club";
 import type { ChatMessage } from "@/lib/orderChat";
+import { CLUB_CODE_PRODUCT } from "@/lib/paymentProof";
 import { useChatScroll } from "@/lib/useChatScroll";
 import { deliveryFields, isKnownMethod, money, orderInfoText, paymentLabel, waPhone } from "../orderFields";
 import { ask, snack } from "../panel/ask";
 import { StatusPill, statusOf } from "../panel/status";
 import { copyText } from "../panel/ui";
-import { deliveryWarnings, expectedUsd, hasDanger, orderWarnings, realItems, type OrderWarning } from "../priceCheck";
+import { deliveryWarnings, expectedUsd, hasDanger, orderWarnings, paymentWarnings, realItems, type OrderWarning } from "../priceCheck";
 import { ProductImage } from "../ProductThumb";
 import { quickReplies } from "../quickReplies";
 import { RegionTags } from "../RegionTag";
@@ -25,7 +26,7 @@ import { Messages, ToBottom } from "./Bubbles";
 import { chatDoubts, shownName } from "./claims";
 import { Composer, type ComposerHandle } from "./Composer";
 import { customerCard, rejectedBefore } from "./customer";
-import { type NextChat, waiting } from "./next";
+import { type NextChat, waited } from "./next";
 import { autoNote, hasClub, isLinkOrder, orderNotes } from "./notes";
 import { OrderInfo } from "./OrderInfo";
 import { ClubSheet, ConfirmSheet, DeliverSheet, RefundSheet, RejectSheet, type SheetKind, useShots } from "./Sheets";
@@ -81,8 +82,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const hour = Math.floor(now / 3_600_000);
   const said = useMemo(() => chatDoubts(messages), [messages]);
   const check = useCallback((always: boolean): OrderWarning[] => {
-    const list = [...orderWarnings({ ...order, status }, { usdRate: rate, shop, always, now: hour * 3_600_000 }), ...(always || UNPAID.includes(status) ? said : [])], n = rejectedBefore(customer, status);
-    if (always && order.currency === "USD" && !rate) list.unshift({ id: "rate", tone: "warn", text: "Todavía no tenemos el tipo de cambio de hoy: compara tú los dólares con la suma en soles." });
+    const list = [...(always ? paymentWarnings : orderWarnings)({ ...order, status }, { usdRate: rate, shop, now: hour * 3_600_000 }), ...(always || UNPAID.includes(status) ? said : [])], n = rejectedBefore(customer, status);
     if (!n) return list;
     const info = list.filter((w) => w.tone === "info");
     return [...list.filter((w) => w.tone !== "info"), { id: "rejected", tone: "warn", text: n === 1 ? "A este cliente ya le rechazaste un pago antes." : `A este cliente ya le rechazaste ${n} pagos antes.` }, ...info];
@@ -95,7 +95,8 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<string | null>(null); // lo que se acaba de resolver: ofrece el siguiente
+  const [done, setDone] = useState<{ what: string; at: number } | null>(null); // lo que se acaba de resolver: ofrece el siguiente
+  const resolved = (what: string) => setDone({ what: DONE[what] ?? "Problema resuelto", at: messages.at(-1)?.id ?? 0 });
   const [info, setInfo] = useState(false); // «Datos del pedido» en pantallas angostas
   const shots = useShots();
   const [seenStatus, setSeenStatus] = useState(status); // el estado que se veía al abrir la ventana
@@ -115,11 +116,11 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     if (r !== true) { setError(r); return; }
     setSheet(null); shots.reset();
     patch({ status: ui, newProof: false }); // se ve al instante; el chat trae el resto enseguida
-    setDone(ui);
+    resolved(ui);
   }
   const autoText = autoConfirmNote({ ...order, items: order.items.map((i, n) => ({ ...i, name: real[n].name })) });
   const confirmPayment = () => {
-    if (check(true).some((w) => w.tone !== "info") || autoText) openSheet("confirm");
+    if (check(true).length || autoText) openSheet("confirm");
     else void setStatus("procesando");
   };
 
@@ -131,7 +132,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.success) setError(json?.error || `No se pudo cambiar (error ${res.status}).`);
       else {
-        if (state === "closed" && live.chat.problem) setDone("resuelto");
+        if (state === "closed" && live.chat.problem) resolved("resuelto");
         patch((l) => ({ ...l, chat: { ...l.chat, state, closed: state === "closed" ? "admin" : null, problem: state === "open" ? l.chat.problem : false } }));
       }
     } catch { setError("No se pudo conectar con el servidor. Inténtalo de nuevo."); } finally { setBusy(false); }
@@ -152,11 +153,12 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   // ── Con el pago rechazado, mandó otra captura ──
   const [zoom, setZoom] = useState<ChatMessage | null>(null);
   const [looked, setLooked] = useState(0); // la última que ya abrió: primero se mira, después se decide
+  const retried = live.newProof && status === "rechazado";
   const again = useMemo(() => {
-    if (!live.newProof || status !== "rechazado") return [];
+    if (!retried) return [];
     const from = messages.findLastIndex((m) => m.kind === "status" && m.status === "rejected");
     return messages.slice(from + 1).filter((m) => m.kind === "image" && m.from === "customer");
-  }, [live.newProof, status, messages]);
+  }, [retried, messages]);
   const lastShot = again.at(-1), seenShot = !!lastShot && looked === lastShot.id;
   const openShot = (m: ChatMessage | null) => { if (m) setLooked(m.id); setZoom(m); };
 
@@ -213,7 +215,9 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const main: { label: string; short: string; Icon: LucideIcon; run: () => void; soft?: boolean } | null =
     unpaid ? { label: "Confirmar pago", short: "Confirmar pago", Icon: ShieldCheck, run: confirmPayment, soft: status === "rechazado" && !seenShot }
     : sendCode ? { label: "Enviar código del Club", short: "Enviar código", Icon: Ticket, run: () => openSheet("club") }
-    : status === "procesando" ? { label: "Marcar entregado", short: "Marcar entregado", Icon: PackageCheck, run: () => openSheet("deliver") } : null;
+    : status === "procesando" ? { label: "Marcar entregado", short: "Marcar entregado", Icon: PackageCheck, run: () => openSheet("deliver"), soft: !needsHands({ ...order, status }, now) } : null; // se compra sola: no hay que hacer nada
+  // Ya contestó y este pedido sigue pidiendo algo: ofrecer el siguiente solo tapa la conversación.
+  const answered = !!main && !!done && messages.some((m) => m.id > done.at && (m.from === "customer" || m.status?.startsWith("club_")));
   const wa = waPhone(order.phone);
   const copy = async (text: string, ok: string) => snack(await copyText(text) ? { text: ok } : { text: "El navegador no dejó copiar: selecciónalo y cópialo a mano", ok: false });
   const more: MenuItem[] = [
@@ -223,7 +227,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     ...(wa ? [{ label: "Escribir por WhatsApp", Icon: MessageCircle, href: `https://wa.me/${wa}` }] : []),
     // Solo copiar: abrirla desde aquí marcaría los mensajes como vistos por el cliente.
     ...(order.trackUrl ? [{ label: "Copiar enlace del pedido", Icon: Link2, run: () => void copy(order.trackUrl!, "Enlace copiado") }] : []),
-    ...(["verificar", "procesando", "pendiente"].includes(status) ? [{ label: "Rechazar el pago", Icon: XCircle, run: () => openSheet("reject"), danger: true }] : []),
+    ...(["verificar", "procesando", "pendiente"].includes(status) || retried ? [{ label: retried ? "Rechazar también la nueva" : "Rechazar el pago", Icon: XCircle, run: () => openSheet("reject"), danger: true }] : []),
     ...(status !== "reembolsado" && status !== "pendiente" ? [{ label: "Reembolsar", Icon: Undo2, run: () => openSheet("refund"), danger: true }] : []),
   ];
   const mainButton = main && (
@@ -284,9 +288,9 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
               </button>
             </div>
           )}
-          {lastShot && <NewProofBar count={again.length} seen={seenShot} busy={busy} onSee={() => openShot(lastShot)} onReview={() => void setStatus("verificar")} />}
+          {lastShot && <NewProofBar count={again.length} seen={seenShot} busy={busy} onSee={() => openShot(lastShot)} onReview={() => void setStatus("verificar")} onReject={() => openSheet("reject")} />}
           {error && !sheet && <div className="flex-shrink-0 border-b border-line bg-danger-soft px-4 py-2.5"><ErrorLine>{error}</ErrorLine></div>}
-          {done && <DoneBar what={DONE[done] ?? "Problema resuelto"} strong={!main} next={next ?? null} now={now} onOpen={onOpen} onClose={() => setDone(null)} />}
+          {done && !answered && <DoneBar what={done.what} strong={!main} next={next ?? null} now={now} onOpen={onOpen} onClose={() => setDone(null)} />}
 
           {/* Mensajes */}
           <div className="relative flex min-h-0 flex-1 flex-col">
@@ -316,8 +320,8 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
 
       <Dialog open={info && !wide} onClose={() => setInfo(false)} title={`Datos del pedido #${order.id}`} variant="sheet" closeOnBack>{info && infoBox}</Dialog>
 
-      {sheet === "confirm" && <ConfirmSheet {...base} warnings={check(true).filter((w) => w.tone !== "info")} auto={autoText} autoOk={autoValid(order) > 0} what={{ products, account: fields.map((f) => f.value).join(" · ") }} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })} />}
-      {sheet === "deliver" && <DeliverSheet {...base} shots={shots} wide={wide} dragging={dragging} isLink={link} linkSent={linkSent} warnings={toDeliver} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })}
+      {sheet === "confirm" && <ConfirmSheet {...base} warnings={check(true)} auto={autoText} autoOk={autoValid(order) > 0} what={{ products, account: fields.map((f) => f.value).join(" · ") }} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })} />}
+      {sheet === "deliver" && <DeliverSheet {...base} shots={shots} wide={wide} dragging={dragging} isLink={link} linkSent={linkSent} byCode={order.items.every((i) => i.slug === CLUB_CODE_PRODUCT) && club?.choice !== "access" && !!(club?.codeSent || codes.length)} warnings={toDeliver} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })}
         clubWarning={withClub && club?.choice === "access" && (club.codeSent || codes.length) ? `Le enviaste ${codes.length ? `el código ${codes.join(", ")}` : "un código"} y pidió que lo actives con su cuenta. Si lo activaste tú, anula ese código en kidstoreperu.net: todavía sirve.` : null} />}
       {sheet === "refund" && <RefundSheet {...base} shots={shots} wide={wide} dragging={dragging} codes={codes} linkSent={linkSent} />}
       {sheet === "reject" && <RejectSheet {...base} initial={order.proofSeenIn?.length ? "Comprobante repetido o de otro pedido" : ""} />}
@@ -339,14 +343,16 @@ function LoadingMessages({ offline }: { offline: boolean }) {
 }
 
 /** Le rechazaste el pago y mandó otra captura: verla y decidir, sin buscarla en la conversación. */
-function NewProofBar({ count, seen, busy, onSee, onReview }: { count: number; seen: boolean; busy: boolean; onSee: () => void; onReview: () => void }) {
+function NewProofBar({ count, seen, busy, onSee, onReview, onReject }: { count: number; seen: boolean; busy: boolean; onSee: () => void; onReview: () => void; onReject: () => void }) {
   return (
     <section aria-label="Nueva captura del pago" className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-line bg-warn-soft px-3 py-2.5 text-[13px] lg:px-4">
       <Camera size={18} aria-hidden className="flex-shrink-0 text-warn max-sm:hidden" />
       <p className="min-w-[200px] flex-1 leading-snug text-muted"><b className="block text-ink">{count === 1 ? "Mandó otra captura" : `Mandó ${count} capturas más`}</b>
         Si el dinero ya está en tu cuenta, confirma el pago. Si aún no lo ves, déjalo por verificar.</p>
       <div className="flex gap-2 max-sm:w-full">
-        <button type="button" onClick={onSee} className={`btn btn-sm min-h-11 max-sm:flex-1 lg:min-h-10 ${seen ? "btn-secondary" : "btn-primary"}`}>{count === 1 ? "Ver la captura" : "Ver la última"}</button>
+        {/* Primero se mira; ya vista, se decide (la imagen sigue ahí abajo, en el chat). */}
+        {seen ? <button type="button" disabled={busy} onClick={onReject} className="btn btn-danger-soft btn-sm min-h-11 max-sm:flex-1 lg:min-h-10">Rechazarla</button>
+          : <button type="button" onClick={onSee} className="btn btn-primary btn-sm min-h-11 max-sm:flex-1 lg:min-h-10">{count === 1 ? "Ver la captura" : "Ver la última"}</button>}
         <button type="button" disabled={busy} onClick={onReview} className="btn btn-secondary btn-sm min-h-11 max-sm:flex-1 lg:min-h-10">{busy ? "Guardando…" : "Dejar por verificar"}</button>
       </div>
     </section>
@@ -371,7 +377,7 @@ function ChatStateBar({ closed, problem, reopened, refunded, busy, onSet }: {
   );
 }
 
-/** Después de resolver uno, el siguiente que lleva más tiempo esperando está a un toque (o Alt+N). */
+/** Después de resolver uno, el siguiente por atender está a un toque (o Alt+N). */
 function DoneBar({ what, strong, next, now, onOpen, onClose }: {
   what: string;
   /** Este pedido ya no pide nada: el siguiente es el botón principal. */
@@ -382,7 +388,7 @@ function DoneBar({ what, strong, next, now, onOpen, onClose }: {
     <div role="status" className="flex flex-shrink-0 items-center gap-3 border-b border-line bg-ok-soft px-3 py-2 text-[13px] text-ink lg:px-4">
       <CheckCheck size={18} aria-hidden className="flex-shrink-0 text-ok" />
       <p className="min-w-0 flex-1 leading-snug"><b className="block">{what}</b>
-        <span className="block truncate text-muted">{next ? <>Sigue #{next.order.id} · {waiting(next.since, now)} · {next.why}</> : "No queda nadie esperando."}</span></p>
+        <span className="block truncate text-muted">{next ? <>Sigue #{next.order.id} · {next.why} · {waited(next.since, now)}</> : "No queda nadie esperando."}</span></p>
       {next && onOpen
         ? <button type="button" onClick={() => onOpen(next.order.dbId)} title="También con Alt+N" aria-label={`Atender el siguiente: pedido #${next.order.id}`} className={`btn btn-sm min-h-11 flex-shrink-0 lg:min-h-9 ${strong ? "btn-primary" : "btn-secondary"}`}><span>Atender<span className="max-sm:hidden"> siguiente</span></span> <ArrowRight size={16} aria-hidden /></button>
         : <button type="button" onClick={onClose} className="btn btn-ghost btn-sm min-h-10 lg:min-h-9">Entendido</button>}

@@ -5,11 +5,11 @@
 // Orden: destacadas por el equipo → más estrellas → con comentario o captura → más recientes.
 // La primera página (sin filtros) llega ya hecha del servidor (`initial`); los filtros se piden desde el navegador.
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, ChevronRight, Loader2, MessageSquareHeart, RotateCw, ShieldCheck } from "lucide-react";
+import { Loader2, MessageSquareHeart, RotateCw, ShieldCheck } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import PageHeader from "@/components/layout/PageHeader";
 import UrlParams from "@/components/layout/UrlParams";
 import { ChipRow, chipClass } from "@/components/game/GamesGrid";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -98,20 +98,9 @@ export default function ReviewsPageClient({ initial }: { initial: ReviewsRespons
       <UrlParams onRead={onParams} />
       <Navbar />
       <main className="pb-16" style={{ background: "var(--bg)", minHeight: "70vh" }}>
-        <div className="mx-auto max-w-[1200px] px-4 py-6 lg:px-6 lg:py-9">
-          <nav aria-label={EN ? "Breadcrumb" : "Ruta"} className="mb-3 flex items-center gap-1.5 text-[13px] text-muted">
-            <Link href="/" className="inline-flex min-h-8 items-center hover:underline">{EN ? "Home" : "Inicio"}</Link><ChevronRight size={14} aria-hidden />
-            <span aria-current="page">{EN ? "Reviews" : "Reseñas"}</span>
-          </nav>
-          <header className="mb-6">
-            <h1 className="text-[26px] font-bold leading-tight text-ink sm:text-[34px]">
-              {gameName ? (EN ? `${gameName} reviews` : `Reseñas de ${gameName}`) : (EN ? "Customer reviews" : "Reseñas de nuestros clientes")}
-            </h1>
-            <p className="mt-2 flex items-start gap-1.5 text-[15px] leading-snug text-muted">
-              <BadgeCheck size={18} className="mt-px flex-shrink-0 text-ok" aria-hidden />
-              {EN ? "Real reviews from delivered orders. Only published when the customer agrees." : "Reseñas reales de pedidos entregados. Solo se publican si el cliente lo acepta."}
-            </p>
-          </header>
+        <div className="mx-auto max-w-[1240px] px-4 py-7 sm:py-10 lg:px-8">
+          <PageHeader title={gameName ? (EN ? `${gameName} reviews` : `Reseñas de ${gameName}`) : (EN ? "Customer reviews" : "Reseñas de nuestros clientes")}
+            lead={EN ? "Real reviews from delivered orders. Only published when the customer agrees." : "Reseñas reales de pedidos entregados. Solo se publican si el cliente lo acepta."} />
 
           {failed && (
             <div role="alert" className="panel flex flex-col items-center gap-3 p-8 text-center">

@@ -147,8 +147,6 @@
   --error:        var(--danger);
   --success:      var(--ok);
   --warning:      var(--warn);
-  /* Superficie de marca para cabeceras destacadas (texto blanco en ambos temas). */
-  --brand-panel:  linear-gradient(135deg, #6F5AD0 0%, #5B3BB5 100%);
   --hero-bg:      #161020;
   --hero-text:    #FFFFFF;
   /* Fondo de TODAS las imágenes de producto sueltas: varias llevan letras blancas y sobre blanco no se veían. */

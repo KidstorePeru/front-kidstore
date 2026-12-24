@@ -9,7 +9,9 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
+import { coverCrop } from "@/components/ui/GameCard";
 import { usePreferences } from "@/context/PreferencesContext";
+import { games } from "@/data";
 import { PurchaseTabs, type PurchaseTab } from "./PurchaseKit";
 
 const ICONS = { fast: Zap, safe: ShieldCheck, lock: Lock, region: Globe2, gift: Gift, user: UserRound, pay: CreditCard, game: Gamepad2 } satisfies Record<string, LucideIcon>;
@@ -28,10 +30,8 @@ const ACCENT: Record<string, string> = {
   "honor-of-kings": "#F0B94B", "team-fight-tactics": "#F5A93B", "discord": "#7C88FF", "rocket-league": "#FF7F1F",
   "free-fire": "#FFA024", "mobile-legends": "#4FA6FF", "blood-strike": "#FF5140", "stumble-guys": "#3CCBFF",
 };
-// Altura del recorte cuadrado de la portada (0 = arriba), para no cortar su título.
-const COVER_Y: Record<string, number> = { "discord": 0, "fortnite": 0, "wuthering-waves": 0, "team-fight-tactics": 50, "honor-of-kings": 50 };
-
 export interface GameRef { slug: string; name: string }
+const cropOf = (slug: string) => coverCrop(games.find((g) => g.slug === slug));
 
 /** Cabecera con identidad del juego. Siempre oscura (en los dos temas), para que la portada se luzca y el texto se lea. */
 export function GameHeader({ EN, game, section, title, facts, rating = true, children }: {
@@ -54,7 +54,7 @@ export function GameHeader({ EN, game, section, title, facts, rating = true, chi
         <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 sm:grid-cols-[96px_minmax(0,1fr)] sm:gap-x-5">
           <span className="relative block aspect-square w-full overflow-hidden rounded-2xl shadow-float sm:row-span-2 sm:self-center"
             style={{ boxShadow: `0 0 0 2px ${accent}, 0 12px 32px -8px rgba(0,0,0,.6)` }}>
-            <Image src={cover} alt={game.name} fill sizes="96px" loading="eager" className="object-cover" style={{ objectPosition: `50% ${COVER_Y[game.slug] ?? 25}%` }} />
+            <Image src={cover} alt={game.name} fill sizes="96px" loading="eager" className={`object-cover ${cropOf(game.slug)}`} />
           </span>
           <h1 className="text-balance text-[22px] font-bold leading-[1.2] sm:self-end sm:text-[30px]">{title}</h1>
           <ul className="col-span-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:self-start">
@@ -125,7 +125,7 @@ export function Unavailable({ game, others = [] }: { game: GameRef; others?: Pur
       <main style={{ background:"var(--bg)", minHeight:"70vh" }}>
         <div className="mx-auto flex max-w-[560px] flex-col items-center px-4 py-12 text-center sm:py-20">
           <span className="relative h-24 w-24 overflow-hidden rounded-2xl shadow-float">
-            <Image src={`/games/${game.slug}.jpg`} alt="" fill sizes="96px" className="object-cover" style={{ objectPosition: `50% ${COVER_Y[game.slug] ?? 25}%` }} />
+            <Image src={`/games/${game.slug}.jpg`} alt="" fill sizes="96px" className={`object-cover ${cropOf(game.slug)}`} />
             <span className="absolute inset-0 flex items-center justify-center" style={{ background: "rgba(16,11,28,.62)" }}>
               <PauseCircle size={34} aria-hidden style={{ color: "#fff" }} />
             </span>

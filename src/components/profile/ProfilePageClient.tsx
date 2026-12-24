@@ -113,7 +113,7 @@ function SignedOut({ ask }: { ask: boolean }) {
   }, [openModal, ask, view]);
   return (
     <div className="mx-auto max-w-2xl py-6 sm:py-10">
-      <Empty title={EN ? "Sign in to your account" : "Entra a tu cuenta"}
+      <Empty as="h1" title={EN ? "Sign in to your account" : "Entra a tu cuenta"}
         desc={EN ? "Here you'll see your orders, their chats and your details." : "Aquí verás tus pedidos, sus chats y tus datos."}>
         <button type="button" onClick={() => openModal("login")} className="btn btn-primary">{EN ? "Sign in" : "Iniciar sesión"}</button>
         <button type="button" onClick={() => openModal("register")} className="btn btn-secondary">{EN ? "Create account" : "Crear cuenta"}</button>

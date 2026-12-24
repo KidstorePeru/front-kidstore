@@ -177,7 +177,7 @@ function Preferences({ EN }: { EN: boolean }) {
   return (
     <Block title={EN ? "Preferences" : "Preferencias"} desc={EN ? "Saved on this device." : "Se guardan en este aparato."}>
       <div className="space-y-4">
-        <div><p className="field-label">{EN ? "Theme" : "Tema"}</p><ThemeSelect EN={EN} className="[&_button]:min-h-11 [&_button]:text-[13px] sm:[&_button]:min-h-9" /></div>
+        <div><p className="field-label">{EN ? "Theme" : "Tema"}</p><ThemeSelect EN={EN} /></div>
         <Choice<Lang> label={EN ? "Language" : "Idioma"} value={lang} onPick={setLang} options={[["ES", "Español"], ["EN", "English"]]} />
         <Choice<Currency> label={EN ? "Currency" : "Moneda"} value={currency} onPick={setCurrency}
           options={[["PEN", "Soles (S/)"], ["USD", EN ? "Dollars ($)" : "Dólares ($)"]]} />
@@ -193,7 +193,7 @@ function Choice<T extends string>({ label, value, options, onPick }: { label: st
       <div role="group" aria-label={label} className="flex gap-1 rounded-xl bg-sunken p-1">
         {options.map(([id, text]) => (
           <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)}
-            className={`min-h-11 flex-1 rounded-lg px-2.5 text-[13px] font-bold sm:min-h-9 transition-colors ${value === id ? "bg-card text-primary shadow-soft" : "text-muted hover:text-ink"}`}>
+            className={`min-h-11 flex-1 rounded-lg px-2.5 text-[13px] font-bold transition-colors lg:min-h-9 lg:text-xs ${value === id ? "bg-card text-primary shadow-soft" : "text-muted hover:text-ink"}`}>
             {text}
           </button>
         ))}

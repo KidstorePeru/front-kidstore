@@ -13,7 +13,7 @@ register(
       return next(s, c);
     }`),
 );
-const { orderWarnings, priceWarning, confirmPaymentQuestion, checkOrderPrices, expectedUsd, worthChecking } = await import("../src/components/admin/priceCheck.ts");
+const { orderWarnings, paymentWarnings, checkOrderPrices, expectedUsd, worthChecking } = await import("../src/components/admin/priceCheck.ts");
 const { sameName, realItem, giftPrice } = await import("../src/components/admin/chat/catalog.ts");
 const F = await import("../src/components/admin/orderFields.ts");
 const { currentOf } = await import("../src/lib/cartRefresh.ts");
@@ -52,7 +52,7 @@ test("un código barato con el nombre de uno caro: se ve el del catálogo y sale
   assert.equal(rest.length, 0);
   assert.deepEqual([w.tone, w.item, w.text], ["danger", 0, "El cliente mandó otro nombre: «12.500 V-Bucks». El código es de «800 V-Bucks»."]);
   assert.equal(realItem(o.items[0]).name, "800 V-Bucks");
-  assert.match(F.orderInfoText(o), /• 800 V-Bucks ×1.*\n\s+⚠ El cliente mandó otro nombre: «12\.500 V-Bucks»/);
+  assert.match(F.orderInfoText(o), /• 800 V-Bucks ×1.*\n\s+Ojo: el cliente mandó otro nombre: «12\.500 V-Bucks»/);
   // Otros intentos: sumar de más, otra región, otro juego, más meses o el método que no es
   for (const [slug, name, price] of [
     ["pavos-800", "800 V-Bucks + 12.500 de regalo", 22.9], ["pavos-800", "800 V-Bucks · Región Ucrania", 22.9], ["pavos-800", "8.000 V-Bucks", 22.9],
@@ -165,10 +165,13 @@ test("los pedidos viejos no se llenan de avisos, pero al confirmar siempre se re
   assert.deepEqual([at("procesando", 72), at("entregado", 1), at("reembolsado", 1), at("cancelado", 1), at("rechazado", 24 * 30)], [0, 0, 0, 0, 0]);
   assert.ok(worthChecking({ status: "procesando", createdAt: ago(100), updatedAt: ago(1) }, NOW)); // recién pagado
   const old = order(items, { status: "rechazado", createdAt: ago(24 * 30) });
-  assert.match(priceWarning(old), /mandó otro nombre/);
-  assert.match(confirmPaymentQuestion(old, "S/ 28.90"), /Revisa antes:\n• El cliente mandó otro nombre/);
-  assert.equal(confirmPaymentQuestion(order([line("pavos-800", "800 V-Bucks", 22.9)]), "S/ 22.90"), null);
-  assert.match(confirmPaymentQuestion(order([line("pavos-800", "800 V-Bucks", 22.9)], { sameNumber: true }), "S/ 22.90"), /otro pedido con este mismo número/);
+  const good = line("pavos-800", "800 V-Bucks", 22.9), before = (o, ctx) => paymentWarnings(o, ctx).map((w) => w.text).join("\n");
+  assert.match(before(old), /^El cliente mandó otro nombre/);
+  assert.equal(before(order([good])), "");
+  assert.match(before(order([good], { sameNumber: true })), /otro pedido con este mismo número/);
+  const usd = order([good], { currency: "USD", paymentMethod: "binance", total: 6.6 });
+  assert.match(before(usd), /^Todavía no tenemos el tipo de cambio de hoy/); // sin él, un total en dólares se compara a mano
+  assert.doesNotMatch(before(usd, { usdRate: 0.2867 }), /tipo de cambio/);
 });
 
 test("Robux pasados a Vía Cuenta conservan su nombre y su precio después de pagar; antes, no cuela", () => {

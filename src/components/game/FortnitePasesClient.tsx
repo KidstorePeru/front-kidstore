@@ -30,9 +30,12 @@ import {
   type BuyState, type ImgFit, type PurchaseOption,
 } from "@/components/purchase/PurchaseKit";
 import { isBlank } from "@/components/purchase/typed";
+import { useKeptChoice } from "@/components/purchase/useKeptChoice";
 
 const SLUG = "fortnite";
 const BASE = `/games/${SLUG}/pases`;
+
+const PASES = [...BATTLE_PASSES, ...CLUB];
 
 export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   const { lang } = usePreferences();
@@ -71,6 +74,10 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
+  useKeptChoice(`${SLUG}/pases`, {
+    items: PASES, select: setSelected, data: { months, epicId },
+    restore: (d) => { setMonths(d.months); setEpicId(d.epicId); },
+  });
   const pickRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
   const epicRef = useRef<HTMLDivElement>(null);

@@ -14,11 +14,14 @@ const EVENT = "ks:theme";
 const BAR = { light: "#F6F7FB", dark: "#10121C" } as const; // --bg de cada tema
 
 const inAdmin = () => window.location.pathname.startsWith("/admin");
+const prefKey = () => (inAdmin() ? ADMIN_KEY : STORE_KEY);
+// Sin almacenamiento (bloqueado o lleno) lo elegido vale mientras la página siga abierta.
+const unsaved = new Map<string, ThemePref>();
 
 /** Lo que eligió la persona. Sin elegir: la tienda sigue al aparato; el panel, oscuro como siempre. */
 function readPref(): ThemePref {
-  let v: string | null = null;
-  try { v = localStorage.getItem(inAdmin() ? ADMIN_KEY : STORE_KEY); } catch { /* sin almacenamiento */ }
+  let v: string | null = unsaved.get(prefKey()) ?? null;
+  if (!v) try { v = localStorage.getItem(prefKey()); } catch { /* sin almacenamiento */ }
   return v === "light" || v === "dark" || v === "auto" ? v : inAdmin() ? "dark" : "auto";
 }
 const resolve = (p: ThemePref): Theme =>
@@ -40,7 +43,8 @@ export function applyTheme(smooth = false) {
 }
 
 export function setThemePref(p: ThemePref) {
-  try { localStorage.setItem(inAdmin() ? ADMIN_KEY : STORE_KEY, p); } catch { /* sin almacenamiento */ }
+  unsaved.delete(prefKey());
+  try { localStorage.setItem(prefKey(), p); } catch { unsaved.set(prefKey(), p); }
   applyTheme(true);
 }
 

@@ -48,7 +48,7 @@ export function AskHost() {
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={() => close(null)} className="btn btn-secondary">{o.cancel ?? "No, volver"}</button>
           <button type="button" ref={main} disabled={missing} onClick={() => close({ text: text.trim() })}
-            className={`btn ${o.tone === "danger" ? "btn-danger" : o.tone === "success" ? "btn-success" : "btn-primary"}`}>{o.confirm ?? "Sí, continuar"}</button>
+            className={`btn ${o.tone === "danger" ? "btn-danger" : o.tone === "success" ? "btn-success" : "btn-primary"}`}>{o.check && !checked ? "Marca la casilla para seguir" : o.confirm ?? "Sí, continuar"}</button>
         </div>
       )}>
       {o && (

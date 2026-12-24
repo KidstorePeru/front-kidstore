@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
-import { api } from "@/lib/api";
+import { api, getToken } from "@/lib/api";
 import { baseSlug } from "@/lib/paymentProof";
 import { productHref, productShown, storeProducts, type StoreProduct } from "@/lib/storeProducts";
 import { setUnreadMessages } from "@/lib/unread";
@@ -29,7 +29,7 @@ function findProduct(id: string, products: StoreProduct[]): StoreProduct | undef
 }
 
 export default function MyOrdersStrip({ EN }: { EN: boolean }) {
-  const { user } = useAuth();
+  const { user, expireSession } = useAuth();
   const { isVisible } = useVisibility();
   const { formatPrice } = usePreferences();
   const clock = useFortniteClock();
@@ -38,13 +38,16 @@ export default function MyOrdersStrip({ EN }: { EN: boolean }) {
 
   useEffect(() => {
     let live = true;
-    api<{ orders?: MyOrder[] }>("/orders/me").then(({ data: res }) => {
-      if (!live || !Array.isArray(res?.orders)) return;
+    const token = getToken();
+    api<{ orders?: MyOrder[] }>("/orders/me").then(({ data: res, status }) => {
+      if (!live) return;
+      if (status === 401 && getToken() === token) expireSession(); // si no es el mismo, ya entró de nuevo
+      if (!Array.isArray(res?.orders)) return;
       setData({ user: userId, orders: res.orders, at: Date.now() });
       setUnreadMessages(res.orders.reduce((n, o) => n + (Number(o.unread) || 0), 0));
     });
     return () => { live = false; };
-  }, [userId]);
+  }, [userId, expireSession]);
 
   if (!data || data.user !== userId) return null;
   // Primero los que tienen mensajes sin leer: el aviso de la cabecera lleva a buscarlos aquí.

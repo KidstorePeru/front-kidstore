@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Clock, MailCheck, MessageCircle, PackageSearch, UserCheck, X } from "lucide-react";
 import { failOf, useAuth } from "@/context/AuthContext";
+import { coverCrop } from "@/components/ui/GameCard";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { gameKey } from "@/config/visibility";
@@ -21,7 +22,7 @@ import { MIN_PASSWORD } from "./password";
 type View = NonNullable<ModalView>;
 const linkCls = "font-semibold text-primary underline-offset-4 hover:underline";
 
-export default function AuthPanels({ view, onView, onClose }: { view: View; onView: (v: View) => void; onClose: (href?: string) => void }) {
+export default function AuthPanels({ view, onView, onClose }: { view: View; onView: (v: View) => void; onClose: () => void }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
   // El correo pasa de una pantalla a otra: nadie lo escribe dos veces.
@@ -64,7 +65,7 @@ function Welcome({ EN }: { EN: boolean }) {
       <div className="relative z-10 mt-auto grid grid-cols-3 gap-2.5 pt-8" aria-hidden>
         {covers.map((g) => (
           <span key={g.slug} className="relative aspect-[3/4] overflow-hidden rounded-xl">
-            <Image src={g.image} alt="" fill sizes="110px" className="object-cover" />
+            <Image src={g.image} alt="" fill sizes="110px" className={`object-cover ${coverCrop(g)}`} />
           </span>
         ))}
       </div>
@@ -131,15 +132,13 @@ function Done({ EN, title, desc, children, onClose }: { EN: boolean; title: stri
   );
 }
 
-interface ViewProps { EN: boolean; email: string; setEmail: (v: string) => void; onView: (v: View) => void; onClose: (href?: string) => void }
+interface ViewProps { EN: boolean; email: string; setEmail: (v: string) => void; onView: (v: View) => void; onClose: () => void }
 
-/** Enlace a otra página desde la ventana: primero se cierra y luego se va. */
+/** Enlace a otra página desde la ventana, que se cierra al tocarlo. */
 function LeaveLink({ href, onClose, className, children }: { href: string; onClose: ViewProps["onClose"]; className: string; children: React.ReactNode }) {
   return (
     <Link href={href} className={className} onClick={(ev) => {
-      if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; // en otra pestaña: la ventana sigue aquí
-      ev.preventDefault();
-      onClose(href);
+      if (!ev.metaKey && !ev.ctrlKey && !ev.shiftKey) onClose(); // en otra pestaña: la ventana sigue aquí
     }}>{children}</Link>
   );
 }
@@ -284,7 +283,7 @@ function Register({ EN, email, setEmail, onView, onClose }: ViewProps) {
       await register(user, mail, password, fullName.trim() || undefined);
       setStep("done");
     } catch (e) {
-      const { status, code, message } = failOf(e);
+      const { status, message } = failOf(e);
       const exists = status === 400 && /ya existe|already/i.test(message);
       if (cut.current && (exists || status === 403)) {
         // Tras un corte la cuenta pudo quedar creada: si estos datos entran, listo.
@@ -305,7 +304,7 @@ function Register({ EN, email, setEmail, onView, onClose }: ViewProps) {
       } else {
         cut.current ||= status === 0;
         const text = message || (EN ? "We couldn't create your account. Try again." : "No pudimos crear tu cuenta. Inténtalo de nuevo.");
-        const again = code === "NO_STORAGE" ? text : `${text} ${EN ? "Your code is already checked: just try again." : "Tu código ya quedó comprobado: solo vuelve a intentarlo."}`;
+        const again = `${text} ${EN ? "Your code is already checked: just try again." : "Tu código ya quedó comprobado: solo vuelve a intentarlo."}`;
         if (step === "code") box.setFail(again); else setFail(again);
       }
     }

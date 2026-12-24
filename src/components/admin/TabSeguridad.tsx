@@ -17,7 +17,8 @@ interface Status {
   totp: "off" | "on" | "bad"; trusted: boolean; oldVars: "none" | "left" | "used";
   session: { since: number; idleUntil: number; until: number }; fails: number; failsMinutes: number;
 }
-interface Device { id: number; label?: string | null; createdAt?: string | null; lastOkAt?: string | null }
+/** `current`: es el equipo desde el que se mira. `seenAt`: la última vez que abrió el panel. Un servidor anterior no los manda. */
+interface Device { id: number; label?: string | null; createdAt?: string | null; seenAt?: string | null; lastOkAt?: string | null; current?: boolean }
 /** "old": el servidor de la tienda aún no tiene esa ruta (versión anterior). */
 type Load<T> = { state: "loading" } | { state: "error"; text: string } | { state: "old" } | { state: "ok"; data: T };
 
@@ -28,7 +29,6 @@ const dateTime = (t: string | number) => lima(t, { day: "numeric", month: "short
 const time = (t: string | number) => lima(t, { hour: "numeric", minute: "2-digit" });
 /** «hoy, 2:08 a. m.», «lun. 21 dic., 9:15 p. m.» */
 const when = (iso: string) => `${chatDay(iso).replace(/^(Hoy|Ayer)$/, (d) => d.toLowerCase())}, ${time(iso)}`;
-const dateOnly = (t: string | number) => lima(t, { day: "numeric", month: "short", year: "numeric" });
 
 async function call<T>(url: string, init?: RequestInit): Promise<Load<T>> {
   try {
@@ -316,8 +316,17 @@ function Setup({ replacing, onClose }: { replacing: boolean; onClose: () => void
 /* ── Equipos que reciben avisos ─────────────────────────────────────────── */
 
 /** Suscripción de ESTE navegador, si recibe los avisos del panel (la marca la pone components/admin/AdminPush.tsx). */
+const FLAG = "kidstore_admin_push";
 async function mySubscription(): Promise<PushSubscription | null> {
-  try { return localStorage.getItem("kidstore_admin_push") === "1" ? (await devicePushState()).sub : null; } catch { return null; }
+  try { return localStorage.getItem(FLAG) === "1" ? (await devicePushState()).sub : null; } catch { return null; }
+}
+/** Huella de esa suscripción: el servidor señala este equipo sin que su dirección de avisos salga de aquí. */
+async function printOf(sub: PushSubscription | null): Promise<string> {
+  if (!sub) return "";
+  try {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(sub.endpoint));
+    return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch { return ""; }
 }
 
 function Confirm({ text, yes, no, busy, onYes, onNo }: { text: string; yes: string; no: string; busy: boolean; onYes: () => void; onNo: () => void }) {
@@ -341,7 +350,8 @@ function Devices({ onChange }: { onChange: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(async () => {
-    const [r, sub] = await Promise.all([call<{ devices: Device[] }>("/api/admin-push/devices"), mySubscription()]);
+    const sub = await mySubscription(), me = await printOf(sub);
+    const r = await call<{ devices: Device[] }>(`/api/admin-push/devices${me ? `?me=${me}` : ""}`);
     setMine(sub);
     if (r.state === "old") { const n = await call<{ devices: number }>("/api/admin-push"); setCount(n.state === "ok" ? n.data.devices : null); }
     setList(r.state === "ok" && !Array.isArray(r.data.devices) ? { state: "old" } : r);
@@ -355,12 +365,13 @@ function Devices({ onChange }: { onChange: () => void }) {
     setBusy(false); setAsking(null);
     if (r.state === "ok" || r.state === "old") { // 404: ya no estaba
       setList((l) => (l.state === "ok" ? { state: "ok", data: { devices: l.data.devices.filter((x) => x.id !== d.id) } } : l));
-      setMsg({ ok: true, text: `${deviceTitle(d.label)} ya no recibirá avisos.` });
+      if (d.current) { try { localStorage.removeItem(FLAG); } catch { /* sin almacenamiento */ } } // si no, al recargar el panel se apunta otra vez
+      setMsg({ ok: true, text: d.current ? "Este equipo ya no recibirá avisos. Los activas otra vez con la campana." : `${deviceTitle(d.label)} ya no recibirá avisos.` });
       onChange();
     } else if (r.state === "error") setMsg({ ok: false, text: r.text });
   }
 
-  /** La lista no dice cuál es este equipo, así que se quitan todos y este se vuelve a apuntar. */
+  /** Se quitan todos de una vez y este se vuelve a apuntar. */
   async function removeAll() {
     setBusy(true); setMsg(null);
     const r = await call("/api/admin-push/devices/all", { method: "DELETE" });
@@ -394,15 +405,14 @@ function Devices({ onChange }: { onChange: () => void }) {
                   <div className="flex items-center gap-3">
                     <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary"><Icon size={19} aria-hidden /></span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-ink">{title}</p>
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-bold text-ink"><span className="min-w-0 truncate">{title}</span>{d.current && <span className="pill" style={tone("ok")}>Este equipo</span>}</p>
                       <p className="text-[13px] leading-snug text-muted">{d.lastOkAt ? `Último aviso ${when(d.lastOkAt)}` : "Aún sin avisos"}</p>
-                      {/* El servidor renueva esa fecha cada vez que ese equipo abre el panel. */}
-                      {d.createdAt && <p className="text-[13px] leading-snug text-subtle">Usó el panel el {dateOnly(d.createdAt)}</p>}
+                      {(d.seenAt ?? d.createdAt) && <p className="text-[13px] leading-snug text-subtle">Usó el panel {when((d.seenAt ?? d.createdAt)!)}</p>}
                     </div>
                     {asking !== d.id && <button type="button" onClick={() => { setAsking(d.id); setMsg(null); }} aria-label={`Quitar ${title}`} className="btn btn-ghost btn-sm min-h-11"><Trash2 size={16} aria-hidden /> Quitar</button>}
                   </div>
                   {asking === d.id && <Confirm busy={busy} yes="Sí, quitar" no="No, dejarlo" onYes={() => void remove(d)} onNo={() => setAsking(null)}
-                    text="Dejará de recibir avisos al momento. Si alguien sigue dentro del panel en ese equipo, volverá a la lista: para sacarlo, cambia antes la contraseña." />}
+                    text={d.current ? "Es el equipo que estás usando: dejará de recibir avisos de pedidos, pagos y mensajes." : "Dejará de recibir avisos al momento. Si alguien sigue dentro del panel en ese equipo, volverá a la lista: para sacarlo, cambia antes la contraseña."} />}
                 </li>
               );
             })}

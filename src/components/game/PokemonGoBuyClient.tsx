@@ -25,6 +25,7 @@ import {
   AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, TextField, type BuyState,
 } from "@/components/purchase/PurchaseKit";
 import { isBlank } from "@/components/purchase/typed";
+import { useKeptChoice } from "@/components/purchase/useKeptChoice";
 
 const SLUG = "pokemon-go";
 const GAME = { slug: SLUG, name: "Pokémon GO" };
@@ -72,6 +73,10 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
+  useKeptChoice(`${SLUG}/${group}`, {
+    items: LISTS[group], select: setSelected, data: { trainer, platform },
+    restore: (d) => { setTrainer(d.trainer); setPlatform(d.platform); },
+  });
   const optionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
   const trainerRef = useRef<HTMLDivElement>(null);

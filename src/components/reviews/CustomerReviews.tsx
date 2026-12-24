@@ -34,10 +34,8 @@ export default function CustomerReviews({ EN, game, gameName }: { EN: boolean; g
             </p>
             {global && global.stats.count > 0 && (
               <Link href={reviewsHref()} className="mt-2 inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-primary hover:underline">
-                <AvgStars value={global.stats.avg} size={15} />
-                <span className="text-ink">{global.stats.avg.toFixed(1)}</span>
-                <span className="text-muted">· {countLabel(global.stats.count, EN)} {EN ? "across the store" : "en toda la tienda"}</span>
-                <ArrowRight size={15} aria-hidden />
+                <span className="inline-flex items-center gap-2 text-ink"><AvgStars value={global.stats.avg} size={15} /> {global.stats.avg.toFixed(1)}</span>
+                <span className="inline-flex items-center gap-1.5">{countLabel(global.stats.count, EN)} {EN ? "across the store" : "en toda la tienda"} <ArrowRight size={15} aria-hidden /></span>
               </Link>
             )}
           </div>
@@ -61,7 +59,7 @@ export default function CustomerReviews({ EN, game, gameName }: { EN: boolean; g
       {rating && (
         <p className="mt-3 text-sm text-muted" role="status">
           {EN ? `Showing ${rating}-star reviews.` : `Mostrando reseñas de ${rating} estrellas.`}{" "}
-          <button type="button" className="min-h-8 font-semibold text-primary underline" onClick={() => setRating(null)}>{EN ? "Show all" : "Ver todas"}</button>
+          <button type="button" className="min-h-11 font-semibold text-primary underline lg:min-h-8" onClick={() => setRating(null)}>{EN ? "Show all" : "Ver todas"}</button>
         </p>
       )}
 

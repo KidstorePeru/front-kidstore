@@ -228,8 +228,8 @@ export function orderInfoText(o: InfoOrder, statusLabel?: string): string {
     "Productos:",
     ...o.items.map((i) => ({ i, real: realItem(i, { at, paid: true }) })).flatMap(({ i, real }) => [
       `• ${real.name} ×${i.quantity}${i.price != null ? ` — ${money(i.price * i.quantity)}` : ""}${productKind(i.slug) ? ` (${productKind(i.slug)})` : ""}`,
-      real.received ? `   ⚠ El cliente mandó otro nombre: «${real.received}»` : null,
-      real.kind === "unknown" ? "   ⚠ Ese código no existe en la web: revisa qué es antes de entregarlo" : null,
+      real.received ? `   Ojo: el cliente mandó otro nombre: «${real.received}»` : null,
+      real.kind === "unknown" ? "   Ojo: ese código no existe en la web. Revisa qué es antes de entregarlo" : null,
       perItem && itemDetailsLine(i) ? `   ${itemDetailsLine(i)}` : null,
     ]),
     `Total: ${money(o.total, o.currency)} (${paymentLabel(o.paymentMethod)})`,

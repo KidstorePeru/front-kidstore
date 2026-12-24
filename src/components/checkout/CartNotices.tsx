@@ -7,6 +7,7 @@ import Link from "next/link";
 import { games } from "@/data";
 import { gameKey } from "@/config/visibility";
 import { type CartItem, lineKey, useCart } from "@/context/CartContext";
+import { coverCrop } from "@/components/ui/GameCard";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { useT } from "@/i18n";
@@ -53,8 +54,9 @@ export function useCartUndo() {
 }
 
 /** Por qué no se puede comprar hoy ese producto ("" = sí se puede): se ocultó desde el panel, ya salió de la tienda de
- *  Fortnite o le falta el dato para entregarlo. El reloj se revisa cada 30 s. */
+ *  Fortnite o le falta el dato para entregarlo. Un regalo se marca en el momento en que vence. */
 export function useLineProblem(): (item: CartItem) => string {
+  const { items } = useCart();
   const { overrides } = useVisibility();
   const { lang } = usePreferences();
   const EN = lang === "EN";
@@ -62,8 +64,16 @@ export function useLineProblem(): (item: CartItem) => string {
   useEffect(() => {
     const tick = () => setNow(realNow());
     const id = setInterval(tick, 30_000), off = onClockChange(tick);
-    return () => { clearInterval(id); off(); };
+    document.addEventListener("visibilitychange", tick); // el celular pudo dormir los temporizadores
+    return () => { clearInterval(id); off(); document.removeEventListener("visibilitychange", tick); };
   }, []);
+  const nextEnd = Math.min(...items.map((i) => (i.expiresAt != null && i.expiresAt > now ? i.expiresAt : Infinity)));
+  useEffect(() => {
+    const wait = nextEnd - realNow();
+    if (wait > 86_400_000) return;
+    const id = setTimeout(() => setNow(realNow()), Math.max(0, wait) + 50);
+    return () => clearTimeout(id);
+  }, [nextEnd]);
   return (item) => {
     if (hiddenInStore(item, overrides) || (item.expiresAt != null && now >= item.expiresAt)) {
       return EN ? "Not available: remove it to continue" : "No disponible: quítalo para continuar";
@@ -116,7 +126,7 @@ export function EmptyCart({ onGo, wide = false, heading: H = "p" }: {
           <li key={g.id}>
             <Link href={`/games/${g.slug}`} onClick={(e) => onGo?.(e, `/games/${g.slug}`)} className="group block text-ink">
               <span className="relative block aspect-[4/5] overflow-hidden rounded-xl border border-line">
-                <Image src={g.image} alt="" fill sizes="160px" className="object-cover transition-transform duration-300 group-hover:scale-105" />
+                <Image src={g.image} alt="" fill sizes="160px" className={`object-cover transition-transform duration-300 group-hover:scale-105 ${coverCrop(g)}`} />
               </span>
               <span className="mt-1.5 block truncate text-[13px] font-semibold group-hover:text-primary">{g.name}</span>
             </Link>

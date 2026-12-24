@@ -1,7 +1,6 @@
 // src/data/wutheringwaves.ts
 
 export type WWProductType = "lunita" | "pase";
-export type WWMethod = "cuenta" | "uid";
 
 export interface WWProduct {
   id:             string;
@@ -44,10 +43,3 @@ export const PASES: WWProduct[] = [
 ];
 
 export const ALL_WW_PRODUCTS: WWProduct[] = [...LUNITA, ...PASES];
-
-export const WW_PLATFORMS = [
-  { id:"kuro",     label:"Kuro",     color:"#7B61FF" },
-  { id:"email",    label:"Email",    color:"#6B7280" },
-  { id:"facebook", label:"Facebook", color:"#1877F2" },
-  { id:"gmail",    label:"Gmail",    color:"#EA4335" },
-];

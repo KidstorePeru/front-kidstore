@@ -22,6 +22,7 @@ import {
 } from "@/components/purchase/PurchaseKit";
 import { isPlayerId } from "@/components/purchase/typed";
 import { PlayerCheck, lookNotice, playerCheckError, regionError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
+import { useKeptChoice } from "@/components/purchase/useKeptChoice";
 
 const SLUG = "marvel-rivals";
 const GAME = { slug: SLUG, name: "Marvel Rivals" };
@@ -48,6 +49,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
+  useKeptChoice(SLUG, { items: LATTICES, select: setSelected, data: uid, restore: setUid });
   const check = usePlayerCheck({ product: p?.slug ?? null, uid });
   const busy = useRef(false); // un solo clic a la vez mientras se comprueba al jugador
   const optionRef = useRef<HTMLElement>(null);

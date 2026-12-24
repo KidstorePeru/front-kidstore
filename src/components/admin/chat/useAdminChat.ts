@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import type { ClubState } from "@/lib/club";
 import { lostSession } from "../panel/api";
 import { CHAT_OPEN, type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, lastId, mergeMessages } from "@/lib/orderChat";
-import { softPing, useActive } from "./activity";
+import { softPing, useActive, watchChat } from "./activity";
 import { settle } from "./store";
 import type { LiveState } from "./types";
 
@@ -49,7 +49,7 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
   // Cambiar de activa a inactiva (o al revés) corta la espera y la vuelve a pedir: así «leído» es siempre verdad.
   useEffect(() => {
     let alive = true, quick = true, fails = 0;
-    const ctrl = new AbortController();
+    const ctrl = new AbortController(), leave = active ? watchChat(dbId) : undefined;
     if (active) read();
     (async () => {
       while (alive) {
@@ -85,7 +85,7 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
         }
       }
     })();
-    return () => { alive = false; ctrl.abort(); };
+    return () => { alive = false; ctrl.abort(); leave?.(); };
   }, [dbId, active]);
 
   /** Refleja al instante un cambio hecho desde aquí; el servidor trae el resto enseguida. */

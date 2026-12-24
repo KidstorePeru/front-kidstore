@@ -5,12 +5,12 @@ import Link from "next/link";
 import { ChevronDown, MessageCircle, PackageSearch, Search, SearchX, X } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import PageHeader from "@/components/layout/PageHeader";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { gameKey } from "@/config/visibility";
 import { games } from "@/data";
 import { normalizeText } from "@/lib/search";
-import { SeasonSky } from "@/seasons/decor";
 import { faqList, type Faq } from "./questions";
 
 const GROUPS = [
@@ -61,30 +61,29 @@ export default function FaqPage() {
       <main className="min-h-dvh bg-page">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
 
-        <div className="season-band relative overflow-hidden text-white" style={{ background: "var(--brand-panel)" }}>
-          <SeasonSky variant="band" />
-          <div className="relative z-10 mx-auto max-w-[1240px] px-4 py-9 sm:py-14 lg:px-8">
-            <h1 className="season-title font-readex text-[28px] font-bold leading-tight sm:text-4xl">{EN ? "Frequently asked questions" : "Preguntas frecuentes"}</h1>
-            <p className="mt-2 text-base text-white/90">{EN ? "Everything you need to know before placing your order" : "Todo lo que necesitas saber antes de hacer tu pedido"}</p>
-            <div className="relative mt-6 max-w-2xl">
-              <Search size={20} className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-[#4B5563]" aria-hidden />
+        <div className="mx-auto max-w-[1240px] px-4 pt-7 sm:pt-10 lg:px-8">
+          <PageHeader title={EN ? "Frequently asked questions" : "Preguntas frecuentes"}
+            lead={EN ? "Everything you need to know before placing your order" : "Todo lo que necesitas saber antes de hacer tu pedido"}>
+            <div className="relative mt-5 max-w-2xl">
+              <Search size={20} className="pointer-events-none absolute left-4 top-1/2 z-10 -translate-y-1/2 text-subtle" aria-hidden />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} enterKeyHint="search"
                 aria-label={EN ? "Search questions" : "Buscar preguntas"} placeholder={EN ? "Type your question" : "Escribe tu duda"}
-                className="h-14 w-full rounded-xl border-0 bg-white pl-12 pr-14 text-base text-[#161020] placeholder:text-[#5B6475] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-search-cancel-button]:hidden" />
+                className="field h-14 pl-12 pr-14 text-base [&::-webkit-search-cancel-button]:hidden" />
               {query && (
                 <button type="button" onClick={() => setQuery("")} aria-label={EN ? "Clear search" : "Borrar búsqueda"}
-                  className="absolute right-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-[#4B5563] hover:text-[#161020]"><X size={20} aria-hidden /></button>
+                  className="absolute right-1.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:text-ink"><X size={20} aria-hidden /></button>
               )}
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 text-sm text-muted">
+              <span className="max-sm:sr-only">{EN ? "For example:" : "Por ejemplo:"}</span>
               {(EN ? TRY.en : TRY.es).map((t) => (
-                <button key={t} type="button" onClick={() => setQuery(t)} className="min-h-10 rounded-full border border-white/35 px-4 text-[13px] font-semibold text-white transition-colors hover:bg-white/15">{t}</button>
+                <button key={t} type="button" onClick={() => setQuery(t)} className="min-h-11 font-semibold text-primary hover:underline">{t}</button>
               ))}
             </div>
-          </div>
+          </PageHeader>
         </div>
 
-        <div className="mx-auto max-w-[1240px] px-4 py-6 sm:py-8 lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:py-10">
+        <div className="mx-auto max-w-[1240px] px-4 pb-8 lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:pb-12">
           <div role="group" aria-label={EN ? "Topics" : "Temas"}
             className={`-mx-4 mb-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 lg:sticky lg:top-32 lg:mb-0 lg:flex lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden ${searching ? "hidden" : "flex"}`}>
             {GROUPS.map((g) => {

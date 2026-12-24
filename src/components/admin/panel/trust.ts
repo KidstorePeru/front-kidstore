@@ -9,8 +9,8 @@ export interface Signal { key: string; tone: Tone; text: string; tip: string }
 export interface Known { bought: number; orders: number; times: number[]; account: string | null }
 
 const SHORT: [RegExp, string, Tone?][] = [
-  [/^proof/, "Captura repetida"], [/^name/, "Mandó otro nombre"], [/^(price|zero|total)/, "Precio a revisar"], [/^account/, "Dos cuentas distintas"],
-  [/^hidden/, "Letras ocultas"], [/^(unknown|retired|gift)/, "Producto a revisar"], [/^(method|currency)/, "Método a revisar"],
+  [/^proof/, "Captura repetida"], [/^fake/, "Imita un aviso"], [/^name/, "Mandó otro nombre"], [/^twice/, "Dos precios"], [/^(price|zero|total)/, "Precio a revisar"], [/^account/, "Dos cuentas distintas"],
+  [/^link/, "Enlace sospechoso"], [/^hidden/, "Letras ocultas"], [/^odd/, "Dato raro"], [/^many/, "Muchas unidades"], [/^(unknown|retired|gift)/, "Producto a revisar"], [/^(method|currency)/, "Método a revisar"],
   [/^number/, "Número repetido", "warn"], [/^guest/, "Sin iniciar sesión", "warn"],
 ];
 /** Los avisos del pedido en una etiqueta corta (para la lista); el texto completo sale al abrirlo. */

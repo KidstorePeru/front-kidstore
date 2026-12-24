@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
-import { USD_FALLBACK, validUsdRate } from "@/lib/rates";
+import { usdRate } from "@/lib/usdRate";
 
-// Tipo de cambio soles → dólares. Lo pide el servidor (una vez cada 6 h para toda la web), no cada visitante, y solo se
-// acepta un valor razonable: con él se calcula lo que paga quien usa PayPal o Binance.
+export const dynamic = "force-dynamic";
+
+// Con él se calcula lo que paga quien usa PayPal o Binance. `live` = false avisa de que es el de reserva: ese no se guarda en
+// ningún lado, para que el navegador vuelva a preguntar.
 export async function GET() {
-  let usd = USD_FALLBACK;
-  try {
-    const res = await fetch("https://open.er-api.com/v6/latest/PEN", { next: { revalidate: 21_600 }, signal: AbortSignal.timeout(6_000) });
-    usd = validUsdRate((await res.json())?.rates?.USD) ?? USD_FALLBACK;
-  } catch { /* sin conexión con ese servicio: vale el de reserva */ }
-  return NextResponse.json({ USD: usd }, { headers: { "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400" } });
+  const { usd, live, fresh } = await usdRate();
+  const cache = !live ? "no-store" : fresh ? "public, max-age=3600, stale-while-revalidate=86400" : "public, max-age=60";
+  return NextResponse.json({ USD: usd, live }, { headers: { "Cache-Control": cache } });
 }

@@ -63,7 +63,7 @@ function gamesOf(slugs: string[]): string[] {
  * Atajos del pedido, en grupos y en orden de utilidad para el paso en que va.
  * status: clave del panel (verificar, pendiente, procesando, entregado, rechazado, reembolsado…).
  */
-export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
+export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access" | null }, status: string): ReplyGroup[] {
   const name = firstName(order.customerName);
   const slugs = order.items.map((i) => i.slug ?? "").filter(Boolean);
   const kind = slugs.length ? deliveryKind(slugs) : "access";
@@ -182,9 +182,11 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
 
   // ── Después de la entrega / reembolso ──
   const netKind = netInviteKind(slugs);
+  // El Club con código no pide su cuenta: no hay ningún acceso que «ya borramos».
+  const byCode = order.clubChoice === "code" && slugs.every((s) => s === CLUB_CODE_PRODUCT);
   const after: QuickReply[] = [
     { id: "done-check", label: "👀 Revisa tu cuenta", text: `¡Listo${name ? `, ${name}` : ""}! Revisa tu cuenta y cuéntanos si te llegó todo bien 🙌` },
-    ...(kind !== "gift" && kind !== "uid"
+    ...(kind !== "gift" && kind !== "uid" && !byCode
       ? [{ id: "done-pass", label: "🔑 Cambia tu contraseña", text: "Por seguridad ya borramos el acceso que nos enviaste. Si quieres, puedes cambiar tu contraseña cuando gustes." }]
       : []),
     { id: "done-review", label: "⭐ Pide reseña", text: "Si te gustó, déjanos tu reseña en la página de tu pedido ⭐ ¡Nos ayuda muchísimo!" },

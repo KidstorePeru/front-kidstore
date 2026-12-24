@@ -1,8 +1,9 @@
 "use client";
 import { useId, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Loader2, Mail, MailCheck, MessageCircle, PackageSearch, UserRound } from "lucide-react";
+import { ChevronRight, Loader2, Mail, MailCheck, MessageCircle, UserRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import PageHeader from "@/components/layout/PageHeader";
 import { whatsappLink } from "@/config/site";
 import { api } from "@/lib/api";
 
@@ -32,18 +33,12 @@ export default function FindOrder({ EN, notFound }: { EN: boolean; notFound: boo
   const row = "flex min-h-14 items-center gap-3 px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-card-hover sm:px-5";
   return (
     <div className="mx-auto w-full max-w-[520px]">
-      <div className="text-center">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary"><PackageSearch size={32} strokeWidth={1.8} aria-hidden /></span>
-        <h1 className="mt-4 text-[26px] font-bold leading-tight text-ink sm:text-[32px]">
-          {notFound ? (EN ? "We couldn't find this order" : "No encontramos este pedido") : (EN ? "Track your order" : "Sigue tu pedido")}
-        </h1>
-        <p className="mx-auto mt-2 max-w-[42ch] text-[15px] leading-relaxed text-muted">
-          {notFound ? (EN ? "The link is incomplete or no longer valid. Enter the email you used to buy and we'll send you the right one." : "El enlace está incompleto o ya no vale. Escribe el correo con el que compraste y te enviamos el correcto.")
-            : (EN ? "Enter the email you used to buy and we'll send you the link to each of your orders: status, chat and delivery." : "Escribe el correo con el que compraste y te enviamos el enlace de tus pedidos: estado, chat y entrega.")}
-        </p>
-      </div>
+      <PageHeader className="mb-6"
+        title={notFound ? (EN ? "We couldn't find this order" : "No encontramos este pedido") : (EN ? "Track your order" : "Sigue tu pedido")}
+        lead={notFound ? (EN ? "The link is incomplete or no longer valid. Enter the email you used to buy and we'll send you the right one." : "El enlace está incompleto o ya no vale. Escribe el correo con el que compraste y te enviamos el correcto.")
+          : (EN ? "Enter the email you used to buy and we'll send you the link to each of your orders: status, chat and delivery." : "Escribe el correo con el que compraste y te enviamos el enlace de tus pedidos: estado, chat y entrega.")} />
 
-      <div className="panel mt-6 p-4 sm:p-5">
+      <div className="panel p-4 sm:p-5">
         {sent ? (
           <div role="status" className="flex flex-col items-center py-2 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-ok-soft text-ok"><MailCheck size={24} aria-hidden /></span>

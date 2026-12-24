@@ -36,7 +36,7 @@ export default function SalesCard({ orders, now, history }: { orders: Order[]; n
   const months = useMemo(() => (complete ? olderMonths(orders, now) : []), [orders, complete, today]);
   const older = months.some((m) => m.id === period);
   const span = period === "todo" ? "Desde el primer pedido" : from === to ? `Hoy, ${day(from)}` : `Del ${day(from)} al ${day(to)}`;
-  const top = data.top.slice(0, 5), max = Math.max(1, ...top.map((t) => t.units));
+  const top = data.top.slice(0, 6), max = Math.max(1, ...top.map((t) => t.units));
 
   return (
     <section className="panel" aria-labelledby="ventas">

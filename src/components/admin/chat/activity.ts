@@ -41,6 +41,14 @@ function subscribe(l: () => void) {
 /** Ventana visible, con el foco y usada en el último minuto y medio. */
 export const useActive = () => useSyncExternalStore(subscribe, () => active, () => true);
 
+let watched: string | null = null;
+/** El chat que alguien está mirando ahora mismo (null: ninguno). Lo que llega ahí ya se ve y suena ahí. */
+export const watchedChat = () => watched;
+export function watchChat(dbId: string) {
+  watched = dbId;
+  return () => { if (watched === dbId) watched = null; };
+}
+
 /** Dos notas suaves: el cliente escribió en el chat que tienes abierto (ese no hace sonar el aviso general del panel). */
 export function softPing() {
   try {

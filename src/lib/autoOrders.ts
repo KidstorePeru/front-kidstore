@@ -20,7 +20,6 @@ const SLOW_MS = 10 * 60_000;
 
 export const isRunning = (r: AutoRow) => RUNNING.includes(r.status);
 export const isStuck = (r: AutoRow) => STUCK.includes(r.status);
-export const autoRunning = (rows?: AutoRow[]) => !!rows?.some(isRunning);
 /** Necesita al equipo: no se compró o falló. */
 export const autoStuck = (rows?: AutoRow[]) => !!rows?.some(isStuck);
 

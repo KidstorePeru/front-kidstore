@@ -54,7 +54,7 @@ export function RatingBars({ dist, total, EN, active, onPick }: {
               <button type="button" onClick={() => onPick(on ? null : n)} disabled={!count && !on}
                 aria-pressed={on}
                 aria-label={EN ? `${n} stars: ${count}` : `${n} estrellas: ${count}`}
-                className={`flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 transition-colors enabled:hover:bg-card-hover disabled:cursor-default ${on ? "bg-warn-soft" : ""}`}>
+                className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 transition-colors lg:min-h-9 enabled:hover:bg-card-hover disabled:cursor-default ${on ? "bg-warn-soft" : ""}`}>
                 {row}
               </button>
             ) : <div className="flex min-h-7 items-center gap-2.5 px-2">{row}</div>}

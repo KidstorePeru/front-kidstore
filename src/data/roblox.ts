@@ -138,28 +138,9 @@ export const PLUS_BASE_BENEFITS = {
 export function plusTierBenefits(tier: number, lang: "es" | "en"): string[] {
   if (!tier) return PLUS_BASE_BENEFITS[lang];
   return lang === "en"
-    ? ["Everything in Plus", `${tier.toLocaleString()} Robux or more per month`]
-    : ["Todo en Plus", `${tier.toLocaleString()} Robux o más al mes`];
+    ? ["Everything in Plus", `${robuxNumber(tier, true)} Robux or more per month`]
+    : ["Todo en Plus", `${robuxNumber(tier, false)} Robux o más al mes`];
 }
-
-export const PLUS_WHY_JOIN = {
-  es: [
-    { title: "10 % de descuento en objetos dentro del juego, avatares y más", desc: "Obtén más con tus Robux, a partir de ahora" },
-    { title: "20 % de descuento en estos artículos después de 2 meses",       desc: "Duplica tu descuento y asegúralo" },
-    { title: "Servidores privados gratuitos e ilimitados",                    desc: "Elige con quién juegas" },
-    { title: "Enviar Robux gratis",                                           desc: "Es posible que requiera aprobación parental" },
-    { title: "Intercambia y revende objetos limitados",                       desc: "Crea tu colección de avatares raros" },
-    { title: "Publica juegos y objetos de avatar",                            desc: "Llega a millones de jugadores en el Mercado" },
-  ],
-  en: [
-    { title: "10% off in-game items, avatars and more", desc: "Get more from your Robux, starting now" },
-    { title: "20% off these items after 2 months",      desc: "Double your discount and lock it in" },
-    { title: "Free unlimited private servers",          desc: "Choose who you play with" },
-    { title: "Send Robux for free",                     desc: "May require parental approval" },
-    { title: "Trade and resell limited items",          desc: "Build your collection of rare avatars" },
-    { title: "Publish games and avatar items",          desc: "Reach millions of players on the Marketplace" },
-  ],
-};
 
 // ── VÍA GRUPO ──────────────────────────────────────────────────
 export const GRUPOS = {

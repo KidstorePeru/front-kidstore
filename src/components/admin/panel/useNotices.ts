@@ -2,6 +2,7 @@
 // Avisos dentro del panel: compara cada carga con la anterior y anuncia lo nuevo (pedido, mensaje o problema).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { regionsText } from "@/lib/paymentProof";
+import { watchedChat } from "../chat/activity";
 import { itemsText, money1 } from "./format";
 import type { Notice, NoticeKind } from "./notices";
 import { playChime, systemNotify, unlockAudio } from "./sound";
@@ -39,7 +40,7 @@ export function useNotices(pushOn: boolean) {
     const before = (o: Order) => prev.chats.get(o.dbId) ?? (!quiet && !fresh.includes(o) && Date.parse(o.chatLastAt ?? "") > prev.talk ? { unread: 0, problem: false } : null);
     // Un problema avisa aunque ya no haya nada sin leer: con ese chat a la vista se marca leído al instante.
     const problems = orders.filter((o) => o.chatProblem && before(o)?.problem === false);
-    const messages = orders.filter((o) => !problems.includes(o) && o.chatUnread > (before(o)?.unread ?? Infinity)); // un pedido recién llegado ya avisa solo
+    const messages = orders.filter((o) => !problems.includes(o) && o.dbId !== watchedChat() && o.chatUnread > (before(o)?.unread ?? Infinity)); // un pedido recién llegado ya avisa solo
 
     const news = [
       ...messages.map((o) => add("mensaje", o, o.customerName, o.newProof ? `mandó otra captura · pedido #${o.id}` : `te escribió por el pedido #${o.id}`)),

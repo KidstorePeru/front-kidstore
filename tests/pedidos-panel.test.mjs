@@ -10,11 +10,14 @@ register(
   "data:text/javascript," +
     encodeURIComponent(`export async function resolve(s, c, next) {
       if (s.startsWith("@/")) s = ${JSON.stringify(SRC)} + s.slice(2);
+      if (s === "./ask") return { url: "data:text/javascript,export const ask = async () => null", shortCircuit: true };
+      if (s === "./status") s = "./statusInfo";
       if ((s.startsWith(".") || s.startsWith("file:")) && !/\\.[a-z]+$/i.test(s)) { try { return await next(s + ".ts", c); } catch {} }
       return next(s, c);
     }`),
 );
 const { createOrderSync } = await import("../src/components/admin/panel/orderSync.ts");
+const { pushStatus } = await import("../src/components/admin/panel/api.ts");
 const { salesOf, salesCsv, safeCell, periodDays, olderMonths, needsHistory } = await import("../src/components/admin/panel/sales.ts");
 
 const DAY = 86_400_000, NOW = Date.now(), wait = (ms = 5) => new Promise((r) => setTimeout(r, ms));
@@ -174,4 +177,21 @@ test("la hoja de Excel no ejecuta lo que escriba un cliente y conserva los núme
   const o = order(1, "2026-12-24", { customerName: '=cmd|"/c calc";x\nEstado', phone: "+51 999", refundAmount: 10, refundedAt: at("2026-12-24"), refunds: [{ amount: 10, currency: "PEN", at: at("2026-12-24") }] });
   const text = salesCsv(salesOf([o], "hoy", today).rows);
   assert.ok(text.startsWith("\uFEFF")); assert.ok(text.includes(`"'=cmd|""/c calc"";x\nEstado"`)); assert.ok(text.includes(";50.00;10.00;40.00;"));
+});
+
+test("rechazar también la captura nueva: un solo paso, y el de dos si el servidor todavía no lo acepta", async () => {
+  const sent = [], real = globalThis.fetch;
+  let answer;
+  globalThis.window = new EventTarget();
+  globalThis.fetch = async (_url, init) => { const b = JSON.parse(init.body); sent.push(`${b.from}>${b.status}${b.note ? `:${b.note}` : ""}`); const [status, json] = answer(b); return new Response(JSON.stringify(json), { status }); };
+  const go = async (fn) => { answer = fn; sent.length = 0; return pushStatus("7", "rechazado", { note: "No llegó", from: "rechazado" }); };
+  try {
+    assert.equal(await go(() => [200, { success: true }]), true);
+    assert.deepEqual(sent, ["rejected>rejected:No llegó"]);
+    assert.equal(await go((b) => (b.from === "rejected" && b.status === "rejected" ? [400, { success: false, error: "Ya está rechazado." }] : [200, { success: true }])), true);
+    assert.deepEqual(sent, ["rejected>rejected:No llegó", "rejected>payment_review", "payment_review>rejected:No llegó"]);
+    // Otra persona ya lo cambió: no se insiste por el otro camino
+    assert.match(await go(() => [409, { success: false, code: "STATE_CHANGED", current: "processing" }]), /alguien del equipo lo acaba de pasar/);
+    assert.equal(sent.length, 1);
+  } finally { globalThis.fetch = real; delete globalThis.window; }
 });

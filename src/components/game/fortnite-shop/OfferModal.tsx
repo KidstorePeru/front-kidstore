@@ -12,6 +12,7 @@ import type { Offer } from "./model";
 import type { ShopText } from "./i18n";
 import { whatsappLink } from "@/config/site";
 import { useVisibility } from "@/context/VisibilityContext";
+import { holdBackStep } from "@/lib/backStep";
 import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { netUrl } from "@/components/purchase/NetPromo";
 import { isBlank, typed } from "@/components/purchase/typed";
@@ -64,10 +65,15 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
       }
     };
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
+    // La barra de desplazamiento se va: su ancho queda como margen para que la página de atrás no se corra (como en Dialog).
+    const body = document.body.style;
+    body.paddingRight = `${window.innerWidth - document.documentElement.clientWidth}px`;
+    body.overflow = "hidden";
+    const release = holdBackStep(onClose); // «atrás» en el celular vuelve a la tienda
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      body.overflow = body.paddingRight = "";
+      release();
       prevFocus?.focus?.();
     };
   }, [onClose]);

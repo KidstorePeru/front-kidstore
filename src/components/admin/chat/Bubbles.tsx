@@ -153,7 +153,8 @@ function ChatImage({ src, proof, onOpen }: { src: string; proof: boolean; onOpen
     <button type="button" onClick={onOpen} aria-label={proof ? "Ver el comprobante en grande" : "Ver la imagen en grande"} className="group relative block cursor-zoom-in overflow-hidden rounded-xl bg-sunken">
       {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada servida por el proxy del panel */}
       <img src={tries ? `${src}?r=${tries}` : src} alt="" loading="lazy" onLoad={() => setState("ok")} onError={() => setState("fail")}
-        className={`h-auto min-h-32 min-w-40 max-w-full object-contain ${proof ? "max-h-72" : "max-h-60"}`} />
+        // Mientras carga ocupa su alto máximo: si creciera después, el chat se quedaría a medias en vez de en lo último.
+        className={`min-w-40 max-w-full object-contain ${proof ? "max-h-72" : "max-h-60"} ${state === "loading" ? "h-72" : "h-auto min-h-32"}`} />
       {state === "loading" && <Loader2 size={20} aria-hidden className="absolute left-1/2 top-1/2 -ml-2.5 -mt-2.5 animate-spin text-muted" />}
       <span aria-hidden className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg bg-black/70 text-white opacity-90 group-hover:opacity-100"><Maximize2 size={15} /></span>
     </button>

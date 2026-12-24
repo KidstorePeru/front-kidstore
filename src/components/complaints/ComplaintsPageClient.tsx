@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CheckCircle, History, Loader2, MailWarning, Printer } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import PageHeader from "@/components/layout/PageHeader";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
@@ -175,22 +176,19 @@ export default function ComplaintsPageClient() {
             </div>
           ) : (
             <>
-              <header className="mb-7 flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-7">
-                <span className="self-start flex-shrink-0"><BookNotice big /></span>
-                <div>
-                  <h1 className="font-readex text-[28px] font-bold leading-tight text-ink sm:text-4xl">{L("Libro de Reclamaciones", "Complaints Book")}</h1>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted">
+              <PageHeader className="mb-5" title={L("Libro de Reclamaciones", "Complaints Book")} aside={<BookNotice big />}
+                lead={<>
+                  <p>
                     {L("Conforme a lo establecido en el Código de Protección y Defensa del Consumidor, este establecimiento cuenta con un Libro de Reclamaciones virtual a tu disposición para registrar una queja o reclamo.",
                       "In line with Peru's Consumer Protection and Defense Code, this shop has a virtual Complaints Book (Libro de Reclamaciones) available for you to file a complaint or grievance.")}
                   </p>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted">
+                  <p>
                     {L(`Es gratis. Recibes una copia al instante y te respondemos por escrito en un máximo de ${REPLY_DAYS} días hábiles.`,
                       `It's free. You get a copy right away and we reply in writing within ${REPLY_DAYS} working days at most.`)}
                   </p>
-                </div>
-              </header>
+                </>} />
 
-              <p className="mb-6 text-[15px] leading-relaxed text-muted">
+              <p className="mb-6 text-base leading-relaxed text-muted">
                 {L("¿Es algo de un pedido en curso? También puedes escribirnos por el chat de ", "Is it about an order in progress? You can also message us in the chat on ")}
                 <Link href="/mi-pedido" className="font-semibold text-primary underline underline-offset-2">{L("«Mi pedido»", "“Track my order”")}</Link>
                 {L(", donde solemos resolverlo antes. No es un requisito para reclamar.", ", where we usually sort it out sooner. You don't have to do it before filing.")}

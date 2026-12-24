@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowRight, ChevronDown, List, type LucideIcon } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import { SeasonSky } from "@/seasons/decor";
+import PageHeader from "@/components/layout/PageHeader";
 import { tone, type Tone } from "@/lib/tones";
 
 interface SectionProps { id?: string; icon?: ReactNode; color?: Tone; title: string; children: ReactNode }
@@ -42,16 +42,10 @@ export default function LegalPage({ EN, title, lead, updated, related, children 
     <>
       <Navbar />
       <main className="min-h-dvh bg-page">
-        <div className="season-band relative overflow-hidden text-white" style={{ background: "var(--brand-panel)" }}>
-          <SeasonSky variant="band" />
-          <div className="relative z-10 mx-auto max-w-[1140px] px-4 py-9 sm:py-12 lg:px-8">
-            <h1 className="season-title font-readex text-[28px] font-bold leading-tight sm:text-4xl">{title}</h1>
-            {lead && <p className="mt-2 text-base text-white/90">{lead}</p>}
-            <p className="mt-2 text-sm text-white/85">{updated}</p>
-          </div>
+        <div className="mx-auto max-w-[1140px] px-4 pt-7 sm:pt-10 lg:px-8">
+          <PageHeader title={title} lead={lead}><p className="mt-2 text-sm text-subtle">{updated}</p></PageHeader>
         </div>
-
-        <div className="mx-auto max-w-[1140px] px-4 py-6 sm:py-8 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:py-10">
+        <div className="mx-auto max-w-[1140px] px-4 pb-8 lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8 lg:px-8 lg:pb-12">
           <nav aria-label={label} className="sticky top-32 hidden max-h-[calc(100dvh-9rem)] overflow-y-auto lg:block">
             <p className="mb-2 px-3 text-[13px] font-semibold text-subtle">{label}</p>
             {list()}

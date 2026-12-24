@@ -5,6 +5,7 @@ import { Ban, ChevronDown, ExternalLink, Info, MessageCircle, MessageCircleWarni
 import { AUTO_TAG, autoStage } from "@/lib/autoOrders";
 import { tone, toneBox } from "@/lib/tones";
 import AutoBox from "../AutoBox";
+import { useShopIndex, useUsdRate } from "../chat/shop";
 import { deliveryFields, differentAccounts, itemDetailsLine, productKind } from "../orderFields";
 import { orderWarnings, realItems } from "../priceCheck";
 import { ProductThumb } from "../ProductThumb";
@@ -40,11 +41,14 @@ function Field({ label, value, children, copy }: { label: string; value: string;
 
 interface CardProps { order: Order; open: boolean; now: number; known?: Known; onToggle: (dbId: string) => void; onOpenChat: (dbId: string) => void; onFind: (dbId: string) => void; onSearch: (text: string) => void }
 
-function Detail({ order: o, now, known, warnings, onOpenChat, onFind, onSearch }: Omit<CardProps, "open" | "onToggle"> & { warnings: ReturnType<typeof orderWarnings> }) {
+function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<CardProps, "open" | "onToggle">) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [more, setMore] = useState(false);
-  const real = useMemo(() => realItems(o), [o]);
+  // Como en el chat: con la tienda de Fortnite y el tipo de cambio de hoy se ve si un regalo o un total en dólares no cuadran.
+  const shop = useShopIndex(o.items, now), usdRate = useUsdRate(o.currency === "USD");
+  const ctx = useMemo(() => ({ shop, usdRate }), [shop, usdRate]);
+  const warnings = useMemo(() => orderWarnings(o, ctx), [o, ctx]), real = useMemo(() => realItems(o, shop), [o, shop]);
   const data = useMemo(() => deliveryFields(o), [o]);
   const perItem = differentAccounts(o.items);
   const sum = o.items.reduce((a, i) => a + i.price * i.quantity, 0);
@@ -55,7 +59,7 @@ function Detail({ order: o, now, known, warnings, onOpenChat, onFind, onSearch }
   const notes = typeof o.formData.notes === "string" ? o.formData.notes.trim() : "";
 
   async function change(to: string) {
-    const ok = await askStatusChange(o, to);
+    const ok = await askStatusChange(o, to, ctx);
     if (!ok) return;
     setBusy(true); setError("");
     const r = await pushStatus(o.dbId, to, { note: ok.note, from: o.status });
@@ -83,7 +87,7 @@ function Detail({ order: o, now, known, warnings, onOpenChat, onFind, onSearch }
 
       <div className="grid gap-x-8 gap-y-7 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-7">
-          {o.hasProof && <ProofPanel order={o} now={now} onOpenChat={onOpenChat} />}
+          {o.hasProof && <ProofPanel order={o} now={now} ctx={ctx} onOpenChat={onOpenChat} />}
           <AutoBox order={o} status={o.status} now={now} />
           <section>
             <SectionTitle>{o.items.length === 1 ? "Producto" : `${o.items.length} productos`}</SectionTitle>
@@ -212,7 +216,7 @@ function OrderCard({ order: o, open, now, known, onToggle, onOpenChat, onFind, o
           <ChevronDown size={18} aria-hidden className={`mx-2 flex-shrink-0 text-subtle transition-transform ${open ? "rotate-180" : ""}`} />
         </div>
       </div>
-      {open && <Detail order={o} now={now} known={known} warnings={warnings} onOpenChat={onOpenChat} onFind={onFind} onSearch={onSearch} />}
+      {open && <Detail order={o} now={now} known={known} onOpenChat={onOpenChat} onFind={onFind} onSearch={onSearch} />}
     </article>
   );
 }

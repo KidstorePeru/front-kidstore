@@ -85,7 +85,7 @@ const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
 
 const CHAT: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   { Icon: ArrowRight, t: "primary", title: "Siguiente pendiente",
-    body: <>Arriba de la lista de chats está el cliente que lleva más tiempo esperando, y por qué espera. Tócalo o pulsa <b>Alt + N</b>: así atiendes en orden sin buscar.</> },
+    body: <>Arriba de la lista de chats está a quién atender ahora, y por qué espera: primero los que avisaron de un problema y luego el que lleva más tiempo. Tócalo o pulsa <b>Alt + N</b>: así atiendes en orden sin buscar.</> },
   { Icon: MoreHorizontal, t: "info", title: "Botón «Más»",
     body: <>Lo que se usa menos: <b>Rechazar el pago</b>, <b>Reembolsar</b>, <b>Copiar todo el pedido</b>, <b>Copiar enlace del pedido</b>, <b>Escribir por WhatsApp</b> y, en el Club, <b>Enviar un código del Club</b>.</> },
   { Icon: Pencil, t: "warn", title: "Borradores",
@@ -117,7 +117,7 @@ const RULES: { ok: boolean; text: ReactNode }[] = [
 
 const SECTIONS = [["pasos", "Paso a paso"], ["producto", "Según el producto"], ["estados", "Estados"], ["chat", "En el chat"], ["atajos", "Atajos y teclas"], ["avisos", "Avisos"], ["reglas", "Reglas"], ["secciones", "Las secciones"]];
 const REST: { Icon: LucideIcon; t: Tone; body: ReactNode }[] = [
-  { Icon: LayoutDashboard, t: "primary", body: <><b>Inicio:</b> quién espera algo de ti, del que lleva más tiempo al más nuevo, y las <b>ventas</b> de hoy, 7 días, este mes, el pasado u <b>otro mes</b>, por método de pago. Cada devolución se resta el día en que la hiciste. Se descargan para Excel con <b>Descargar CSV</b>.</> },
+  { Icon: LayoutDashboard, t: "primary", body: <><b>Inicio:</b> quién espera algo de ti (primero los problemas y luego el que lleva más tiempo), y las <b>ventas</b> de hoy, 7 días, este mes, el pasado u <b>otro mes</b>, por método de pago. Cada devolución se resta el día en que la hiciste. Se descargan para Excel con <b>Descargar CSV</b>.</> },
   { Icon: MessageCircle, t: "ok", body: <><b>Chats:</b> todos los pedidos con captura. Los que tienen número verde tienen mensajes sin leer.</> },
   { Icon: ShoppingBag, t: "primary", body: <><b>Pedidos:</b> la lista completa. Busca por número (<b>#8001</b>), nombre, correo, teléfono, producto o ID del juego. Los pedidos por WhatsApp (sin captura) se atienden con el botón <b>WhatsApp</b>, y los que llevan más de 48 h sin pagar se cancelan juntos con <b>Revisar y cancelar</b> (la casilla <b>«Avisar al cliente»</b> decide si les llega el correo). Si buscas uno de hace meses y no sale, pulsa <b>Buscar en todo el historial</b>.</> },
   { Icon: Users, t: "cyan", body: <><b>Clientes:</b> quién compró, cuánto pagó en total y todos sus pedidos.</> },
@@ -131,7 +131,7 @@ const REST: { Icon: LucideIcon; t: Tone; body: ReactNode }[] = [
 ];
 const KEYS = [
   ["Enter", "Enviar el mensaje"], ["Shift + Enter", "Nueva línea"], ["/", "Abrir los atajos (en la caja de escribir)"], ["Ctrl + V", "Pegar una imagen o captura (también se pueden arrastrar)"],
-  ["Alt + N", "Abrir el chat que lleva más tiempo esperando"], ["Alt + ↓ / Alt + ↑", "Siguiente o anterior chat de la lista"], ["Esc", "Cerrar una ventana o los atajos"],
+  ["Alt + N", "Abrir el siguiente chat por atender"], ["Alt + ↓ / Alt + ↑", "Siguiente o anterior chat de la lista"], ["Esc", "Cerrar una ventana o los atajos"],
 ];
 const TEXT = "text-sm leading-relaxed text-muted [&_b]:text-ink";
 const Dot = ({ Icon, t }: { Icon: LucideIcon; t: Tone }) => <span aria-hidden className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl" style={tone(t)}><Icon size={19} /></span>;

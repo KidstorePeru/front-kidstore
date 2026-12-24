@@ -5,12 +5,12 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, ChevronRight, CircleHelp, Clock, Mail, PackageSearch } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import PageHeader from "@/components/layout/PageHeader";
 import { usePreferences } from "@/context/PreferencesContext";
 import { CONTACT_EMAIL, SOCIAL, WHATSAPP_DISPLAY, whatsappLink } from "@/config/site";
 import { HOURS, limaClock, openingLabel } from "@/lib/serviceHours";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { tone } from "@/lib/tones";
-import { SeasonSky } from "@/seasons/decor";
 
 // Dibujo blanco sobre el color de cada red: se ve igual en claro y en oscuro.
 const WHATSAPP = "M12.04 2A10 10 0 0 0 2 12.05a10 10 0 0 0 1.4 5.13L2 22l4.95-1.38A10 10 0 0 0 22 12.05 10 10 0 0 0 12.04 2Zm5.03 13.56c-.2.58-1.2 1.1-1.65 1.17-.44.06-.99.1-1.6-.1a14.6 14.6 0 0 1-1.45-.54 11.3 11.3 0 0 1-4.45-3.93 4.9 4.9 0 0 1-1.04-2.6c-.02-.97.37-1.44.72-1.6a.64.64 0 0 1 .5-.04c.15.04.35.06.48.37.15.35.53 1.28.57 1.37.05.1.08.2.02.32-.05.1-.08.17-.17.27-.08.1-.18.22-.26.3-.09.08-.18.17-.08.34.1.17.47.77 1 1.25.7.62 1.28.82 1.47.91.18.09.29.08.4-.04.1-.12.45-.52.57-.7.12-.18.24-.15.4-.09.17.06 1.06.5 1.24.59.18.09.3.13.34.21.05.07.05.42-.14 1Z";
@@ -36,16 +36,11 @@ export default function ContactPage() {
       <Navbar />
       <main className="min-h-dvh bg-page">
         <div className="mx-auto max-w-[1240px] px-4 py-7 sm:py-10 lg:px-8">
-          <header className="season-band season-band--pad">
-            <SeasonSky variant="band" />
-            <h1 className="season-title font-readex text-[28px] font-bold leading-tight text-ink sm:text-4xl">{EN ? "How can we help you?" : "¿Cómo podemos ayudarte?"}</h1>
-            <p className="mt-2 max-w-xl text-base leading-relaxed text-muted">
-              {EN ? "Questions about orders, payments or anything else: talk to a person from our team." : "Dudas sobre pedidos, pagos o cualquier otra cosa: te responde una persona de nuestro equipo."}
-            </p>
-            <OpenNow EN={EN} className="mt-4 w-fit lg:hidden" />
-          </header>
+          <PageHeader title={EN ? "How can we help you?" : "¿Cómo podemos ayudarte?"}
+            lead={EN ? "Questions about orders, payments or anything else: talk to a person from our team." : "Dudas sobre pedidos, pagos o cualquier otra cosa: te responde una persona de nuestro equipo."} className="mb-4 lg:mb-8" />
+          <OpenNow EN={EN} className="mb-6 w-fit lg:hidden" />
 
-          <div className="mt-6 grid gap-4 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
             <div className="space-y-4">
               <Link href="/mi-pedido" className="panel lift flex items-center gap-4 border-primary p-5 sm:p-6">
                 <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary"><PackageSearch size={24} aria-hidden /></span>

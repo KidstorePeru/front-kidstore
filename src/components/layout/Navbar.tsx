@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { ChevronDown, CircleHelp, Globe, Heart, LayoutGrid, LogOut, Menu, PackageSearch, Search, ShoppingBag, ShoppingCart, User as UserIcon } from "lucide-react";
 import { games } from "@/data";
 import { gameKey } from "@/config/visibility";
+import { coverCrop } from "@/components/ui/GameCard";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { useAuth } from "@/context/AuthContext";
@@ -166,7 +167,7 @@ export default function Navbar() {
                 return (
                   <li key={g.slug} className={i >= 7 ? "hidden 2xl:block" : i >= 5 ? "hidden xl:block" : ""}>
                     <Link href={`/games/${g.slug}`} aria-current={on ? "page" : undefined} className={tab(on)}>
-                      <Image src={g.image} alt="" width={20} height={20} className="h-5 w-5 rounded-md object-cover" /> {g.name}
+                      <Image src={g.image} alt="" width={20} height={20} className={`h-5 w-5 rounded-md object-cover ${coverCrop(g)}`} /> {g.name}
                     </Link>
                   </li>
                 );

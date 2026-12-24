@@ -1,5 +1,6 @@
 "use client";
 import { type RefObject, useEffect, useRef } from "react";
+import { holdBackStep } from "@/lib/backStep";
 
 /** ¿Es un celular o tableta con teclado en pantalla? Ahí el chat se abre a pantalla completa al escribir. */
 export const isTouchScreen = () => window.matchMedia("(max-width: 1023px) and (pointer: coarse)").matches;
@@ -26,21 +27,13 @@ export function useFullChat(full: boolean, close: () => void, boxRef: RefObject<
     view?.addEventListener("resize", fit);
     view?.addEventListener("scroll", fit);
 
-    let pushed = false;
-    const onPop = () => { if (pushed && !window.history.state?.ksChat) { pushed = false; closeRef.current(); } };
-    const timer = window.setTimeout(() => {
-      window.history.pushState({ ...window.history.state, ksChat: true }, "");
-      pushed = true;
-      window.addEventListener("popstate", onPop);
-    }, 60);
+    const release = holdBackStep(() => closeRef.current());
     return () => {
       root.style.overflow = before;
       if (el) { el.style.height = ""; el.style.top = ""; }
       view?.removeEventListener("resize", fit);
       view?.removeEventListener("scroll", fit);
-      window.clearTimeout(timer);
-      window.removeEventListener("popstate", onPop);
-      if (pushed && window.history.state?.ksChat) window.history.back();
+      release();
     };
   }, [full, boxRef]);
 }

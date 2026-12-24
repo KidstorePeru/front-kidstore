@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buy, CONTACT, load } from "./pedidoWeb.mjs";
 
-const { orderWarnings, deliveryWarnings, confirmPaymentQuestion } = await load("components/admin/priceCheck.ts");
+const { orderWarnings, deliveryWarnings, paymentWarnings } = await load("components/admin/priceCheck.ts");
 const { realItem } = await load("components/admin/chat/catalog.ts");
 const { loadShop } = await load("components/admin/chat/shop.ts");
 const { currentOf } = await load("lib/cartRefresh.ts");
@@ -67,7 +67,7 @@ function clean(o, about, ctx = {}) {
     assert.deepEqual(orderWarnings(x, { always: true, ...ctx }).map((w) => w.text), [], `${about} · ${status}`);
     assert.deepEqual(deliveryWarnings(x, ctx).map((w) => w.text), [], `${about} · entregar · ${status}`);
   }
-  if (!ctx.shop && o.currency === "PEN") assert.equal(confirmPaymentQuestion(o, "S/ 1.00"), null, about);
+  if (ctx.usdRate || o.currency === "PEN") assert.deepEqual(paymentWarnings(o, ctx), [], `${about} · confirmar`);
 }
 
 test("todo el catálogo, en español y en inglés, con los datos de cada juego", async () => {

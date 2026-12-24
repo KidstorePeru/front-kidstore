@@ -15,16 +15,12 @@
  *  - `game:<slug>`                  → oculta el juego entero
  *  - `<slug>:tab:<tabId>`           → oculta una pestaña de ese juego
  *  - `<slug>:product:<productSlug>` → oculta un producto de ese juego
- *  - `rocket-league:bulk-credits`   → sub-sección "Créditos a granel" (RL)
  */
-
-export type VisibilityKey = string;
 
 /** Overrides = { [key]: boolean }. Fuente: base de datos vía panel admin. */
 export type VisibilityOverrides = Record<string, boolean>;
 
 export const DEFAULT_VISIBILITY: Record<string, boolean> = {
-  "rocket-league:bulk-credits":  false, // oculto desde 2026-08 (no se puede surtir por ahora)
   "rocket-league:tab:paquetes":  true,
   "roblox:tab:gamepass":         false, // oculto: EyadStore lo tiene en pausa (dic 2026). Al mostrarlo, revisar antes su precio
   "roblox:tab:plus":             true,

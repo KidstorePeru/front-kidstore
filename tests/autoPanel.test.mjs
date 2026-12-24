@@ -15,7 +15,7 @@ register(
     }`),
 );
 const { autoConfirmNote } = await import("../src/lib/autoOrders.ts");
-const { checkOrderPrices, confirmPaymentQuestion } = await import("../src/components/admin/priceCheck.ts");
+const { checkOrderPrices } = await import("../src/components/admin/priceCheck.ts");
 const { SOLO_USUARIO, VIA_CUENTA } = await import("../src/data/roblox.ts");
 const now = new Date().toISOString();
 
@@ -33,8 +33,8 @@ test("antes de confirmar se ve a qué cuenta irá cada recarga", () => {
   assert.equal(autoConfirmNote({ autoReady: 2, autoTargets, items, deliveredAt: now }), "", "lo ya entregado no se vuelve a comprar al confirmar");
   assert.equal(autoConfirmNote({ autoReady: 0, autoTargets: [], items }), "");
   const o = { items: [items[1]], total: 34.9, currency: "PEN", createdAt: now, paymentMethod: "Yape", autoReady: 1, autoTargets: [{ ...autoTargets[1], uid: "Ana_123" }] };
-  assert.match(confirmPaymentQuestion(o, "S/ 34.90"), /1\.000 Robux → Usuario Ana_123/);
-  assert.equal(confirmPaymentQuestion({ ...o, autoReady: 0, autoTargets: [] }, "S/ 34.90"), null); // nada que comprar: no se pregunta
+  assert.match(autoConfirmNote(o), /1\.000 Robux → Usuario Ana_123/);
+  assert.equal(autoConfirmNote({ ...o, autoReady: 0, autoTargets: [] }), ""); // nada que comprar: no se pregunta
 });
 
 test("pasado a Vía Cuenta conserva su precio sin marcarse como raro; antes de pagar sí se marca", () => {

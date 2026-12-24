@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { X } from "lucide-react";
+import { holdBackStep } from "@/lib/backStep";
 
 interface DialogProps {
   open: boolean;
@@ -19,7 +20,8 @@ interface DialogProps {
   children: ReactNode;
   /** Qué recibe el foco al abrir (si no, la propia ventana: así no salta el teclado del celular). */
   initialFocus?: RefObject<HTMLElement | null>;
-  /** El botón «atrás» del celular cierra la ventana en vez de salir de la página. */
+  /** El botón «atrás» del celular cierra la ventana en vez de salir de la página. Un enlace de dentro puede cerrarla y navegar
+   *  a la vez, sin más: la página nueva toma el paso del historial de la ventana (lib/backStep.ts). */
   closeOnBack?: boolean;
   /** Con datos a medio escribir: tocar fuera no la cierra. */
   keepOnOutside?: boolean;
@@ -57,28 +59,7 @@ export default function Dialog({
     } else if (!open && d.open) d.close();
   }, [open, initialFocus]);
 
-  // «Atrás» en el celular: la ventana ocupa un paso del historial mientras está abierta.
-  useEffect(() => {
-    if (!open || !closeOnBack) return;
-    let pushed = false;
-    const mark = `${titleId}-${Math.round(performance.now())}`;
-    const onPop = () => {
-      // Se cerró otra ventana que estaba encima: el paso actual sigue siendo el de esta.
-      if (!pushed || window.history.state?.ksDialog === mark) return;
-      pushed = false;
-      close.current();
-    };
-    const timer = window.setTimeout(() => {
-      window.history.pushState({ ...window.history.state, ksDialog: mark }, "");
-      pushed = true;
-      window.addEventListener("popstate", onPop);
-    }, 60);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("popstate", onPop);
-      if (pushed && window.history.state?.ksDialog === mark) window.history.back();
-    };
-  }, [open, closeOnBack, titleId]);
+  useEffect(() => (open && closeOnBack ? holdBackStep(() => close.current()) : undefined), [open, closeOnBack]);
 
   return (
     <dialog
