@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   robots: "noindex, nofollow",
   // Se puede "instalar" en el celular (en iPhone es la única forma de recibir avisos).
   manifest: "/admin.webmanifest",
-  appleWebApp: { capable: true, title: "KS Panel", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "KS Panel", statusBarStyle: "default" },
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

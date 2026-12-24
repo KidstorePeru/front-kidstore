@@ -1,4 +1,3 @@
-import { Suspense } from "react";
 import AllGamesClient from "@/components/game/AllGamesClient";
 import { pageMetadata } from "@/lib/seo";
 
@@ -11,10 +10,5 @@ export const metadata = pageMetadata({
 });
 
 export default function AllGamesPage() {
-  // AllGamesClient lee los filtros de la URL (useSearchParams).
-  return (
-    <Suspense>
-      <AllGamesClient />
-    </Suspense>
-  );
+  return <AllGamesClient />;
 }

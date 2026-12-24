@@ -1,0 +1,267 @@
+"use client";
+// Ventanas para lo que cambia el pedido: confirmar el pago, entregar, reembolsar, rechazar y enviar el código del Club.
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Loader2, PackageCheck, ShieldCheck, Ticket, TriangleAlert, Undo2, XCircle } from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
+import { parseActivationLink } from "@/lib/activationLink";
+import { type ClubState, clubCodeText, parseClubCode } from "@/lib/club";
+import { newClientId } from "@/lib/orderChat";
+import { isKnownMethod, limaDateTime, money, paymentLabel } from "../orderFields";
+import { hasDanger, type OrderWarning } from "../priceCheck";
+import { ErrorLine, Note } from "./bits";
+import { ShotPicker } from "./shots";
+import { MAX_SHOTS, postMessage, readShots, type Shot } from "./store";
+import { REFUND_REASONS, REJECT_REASONS, type ChatOrder, type StatusOpts } from "./types";
+import { WarningList } from "./Warnings";
+
+export type SheetKind = "confirm" | "deliver" | "refund" | "reject" | "club";
+
+/** Capturas de la ventana abierta. Se comparten con el chat para que Ctrl+V y arrastrar lleguen aquí. */
+export function useShots() {
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [error, setError] = useState("");
+  return {
+    shots, error, setError,
+    reset: () => { setShots([]); setError(""); },
+    remove: (id: number) => setShots((p) => p.filter((s) => s.id !== id)),
+    add: async (files: File[]) => {
+      const { shots: add, error: e } = await readShots(files, MAX_SHOTS - shots.length);
+      setShots((prev) => [...prev, ...add].slice(0, MAX_SHOTS));
+      setError(e);
+    },
+  };
+}
+export type ShotsState = ReturnType<typeof useShots>;
+
+interface Base {
+  order: ChatOrder;
+  busy: boolean;
+  error: string;
+  onClose: () => void;
+  /** Cambia el estado y, si sale bien, cierra la ventana. */
+  onStatus: (ui: string, opts?: StatusOpts) => void;
+}
+
+function Shell({ title, busy, onClose, children, main, dirty = false, small = false, focus }: {
+  /** `small`: poco contenido, no ocupa toda la pantalla del celular. */
+  small?: boolean; title: string; busy: boolean; onClose: () => void; children: ReactNode; main: ReactNode; dirty?: boolean; focus?: React.RefObject<HTMLElement | null>;
+}) {
+  // La ventana se quita de golpe al cerrar: el foco vuelve a mano al botón que la abrió.
+  const [from] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => () => { if (from?.isConnected) from.focus({ preventScroll: true }); }, [from]);
+  return (
+    <Dialog open onClose={() => { if (!busy) onClose(); }} title={title} variant={small ? "center" : "sheet"} width={540} keepOnOutside={dirty || busy} closeOnBack initialFocus={focus}
+      footer={(
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" disabled={busy} onClick={onClose} className="btn btn-secondary">Cancelar</button>
+          {main}
+        </div>
+      )}>
+      <div className="space-y-5 text-sm leading-relaxed text-muted [&_b]:text-ink">{children}</div>
+    </Dialog>
+  );
+}
+const Busy = ({ on, Icon }: { on: boolean; Icon: typeof ShieldCheck }) => (on ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <Icon size={18} aria-hidden />);
+
+/** Casilla que hay que marcar para seguir. */
+function MustCheck({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-line-strong bg-card p-3 text-sm font-semibold text-ink">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 flex-shrink-0 accent-[var(--primary)]" />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+/** Antes de confirmar un pago: solo sale si algo no cuadra o si se va a comprar algo solo (no se puede deshacer). */
+export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, auto, autoOk, what, onOpen }: Base & {
+  warnings: OrderWarning[];
+  /** Compra automática: qué se comprará y para quién. */
+  auto: string; autoOk: boolean;
+  /** Lo que hay que entregar y a quién: nombre del catálogo y datos de la cuenta. */
+  what: { products: string; account: string };
+  onOpen?: (dbId: string) => void;
+}) {
+  const red = hasDanger(warnings), n = warnings.filter((w) => w.tone === "danger").length;
+  const [checked, setChecked] = useState(false);
+  return (
+    <Shell title={`${red ? "Revisa el pago" : "Confirmar el pago"} · #${order.id}`} small busy={busy} onClose={onClose}
+      main={(
+        <button type="button" disabled={busy || (red && !checked)} onClick={() => onStatus("procesando")} className={`btn ${red ? "btn-danger" : "btn-success"}`}>
+          <Busy on={busy} Icon={ShieldCheck} /> {busy ? "Confirmando…" : !red ? "Confirmar pago" : checked ? "Confirmar de todos modos" : "Marca la casilla para seguir"}
+        </button>
+      )}>
+      {!auto && (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px] leading-snug [&_dd]:break-words [&_dd]:font-semibold [&_dd]:text-ink">
+          <dt>Entregas</dt><dd>{what.products}</dd>
+          {what.account && <><dt>Para</dt><dd>{what.account}</dd></>}
+        </dl>
+      )}
+      <p>Confírmalo solo si ya viste <b>{money(order.total, order.currency)}</b> en tu cuenta{isKnownMethod(order.paymentMethod) ? ` de ${paymentLabel(order.paymentMethod)}` : ""}. La captura sola no basta: se puede editar.</p>
+      {warnings.length > 0 && (
+        <section>
+          <h3 className="mb-2 text-sm font-bold text-ink">{red ? (n === 1 ? "Esto no cuadra" : `${n} cosas no cuadran`) : "Por revisar"}</h3>
+          <WarningList list={warnings} onOpen={onOpen} />
+        </section>
+      )}
+      {auto && <p className={`whitespace-pre-line break-words rounded-xl px-3.5 py-3 text-[13px] text-ink ${autoOk ? "bg-info-soft" : "bg-warn-soft"}`}>{auto.replace(/^[^\p{L}\p{N}]+/u, "").replace(/⚠️?\s*/g, "")}</p>}
+      {red && <MustCheck checked={checked} onChange={setChecked}>Ya lo revisé con el cliente o con mi cuenta y quiero confirmarlo igual.</MustCheck>}
+      {error && <ErrorLine>{error}</ErrorLine>}
+    </Shell>
+  );
+}
+
+export function DeliverSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, isLink, linkSent, clubWarning }: Base & {
+  shots: ShotsState; wide: boolean; dragging: boolean; isLink: boolean; linkSent: boolean; clubWarning: string | null;
+}) {
+  const [input, setInput] = useState("");
+  const link = parseActivationLink(input), bad = !!input.trim() && !link, n = shots.shots.length, id = useId();
+  const withShots = n === 1 ? "1 captura" : `${n} capturas`;
+  return (
+    <Shell title={`Entregar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!input.trim()}
+      main={(
+        <button type="button" disabled={busy || (isLink && (input.trim() ? !link : !linkSent))}
+          onClick={() => onStatus("entregado", { images: shots.shots.map((s) => ({ data: s.data })), link: link ?? undefined })} className="btn btn-success">
+          <Busy on={busy} Icon={PackageCheck} />
+          {busy ? (n ? `Subiendo ${n === 1 ? "la captura" : withShots}…` : "Entregando…")
+            : link ? (n ? `Entregar con el link y ${withShots}` : "Entregar con el link")
+            : isLink && !linkSent ? "Pega el link para entregar"
+            : n ? `Entregar con ${withShots}` : "Entregar sin captura"}
+        </button>
+      )}>
+      {isLink
+        ? <p>Pega el <b>link de activación</b> del Nitro. Las capturas son opcionales; si subes alguna, que no se vean correos ni datos de su cuenta.</p>
+        : <p>Sube las capturas de la entrega (saldo de pavos, recarga hecha…). El cliente las verá en el chat y la primera puede ir en su reseña pública: <b>que no se vean correos ni datos de su cuenta</b>.</p>}
+      {clubWarning && <Note note={{ id: "club", tone: "warn", Icon: TriangleAlert, text: clubWarning }} />}
+      {isLink && (
+        <div>
+          <label htmlFor={id} className="field-label">Link de activación del Nitro {linkSent && <span className="font-normal text-subtle">(ya lo enviaste en el chat: opcional)</span>}</label>
+          <input id={id} type="url" inputMode="url" autoComplete="off" spellCheck={false} disabled={busy} value={input} maxLength={600} placeholder="https://…"
+            onChange={(e) => setInput(e.target.value)} aria-invalid={bad} aria-describedby={`${id}-h`} className="field font-mono" />
+          {bad ? <p id={`${id}-h`} className="field-error">Ese link no es válido: pega el enlace completo (empieza con https://).</p>
+            : <p id={`${id}-h`} className="field-help">Al cliente le llega con el botón «Activar mi Nitro» y los pasos (inicia sesión y agrega un método de pago activo: Discord cobra 0.99 US$ y los reembolsa de inmediato). El link vale 24 horas.</p>}
+        </div>
+      )}
+      <ShotPicker shots={shots.shots} onAdd={shots.add} onRemove={shots.remove} disabled={busy} dragging={dragging} wide={wide} mainLabel="En la reseña" hint="Subir capturas de la entrega" />
+      {(error || shots.error) && <ErrorLine>{error || shots.error}</ErrorLine>}
+    </Shell>
+  );
+}
+
+const Reasons = ({ list, value, onPick, disabled }: { list: string[]; value: string; onPick: (r: string) => void; disabled: boolean }) => (
+  <div className="flex flex-wrap gap-2">
+    {list.map((r) => (
+      <button key={r} type="button" aria-pressed={value === r} onClick={() => onPick(value === r ? "" : r)} disabled={disabled}
+        className={`min-h-10 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${value === r ? "border-primary bg-primary-soft text-primary" : "border-line bg-card text-muted hover:border-primary hover:text-ink"}`}>{r}</button>
+    ))}
+  </div>
+);
+
+export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, codes, linkSent }: Base & {
+  shots: ShotsState; wide: boolean; dragging: boolean;
+  /** Códigos del Club que ya se le enviaron: seguirían sirviendo después del reembolso. */
+  codes: string[]; linkSent: boolean;
+}) {
+  const [amount, setAmount] = useState(order.total.toFixed(2));
+  const [reason, setReason] = useState("");
+  const [checked, setChecked] = useState(false);
+  const id = useId(), n = shots.shots.length, sym = order.currency === "USD" ? "$" : "S/";
+  const num = Math.round(Number(amount) * 100) / 100;
+  const ok = amount.trim() !== "" && Number.isFinite(num) && num > 0 && num <= order.total + 0.005, part = ok && num < order.total - 0.005;
+  const must = codes.length > 0 || linkSent;
+  return (
+    <Shell title={`Reembolsar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!reason}
+      main={(
+        <button type="button" disabled={busy || !n || !ok || (must && !checked)} className="btn btn-danger"
+          onClick={() => onStatus("reembolsado", { note: reason.trim() || undefined, images: shots.shots.map((s) => ({ data: s.data })), amount: num })}>
+          <Busy on={busy} Icon={Undo2} /> {busy ? "Guardando el reembolso…" : !ok ? "Confirmar reembolso" : !n ? "Falta la captura" : must && !checked ? "Falta marcar la casilla" : `Confirmar reembolso de ${sym} ${num.toFixed(2)}`}
+        </button>
+      )}>
+      <p>Primero devuélvele el dinero desde tu app (Yape, Plin, banco…) y luego sube aquí la captura. El cliente verá en el chat el monto y la captura, y le llega un correo. El pedido queda como <b>Reembolsado</b>.</p>
+      {order.refundedAt && (
+        <Note note={{ id: "again", tone: "danger", Icon: TriangleAlert, text: `Ya le devolviste ${order.refundAmount != null ? money(order.refundAmount, order.currency) : "dinero"} el ${limaDateTime(order.refundedAt)}: sigue solo si es otro reembolso.` }} />
+      )}
+      {codes.length > 0 && (
+        <MustCheck checked={checked} onChange={setChecked}>Ya anulé en kidstoreperu.net {codes.length === 1 ? `el código ${codes[0]}` : `los códigos ${codes.join(", ")}`} o comprobé que no sirve. <span className="font-normal text-muted">Si no, puede activar el Club aunque le devuelvas el dinero.</span></MustCheck>
+      )}
+      {!codes.length && linkSent && (
+        <MustCheck checked={checked} onChange={setChecked}>Ya comprobé qué pasó con el link de activación que le envié. <span className="font-normal text-muted">Podría usarlo aunque le devuelvas el dinero.</span></MustCheck>
+      )}
+      <div>
+        <label htmlFor={id} className="field-label">¿Cuánto le devolviste?</label>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative w-36">
+            <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 font-bold text-muted">{sym}</span>
+            <input id={id} inputMode="decimal" autoComplete="off" value={amount} disabled={busy} aria-invalid={!!amount.trim() && !ok}
+              onChange={(e) => setAmount(e.target.value.replace(",", ".").replace(/[^\d.]/g, ""))} className="field pl-10 font-bold tabular-nums" />
+          </div>
+          <span className="text-[13px]">de {money(order.total, order.currency)}{part ? " · reembolso parcial" : ok ? " · todo el pedido" : ""}</span>
+          {part && <button type="button" onClick={() => setAmount(order.total.toFixed(2))} className="btn btn-ghost btn-sm min-h-10 px-2 text-primary">Poner el total</button>}
+        </div>
+        {!!amount.trim() && !ok && <p className="field-error">Escribe un monto mayor que 0 y que no pase el total del pedido.</p>}
+      </div>
+      <div className="space-y-2.5">
+        <p className="text-[13px] font-semibold text-ink">Motivo <span className="font-normal text-subtle">(opcional · el cliente lo verá)</span></p>
+        <Reasons list={REFUND_REASONS} value={reason} onPick={setReason} disabled={busy} />
+        <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} disabled={busy} aria-label="Motivo del reembolso" placeholder="O escribe el motivo…" className="field" />
+      </div>
+      <div className="space-y-2.5">
+        <p className="text-[13px] font-semibold text-ink">Captura del reembolso <span className="font-normal text-subtle">(obligatoria)</span></p>
+        <ShotPicker shots={shots.shots} onAdd={shots.add} onRemove={shots.remove} disabled={busy} dragging={dragging} wide={wide} hint="Subir la captura del reembolso" />
+      </div>
+      {(error || shots.error) && <ErrorLine>{error || shots.error}</ErrorLine>}
+    </Shell>
+  );
+}
+
+export function RejectSheet({ order, busy, error, onClose, onStatus, initial = "" }: Base & { initial?: string }) {
+  const [reason, setReason] = useState(initial);
+  return (
+    <Shell title={`Rechazar el pago · #${order.id}`} small busy={busy} onClose={onClose} dirty={!!reason && reason !== initial}
+      main={<button type="button" disabled={busy || !reason.trim()} onClick={() => onStatus("rechazado", { note: reason.trim() })} className="btn btn-danger"><Busy on={busy} Icon={XCircle} /> {busy ? "Rechazando…" : reason.trim() ? "Rechazar y avisar al cliente" : "Elige un motivo"}</button>}>
+      <p><b>¿Por qué lo rechazas?</b> El cliente lo verá en el chat y en el correo que le llega.</p>
+      <Reasons list={REJECT_REASONS} value={reason} onPick={setReason} disabled={busy} />
+      <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} disabled={busy} aria-label="Motivo del rechazo" placeholder="O escribe el motivo…" className="field" />
+      {error && <ErrorLine>{error}</ErrorLine>}
+    </Shell>
+  );
+}
+
+export function ClubSheet({ order, club, onClose, onSent }: { order: ChatOrder; club: ClubState | null; onClose: () => void; onSent: () => void }) {
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [clientId] = useState(newClientId);
+  const field = useRef<HTMLInputElement>(null), id = useId();
+  const code = parseClubCode(input), bad = !!input.trim() && !code;
+  async function send() {
+    if (!code || busy) return;
+    setBusy(true); setError("");
+    const r = await postMessage(order.dbId, clientId, { clubCode: code });
+    setBusy(false);
+    if (r.error !== undefined) setError(r.error); else onSent();
+  }
+  return (
+    <Shell title={`Código del Club · #${order.id}`} small busy={busy} onClose={onClose} dirty={!!input.trim()} focus={field}
+      main={<button type="button" disabled={busy || !code} onClick={() => void send()} className="btn btn-success"><Busy on={busy} Icon={Ticket} /> {busy ? "Enviando…" : "Enviar el código al cliente"}</button>}>
+      <p>Pega el código de kidstoreperu.net: <b>solo el código, el enlace o el mensaje completo</b>. Al cliente le llega en el chat con botones para copiarlo y canjearlo, y un aviso al celular o al correo.</p>
+      {club?.codeSent && <Note note={{ id: "sent", tone: "warn", Icon: TriangleAlert, text: "Ya le enviaste un código en este pedido: manda otro solo si el anterior no funcionó, y anula el anterior." }} />}
+      {club?.choice === "access" && <Note note={{ id: "access", tone: "warn", Icon: TriangleAlert, text: "Pidió que lo actives tú con su cuenta: envíale un código solo si ya no vas a hacerlo así." }} />}
+      <div>
+        <label htmlFor={id} className="field-label">Código</label>
+        <input id={id} ref={field} value={input} onChange={(e) => { setInput(e.target.value); setError(""); }} disabled={busy} aria-invalid={bad}
+          onKeyDown={(e) => { if (e.key === "Enter" && code) { e.preventDefault(); void send(); } }}
+          placeholder="KS-XXXX-XXXX-XXXX" spellCheck={false} autoComplete="off" className="field font-mono font-bold tracking-wider" />
+        {bad && <p className="field-error">No encuentro un código ahí. Debe verse así: KS-XXXX-XXXX-XXXX.</p>}
+      </div>
+      {code && (
+        <div>
+          <p className="field-label">El cliente recibe</p>
+          <p className="whitespace-pre-wrap rounded-xl bg-sunken px-3.5 py-3 text-[13px] text-ink [overflow-wrap:anywhere]">{clubCodeText(code)}</p>
+        </div>
+      )}
+      <p className="text-[13px]">Después márcalo <b>Entregado</b> (la captura es opcional): el cliente recibe el aviso para canjearlo.</p>
+      {error && <ErrorLine>{error}</ErrorLine>}
+    </Shell>
+  );
+}

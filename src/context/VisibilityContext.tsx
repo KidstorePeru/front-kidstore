@@ -25,10 +25,10 @@ const listeners = new Set<() => void>();
 function readCache(): VisibilityOverrides {
   if (typeof window === "undefined") return EMPTY;
   try {
-    const raw = window.localStorage.getItem(LS_KEY);
-    if (!raw) return EMPTY;
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : EMPTY;
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(LS_KEY) ?? "null");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return EMPTY;
+    // Solo interruptores de verdad: con un dato dañado, ese producto vuelve a lo que diga el código.
+    return Object.fromEntries(Object.entries(parsed).filter(([, v]) => typeof v === "boolean"));
   } catch {
     return EMPTY;
   }

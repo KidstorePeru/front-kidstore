@@ -3,13 +3,17 @@
 // clientes, accesos recibidos, problemas y reseñas. Llegan aunque el panel esté cerrado o el celular
 // bloqueado (Android, PC; en iPhone, con el panel añadido a la pantalla de inicio).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, BellOff, BellRing, Loader2, Smartphone, X } from "lucide-react";
+import { Bell, BellOff, BellRing, CircleCheck, Loader2, Smartphone, TriangleAlert } from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
 import { devicePushState, deviceLabel, subscribeDevice, type PushState } from "@/lib/push";
+import { tone } from "@/lib/tones";
+import { snack } from "./panel/ask";
+import { relativeTime } from "./panel/format";
+import { NOTICE, type Notice } from "./panel/notices";
 
 const FLAG = "kidstore_admin_push"; // este dispositivo activó los avisos del panel
 
 type Server = { ready: boolean; publicKey: string | null; devices: number };
-type Msg = { text: string; ok: boolean } | null;
 
 async function post(action: "subscribe" | "unsubscribe" | "test", body: unknown) {
   try {
@@ -27,7 +31,6 @@ export interface AdminPush {
   state: PushState | "loading";
   server: Server | null;
   busy: boolean;
-  msg: Msg;
   help: boolean;
   setHelp: (v: boolean) => void;
   enable: () => Promise<void>;
@@ -39,15 +42,8 @@ export function useAdminPush(): AdminPush {
   const [state, setState] = useState<PushState | "loading">("loading");
   const [server, setServer] = useState<Server | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<Msg>(null);
   const [help, setHelp] = useState(false);
   const endpoint = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!msg) return;
-    const t = setTimeout(() => setMsg(null), 6000);
-    return () => clearTimeout(t);
-  }, [msg]);
 
   useEffect(() => {
     let alive = true;
@@ -79,10 +75,10 @@ export function useAdminPush(): AdminPush {
   const enable = useCallback(async () => {
     if (state === "denied" || state === "ios-install" || state === "unsupported") { setHelp(true); return; }
     if (!server?.ready || !server.publicKey) {
-      setMsg({ text: "Los avisos aún no están configurados en el servidor (faltan las claves VAPID).", ok: false });
+      snack({ text: "Los avisos aún no están configurados en el servidor (faltan las claves VAPID).", ok: false });
       return;
     }
-    setBusy(true); setMsg(null);
+    setBusy(true);
     try {
       const sub = await subscribeDevice(server.publicKey);
       const r = await post("subscribe", { subscription: sub.toJSON(), label: deviceLabel() });
@@ -92,12 +88,12 @@ export function useAdminPush(): AdminPush {
       setServer((s) => (s ? { ...s, devices: r.devices ?? s.devices } : s));
       setState("on");
       const t = await post("test", { endpoint: sub.endpoint });
-      setMsg({ text: t.ok ? "¡Listo! Te enviamos un aviso de prueba." : "Avisos activados.", ok: true });
+      snack({ text: t.ok ? "¡Listo! Te enviamos un aviso de prueba." : "Avisos activados.", ok: true });
     } catch (e) {
       const m = e instanceof Error ? e.message : "";
       if (m === "denied") { setState("denied"); setHelp(true); }
-      else if (m === "dismissed") setMsg({ text: "No se activaron: elige «Permitir» cuando el navegador pregunte.", ok: false });
-      else setMsg({ text: m || "No se pudieron activar los avisos.", ok: false });
+      else if (m === "dismissed") snack({ text: "No se activaron: elige «Permitir» cuando el navegador pregunte.", ok: false });
+      else snack({ text: m || "No se pudieron activar los avisos.", ok: false });
     } finally {
       setBusy(false);
     }
@@ -110,70 +106,94 @@ export function useAdminPush(): AdminPush {
     setServer((s) => (s ? { ...s, devices: r.devices ?? Math.max(0, s.devices - 1) } : s));
     setState("off");
     setBusy(false);
-    setMsg({ text: "Avisos desactivados en este dispositivo.", ok: true });
+    snack({ text: "Avisos desactivados en este dispositivo.", ok: true });
   }, []);
 
   const test = useCallback(async () => {
     setBusy(true);
     const r = await post("test", { endpoint: endpoint.current });
     setBusy(false);
-    setMsg(r.ok ? { text: "Aviso de prueba enviado: debería llegarte en unos segundos.", ok: true }
+    snack(r.ok ? { text: "Aviso de prueba enviado: debería llegarte en unos segundos.", ok: true }
                 : { text: r.error || "No se pudo enviar el aviso de prueba.", ok: false });
   }, []);
 
-  return { state, server, busy, msg, help, setHelp, enable, disable, test };
+  return { state, server, busy, help, setHelp, enable, disable, test };
 }
 
-/* ── Botón de la cabecera ─────────────────────────────────────────────── */
+/* ── Campana de la cabecera: lo último que llegó y los avisos de este dispositivo ─────────── */
 
-export function AdminPushButton({ push }: { push: AdminPush }) {
+export function AdminBell({ push, notices, unseen, onSeen, onOpen }: {
+  push: AdminPush; notices: Notice[]; unseen: number; onSeen: () => void; onOpen: (n: Notice) => void;
+}) {
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
   const { state, server, busy } = push;
-  if (state === "loading") return null;
-  const pill = "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all hover:opacity-80 disabled:opacity-60";
+  const on = state === "on", off = state === "off" || state === "ios-install";
 
-  if (state === "on") {
-    return (
-      <div className="relative">
-        <button onClick={() => setOpen((v) => !v)} className={pill} aria-expanded={open}
-          style={{ background: "rgba(34,197,94,0.08)", border: "1px solid rgba(34,197,94,0.25)", color: "#22C55E" }}>
-          <BellRing size={12} /> <span className="hidden sm:inline">Avisos activos</span>
-        </button>
-        {open && (
-          <div className="absolute right-0 top-full mt-2 w-64 rounded-xl p-3 z-50 space-y-2 text-[12px] shadow-2xl"
-            style={{ background: "#16161f", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.75)" }}>
-            <p>Te llegan avisos aquí aunque el panel esté cerrado.{server ? ` Activos en ${server.devices} ${server.devices === 1 ? "dispositivo" : "dispositivos"} del equipo.` : ""}</p>
-            <button disabled={busy} onClick={() => { setOpen(false); push.test(); }}
-              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg font-semibold disabled:opacity-50"
-              style={{ background: "rgba(255,255,255,0.06)", color: "#fff" }}>
-              <Bell size={13} /> Enviar aviso de prueba
-            </button>
-            <button disabled={busy} onClick={() => { setOpen(false); push.disable(); }}
-              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-lg font-semibold disabled:opacity-50"
-              style={{ color: "#F87171" }}>
-              <BellOff size={13} /> Desactivar en este dispositivo
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  }
-  if (state === "unsupported") {
-    return (
-      <span className={`${pill} hidden sm:flex`} title="Este navegador no permite avisos. Usa Chrome, Edge o Firefox."
-        style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.55)" }}>
-        <BellOff size={12} /> Sin avisos
-      </span>
-    );
-  }
-  const denied = state === "denied";
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", out);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
+  }, [open]);
+
   return (
-    <button onClick={push.enable} disabled={busy} className={pill}
-      style={denied ? { background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)", color: "#F87171" }
-                    : { background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.3)", color: "#F59E0B" }}>
-      {busy ? <Loader2 size={12} className="animate-spin" /> : denied ? <BellOff size={12} /> : <Bell size={12} />}
-      <span className="hidden sm:inline">{denied ? "Avisos bloqueados" : "Activar avisos"}</span>
-    </button>
+    <div ref={box} className="flex-shrink-0 sm:relative">
+      <button type="button" aria-expanded={open} aria-label={`Avisos${unseen ? `: ${unseen} sin ver` : ""}${off ? " (sin activar en este dispositivo)" : ""}`} title="Avisos"
+        onClick={() => { setOpen((v) => !v); onSeen(); }} className={`btn btn-ghost btn-icon relative ${open ? "bg-card-hover text-ink" : ""}`}>
+        {on ? <BellRing size={19} aria-hidden /> : state === "denied" ? <BellOff size={19} aria-hidden /> : <Bell size={19} aria-hidden />}
+        {unseen > 0
+          ? <span className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[11px] font-bold text-[var(--card)]">{unseen > 9 ? "9+" : unseen}</span>
+          : off && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[var(--warn)]" />}
+      </button>
+      {open && (
+        <div role="dialog" aria-label="Avisos" className="absolute left-3 right-3 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-line bg-card text-ink shadow-float sm:left-auto sm:right-0 sm:w-[380px]">
+          <p className="border-b border-line-soft px-4 py-3 text-sm font-bold">Últimos avisos</p>
+          {notices.length ? (
+            <ul className="max-h-[46vh] overflow-y-auto py-1">
+              {notices.map((n) => {
+                const { Icon, tone: t } = NOTICE[n.kind];
+                return (
+                  <li key={n.key}>
+                    <button type="button" onClick={() => { setOpen(false); onOpen(n); }} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-card-hover">
+                      <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg" style={tone(t)}><Icon size={17} aria-hidden /></span>
+                      <span className="min-w-0 flex-1 text-[13px]"><b className="block truncate">{n.title}</b><span className="block truncate text-muted">{n.detail}</span></span>
+                      <span className="flex-shrink-0 text-xs text-subtle">{relativeTime(n.at)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="px-4 py-5 text-[13px] text-muted">Aquí verás los pedidos y mensajes que lleguen mientras tienes el panel abierto.</p>}
+
+          <div className="space-y-2.5 border-t border-line-soft bg-sunken/60 px-4 py-3.5 text-[13px] text-muted">
+            {on ? (
+              <>
+                <p className="flex gap-2"><CircleCheck size={17} aria-hidden className="mt-0.5 flex-shrink-0 text-ok" />
+                  <span>Este dispositivo recibe avisos aunque el panel esté cerrado.{server ? ` Activos en ${server.devices} ${server.devices === 1 ? "dispositivo" : "dispositivos"} del equipo.` : ""}</span></p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} onClick={() => { setOpen(false); void push.test(); }} className="btn btn-secondary btn-sm"><Bell size={15} aria-hidden /> Enviar aviso de prueba</button>
+                  <button type="button" disabled={busy} onClick={() => { setOpen(false); void push.disable(); }} className="btn btn-ghost btn-sm">Desactivar aquí</button>
+                </div>
+              </>
+            ) : state === "loading" ? <p>Revisando los avisos de este dispositivo…</p>
+            : state === "unsupported" ? (
+              <p className="flex gap-2"><BellOff size={17} aria-hidden className="mt-0.5 flex-shrink-0" /> Este navegador no permite avisos. Usa Chrome, Edge o Firefox.</p>
+            ) : (
+              <>
+                <p className="flex gap-2"><TriangleAlert size={17} aria-hidden className="mt-0.5 flex-shrink-0 text-warn" />
+                  <span>{state === "denied" ? "Los avisos están bloqueados en este navegador." : "Con el panel cerrado no te enteras de lo que llega a este dispositivo."}</span></p>
+                <button type="button" disabled={busy} onClick={() => { setOpen(false); void push.enable(); }} className="btn btn-primary btn-sm">
+                  {busy ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <Bell size={15} aria-hidden />} {state === "denied" ? "Cómo desbloquearlos" : state === "ios-install" ? "Cómo activarlos en iPhone" : "Activar avisos"}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -183,73 +203,53 @@ export function AdminPushBanner({ push }: { push: AdminPush }) {
   const { state, server, busy } = push;
   if (state === "loading" || state === "on" || state === "unsupported") return null;
   return (
-    <div className="mb-5 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3"
-      style={{ background: "rgba(245,158,11,0.07)", border: "1px solid rgba(245,158,11,0.25)" }}>
-      <span className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "rgba(245,158,11,0.15)", color: "#F59E0B" }}>
-        <Bell size={18} />
-      </span>
-      <div className="flex-1 min-w-0">
-        <p className="text-[14px] font-bold text-white">Activa los avisos en este dispositivo</p>
-        <p className="text-[12px] leading-snug" style={{ color: "rgba(255,255,255,0.7)" }}>
-          Te avisamos al instante de pedidos nuevos, pagos por verificar y mensajes de clientes, aunque tengas el panel cerrado o el celular bloqueado.
+    <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-soft sm:flex-row sm:items-center">
+      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl max-sm:hidden" style={tone("warn")}><Bell size={20} aria-hidden /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-bold text-ink">Activa los avisos en este dispositivo</p>
+        <p className="text-[13px] leading-snug text-muted">
+          Te avisamos al instante de pedidos nuevos, pagos por verificar y mensajes, aunque tengas el panel cerrado o el celular bloqueado.
           {server && server.devices > 0 ? ` Ya los tienen ${server.devices} ${server.devices === 1 ? "dispositivo" : "dispositivos"} del equipo.` : ""}
         </p>
       </div>
-      <button onClick={push.enable} disabled={busy}
-        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-[13px] font-bold disabled:opacity-60 flex-shrink-0"
-        style={{ background: "#F59E0B", color: "#1a1204" }}>
-        {busy ? <Loader2 size={14} className="animate-spin" /> : state === "ios-install" ? <Smartphone size={14} /> : <Bell size={14} />}
+      <button type="button" onClick={() => void push.enable()} disabled={busy} className="btn btn-secondary flex-shrink-0">
+        {busy ? <Loader2 size={16} aria-hidden className="animate-spin" /> : state === "ios-install" ? <Smartphone size={16} aria-hidden /> : <Bell size={16} aria-hidden />}
         {state === "denied" ? "Cómo desbloquearlos" : state === "ios-install" ? "Cómo activarlos en iPhone" : "Activar avisos"}
       </button>
     </div>
   );
 }
 
-/* ── Ayuda (bloqueados / iPhone) y mensajes ───────────────────────────── */
+/* ── Ayuda (bloqueados / iPhone / navegador sin avisos) ───────────────────────────── */
 
 export function AdminPushHelp({ push }: { push: AdminPush }) {
-  const { help, setHelp, state, msg } = push;
+  const { help, setHelp, state } = push;
   return (
-    <>
-      {msg && (
-        <p role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[95] text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg max-w-[92vw] text-center"
-          style={{ color: msg.ok ? "#06210f" : "#fff", background: msg.ok ? "#22C55E" : "#DC2626" }}>
-          {msg.text}
-        </p>
-      )}
-      {help && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.7)" }}
-          onClick={() => setHelp(false)} role="dialog" aria-label="Cómo activar los avisos">
-          <div className="w-full max-w-md rounded-2xl p-5 space-y-3 text-[13px] leading-relaxed" onClick={(e) => e.stopPropagation()}
-            style={{ background: "#16161f", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.8)" }}>
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-[15px] font-bold text-white">
-                {state === "ios-install" ? "Avisos en iPhone" : state === "unsupported" ? "Este navegador no permite avisos" : "Los avisos están bloqueados"}
-              </p>
-              <button onClick={() => setHelp(false)} aria-label="Cerrar" style={{ color: "rgba(255,255,255,0.6)" }}><X size={18} /></button>
-            </div>
-            {state === "ios-install" ? (
-              <ol className="list-decimal pl-5 space-y-1">
-                <li>Abre el panel en <strong className="text-white">Safari</strong>.</li>
-                <li>Toca <strong className="text-white">Compartir</strong> (el cuadro con la flecha) → <strong className="text-white">Añadir a pantalla de inicio</strong>.</li>
-                <li>Abre el panel desde el nuevo ícono <strong className="text-white">KS Panel</strong>, inicia sesión y toca <strong className="text-white">Activar avisos</strong>.</li>
-                <li className="list-none -ml-5 text-[12px]" style={{ color: "rgba(255,255,255,0.6)" }}>Necesitas iOS 16.4 o más nuevo.</li>
-              </ol>
-            ) : state === "unsupported" ? (
-              <p>Abre el panel en Chrome, Edge o Firefox (en la PC o en Android) para recibir avisos.</p>
-            ) : (
-              <>
-                <p>Este navegador tiene los avisos bloqueados para la web. Para permitirlos:</p>
-                <ul className="list-disc pl-5 space-y-1">
-                  <li><strong className="text-white">PC:</strong> toca el candado 🔒 junto a la dirección → <strong className="text-white">Notificaciones</strong> → <strong className="text-white">Permitir</strong>, y recarga la página.</li>
-                  <li><strong className="text-white">Android (Chrome):</strong> ⋮ → Configuración → Configuración de sitios → Notificaciones → permite la web, y recarga.</li>
-                </ul>
-                <p>Luego toca <strong className="text-white">Activar avisos</strong> otra vez.</p>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-    </>
+    <Dialog open={help} onClose={() => setHelp(false)} width={460}
+      title={state === "ios-install" ? "Avisos en iPhone" : state === "unsupported" ? "Este navegador no permite avisos" : "Los avisos están bloqueados"}>
+      <div className="space-y-3 text-sm leading-relaxed text-muted [&_strong]:text-ink">
+        {state === "ios-install" ? (
+          <>
+            <ol className="list-decimal space-y-1.5 pl-5">
+              <li>Abre el panel en <strong>Safari</strong>.</li>
+              <li>Toca <strong>Compartir</strong> (el cuadro con la flecha) → <strong>Añadir a pantalla de inicio</strong>.</li>
+              <li>Abre el panel desde el nuevo ícono <strong>KS Panel</strong>, inicia sesión, toca la campana y luego <strong>Activar avisos</strong>.</li>
+            </ol>
+            <p className="text-[13px] text-subtle">Necesitas iOS 16.4 o más nuevo.</p>
+          </>
+        ) : state === "unsupported" ? (
+          <p>Abre el panel en Chrome, Edge o Firefox (en la PC o en Android) para recibir avisos.</p>
+        ) : (
+          <>
+            <p>Este navegador tiene los avisos bloqueados para la web. Para permitirlos:</p>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li><strong>PC:</strong> toca el candado junto a la dirección → <strong>Notificaciones</strong> → <strong>Permitir</strong>, y recarga la página.</li>
+              <li><strong>Android (Chrome):</strong> ⋮ → Configuración → Configuración de sitios → Notificaciones → permite la web, y recarga.</li>
+            </ul>
+            <p>Luego toca la campana y <strong>Activar avisos</strong> otra vez.</p>
+          </>
+        )}
+      </div>
+    </Dialog>
   );
 }

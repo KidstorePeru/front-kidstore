@@ -31,15 +31,15 @@ export const NITRO_STEPS = {
   ],
 } as const;
 
-/** Condiciones de la prueba (tarjeta del link). */
+/** Condiciones de la prueba (tarjeta del link). La primera es la urgente: se muestra destacada. */
 export const NITRO_RULES = {
   ES: [
-    "⏰ El link vale 24 horas: actívalo apenas lo recibas.",
+    "El link vale 24 horas: actívalo apenas lo recibas.",
     "Tu cuenta debe tener al menos 1 mes de creada y nunca haber tenido una suscripción activa de Nitro.",
     "Solo se puede activar una vez por dirección IP o método de pago.",
   ],
   EN: [
-    "⏰ The link is valid for 24 hours: activate it as soon as you get it.",
+    "The link is valid for 24 hours: activate it as soon as you get it.",
     "Your account must be at least 1 month old and must never have had an active Nitro subscription.",
     "It can only be activated once per IP address or payment method.",
   ],

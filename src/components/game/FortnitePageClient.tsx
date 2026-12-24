@@ -1,120 +1,110 @@
 "use client";
-// Página principal de Fortnite (/games/fortnite): cabecera del juego + pestañas.
-//   ?tab=tienda (por defecto) → tienda diaria.
+// Página principal de Fortnite (/games/fortnite): pestañas + contenido.
+//   ?tab=tienda (por defecto) → tienda diaria, a todo el ancho y con su propio aspecto.
 //   ?tab=bots                 → IDs de nuestros bots para agregar como amigo.
 // Pavos, paquetes y pases tienen su propia página (/games/fortnite/<pestaña>).
-import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, Clock, Copy, Shield, Zap } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Check, Clock, Copy, ShoppingBag } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import NetPromo from "@/components/purchase/NetPromo";
+import { GameHeader } from "@/components/purchase/PurchasePage";
+import { NoticeBox, PurchaseTabs, StepNumber } from "@/components/purchase/PurchaseKit";
 import FortniteShop from "@/components/game/fortnite-shop/FortniteShop";
+import type { SlimShop } from "@/components/game/fortnite-shop/slim";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
-import { useT } from "@/i18n";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
-import { FORTNITE_OWN_PAGES, FortniteTabs, fortniteTabHref, getTabs } from "@/components/game/FortnitePurchaseParts";
+import { FORTNITE, FORTNITE_OWN_PAGES, fortniteTabHref, getTabs } from "@/components/game/FortnitePurchaseParts";
 import { FORTNITE_BOTS } from "@/data/fortniteBots";
 
-const SLUG = "fortnite";
-
-// ─── AGREGAR BOTS (diseño de tarjetas elegido por el usuario) ───
-const BOT_GRADIENTS = [
-  ["#7C3AED","#4F46E5"], ["#0EA5E9","#6366F1"], ["#EC4899","#8B5CF6"],
-  ["#14B8A6","#0EA5E9"], ["#F59E0B","#EF4444"], ["#10B981","#0EA5E9"],
-  ["#8B5CF6","#EC4899"], ["#EF4444","#F97316"], ["#6366F1","#14B8A6"],
-  ["#F97316","#EAB308"], ["#06B6D4","#8B5CF6"], ["#84CC16","#10B981"],
-  ["#A855F7","#EC4899"], ["#3B82F6","#06B6D4"], ["#22C55E","#84CC16"],
-  ["#D946EF","#7C3AED"], ["#F43F5E","#EC4899"], ["#0891B2","#3B82F6"],
-  ["#65A30D","#22C55E"], ["#EA580C","#F59E0B"],
-];
-
-function TabBots() {
-  const { lang } = usePreferences();
-  const [copied, setCopied] = useState<string|null>(null);
-  const handleCopy = (id:string) => {
-    navigator.clipboard.writeText(id);
+// ─── AGREGAR BOTS ────────────────────────────────────────
+function TabBots({ EN, shopHref }: { EN: boolean; shopHref: string | null }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async (id: string) => {
+    try { await navigator.clipboard.writeText(id); } catch { return; }
+    clearTimeout(timer.current);
     setCopied(id);
-    setTimeout(()=>setCopied(null), 2000);
+    timer.current = setTimeout(() => setCopied(null), 2000);
   };
+  const steps = EN
+    ? ["Copy any of these IDs.", <>In Fortnite or the Epic Games app: <b>Friends → Add friend</b>.</>, <>Wait <b>48 hours</b> and place your order.</>]
+    : ["Copia cualquiera de estos ID.", <>En Fortnite o la app de Epic Games: <b>Amigos → Agregar amigo</b>.</>, <>Espera <b>48 horas</b> y haz tu pedido.</>];
+
   return (
-    <div className="max-w-3xl mx-auto">
-      <div className="rounded-2xl p-5 mb-8 flex gap-4"
-        style={{background:"rgba(59,130,246,0.07)",border:"1px solid rgba(59,130,246,0.18)"}}>
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-          style={{background:"rgba(59,130,246,0.15)",border:"1px solid rgba(59,130,246,0.25)"}}>
-          <Clock size={18} className="text-blue-400"/>
+    <>
+      <GameHeader EN={EN} game={FORTNITE} section={EN ? "Add bots" : "Agregar bots"} rating={false}
+        title={EN ? "Add one of our bots" : "Agrega a uno de nuestros bots"}
+        facts={[
+          { icon: "gift", text: EN ? "To receive gifts" : "Para recibir regalos" },
+          { icon: "user", text: EN ? "One is enough" : "Basta con uno" },
+          { icon: "safe", text: EN ? "No password" : "Sin contraseña" },
+        ]} />
+      <div className="mx-auto max-w-[1200px] space-y-4 px-3 py-4 sm:px-4 lg:space-y-6 lg:px-8 lg:py-8">
+        <div className="grid gap-4 lg:grid-cols-[1fr_1fr] lg:gap-6">
+          <section className="panel p-4 sm:p-6">
+            <h2 className="mb-4 text-[17px] font-bold text-ink">{EN ? "How to add one" : "Cómo agregarlo"}</h2>
+            <ol className="space-y-3">
+              {steps.map((s, i) => (
+                <li key={i} className="flex items-center gap-3 text-[15px] leading-snug text-ink"><StepNumber n={i + 1} /><span>{s}</span></li>
+              ))}
+            </ol>
+          </section>
+          <NoticeBox tone="info" icon={<Clock size={19} />} title={EN ? "Why add a bot?" : "¿Por qué agregar un bot?"}>
+            {EN
+              ? <>To send you gifts in Fortnite we must be friends for at least <b>48 hours</b> before your order. Add any of these IDs from the Epic Games app and then place your order.</>
+              : <>Para enviarte regalos en Fortnite debemos ser amigos por al menos <b>48 horas</b> antes de tu pedido. Agrega cualquiera de estos IDs desde la app de Epic Games y luego realiza tu compra.</>}
+          </NoticeBox>
         </div>
-        <div>
-          <p className="text-sm font-bold mb-1" style={{color:"var(--text)"}}>{lang === "EN" ? "Why add a bot?" : "¿Por qué agregar un bot?"}</p>
-          <p className="text-xs leading-relaxed" style={{color:"var(--text-muted)"}}>
-            {lang === "EN"
-              ? <>To send you gifts in Fortnite we must be friends for at least{" "}<span className="font-bold" style={{color:"var(--text)"}}>48 hours</span> before your order. Add any of these IDs from the Epic Games app and then place your order.</>
-              : <>Para enviarte regalos en Fortnite debemos ser amigos por al menos{" "}<span className="font-bold" style={{color:"var(--text)"}}>48 horas</span> antes de tu pedido. Agrega cualquiera de estos IDs desde la app de Epic Games y luego realiza tu compra.</>
-            }
-          </p>
-        </div>
+
+        <section className="panel p-4 sm:p-6">
+          <h2 className="mb-1 text-[17px] font-bold text-ink">{EN ? "Our Epic IDs" : "Nuestros Epic ID"}</h2>
+          <p className="mb-4 text-sm text-muted">{EN ? "Tap one to copy it." : "Toca uno para copiarlo."}</p>
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {FORTNITE_BOTS.map((id, i) => {
+              const ok = copied === id;
+              return (
+                <li key={id}>
+                  <button type="button" onClick={() => copy(id)} aria-label={EN ? `Copy ${id}` : `Copiar ${id}`}
+                    className={`flex h-16 w-full items-center gap-3 rounded-xl px-3 text-left transition-colors ${ok ? "bg-ok-soft ring-2 ring-ok" : "bg-card ring-1 ring-line hover:bg-card-hover hover:ring-primary"}`}>
+                    <span aria-hidden className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-sunken text-[13px] font-bold tabular-nums text-muted">{i + 1}</span>
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-ink">{id}</span>
+                    <span aria-hidden className={`flex flex-shrink-0 items-center gap-1.5 text-[13px] font-bold ${ok ? "text-ok" : "text-primary"}`}>
+                      {ok ? <Check size={16} strokeWidth={3} /> : <Copy size={15} />}
+                      {ok ? (EN ? "Copied!" : "¡Copiado!") : (EN ? "Copy" : "Copiar")}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p role="status" className="sr-only">{copied && (EN ? `${copied} copied` : `${copied} copiado`)}</p>
+        </section>
+
+        {shopHref && (
+          <Link href={shopHref} className="btn btn-secondary btn-lg w-full sm:w-auto">
+            <ShoppingBag size={18} aria-hidden /> {EN ? "See today's shop" : "Ver la tienda de hoy"}
+          </Link>
+        )}
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-        {FORTNITE_BOTS.map((id, index) => {
-          const [from, to] = BOT_GRADIENTS[index % BOT_GRADIENTS.length];
-          return (
-            <div key={id} className="rounded-2xl overflow-hidden transition-all hover:-translate-y-0.5"
-              style={{background:"var(--card)",border:"1px solid var(--border)"}}>
-              <div className="relative flex items-center justify-center py-5"
-                style={{background:`linear-gradient(135deg,${from}22,${to}12)`,borderBottom:"1px solid var(--border)"}}>
-                <div className="relative w-16 h-16 rounded-2xl overflow-hidden flex items-center justify-center"
-                  style={{background:`linear-gradient(135deg,${from},${to})`,boxShadow:`0 4px 20px ${from}50`}}>
-                  <div className="absolute inset-0 opacity-20"
-                    style={{backgroundImage:"radial-gradient(circle at 30% 30%, rgba(255,255,255,0.4) 0%, transparent 60%)"}}/>
-                  <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-                    <circle cx="20" cy="13" r="7" fill="rgba(255,255,255,0.9)"/>
-                    <path d="M8 39 C8 29 13 25 20 25 C27 25 32 29 32 39" fill="rgba(255,255,255,0.85)"/>
-                    <path d="M13 11 Q20 5 27 11" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5" fill="none" strokeLinecap="round"/>
-                  </svg>
-                  <div className="absolute bottom-0.5 right-0.5 w-5 h-5 rounded-lg flex items-center justify-center text-[9px] font-black text-white"
-                    style={{background:"rgba(0,0,0,0.4)",backdropFilter:"blur(4px)"}}>
-                    {index+1}
-                  </div>
-                </div>
-                <div className="absolute top-3 right-3 flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold"
-                  style={{background:"rgba(16,185,129,0.15)",border:"1px solid rgba(16,185,129,0.3)",color:"#6EE7B7"}}>
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400"/> Online
-                </div>
-              </div>
-              <div className="p-3">
-                <p className="text-[10px] font-semibold uppercase tracking-wider mb-1" style={{color:"var(--text-subtle)"}}>Epic ID</p>
-                <p className="text-sm font-bold mb-3 break-all leading-snug" style={{color:"var(--text)"}}>{id}</p>
-                <button onClick={()=>handleCopy(id)}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all"
-                  style={{
-                    background: copied===id ? "rgba(16,185,129,0.12)" : `linear-gradient(135deg,${from}20,${to}15)`,
-                    border:     copied===id ? "1px solid rgba(16,185,129,0.35)" : `1px solid ${from}40`,
-                    color:      copied===id ? "#6EE7B7" : "var(--text-muted)",
-                  }}>
-                  {copied===id ? <Check size={13}/> : <Copy size={13}/>}
-                  {copied===id ? (lang === "EN" ? "Copied!" : "¡Copiado!") : (lang === "EN" ? "Copy ID" : "Copiar ID")}
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    </>
   );
 }
 
-// ─── INNER ────────────────────────────────────────────────
-function FortnitePageInner({ TABS }: { TABS: { id: string; label: string }[] }) {
+/** `initial`: la tienda de hoy ya leída en el servidor (null si no llegó a tiempo: la pide el navegador). */
+export default function FortnitePageClient({ initial }: { initial: SlimShop | null }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
-  const t = useT();
-  const searchParams = useSearchParams();
+  const vis = useGameVisibility(FORTNITE.slug);
+  // Pavos, paquetes y pases son páginas propias: aquí solo quedan Tienda y Bots.
+  const TABS = getTabs(lang, vis.tabVisible, true);
   // La pestaña activa sale de la URL (?tab=): enlaces directos y botón "atrás" funcionan.
-  const activeTab = searchParams.get("tab") ?? "tienda";
-  const shownTab = TABS.some(tb => tb.id === activeTab) ? activeTab : (TABS[0]?.id ?? activeTab);
+  const activeTab = useSearchParams().get("tab") ?? "tienda";
+  const shownTab = TABS.some((tb) => tb.id === activeTab) ? activeTab : (TABS[0]?.id ?? activeTab);
   const router = useRouter();
   // Si Tienda y Bots están ocultas desde el panel, la primera pestaña visible es una página propia.
   const ownPage = FORTNITE_OWN_PAGES.includes(shownTab);
@@ -124,57 +114,19 @@ function FortnitePageInner({ TABS }: { TABS: { id: string; label: string }[] }) 
     <>
       <Navbar />
       <main style={{ background:"var(--bg)", minHeight:"100vh" }}>
-
-        {/* Sin imagen grande (dic 2026): título corto y la tienda se ve sin bajar, como en las demás páginas. */}
-        <div className="max-w-[1400px] mx-auto px-4 lg:px-8 pt-5 pb-4">
-          <nav aria-label="breadcrumb" className="flex items-center gap-1.5 text-xs mb-3" style={{ color:"var(--text-subtle)" }}>
-            <Link href="/" className="hover:underline">{t.checkout.home}</Link><ChevronRight size={12}/>
-            <Link href="/games" className="hover:underline">{t.gamePage.games}</Link><ChevronRight size={12}/>
-            <span style={{ color:"var(--text-muted)" }}>Fortnite</span>
-          </nav>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-extrabold" style={{ color:"var(--text)" }}>Fortnite</h1>
-            <span className="flex items-center gap-1.5 text-xs" style={{ color:"var(--text-muted)" }}>
-              <Zap size={13} className="text-yellow-500"/>{EN ? "Fast delivery" : "Entrega rápida"}
-            </span>
-            <span className="flex items-center gap-1.5 text-xs" style={{ color:"var(--text-muted)" }}>
-              <Shield size={13} className="text-green-500"/>{EN ? "Secure payment" : "Pago seguro"}
-            </span>
-            <ReviewBadge game="fortnite" EN={EN} />
-          </div>
-        </div>
-
-        {/* Las mismas pestañas que en pavos, paquetes y pases */}
-        {TABS.length > 1 && <FortniteTabs tabs={TABS} active={shownTab} keepScroll />}
-
-        {/* CONTENT — la tienda ocupa todo el ancho con su propio fondo, como la oficial */}
+        {TABS.length > 1 && <PurchaseTabs tabs={TABS} active={shownTab} />}
         {shownTab === "bots" ? (
-          <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-8">
-            <TabBots />
-          </div>
+          <TabBots EN={EN} shopHref={vis.tabVisible("tienda") ? fortniteTabHref("tienda") : null} />
         ) : (
-          <>
-            {/* La web automática (.net) entrega los regalos de la tienda sola, 24/7 */}
-            <div className="max-w-[1400px] mx-auto px-4 lg:px-8 pt-6 pb-2">
-              <NetPromo path="/store" campaign="fortnite-tienda" />
-            </div>
-            <FortniteShop />
-          </>
+          <FortniteShop
+            initial={initial}
+            rating={<ReviewBadge game="fortnite" EN={EN} />}
+            // La web automática (.net) entrega los regalos de la tienda sola, 24/7
+            promo={<NetPromo path="/store" campaign="fortnite-tienda" />}
+          />
         )}
       </main>
       <Footer />
     </>
-  );
-}
-
-export default function FortnitePageClient() {
-  const { lang } = usePreferences();
-  const vis = useGameVisibility(SLUG);
-  // Pavos, paquetes y pases son páginas propias: aquí solo quedan Tienda y Bots.
-  const TABS = getTabs(lang, vis.tabVisible);
-  return (
-    <Suspense fallback={null}>
-      <FortnitePageInner TABS={TABS} />
-    </Suspense>
   );
 }

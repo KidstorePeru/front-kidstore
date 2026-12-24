@@ -1,192 +1,224 @@
 "use client";
-
-import { useState, useEffect, useRef, useMemo } from "react";
+// Buscador de la tienda: sugiere juegos y productos al escribir. Enter (o la lupa) lleva directo si solo hay un resultado
+// posible, o a /games con lo escrito si hay varios.
+import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Search, X, SlidersHorizontal } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, MessageCircle, Search, SearchX, X } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
-import { useT, useTag } from "@/i18n";
-import { games, categories } from "@/data";
 import { useVisibility } from "@/context/VisibilityContext";
+import { useFortniteClock } from "@/hooks/useFortniteClock";
+import { games } from "@/data";
 import { gameKey } from "@/config/visibility";
-import { gameMatches } from "@/lib/search";
+import { whatsappLink } from "@/config/site";
+import { groupPath } from "@/lib/seo";
+import { nameMatches, searchStore } from "@/lib/search";
+import { discountOf, productHref, productShown, storeProducts } from "@/lib/storeProducts";
 
-export default function SearchBar() {
-  const [query, setQuery]         = useState("");
-  const [open, setOpen]           = useState(false);
-  const [catFilter, setCatFilter] = useState("all");
-  const { formatPrice, lang }     = usePreferences();
-  const t                         = useT();
-  const tag                       = useTag();
-  const { isVisible }             = useVisibility();
-  const ref = useRef<HTMLDivElement>(null);
+interface Props {
+  /** "bar": cabecera; "hero": grande, en la portada; "page": dentro de una ventana, con los resultados debajo. */
+  variant?: "bar" | "hero" | "page";
+  /** Antes de ir a un resultado (la ventana del celular se cierra sola). Si devuelve true, él se encarga de navegar. */
+  onGo?: (href: string) => boolean | void;
+  /** Reemplaza la página en el historial (dentro de una ventana que ya ocupa un paso). */
+  replace?: boolean;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+}
 
-  // Close on outside click
+const MAX_GAMES = 4, MAX_PRODUCTS = 6;
+/** Sitio que necesitan los resultados debajo del buscador de la portada. */
+const ROOM = 400;
+
+export default function SearchBar({ variant = "bar", onGo, replace = false, inputRef }: Props) {
+  const { formatPrice, lang } = usePreferences();
+  const EN = lang === "EN";
+  const { isVisible } = useVisibility();
+  const clock = useFortniteClock();
+  const router = useRouter();
+  const listId = useId();
+  const box = useRef<HTMLFormElement>(null);
+  const ownInput = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? ownInput;
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const inline = variant === "page";
+  const hero = variant === "hero";
+
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+    if (inline) return;
+    const outside = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [inline]);
 
-  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const text = useDeferredValue(query.trim());
+  const { foundGames, foundProducts } = useMemo(() => {
+    if (!text) return { foundGames: [], foundProducts: [] };
+    const found = searchStore(text, games.filter((g) => isVisible(gameKey(g.slug))), storeProducts(clock).filter((p) => productShown(p, isVisible)));
+    return { foundGames: found.games, foundProducts: found.products };
+  }, [text, isVisible, clock]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(query), 250);
-    return () => clearTimeout(timer);
-  }, [query]);
+  const nothing = !foundGames.length && !foundProducts.length;
+  const allHref = `/games?q=${encodeURIComponent(query.trim())}`;
+  const more = foundGames.length > MAX_GAMES || foundProducts.length > MAX_PRODUCTS;
+  const topGames = foundGames.slice(0, MAX_GAMES), topProducts = foundProducts.slice(0, MAX_PRODUCTS);
+  // «pase» o «diamantes» están en varios juegos: primero los productos, que es lo que se busca.
+  const productsFirst = topGames.length > 1 && topProducts.length > 0 && !topGames.some((g) => nameMatches(g, text));
+  const gameHrefs = topGames.map((g) => `/games/${g.slug}`), productHrefs = topProducts.map(productHref);
+  const options = [...(productsFirst ? [...productHrefs, ...gameHrefs] : [...gameHrefs, ...productHrefs]), ...(more ? [allHref] : [])];
+  const show = text.length > 0 && (inline || open);
+  const optionId = (i: number) => `${listId}-${i}`;
 
-  // Sin tildes y también por producto ("pokemon", "robux", "pavos"…).
-  const results = useMemo(() => games.filter((g) =>
-    isVisible(gameKey(g.slug)) &&
-    (catFilter === "all" || g.category === catFilter) &&
-    gameMatches(g, debouncedQuery),
-  ), [debouncedQuery, catFilter, isVisible]);
+  function leave(href: string): boolean {
+    setOpen(false);
+    setActive(-1);
+    const handled = onGo?.(href) === true;
+    if (!inline) setQuery("");
+    return handled;
+  }
+  function go(href: string) {
+    if (leave(href)) return;
+    if (replace) router.replace(href); else router.push(href);
+  }
+  const onPick = (href: string) => (e: MouseEvent) => { if (!e.ctrlKey && !e.metaKey && leave(href)) e.preventDefault(); };
 
-  const showDropdown = open && (query.length > 0 || catFilter !== "all");
+  /** Un solo destino posible: ese producto, su pestaña o su juego. Con varios, la lista completa. */
+  function target(): string | null {
+    if (nothing) return null;
+    if (foundProducts.length === 1 && foundGames.length <= 1) return productHref(foundProducts[0]);
+    const slugs = new Set([...foundGames.map((g) => g.slug), ...foundProducts.map((p) => p.game)]);
+    if (slugs.size > 1) return allHref;
+    const tabs = new Set(foundProducts.map((p) => p.tab));
+    const [slug] = slugs;
+    return tabs.size === 1 ? groupPath(slug, [...tabs][0]) : `/games/${slug}`;
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!query.trim()) { input.current?.focus(); return; }
+    if (active >= 0 && options[active]) { go(options[active]); return; }
+    const href = target();
+    if (href) go(href); else setOpen(true);
+  }
+
+  /** Sube el buscador de la portada para que quepan los resultados: en el celular, hasta arriba (el teclado tapa la mitad). */
+  function makeRoom() {
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    window.setTimeout(() => {
+      const r = box.current?.getBoundingClientRect();
+      if (!r) return;
+      const move = touch ? r.top - 78 : Math.min(ROOM - (window.innerHeight - r.bottom), r.top - 124);
+      if (move > 8) window.scrollBy({ top: move, behavior: "smooth" });
+    }, touch ? 250 : 0);
+  }
+
+  function onKeyDown(e: KeyboardEvent) {
+    if (e.key === "Escape" && open && !inline) { e.stopPropagation(); setOpen(false); setActive(-1); return; }
+    if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || !show || !options.length) return;
+    e.preventDefault();
+    const next = active + (e.key === "ArrowDown" ? 1 : -1);
+    const i = next < 0 ? options.length - 1 : next % options.length;
+    setActive(i);
+    document.getElementById(optionId(i))?.scrollIntoView({ block: "nearest" });
+  }
+
+  const label = EN ? "Search a game or top-up" : "Busca un juego o recarga";
+  const option = (n: number, href: string, extra = "") => ({
+    id: optionId(n), role: "option", "aria-selected": active === n, tabIndex: inline ? 0 : -1, href, replace, onClick: onPick(href),
+    className: `flex min-h-14 items-center gap-3 px-4 py-2 transition-colors hover:bg-card-hover ${active === n ? "bg-card-hover" : ""}${extra}`,
+  });
+
+  const gameRows = (
+    <Fragment key="games">
+      {topGames.map((g, n) => (
+        <Link key={g.slug} {...option((productsFirst ? topProducts.length : 0) + n, `/games/${g.slug}`)}>
+          <Image src={g.image} alt="" width={44} height={44} className="h-11 w-11 flex-shrink-0 rounded-xl object-cover" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-bold text-ink">{g.name}</span>
+            <span className="block text-[13px] text-muted">{EN ? "From" : "Desde"} {formatPrice(Math.min(...g.products.map((p) => p.price)))}</span>
+          </span>
+          <ArrowRight size={16} className="flex-shrink-0 text-subtle" aria-hidden />
+        </Link>
+      ))}
+    </Fragment>
+  );
+  const productRows = (
+    <Fragment key="products">
+      {topProducts.map((p, n) => {
+        const off = discountOf(p);
+        return (
+          <Link key={`${p.game}/${p.slug}`} {...option((productsFirst ? 0 : topGames.length) + n, productHref(p))}>
+            <span className="stage flex h-11 w-11 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl">
+              <Image src={p.img} alt="" width={40} height={40} className="h-10 w-10 object-contain" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-ink">{EN ? p.nameEN : p.name}</span>
+              <span className="block truncate text-[13px] text-muted">{[games.find((g) => g.slug === p.game)?.name, EN ? p.kindEN : p.kind].filter(Boolean).join(" · ")}</span>
+            </span>
+            <span className="flex-shrink-0 text-right">
+              <span className="block text-sm font-bold text-ink">{formatPrice(p.price)}</span>
+              {off >= 5 && <span className="block text-xs font-bold text-danger">−{off} %</span>}
+            </span>
+          </Link>
+        );
+      })}
+    </Fragment>
+  );
 
   return (
-    <div className="relative w-full max-w-2xl" ref={ref}>
-      <div className="relative flex h-10">
+    <form ref={box} role="search" onSubmit={onSubmit} className={`relative w-full ${hero ? "max-w-[620px]" : inline ? "" : "max-w-[560px]"}`}>
+      <div className="relative">
+        <Search size={hero ? 21 : 18} aria-hidden className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-subtle ${hero ? "left-4 sm:left-5" : "left-3.5"}`} />
         <input
-          type="text"
-          placeholder={t.search.placeholder}
-          aria-label={t.search.placeholder}
+          ref={input}
+          type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
+          role="combobox" aria-expanded={show && !nothing} aria-controls={show && !nothing ? listId : undefined} aria-autocomplete="list"
+          aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+          aria-label={label}
+          placeholder={hero ? (EN ? "What do you want to top up?" : "¿Qué quieres recargar?") : `${label}…`}
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
-          onFocus={() => setOpen(true)}
-          className="w-full pl-4 pr-10 text-sm outline-none rounded-l-lg transition-colors"
-          style={{
-            background: "var(--card)",
-            border: "1px solid var(--border)",
-            borderRight: "none",
-            color: "var(--text)",
-          }}
+          onChange={(e) => { setQuery(e.target.value); setOpen(true); setActive(-1); }}
+          onFocus={() => { setOpen(true); if (hero) makeRoom(); }}
+          onKeyDown={onKeyDown}
+          className={`field [&::-webkit-search-cancel-button]:hidden ${hero ? "min-h-14 rounded-2xl pl-11 pr-28 text-base sm:pl-13" : "min-h-11 bg-page pl-10 pr-24"}`}
         />
-
-        {/* Clear */}
         {query && (
-          <button
-            onClick={() => { setQuery(""); setOpen(false); }}
-            className="absolute right-[88px] top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded-full transition-opacity hover:opacity-80"
-            style={{ color: "var(--text-subtle)" }}
-          >
-            <X size={13} />
+          <button type="button" onClick={() => { setQuery(""); setActive(-1); input.current?.focus(); }} aria-label={EN ? "Clear" : "Borrar"}
+            className={`absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:text-ink ${hero ? "right-[58px]" : "right-[46px]"}`}>
+            <X size={18} aria-hidden />
           </button>
         )}
-
-        {/* Category filter */}
-        <select
-          value={catFilter}
-          onChange={(e) => { setCatFilter(e.target.value); setOpen(true); }}
-          aria-label="Category filter"
-          className="px-2 text-xs outline-none cursor-pointer border-t border-b transition-colors"
-          style={{
-            background: "var(--surface)",
-            borderColor: "var(--border)",
-            color: "var(--text-muted)",
-            minWidth: "72px",
-          }}
-        >
-          <option value="all">{t.search.all}</option>
-          {categories.map((cat) => (
-            <option key={cat.id} value={cat.slug}>
-              {lang === "EN" ? cat.nameEN : cat.name}
-            </option>
-          ))}
-        </select>
-
-        {/* Search button */}
-        <button aria-label="Search" className="w-11 flex items-center justify-center rounded-r-lg btn-primary flex-shrink-0">
-          <Search size={16} className="text-white" />
+        <button type="submit" aria-label={EN ? "Search" : "Buscar"}
+          className={`btn btn-primary absolute top-1/2 -translate-y-1/2 p-0 ${hero ? "right-1.5 min-h-11 w-12 rounded-xl" : "right-1 min-h-9 w-10 rounded-lg"}`}>
+          {hero ? <ArrowRight size={20} aria-hidden /> : <Search size={17} aria-hidden />}
         </button>
       </div>
 
-      {/* Results dropdown */}
-      {showDropdown && (
-        <div
-          className="absolute top-full mt-2 left-0 right-0 z-50 rounded-2xl overflow-hidden"
-          style={{
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            boxShadow: "0 16px 40px rgba(0,0,0,0.2)",
-          }}
-        >
-          {results.length === 0 ? (
-            <div className="px-4 py-8 text-center">
-              <p className="text-sm" style={{ color: "var(--text-subtle)" }}>
-                {t.search.noResults}
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="px-4 py-2.5 flex items-center justify-between" style={{ borderBottom: "1px solid var(--border)" }}>
-                <span className="text-xs font-semibold" style={{ color: "var(--text-subtle)" }}>
-                  {results.length} {t.search.results}
-                </span>
-                <SlidersHorizontal size={13} style={{ color: "var(--text-subtle)" }} />
-              </div>
-
-              <ul className="max-h-80 overflow-y-auto py-1">
-                {results.slice(0, 8).map((game) => {
-                  const minPrice = Math.min(...game.products.map((p) => p.price));
-                  return (
-                    <li key={game.id}>
-                      <Link
-                        href={`/games/${game.slug}`}
-                        onClick={() => { setOpen(false); setQuery(""); }}
-                        className="flex items-center gap-3 px-4 py-2.5 transition-colors group"
-                        style={{ color: "var(--text)" }}
-                        onMouseEnter={(e) =>
-                          ((e.currentTarget as HTMLElement).style.background = "var(--card)")
-                        }
-                        onMouseLeave={(e) =>
-                          ((e.currentTarget as HTMLElement).style.background = "transparent")
-                        }
-                      >
-                        <div className="relative w-10 h-10 rounded-lg overflow-hidden flex-shrink-0">
-                          <Image src={game.image} alt={game.name} fill sizes="80px" className="object-cover" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold truncate" style={{ color: "var(--text)" }}>
-                            {game.name}
-                          </p>
-                          <p className="text-xs" style={{ color: "var(--text-subtle)" }}>
-                            {game.products.length}{" "}
-                            {t.search.optionsFrom}{" "}
-                            <span style={{ color: "var(--primary)" }}>
-                              {formatPrice(minPrice)}
-                            </span>
-                          </p>
-                        </div>
-                        {game.tags?.[0] && (
-                          <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold flex-shrink-0 badge-popular">
-                            {tag(game.tags[0])}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-
-              {results.length > 8 && (
-                <div style={{ borderTop: "1px solid var(--border)" }}>
-                  <Link
-                    href={`/games?q=${encodeURIComponent(query)}&cat=${catFilter}`}
-                    onClick={() => setOpen(false)}
-                    className="flex items-center justify-center py-3 text-xs font-semibold transition-colors hover:opacity-80"
-                    style={{ color: "var(--primary)" }}
-                  >
-                    {t.search.seeAll} {results.length} {t.search.seeAllSuffix} →
-                  </Link>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
-    </div>
+      <div hidden={!show}
+        className={inline ? "-mx-4 mt-3" : "absolute left-0 right-0 top-full z-50 mt-2 max-h-[min(62dvh,440px)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface py-1.5 shadow-float"}>
+        {show && nothing && (
+          <div className="flex flex-col items-center gap-2 px-5 py-7 text-center">
+            <SearchX size={26} className="text-subtle" aria-hidden />
+            <p className="text-[15px] font-bold text-ink" role="status">{EN ? `Nothing found for “${text}”` : `No encontramos «${text}»`}</p>
+            <p className="text-sm text-muted">{EN ? "Try the game or currency name, or ask us." : "Prueba con el nombre del juego o de la moneda, o pregúntanos."}</p>
+            <a href={whatsappLink(EN ? `Hi, I'm looking for: ${text}` : `Hola, busco: ${text}`)} target="_blank" rel="noopener noreferrer" className="btn btn-soft btn-sm mt-1 min-h-11">
+              <MessageCircle size={16} aria-hidden /> {EN ? "Message us" : "Escríbenos"}
+            </a>
+          </div>
+        )}
+        {show && !nothing && (
+          <div id={listId} role="listbox" aria-label={EN ? "Results" : "Resultados"}>
+            {productsFirst ? [productRows, gameRows] : [gameRows, productRows]}
+            {more && (
+              <Link {...option(topGames.length + topProducts.length, allHref, " justify-center text-sm font-bold text-primary")}>
+                {EN ? "See all results" : "Ver todos los resultados"} <ArrowRight size={15} aria-hidden />
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+    </form>
   );
 }

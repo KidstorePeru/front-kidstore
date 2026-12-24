@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, CircleHelp, Loader2, TriangleAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { robuxNumber } from "@/data/roblox";
+import { toneBox, type Tone } from "@/lib/tones";
 
 /** Qué se comprueba: un ID del juego, un usuario de Roblox o un Gamepass. */
 export type CheckKind = "id" | "roblox" | "pass";
@@ -161,46 +162,45 @@ export function PlayerCheck({ check, EN, idName, place, kind = "id" }: {
   check: PlayerCheckState; EN: boolean; idName: string; place?: CheckPlace; kind?: CheckKind;
 }) {
   const { view: v, info } = check;
-  const box = (color: string, icon: React.ReactNode, text: React.ReactNode) => (
-    <div className="flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm leading-snug"
-      style={{ border: `1px solid ${color}66`, background: `${color}14`, color: "var(--text)" }}>
-      <span className="flex-shrink-0 mt-0.5" style={{ color }}>{icon}</span>
-      <span className="min-w-0 break-words">{text}</span>
+  const box = (tone: Tone, icon: React.ReactNode, text: React.ReactNode) => (
+    <div className="flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm leading-snug" style={toneBox(tone)}>
+      <span className="mt-0.5 flex-shrink-0" aria-hidden>{icon}</span>
+      <span className="min-w-0 break-words text-ink">{text}</span>
     </div>
   );
-  const small = (text: string) => <span className="block text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>{text}</span>;
+  const small = (text: string) => <span className="mt-0.5 block text-[13px] text-muted">{text}</span>;
   const again = check.look && <strong className="block mt-1.5">{EN ? "Is it yours? Tap the button again to continue." : "¿Es la tuya? Vuelve a pulsar el botón para continuar."}</strong>;
   const ok = <CheckCircle2 size={17} />;
   return (
     <div aria-live="polite" className="empty:hidden">
-      {v === "checking" && box("#64748B", <Loader2 size={17} className="animate-spin" />, SEARCHING[kind][EN ? 1 : 0])}
-      {v === "valid" && kind === "pass" && box("#16A34A", ok, <>
+      {v === "checking" && box("gray", <Loader2 size={17} className="animate-spin" />, SEARCHING[kind][EN ? 1 : 0])}
+      {v === "valid" && kind === "pass" && box("ok", ok, <>
         <strong>{EN ? "Your Gamepass is ready." : "Tu Gamepass está listo."}</strong>
         {small(EN ? "Keep it on sale and don't change its price until we buy it." : "Déjalo a la venta y no le cambies el precio hasta que lo compremos.")}
       </>)}
-      {v === "valid" && kind === "roblox" && box("#16A34A", info.avatar
+      {v === "valid" && kind === "roblox" && box("ok", info.avatar
         // eslint-disable-next-line @next/next/no-img-element -- foto pequeña que ya sirve Roblox: no hace falta optimizarla
-        ? <img src={info.avatar} alt="" width={48} height={48} className="w-12 h-12 rounded-full" style={{ background: "var(--bg)" }} />
+        ? <img src={info.avatar} alt="" width={48} height={48} className="h-12 w-12 rounded-full bg-page" />
         : ok, <>
         {EN ? "Is this your account? " : "¿Es tu cuenta? "}<strong>{info.display || info.name}</strong>
-        {info.display && info.display !== info.name ? <span style={{ color: "var(--text-muted)" }}> @{info.name}</span> : null}
+        {info.display && info.display !== info.name ? <span className="text-muted"> @{info.name}</span> : null}
         {small(EN ? "If it isn't, fix the username now: Robux sent to another account can't be recovered."
                   : "Si no lo es, corrige el usuario ahora: los Robux enviados a otra cuenta no se pueden recuperar.")}
         {again}
       </>)}
-      {v === "valid" && kind === "id" && box("#16A34A", ok, info.name
+      {v === "valid" && kind === "id" && box("ok", ok, info.name
         ? <>{EN ? "Player found: " : "Jugador encontrado: "}<strong>{info.name}</strong>
             {small(EN ? "If that's not you, fix it now: a top-up sent to another player can't be reversed."
                       : "Si no eres tú, corrígelo ahora: una recarga enviada a otro jugador no se puede devolver.")}{again}</>
         : <>{EN ? "The player exists. Check that it's your account before paying." : "El jugador existe. Revisa que sea tu cuenta antes de pagar."}{again}</>)}
-      {v === "invalid" && box("#DC2626", <TriangleAlert size={17} />, kind === "pass" ? <>
+      {v === "invalid" && box("danger", <TriangleAlert size={17} />, kind === "pass" ? <>
         {passProblem(EN, info)}
-        <button type="button" onClick={check.recheck} className="block mt-1.5 font-semibold underline underline-offset-2">
+        <button type="button" onClick={check.recheck} className="mt-1.5 block min-h-8 font-semibold text-danger underline underline-offset-2">
           {EN ? "Done, check again" : "Ya lo corregí, revisar otra vez"}
         </button>
       </> : info.why === "region" ? regionError(EN, idName, place) : playerCheckError(EN, idName, place, kind))}
-      {v === "format" && box("#DC2626", <TriangleAlert size={17} />, formatError(EN, idName, kind))}
-      {v === "unavailable" && box("#D97706", <CircleHelp size={17} />, EN
+      {v === "format" && box("danger", <TriangleAlert size={17} />, formatError(EN, idName, kind))}
+      {v === "unavailable" && box("warn", <CircleHelp size={17} />, EN
         ? `We couldn't check this ${idName} right now. You can still buy: double-check it's correct.`
         : `Ahora no pudimos comprobar este ${idName}. Puedes comprar igual: revisa que esté bien escrito.`)}
     </div>

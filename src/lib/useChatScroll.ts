@@ -57,7 +57,6 @@ export function useChatScroll(ref: RefObject<HTMLElement | null>, { count, mine,
     const added = count - before.current;
     before.current = count;
     if (!ready || added <= 0) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de dónde está la pantalla en este momento
     if (stick.current || mine) toBottom(); else setUnseen((n) => n + added);
   }, [count, mine, ready, toBottom]);
 

@@ -7,8 +7,6 @@
 // el interruptor "Paquetes" del panel).
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { PAQUETES, isOnSale, productAt } from "@/data/fortnite";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
 import { useCart } from "@/context/CartContext";
@@ -19,14 +17,15 @@ import { PROOF_FLOW_KEYS, flowOn, uaSlug } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import {
-  getTabs, AccessNotice, FortniteCrumbs, FortniteHeader, FortniteTabs, PlatformChips,
+  FORTNITE, getTabs, AccessNotice, PlatformChips,
   RegionPicker, regionName, regionPrice, regionPriceOld, type FnRegion,
 } from "@/components/game/FortnitePurchaseParts";
 import NetPromo from "@/components/purchase/NetPromo";
-import CustomerReviews from "@/components/reviews/CustomerReviews";
-import ReviewBadge from "@/components/reviews/ReviewBadge";
 import { limaDateTime } from "@/lib/limaDate";
-import { HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step } from "@/components/purchase/PurchaseKit";
+import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/PurchasePage";
+import {
+  HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, type BuyState,
+} from "@/components/purchase/PurchaseKit";
 
 const SLUG = "fortnite";
 const BASE = `/games/${SLUG}/paquetes`;
@@ -58,7 +57,6 @@ export default function FortnitePaquetesClient({ slug, clock: serverClock }: { s
   const price = p ? regionPrice(p, region) : null;
   const cartSlug = p ? (region === "ua" ? uaSlug(p.slug) : p.slug) : null;
   const hidden = allOptions.length === 0 || !vis.tabVisible("paquetes");
-  useEffect(() => { if (hidden) router.replace(`/games/${SLUG}`); }, [hidden, router]);
 
   // Enlace a un paquete oculto o ya retirado: se queda en la lista, sin nada elegido.
   useEffect(() => {
@@ -81,7 +79,9 @@ export default function FortnitePaquetesClient({ slug, clock: serverClock }: { s
   useEffect(() => {
     document.title = p ? `${title} — Fortnite — KidStore` : (EN ? "Bundles — Fortnite — KidStore" : "Paquetes — Fortnite — KidStore");
   }, [p, title, EN]);
-  if (hidden) return null;
+  if (hidden) return <Unavailable game={FORTNITE} others={TABS.filter((t) => t.id !== "paquetes")} />;
+
+  const state: BuyState = !p ? "choose" : platform ? "ready" : "data";
 
   function choose(next: string) {
     if (next === selected) return;
@@ -112,12 +112,12 @@ export default function FortnitePaquetesClient({ slug, clock: serverClock }: { s
     setErrors(e);
     if (e.pack) {
       setNotice(EN ? "Choose a bundle in step 1." : "Elige un paquete en el paso 1.");
-      packRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      goTo(packRef.current, "start");
       return false;
     }
     if (e.platform) {
       setNotice(EN ? "Tell us how you sign in to Fortnite (step 2)." : "Dinos con qué inicias sesión en Fortnite (paso 2).");
-      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      goTo(detailsRef.current, "start");
       return false;
     }
     setNotice(null);
@@ -158,102 +158,82 @@ export default function FortnitePaquetesClient({ slug, clock: serverClock }: { s
   const chooseText = EN ? "Choose a bundle" : "Elige un paquete";
 
   return (
-    <>
-      <Navbar />
-      <main className="pb-28 lg:pb-0" style={{ background:"var(--bg)", minHeight:"100vh" }}>
-        <FortniteTabs tabs={TABS} active="paquetes" />
+    <PurchasePage
+      game={FORTNITE} section={EN ? "Bundles" : "Paquetes"} tabs={TABS} activeTab="paquetes"
+      title={EN ? "Fortnite bundles" : "Paquetes de Fortnite"}
+      facts={[
+        { icon: "fast", text: EN ? "In 5–10 minutes" : "En 5–10 minutos" },
+        accessFact(EN, viaChat, true),
+        { icon: "pay", text: EN ? "Secure payment" : "Pago seguro" },
+      ]}
+      steps={<>
+        <Step ref={packRef} n={1} title={EN ? "Choose the bundle" : "Elige el paquete"} done={!!p}>
+          {hasUA && <RegionPicker EN={EN} value={region} onChange={pickRegion} />}
+          <OptionGrid
+            label={EN ? "Bundle" : "Paquete"}
+            selected={p?.slug ?? null}
+            onSelect={choose}
+            options={options.map((o) => ({
+              id: o.slug, img: o.img, imgFit: "cover-top", price: regionPrice(o, region) ?? o.price, priceOld: regionPriceOld(o, region), title: name(o),
+              badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
+            }))}
+          />
+          {offerEnd != null && (
+            <p className="mt-3 text-[13px] leading-snug text-muted">
+              {EN ? <>Bundles marked <b>Sale</b> keep that price until {limaDateTime(offerEnd, true)} (Peru time).</>
+                  : <>Los paquetes con la etiqueta <b>Oferta</b> tienen ese precio hasta el {limaDateTime(offerEnd, false)} (hora de Perú).</>}
+            </p>
+          )}
+          {errors.pack && <StepError>{chooseText}</StepError>}
+        </Step>
 
-        <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
-          <FortniteCrumbs EN={EN} label={EN ? "Bundles" : "Paquetes"} />
-          <FortniteHeader rating={<ReviewBadge game="fortnite" EN={EN} href="#resenas" />}
-            title={EN ? "Fortnite bundles" : "Paquetes de Fortnite"}
-            line={EN ? "Straight to your account · Delivery in 5–10 minutes · Secure payment"
-                     : "Directo a tu cuenta · Entrega en 5–10 minutos · Pago seguro"} />
-
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start">
-            {/* En el celular: paso 1 → paso 2 → resumen → cómo funciona */}
-            <div className="contents lg:flex lg:flex-col lg:gap-6">
-              <div className="order-1">
-                <Step ref={packRef} n={1} title={EN ? "Choose the bundle" : "Elige el paquete"}>
-                  {hasUA && <RegionPicker EN={EN} value={region} onChange={pickRegion} />}
-                  <OptionGrid
-                    label={EN ? "Bundle" : "Paquete"}
-                    selected={p?.slug ?? null}
-                    onSelect={choose}
-                    options={options.map((o) => ({
-                      id: o.slug, img: o.img, price: regionPrice(o, region) ?? o.price, priceOld: regionPriceOld(o, region), title: name(o),
-                      badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
-                    }))}
-                  />
-                  {offerEnd != null && (
-                    <p className="text-xs mt-3" style={{ color:"var(--text-muted)" }}>
-                      {EN ? <>Bundles marked <b>Sale</b> keep that price until {limaDateTime(offerEnd, true)} (Peru time).</>
-                          : <>Los paquetes con la etiqueta <b>Oferta</b> tienen ese precio hasta el {limaDateTime(offerEnd, false)} (hora de Perú).</>}
-                    </p>
-                  )}
-                  {errors.pack && <p className="text-xs mt-2" style={{ color:"#DC2626" }}>{chooseText}</p>}
-                </Step>
-              </div>
-
-              <div className="order-2">
-                <Step ref={detailsRef} n={2} title={EN ? "Your account" : "Tu cuenta"}>
-                  <PlatformChips EN={EN} value={platform} error={errors.platform}
-                    onChange={(id) => { setPlatform(id); setErrors((prev) => ({ ...prev, platform: false })); setNotice(null); }} />
-                  <AccessNotice viaChat={viaChat} EN={EN} />
-                </Step>
-              </div>
-
-              <div className="order-4">
-                <HowItWorks
-                  steps={EN ? [
-                    { title:"Choose and pay", text:`Pick the bundle, tell us how you sign in and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
-                    viaChat
-                      ? { title:"Send us the access", text:"Upload your payment screenshot and, in your order chat, send us your account access with the secure button." }
-                      : { title:"We message you", text:"We contact you on WhatsApp to access your account safely and ask for the verification code if needed." },
-                    { title:"Get your bundle", text:"It arrives in your account in 5–10 minutes." },
-                  ] : [
-                    { title:"Eliges y pagas", text:`Elige el paquete, dinos con qué inicias sesión y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
-                    viaChat
-                      ? { title:"Nos envías el acceso", text:"Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro." }
-                      : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
-                    { title:"Recibes tu paquete", text:"Llega a tu cuenta en 5–10 minutos." },
-                  ]}
-                  faqs={EN ? [
-                    { q:"Is there any requirement?", a:"No. We only need access to your Epic Games account, or to the account you use to sign in to Fortnite (PlayStation, Xbox, Google…)." },
-                    { q:"Why will you ask me for a code?", a:`Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the order.` },
-                    { q:"How long does it take?", a:"5–10 minutes once your payment is confirmed." },
-                  ] : [
-                    { q:"¿Hay algún requisito?", a:"No. Solo necesitamos acceso a tu cuenta de Epic Games o a la cuenta con la que inicias sesión en Fortnite (PlayStation, Xbox, Google…)." },
-                    { q:"¿Por qué me pedirán un código?", a:`Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos el pedido.` },
-                    { q:"¿Cuánto tarda?", a:"De 5 a 10 minutos una vez confirmado el pago." },
-                  ]}
-                />
-              </div>
-
-              <div className="order-5 empty:hidden">
-                <CustomerReviews EN={EN} game="fortnite" gameName="Fortnite" />
-              </div>
-            </div>
-
-            <div className="order-3 lg:sticky lg:top-[180px] space-y-4">
-              <OrderSummary
-                img={p?.img} title={p ? title : chooseText}
-                rows={[
-                  { label: EN ? "Region" : "Región", value: regionName(region, EN) },
-                  { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },
-                ]}
-                price={price} priceOld={p ? regionPriceOld(p, region) : null}
-                inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
-                onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
-                accessSlugs={cartSlug ? [cartSlug] : options.map((o) => o.slug)}
-              />
-              {region !== "ua" && <NetPromo variant="card" path="/packs" campaign="fortnite-paquete-ficha" />}
-            </div>
+        <Step ref={detailsRef} n={2} title={EN ? "Your details" : "Tus datos"} done={!!platform}>
+          <div className="space-y-4">
+            <PlatformChips EN={EN} value={platform} error={errors.platform}
+              onChange={(id) => { setPlatform(id); setErrors((prev) => ({ ...prev, platform: false })); setNotice(null); }} />
+            <AccessNotice viaChat={viaChat} EN={EN} />
           </div>
-        </div>
-      </main>
-      <MobileBuyBar title={p ? title : chooseText} price={price} onBuy={onBuy} />
-      <Footer />
-    </>
+        </Step>
+      </>}
+      how={<HowItWorks
+          steps={EN ? [
+            { title:"Choose and pay", text:`Pick the bundle, tell us how you sign in and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
+            viaChat
+              ? { title:"Send us the access", text:"Upload your payment screenshot and, in your order chat, send us your account access with the secure button." }
+              : { title:"We message you", text:"We contact you on WhatsApp to access your account safely and ask for the verification code if needed." },
+            { title:"Get your bundle", text:"It arrives in your account in 5–10 minutes." },
+          ] : [
+            { title:"Eliges y pagas", text:`Elige el paquete, dinos con qué inicias sesión y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
+            viaChat
+              ? { title:"Nos envías el acceso", text:"Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro." }
+              : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
+            { title:"Recibes tu paquete", text:"Llega a tu cuenta en 5–10 minutos." },
+          ]}
+          faqs={EN ? [
+            { q:"Is there any requirement?", a:"No. We only need access to your Epic Games account, or to the account you use to sign in to Fortnite (PlayStation, Xbox, Google…)." },
+            { q:"Why will you ask me for a code?", a:`Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the order.` },
+            { q:"How long does it take?", a:"5–10 minutes once your payment is confirmed." },
+          ] : [
+            { q:"¿Hay algún requisito?", a:"No. Solo necesitamos acceso a tu cuenta de Epic Games o a la cuenta con la que inicias sesión en Fortnite (PlayStation, Xbox, Google…)." },
+            { q:"¿Por qué me pedirán un código?", a:`Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos el pedido.` },
+            { q:"¿Cuánto tarda?", a:"De 5 a 10 minutos una vez confirmado el pago." },
+          ]}
+        />}
+      summary={
+        <OrderSummary
+          img={p?.img} imgFit="cover-top" title={p ? title : chooseText} state={state}
+          rows={p ? [
+            { label: EN ? "Region" : "Región", value: regionName(region, EN) },
+            { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },
+          ] : []}
+          price={price} priceOld={p ? regionPriceOld(p, region) : null}
+          inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
+          onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice}
+          accessSlugs={cartSlug ? [cartSlug] : options.map((o) => o.slug)}
+        />
+      }
+      below={region !== "ua" && <NetPromo variant="card" path="/packs" campaign="fortnite-paquete-ficha" />}
+      bar={<MobileBuyBar title={p ? title : chooseText} price={price} state={state} onBuy={onBuy} />}
+    />
   );
 }

@@ -1,27 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { X, Plus, Minus, Trash2, Zap, ShoppingCart } from "lucide-react";
-import { useCart, maxQuantity, lineKey } from "@/context/CartContext";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowRight, Loader2 } from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
+import CartLine from "@/components/checkout/CartLine";
+import { EmptyCart, RemovedNotice, useCartUndo, useUnavailable } from "@/components/checkout/CartNotices";
+import { PAYMENT_METHODS } from "@/config/payments";
+import { lineKey, useCart } from "@/context/CartContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useT } from "@/i18n";
-
-const REGION_EN: Record<string, string> = {
-  "Turquía": "Turkey", "Ucrania": "Ukraine", "Global": "Global", "América": "America", "Latinoamérica": "Latin America", "LAN / LAS": "LAN / LAS",
-};
-const TABLABEL_EN: Record<string, string> = {
-  "Recarga de Pavos": "V-Bucks Recharge", "Paquetes": "Bundles", "Pases": "Passes",
-  "Wild Cores": "Wild Cores", "PokéCoins": "PokéCoins", "Cristales de Génesis": "Genesis Crystals", "Crononúcleos": "Chronal Nexus",
-  "Fotogramas": "Monochrome", "Esquirlas Oníricas": "Oneiric Shards", "Lunita": "Lunite",
-  "Lattice": "Lattice", "Tokens": "Tokens", "TFT Coins": "TFT Coins",
-  "Nitro": "Nitro", "Mejoras": "Boosts", "Vía Cuenta": "Via Account", "Vía Grupo": "Via Group",
-  "Solo tu usuario": "Username only", "Vía Gamepass": "Via Gamepass",
-  "Bendición Welkin": "Welkin Blessing",
-  "Créditos": "Credits",
-  "Diamantes": "Diamonds", "Oro": "Gold", "Pase Semanal": "Weekly Pass", "Gemas": "Gems", "Pases y tarjetas": "Passes & memberships",
-};
 
 interface CartDrawerProps {
   open: boolean;
@@ -29,215 +19,99 @@ interface CartDrawerProps {
 }
 
 export default function CartDrawer({ open, onClose }: CartDrawerProps) {
-  const { items, totalItems, totalPrice, updateQty, clearCart } = useCart();
-  const { formatPrice, lang } = usePreferences();
+  const { totalItems } = useCart();
+  const { lang } = usePreferences();
   const t = useT();
-
-  // Close on ESC
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === "Escape") onClose(); }
-    if (open) document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  // Lock body scroll
-  useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    return () => { document.body.style.overflow = ""; };
-  }, [open]);
-
-  const itemLabel = totalItems === 1 ? t.cart.items : t.cart.itemsPlural;
+  const pathname = usePathname();
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
+  // Al llegar a otra página, el cajón ya no hace falta.
+  useEffect(() => { close.current(); }, [pathname]);
 
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-50 transition-opacity duration-300"
-        style={{
-          background: "rgba(0,0,0,0.55)",
-          backdropFilter: "blur(4px)",
-          opacity: open ? 1 : 0,
-          pointerEvents: open ? "auto" : "none",
-        }}
-        onClick={onClose}
-      />
+    <Dialog
+      open={open} onClose={onClose} variant="drawer" width={440} closeOnBack
+      title={t.cart.title} closeLabel={lang === "EN" ? "Close cart" : "Cerrar carrito"}
+      header={
+        <p className="flex items-center gap-2.5 text-base font-bold text-ink">
+          {t.cart.title}
+          {totalItems > 0 && <span className="pill bg-primary-soft text-primary">{totalItems}</span>}
+        </p>
+      }
+      bodyClassName="p-0"
+    >
+      <CartContent onClose={onClose} />
+    </Dialog>
+  );
+}
 
-      {/* Side panel */}
-      <div
-        className="fixed top-0 right-0 h-full z-50 flex flex-col"
-        style={{
-          width: "min(420px, 100vw)",
-          background: "var(--surface)",
-          borderLeft: "1px solid var(--border)",
-          boxShadow: "-8px 0 48px rgba(0,0,0,0.3)",
-          transform: open ? "translateX(0)" : "translateX(100%)",
-          transition: "transform 0.32s cubic-bezier(0.32,0.72,0,1)",
-        }}
-      >
-        {/* ── Header ── */}
-        <div className="flex items-center justify-between px-5 py-4 flex-shrink-0"
-          style={{ borderBottom: "1px solid var(--border)" }}>
-          <div className="flex items-center gap-2.5">
-            <ShoppingCart size={18} style={{ color: "var(--primary)" }} />
-            <p className="text-sm font-bold" style={{ color: "var(--text)" }}>
-              {t.cart.title}
-            </p>
-            {totalItems > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold text-[var(--on-primary)]"
-                style={{ background: "var(--primary)" }}>
-                {totalItems}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {items.length > 0 && (
-              <button onClick={clearCart}
-                className="text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-all hover:opacity-80"
-                style={{ color: "var(--text-subtle)", background: "var(--card)", border: "1px solid var(--border)" }}>
-                {t.cart.clear}
-              </button>
-            )}
-            <button onClick={onClose}
-              aria-label={lang === "EN" ? "Close cart" : "Cerrar carrito"}
-              className="w-8 h-8 rounded-xl flex items-center justify-center transition-all hover:opacity-70"
-              style={{ background: "var(--card)", border: "1px solid var(--border)", color: "var(--text-muted)" }}>
-              <X size={15} />
-            </button>
-          </div>
-        </div>
+function CartContent({ onClose }: { onClose: () => void }) {
+  const { items, totalItems, totalPrice, updateQty } = useCart();
+  const { formatPrice, lang } = usePreferences();
+  const t = useT();
+  const EN = lang === "EN";
+  const router = useRouter();
+  const pathname = usePathname();
+  const { remove, clear, bar } = useCartUndo();
+  const unavailable = useUnavailable();
+  const [going, setGoing] = useState<string | null>(null);
 
-        {/* ── Content ── */}
-        <div className="flex-1 overflow-y-auto">
-          {items.length === 0 ? (
-            /* Empty state */
-            <div className="flex flex-col items-center justify-center h-full gap-4 px-6 py-16 text-center">
-              <div className="w-20 h-20 rounded-2xl flex items-center justify-center"
-                style={{ background: "rgba(124,104,214,0.08)", border: "1px solid rgba(124,104,214,0.15)" }}>
-                <ShoppingCart size={32} style={{ color: "var(--primary)", opacity: 0.5 }} />
-              </div>
-              <div>
-                <p className="text-sm font-bold mb-1" style={{ color: "var(--text)" }}>
-                  {t.cart.empty}
-                </p>
-                <p className="text-xs" style={{ color: "var(--text-subtle)" }}>
-                  {t.cart.goToShop}
-                </p>
-              </div>
-              <button onClick={onClose}
-                className="px-5 py-2.5 rounded-xl text-xs font-bold text-[var(--on-primary)] transition-all hover:scale-105"
-                style={{ background: "var(--primary)" }}>
-                {t.cart.keepShopping}
-              </button>
+  // El cajón ocupa un paso del historial (el botón «atrás» lo cierra). La página nueva toma ese paso: si se cerrara y se
+  // navegara a la vez, el navegador podría volver atrás y dejar al cliente donde estaba.
+  function go(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    if (href === pathname) { onClose(); return; }
+    setGoing(href);
+    router.replace(href);
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+        <RemovedNotice className="mt-4" />
+        {items.length === 0 ? (
+          <div className="flex min-h-full flex-col justify-center py-8"><EmptyCart onGo={go} /></div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between pt-3">
+              <p className="text-sm text-muted">{totalItems} {totalItems === 1 ? t.cart.items : t.cart.itemsPlural}</p>
+              <button type="button" onClick={clear} className="btn btn-ghost btn-sm -mr-3 min-h-10">{t.cart.clear}</button>
             </div>
-          ) : (
-            /* Product list */
-            <div className="p-4 space-y-3">
+            <ul className="divide-y divide-line-soft">
               {items.map((item) => (
-                <div key={lineKey(item)}
-                  className="rounded-2xl p-3 flex gap-3"
-                  style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
-
-                  {/* Image */}
-                  <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0"
-                    style={{ background: "linear-gradient(135deg,rgba(124,104,214,0.15),rgba(22,16,32,0.5))" }}>
-                    <Image src={item.img} alt={item.name} fill sizes="80px" className="object-contain p-1.5" />
-                  </div>
-
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold truncate leading-tight mb-0.5" style={{ color: "var(--text)" }}>
-                      {item.name}
-                    </p>
-                    <div className="flex items-center gap-1.5 mb-2 flex-wrap">
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-md font-medium"
-                        style={{ background: "rgba(124,104,214,0.1)", color: "var(--primary)" }}>
-                        {lang === "EN" ? (TABLABEL_EN[item.tabLabel] ?? item.tabLabel) : item.tabLabel}
-                      </span>
-                      <span className="text-[10px]" style={{ color: "var(--text-subtle)" }}>
-                        {lang === "EN" ? (REGION_EN[item.region] ?? item.region) : item.region}
-                      </span>
-                    </div>
-
-                    {/* Price + controls */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-bold" style={{ color: "var(--primary)" }}>
-                          {formatPrice(item.price * item.quantity)}
-                        </p>
-                        {item.quantity > 1 && (
-                          <p className="text-[10px]" style={{ color: "var(--text-subtle)" }}>
-                            {formatPrice(item.price)} {t.cart.digital}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Qty controls */}
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => updateQty(lineKey(item), item.quantity - 1)}
-                          className="w-6 h-6 rounded-lg flex items-center justify-center transition-all hover:opacity-70"
-                          style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text-muted)" }}>
-                          {item.quantity === 1 ? <Trash2 size={11} /> : <Minus size={11} />}
-                        </button>
-                        <span className="text-xs font-bold w-5 text-center" style={{ color: "var(--text)" }}>
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() => updateQty(lineKey(item), item.quantity + 1)}
-                          disabled={item.quantity >= maxQuantity(item)}
-                          title={item.quantity >= maxQuantity(item) ? (item.tabLabel === "Tienda" ? t.cart.maxOne : t.cart.onePerAccount) : undefined}
-                          className="w-6 h-6 rounded-lg flex items-center justify-center transition-all hover:opacity-70 disabled:opacity-30 disabled:cursor-not-allowed"
-                          style={{ background: "var(--surface)", border: "1px solid var(--border)", color: "var(--text-muted)" }}>
-                          <Plus size={11} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                <CartLine key={lineKey(item)} item={item} unavailable={unavailable(item)} onQty={updateQty} onRemove={remove} />
               ))}
-            </div>
-          )}
-        </div>
+            </ul>
+          </>
+        )}
+      </div>
 
-        {/* ── Footer with total and buttons ── */}
+      <div className="flex-shrink-0">
+        <div className="px-4 pb-3 empty:hidden [&:not(:has([data-theme]))]:hidden">{bar}</div>
         {items.length > 0 && (
-          <div className="flex-shrink-0 p-4 space-y-3"
-            style={{ borderTop: "1px solid var(--border)", background: "var(--surface)" }}>
-
-            {/* Summary */}
-            <div className="rounded-xl p-3 space-y-2"
-              style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
-              <div className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                <span>{t.cart.subtotal} ({totalItems} {itemLabel})</span>
-                <span>{formatPrice(totalPrice)}</span>
+          <div className="border-t border-line bg-surface px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="text-[15px] font-bold text-ink">{t.cart.total}</p>
+                <p className="text-[13px] text-subtle">{EN ? "Digital delivery, no shipping cost" : "Entrega digital, sin costo de envío"}</p>
               </div>
-              <div className="flex justify-between text-xs" style={{ color: "var(--text-muted)" }}>
-                <span>{t.cart.shipping}</span>
-                <span className="text-green-400 font-semibold">{t.cart.shippingFree}</span>
-              </div>
-              <div className="flex justify-between text-sm font-bold pt-1"
-                style={{ borderTop: "1px solid var(--border)", color: "var(--text)", paddingTop: "8px" }}>
-                <span>{t.cart.total}</span>
-                <span style={{ color: "var(--primary)" }}>{formatPrice(totalPrice)}</span>
-              </div>
+              <p className="whitespace-nowrap font-readex text-2xl font-bold tracking-tight text-ink" aria-live="polite">{formatPrice(totalPrice)}</p>
             </div>
-
-            {/* Buttons */}
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={onClose}
-                className="py-3 rounded-xl text-xs font-bold transition-all hover:scale-[1.02]"
-                style={{ background:"var(--card)", border:"1.5px solid var(--border)", color:"var(--text-muted)" }}>
-                {t.cart.keepShopping}
-              </button>
-              <Link href="/checkout" onClick={onClose}
-                className="flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs font-bold text-[var(--on-primary)] transition-all hover:scale-[1.02]"
-                style={{ background:"var(--primary)", boxShadow:"0 4px 16px rgba(124,104,214,0.4)" }}>
-                <Zap size={13}/> {t.cart.checkout}
-              </Link>
-            </div>
+            <Link href="/checkout" onClick={(e) => go(e, "/checkout")} aria-disabled={going === "/checkout"} className="btn btn-primary btn-lg mt-4 w-full">
+              {going === "/checkout" ? <Loader2 size={18} className="animate-spin" aria-hidden /> : null}
+              {t.cart.checkout}
+              {going === "/checkout" ? null : <ArrowRight size={18} aria-hidden />}
+            </Link>
+            <button type="button" onClick={onClose} className="btn btn-ghost mt-1 w-full">{t.cart.keepShopping}</button>
+            <ul className="mt-2 flex items-center justify-center gap-2">
+              {PAYMENT_METHODS.map((m) => (
+                <li key={m.id}><Image src={m.logo} alt={m.name} width={24} height={24} className="h-6 w-6 rounded-md object-cover" /></li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }

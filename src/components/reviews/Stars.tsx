@@ -11,13 +11,13 @@ export default function Stars({ value, onChange, size = 16, EN = false }: { valu
     <span className="inline-flex items-center gap-1" onMouseLeave={() => setHover(0)}
       role={onChange ? "radiogroup" : "img"} aria-label={onChange ? (EN ? "Rating" : "Calificación") : `${value}/5`}>
       {[1, 2, 3, 4, 5].map((n) => {
-        const icon = <Star size={size} fill={n <= shown ? "#F59E0B" : "none"} style={{ color: n <= shown ? "#F59E0B" : "var(--text-subtle)" }} />;
+        const icon = <Star size={size} fill={n <= shown ? "var(--star)" : "none"} style={{ color: n <= shown ? "var(--star)" : "var(--border-strong)" }} aria-hidden />;
         return onChange ? (
-          <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={`${n}`}
-            onClick={() => onChange(n)} onMouseEnter={() => setHover(n)} className="p-0.5 transition-transform hover:scale-110">{icon}</button>
+          <button key={n} type="button" role="radio" aria-checked={value === n} aria-label={EN ? `${n} of 5: ${labels[n - 1]}` : `${n} de 5: ${labels[n - 1]}`}
+            onClick={() => onChange(n)} onMouseEnter={() => setHover(n)} className="flex min-h-10 min-w-8 items-center justify-center rounded-lg">{icon}</button>
         ) : <span key={n}>{icon}</span>;
       })}
-      {onChange && shown > 0 && <span className="ml-2 text-xs font-semibold" style={{ color:"var(--text-muted)" }}>{labels[shown - 1]}</span>}
+      {onChange && shown > 0 && <span className="ml-2 text-[13px] font-semibold text-muted">{labels[shown - 1]}</span>}
     </span>
   );
 }

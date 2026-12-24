@@ -1,0 +1,92 @@
+"use client";
+// La conversación en vivo: la consulta espera en el servidor hasta 25 s y responde apenas hay novedades.
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import type { ClubState } from "@/lib/club";
+import { CHAT_OPEN, type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, lastId, mergeMessages } from "@/lib/orderChat";
+import { softPing, useActive } from "./activity";
+import { settle } from "./store";
+import type { LiveState } from "./types";
+
+interface AdminChatResponse extends ChatDeliveryState {
+  success: boolean;
+  chat: ChatInfo;
+  messages: ChatMessage[];
+  order: ChatOrderState;
+  seenByCustomer: number;
+  customerOnline: boolean;
+  kind?: string; // cómo se entrega (ver lib/paymentProof.ts → DeliveryKind)
+  club?: ClubState | null; // Club de Fortnite Global: qué eligió y si ya tiene su código
+  error?: string;
+}
+
+const apiToUi = (s: string) => ({
+  payment_review: "verificar", pending: "pendiente", processing: "procesando",
+  delivered: "entregado", rejected: "rechazado", cancelled: "cancelado", refunded: "reembolsado",
+} as Record<string, string>)[s] ?? s;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const NOTHING: LiveState = {
+  status: "", seenByCustomer: 0, online: false, offline: false, kind: "", note: null, refund: null, club: null,
+  after: { received: false, review: null, deliveryShot: null }, chat: CHAT_OPEN,
+};
+
+/** `onRead`: el equipo está viendo este chat (se cierra su aviso en pantalla). */
+export function useAdminChat(dbId: string, onRead?: () => void) {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [live, setLive] = useState<LiveState>(NOTHING);
+  const conn = useRef({ last: 0, since: "", first: true }); // por dónde va la lectura
+  const active = useActive();
+
+  const arrived = useEffectEvent((list: ChatMessage[]) => {
+    if (conn.current.first) { conn.current.first = false; return; }
+    // Con la ventana inactiva suena el aviso general del panel (el mensaje queda sin leer).
+    if (active && list.some((m) => m.from === "customer")) softPing();
+  });
+  const read = useEffectEvent(() => onRead?.());
+
+  // Cambiar de activa a inactiva (o al revés) corta la espera y la vuelve a pedir: así «leído» es siempre verdad.
+  useEffect(() => {
+    let alive = true, quick = true, fails = 0;
+    const ctrl = new AbortController();
+    if (active) read();
+    (async () => {
+      while (alive) {
+        const qs = new URLSearchParams({ after: String(conn.current.last), seen: active ? "1" : "0" });
+        if (!quick) { qs.set("wait", "1"); if (conn.current.since) qs.set("since", conn.current.since); }
+        let data: AdminChatResponse | null = null;
+        try {
+          const res = await fetch(`/api/admin-orders/${dbId}/messages?${qs}`, { signal: ctrl.signal, cache: "no-store" });
+          if (res.status === 401) { window.location.replace("/admin/login"); return; }
+          data = await res.json().catch(() => null);
+        } catch { /* sin conexión o cortado a propósito */ }
+        if (!alive) return;
+        if (data?.success) {
+          const d = data;
+          fails = 0; quick = false;
+          if (d.messages.length) {
+            setMessages((prev) => mergeMessages(prev, d.messages));
+            settle(dbId, d.messages);
+            conn.current.last = Math.max(conn.current.last, lastId(d.messages));
+          }
+          arrived(d.messages);
+          conn.current.since = d.order.updatedAt;
+          setLive({
+            status: apiToUi(d.order.status), seenByCustomer: d.seenByCustomer, online: d.customerOnline, offline: false, kind: d.kind || "",
+            note: d.order.statusNote ?? null, refund: d.order.refund ?? null, club: d.club ?? null,
+            after: { received: d.received, review: d.review, deliveryShot: d.deliveryShot }, chat: d.chat ?? CHAT_OPEN,
+          });
+          setLoaded(true);
+        } else {
+          fails += 1;
+          if (fails >= 2) setLive((l) => ({ ...l, offline: true }));
+          await sleep(Math.min(20_000, 1500 * fails));
+        }
+      }
+    })();
+    return () => { alive = false; ctrl.abort(); };
+  }, [dbId, active]);
+
+  /** Refleja al instante un cambio hecho desde aquí; el servidor trae el resto enseguida. */
+  const patch = useCallback((p: Partial<LiveState> | ((l: LiveState) => LiveState)) => setLive((l) => (typeof p === "function" ? p(l) : { ...l, ...p })), []);
+  return { messages, loaded, live, patch };
+}

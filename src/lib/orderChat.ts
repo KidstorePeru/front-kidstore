@@ -5,6 +5,8 @@ import { isOpenAt } from "./serviceHours";
 
 export interface ChatMessage {
   id: number;
+  /** Lo puso quien lo envió (newClientId): así se reconoce el mensaje que ya estaba en pantalla. */
+  clientId?: string;
   from: "customer" | "admin" | "system";
   kind: "text" | "image" | "status" | "access";
   text?: string;

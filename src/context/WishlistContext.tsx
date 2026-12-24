@@ -27,16 +27,25 @@ interface WishlistContextType {
   toggle:     (item: WishlistItem) => void;
   isWished:   (slug: string) => boolean;
   clearAll:   () => void;
+  /** «Deshacer» de vaciar la lista. */
+  restore:    (items: WishlistItem[]) => void;
+  /** Ya se leyó la lista guardada (antes de eso parece vacía). */
+  ready:      boolean;
 }
 
 const WISH_KEY = "kidstore_wishlist";
 
+/** Lo guardado puede venir de una versión vieja o estar dañado: solo entra lo que se puede mostrar. */
+function clean(raw: unknown): WishlistItem[] {
+  if (!Array.isArray(raw)) return [];
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  return raw.flatMap((i) => (i && typeof i === "object" && text(i.slug) && text(i.name) && text(i.img) && text(i.gameSlug) && Number.isFinite(i.price)
+    ? [{ ...i, priceOld: Number.isFinite(i.priceOld) ? i.priceOld : i.price, region: text(i.region), format: text(i.format), tabLabel: text(i.tabLabel), game: text(i.game) }] : []));
+}
+
 function load(): WishlistItem[] {
   if (typeof window === "undefined") return [];
-  try {
-    const raw = localStorage.getItem(WISH_KEY);
-    return raw ? (JSON.parse(raw) as WishlistItem[]) : [];
-  } catch { return []; }
+  try { return clean(JSON.parse(localStorage.getItem(WISH_KEY) ?? "[]")); } catch { return []; }
 }
 
 function save(items: WishlistItem[]) {
@@ -76,9 +85,12 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   const wishSlugs = useMemo(() => new Set(items.map(i => i.slug)), [items]);
   const isWished  = useCallback((slug: string) => wishSlugs.has(slug), [wishSlugs]);
   const clearAll = useCallback(() => setItems([]), []);
+  const restore = useCallback((back: WishlistItem[]) => {
+    setItems(prev => [...back, ...prev.filter(i => !back.some(b => b.slug === i.slug))]);
+  }, []);
 
   return (
-    <WishlistContext.Provider value={{ items, addItem, removeItem, toggle, isWished, clearAll }}>
+    <WishlistContext.Provider value={{ items, addItem, removeItem, toggle, isWished, clearAll, restore, ready: hydrated }}>
       {children}
     </WishlistContext.Provider>
   );

@@ -1,17 +1,8 @@
-"use client";
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useAuthModal } from "@/components/auth/AuthModal";
+import type { Metadata } from "next";
+import AuthRedirect from "@/components/auth/AuthRedirect";
+
+export const metadata: Metadata = { title: "Recuperar contraseña — KidStore", robots: { index: false, follow: false } };
 
 export default function ForgotPage() {
-  const { openModal } = useAuthModal();
-  const router        = useRouter();
-
-  useEffect(() => {
-    router.replace("/");
-    const t = setTimeout(() => openModal("forgot"), 80);
-    return () => clearTimeout(t);
-  }, [openModal, router]);
-
-  return null;
+  return <AuthRedirect view="forgot" />;
 }

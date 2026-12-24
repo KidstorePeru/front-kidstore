@@ -1,9 +1,9 @@
 "use client";
-// "Mi pedido" → avisos en este dispositivo (dic 2026): pago confirmado, mensajes del equipo, entrega.
-// Llegan aunque el cliente cierre la página. Si no los activa (o su navegador no puede), igual le
-// avisamos por correo.
-import { useEffect, useState } from "react";
-import { Bell, BellRing, Loader2, X } from "lucide-react";
+// "Mi pedido" → avisos en este dispositivo: pago confirmado, mensajes del equipo, entrega. Llegan aunque el cliente cierre
+// la página. Si no los activa (o su navegador no puede), igual le avisamos por correo.
+import { useEffect, useState, type ReactNode } from "react";
+import { Bell, BellRing, Loader2, Share, SquarePlus } from "lucide-react";
+import Dialog from "@/components/ui/Dialog";
 import { api } from "@/lib/api";
 import { devicePushState, subscribeDevice, type PushState } from "@/lib/push";
 
@@ -15,7 +15,7 @@ const store = {
   del: (k: string) => { try { localStorage.removeItem(k); } catch { /* modo privado */ } },
 };
 
-export default function OrderPushOptIn({ token, EN }: { token: string; EN: boolean }) {
+export function useOrderPush(token: string, EN: boolean) {
   const [state, setState] = useState<PushState | "loading">("loading");
   const [publicKey, setPublicKey] = useState<string | null>(null);
   const [endpoint, setEndpoint] = useState<string | null>(null);
@@ -77,56 +77,106 @@ export default function OrderPushOptIn({ token, EN }: { token: string; EN: boole
     setBusy(false);
   }
 
-  // Sin avisos posibles (navegador, iPhone sin instalar, servidor sin configurar): solo correo, sin ruido.
-  if (state === "loading" || state === "unsupported" || state === "ios-install" || !publicKey) return null;
+  // Sin avisos posibles (navegador antiguo, servidor sin configurar): solo correo, sin ruido.
+  return {
+    state: publicKey ? state : ("unsupported" as const), busy, error, later, enable, disable,
+    postpone: () => { store.set(laterKey(token), "1"); setLater(true); },
+  };
+}
+export type OrderPush = ReturnType<typeof useOrderPush>;
 
-  if (state === "on") {
+/** ¿Todavía se le pueden ofrecer los avisos? */
+export const canAskPush = (p: OrderPush) => p.state === "off" || p.state === "ios-install";
+
+function EnableButton({ push, EN, className }: { push: OrderPush; EN: boolean; className: string }) {
+  const [guide, setGuide] = useState(false);
+  const ios = push.state === "ios-install";
+  return (
+    <>
+      <button type="button" onClick={ios ? () => setGuide(true) : push.enable} disabled={push.busy} className={`btn ${className}`}>
+        {push.busy ? <Loader2 size={17} aria-hidden className="animate-spin" /> : <Bell size={17} aria-hidden />}
+        {ios ? (EN ? "Get notifications on my iPhone" : "Recibir avisos en mi iPhone") : (EN ? "Turn on notifications" : "Activar avisos")}
+      </button>
+      {ios && <IphoneGuide open={guide} onClose={() => setGuide(false)} EN={EN} />}
+    </>
+  );
+}
+
+/** Dentro de «qué sigue», cuando solo toca esperar: es el mejor momento para ofrecerlos. */
+export function PushAsk({ push, EN }: { push: OrderPush; EN: boolean }) {
+  if (!canAskPush(push) || push.later) return null;
+  return (
+    <div>
+      <EnableButton push={push} EN={EN} className="btn-soft w-full" />
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3">
+        <p className="text-[13px] leading-snug text-muted">{EN ? "Even if you close this page." : "Te llegan aunque cierres esta página."}</p>
+        <button type="button" onClick={push.postpone} className="min-h-11 text-[13px] font-semibold text-muted underline underline-offset-4 lg:min-h-9">{EN ? "Not now" : "Ahora no"}</button>
+      </div>
+      {push.error && <p role="alert" className="mt-1.5 text-[13px] font-semibold text-danger">{push.error}</p>}
+    </div>
+  );
+}
+
+/** En la columna de datos del pedido: activar, desactivar o por qué no se puede. */
+export function PushSettings({ push, EN }: { push: OrderPush; EN: boolean }) {
+  if (push.state === "on") {
     return (
-      <p className="flex items-center justify-center gap-2 text-xs px-3 py-2 rounded-xl" style={{ background:"var(--card)", border:"1px solid var(--border)", color:"var(--text-muted)" }}>
-        <BellRing size={14} style={{ color:"#059669" }} />
-        {EN ? "Notifications on for this device." : "Avisos activados en este dispositivo."}
-        <button onClick={disable} disabled={busy} className="font-semibold underline underline-offset-2 disabled:opacity-60" style={{ color:"var(--text-muted)" }}>
-          {EN ? "Turn off" : "Desactivar"}
-        </button>
-      </p>
+      <div className="flex items-center gap-3">
+        <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-ink"><BellRing size={17} aria-hidden className="flex-shrink-0 text-ok" /> {EN ? "On for this device." : "Activados en este dispositivo."}</p>
+        <button type="button" onClick={push.disable} disabled={push.busy} className="btn btn-ghost btn-sm min-h-11 flex-shrink-0">{EN ? "Turn off" : "Desactivar"}</button>
+      </div>
     );
   }
-  if (state === "denied") {
+  if (push.state === "denied") {
     return (
-      <p className="text-xs text-center px-3" style={{ color:"var(--text-subtle)" }}>
+      <p className="text-sm leading-relaxed text-muted">
         {EN ? "Notifications are blocked for this site in your browser. We'll keep you posted by email."
             : "Tienes los avisos de esta web bloqueados en tu navegador. Te avisamos por correo."}
       </p>
     );
   }
-  if (later) return null;
-
   return (
-    <section className="rounded-2xl p-4 flex items-start gap-3" style={{ background:"var(--card)", border:"1px solid color-mix(in srgb, var(--primary) 40%, var(--border))" }}>
-      <span className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-        style={{ background:"color-mix(in srgb, var(--primary) 14%, transparent)", color:"var(--primary)" }}>
-        <Bell size={19} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold" style={{ color:"var(--text)" }}>
-          {EN ? "Get notified on this device" : "¿Te avisamos en este dispositivo?"}
-        </p>
-        <p className="text-xs mt-0.5 leading-relaxed" style={{ color:"var(--text-muted)" }}>
-          {EN ? "We'll notify you when we confirm your payment, message you or deliver your order — even if you close this page."
-              : "Te avisamos cuando confirmemos tu pago, te escribamos o entreguemos tu pedido, aunque cierres esta página."}
-        </p>
-        {error && <p className="text-xs mt-1.5" style={{ color:"#DC2626" }}>{error}</p>}
-        <button onClick={enable} disabled={busy}
-          className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold disabled:opacity-60"
-          style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <Bell size={14} />}
-          {EN ? "Turn on notifications" : "Activar avisos"}
-        </button>
-      </div>
-      <button onClick={() => { store.set(laterKey(token), "1"); setLater(true); }} aria-label={EN ? "Not now" : "Ahora no"}
-        className="flex-shrink-0 p-1 rounded-lg" style={{ color:"var(--text-subtle)" }}>
-        <X size={16} />
-      </button>
-    </section>
+    <div className="space-y-3">
+      <p className="text-sm leading-relaxed text-muted">
+        {EN ? "We'll notify you when we confirm your payment, message you or deliver your order, even if you close this page."
+            : "Te avisamos cuando confirmemos tu pago, te escribamos o entreguemos tu pedido, aunque cierres esta página."}
+      </p>
+      <EnableButton push={push} EN={EN} className="btn-secondary w-full" />
+      {push.error && <p role="alert" className="text-[13px] font-semibold text-danger">{push.error}</p>}
+    </div>
+  );
+}
+
+/** iPhone y iPad solo dejan avisar a las webs agregadas a la pantalla de inicio: se explica en 3 pasos. */
+function IphoneGuide({ open, onClose, EN }: { open: boolean; onClose: () => void; EN: boolean }) {
+  const steps: { icon: ReactNode; title: string; text: string }[] = [
+    { icon: <Share size={20} aria-hidden />, title: EN ? "Tap Share" : "Toca «Compartir»",
+      text: EN ? "It's the square with an arrow, in your browser's bar. If you don't see it, it's inside the menu with the three dots."
+               : "Es el cuadrado con una flecha, en la barra del navegador. Si no lo ves, está dentro del menú de los tres puntos." },
+    { icon: <SquarePlus size={20} aria-hidden />, title: EN ? "Choose \"Add to Home Screen\"" : "Elige «Agregar a inicio»",
+      text: EN ? "You may need to scroll down the list. Then tap \"Add\"." : "Quizá debas bajar en la lista. Luego toca «Agregar»." },
+    { icon: <Bell size={20} aria-hidden />, title: EN ? "Open KidStore from the new icon" : "Abre KidStore desde el icono nuevo",
+      text: EN ? "Your order opens. Tap \"Turn on notifications\" and allow them." : "Se abre tu pedido. Toca «Activar avisos» y dale a «Permitir»." },
+  ];
+  return (
+    <Dialog open={open} onClose={onClose} variant="sheet" width={420} closeOnBack title={EN ? "Notifications on your iPhone" : "Avisos en tu iPhone"} closeLabel={EN ? "Close" : "Cerrar"}
+      footer={<button type="button" onClick={onClose} className="btn btn-primary w-full">{EN ? "Got it" : "Entendido"}</button>}>
+      <p className="mb-5 text-sm leading-relaxed text-muted">
+        {EN ? "The iPhone only lets a website send notifications if it's on your home screen. It takes three taps:"
+            : "El iPhone solo deja que una web te avise si está en tu pantalla de inicio. Son tres toques:"}
+      </p>
+      <ol className="space-y-5">
+        {steps.map((s, i) => (
+          <li key={i} className="flex gap-3.5">
+            <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">{s.icon}</span>
+            <span className="min-w-0 flex-1">
+              <strong className="block text-[15px] leading-snug text-ink">{i + 1}. {s.title}</strong>
+              <span className="mt-0.5 block text-sm leading-relaxed text-muted">{s.text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-5 rounded-xl bg-sunken p-3 text-[13px] leading-relaxed text-muted">{EN ? "Don't want to? No problem: we'll keep you posted by email." : "¿Prefieres no hacerlo? No pasa nada: igual te avisamos por correo."}</p>
+    </Dialog>
   );
 }

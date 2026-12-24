@@ -1,13 +1,13 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import type { ShopSection } from "./model";
 import { backgroundSrc, type SectionBackground } from "./sectionMeta";
 
 // Las texturas oficiales se pueden pedir redimensionadas al tamaño de la pantalla.
 function sized(url: string) {
-  if (!url.startsWith("https://cdn2.unrealengine.com/") || typeof window === "undefined") return url;
+  if (!url.startsWith("https://cdn2.unrealengine.com/")) return url;
   const dpr = window.devicePixelRatio || 1;
   const w = Math.min(1920, Math.round(window.innerWidth * dpr));
   const h = Math.min(1200, Math.round(window.innerHeight * dpr));
@@ -16,7 +16,11 @@ function sized(url: string) {
 
 // Las imágenes propias (src/assets/secciones) pasan por next/image: se sirven en WebP/AVIF al
 // tamaño de la pantalla en vez del archivo original (algunos PNG pesan casi 2 MB).
+const never = () => () => {};
 function Background({ bg }: { bg: SectionBackground }) {
+  // Las oficiales dependen del tamaño de la pantalla, que el servidor no sabe: salen al cargar la página.
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
+  if (typeof bg === "string" && !inBrowser) return null;
   if (typeof bg === "string") return <img src={sized(bg)} alt="" decoding="async" />;
   return <Image src={bg} alt="" fill sizes="100vw" loading="eager" />;
 }

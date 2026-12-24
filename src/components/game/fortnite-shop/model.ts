@@ -3,7 +3,7 @@
 //   → grupos (número final de layoutId DESC; cada grupo es una fila propia)
 //   → ofertas (sortPriority DESC; empate: orden de la API)
 import type { OfferKind, ShopText } from "./i18n";
-import { sectionBackground, sectionSubtitle, type SectionBackground } from "./sectionMeta";
+import { sectionBackground, sectionSubtitle, shopDay, type SectionBackground } from "./sectionMeta";
 
 /* ── Tipos de la API (solo los campos que se usan) ─────────────────── */
 
@@ -101,6 +101,9 @@ export interface ShopSection {
 export interface ShopCategory { id: string; label: string; category: string | null; sectionIds: string[] }
 export interface ShopModel { sections: ShopSection[]; categories: ShopCategory[] }
 
+/** Id de la sección en la página (menú y saltos). */
+export const sectionDomId = (id: string) => `fns-${id.toLowerCase()}`;
+
 const SIZE_COLS: Record<string, 1 | 2 | 3 | 4> = { Size_1_x_1: 1, Size_2_x_1: 2, Size_3_x_1: 3, Size_4_x_1: 4 };
 
 // date: fecha de la tienda (data.date, medianoche UTC) → elige la variante de fondo del día.
@@ -111,7 +114,7 @@ export function buildShop(
   { date, namesEs }: { date?: string | null; namesEs?: Record<string, string> | null } = {},
 ): ShopModel {
   const nf = new Intl.NumberFormat(t.locale);
-  const day = Math.floor((Date.parse(date ?? "") || Date.now()) / 86_400_000);
+  const day = shopDay(date);
   const sections = new Map<string, Omit<ShopSection, "groups"> & { groups: Map<number, ShopGroup> }>();
 
   entries.forEach((entry, order) => {
@@ -126,7 +129,7 @@ export function buildShop(
       const name = layout.name?.trim() || layout.id;
       section = {
         id: layout.id,
-        domId: `fns-${layout.id.toLowerCase()}`,
+        domId: sectionDomId(layout.id),
         name,
         rank: layout.rank ?? 0,
         index: layout.index ?? 0,
@@ -163,7 +166,7 @@ export function buildShop(
 }
 
 // Menú lateral: secciones consecutivas con la misma layout.category se agrupan (p. ej. "Calienta los motores").
-function buildCategories(sections: ShopSection[]): ShopCategory[] {
+export function buildCategories(sections: ShopSection[]): ShopCategory[] {
   const categories: ShopCategory[] = [];
   for (const section of sections) {
     const last = categories[categories.length - 1];
@@ -183,11 +186,11 @@ function buildCategories(sections: ShopSection[]): ShopCategory[] {
 
 // Búsqueda (sin acentos) y filtro por tipo; elimina grupos y secciones vacíos.
 export function filterShop(shop: ShopModel, query: string, types: Set<OfferKind>): ShopModel {
-  const q = normalize(query);
+  const q = plainText(query);
   if (!q && types.size === 0) return shop;
   const sections = shop.sections
     .map((section) => {
-      const sectionMatch = q && normalize(section.name).includes(q);
+      const sectionMatch = q && plainText(section.name).includes(q);
       const groups = section.groups
         .map((group) => ({
           ...group,
@@ -206,7 +209,8 @@ export function filterShop(shop: ShopModel, query: string, types: Set<OfferKind>
   return { sections, categories };
 }
 
-function normalize(s: string | null | undefined): string {
+/** Sin mayúsculas ni acentos, para buscar. */
+export function plainText(s: string | null | undefined): string {
   return (s || "")
     .toLowerCase()
     .normalize("NFD")
@@ -317,7 +321,7 @@ function toOffer(entry: ApiEntry, order: number, t: ShopText, nf: Intl.NumberFor
       : null,
     variants: collectVariants(br),
     included,
-    searchText: normalize([title, track?.artist, ...included.map((i) => i.name)].join(" ")),
+    searchText: plainText([title, track?.artist, ...included.map((i) => i.name)].join(" ")),
   };
 }
 

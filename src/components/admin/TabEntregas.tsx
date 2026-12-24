@@ -2,9 +2,13 @@
 // Panel → Entregas automáticas (dic 2026): recargas que se compran solas al proveedor (EyadStore) cuando confirmas el
 // pago. Aquí se enciende cada juego, se ve el saldo, lo que cuesta cada recarga y lo que queda de ganancia.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Loader2, MessageCircle, OctagonPause, Play, RefreshCw, ShieldCheck, RotateCcw, Wallet, Zap } from "lucide-react";
+import { ChevronDown, CircleCheck, ExternalLink, Info, Loader2, MessageCircle, OctagonPause, Play, RefreshCw, RotateCcw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { catalogPrice } from "@/components/admin/priceCheck";
 import { AUTO_LABEL, autoIdName, retryAuto, type AutoStatus } from "@/lib/autoOrders";
+import { tone, toneBox, type Tone } from "@/lib/tones";
+import { ask, snack } from "./panel/ask";
+import { Tag } from "./panel/status";
+import { LoadError, Loading, Switch } from "./panel/ui";
 
 interface Pack { id: string; name: string; price_usd: number; available: boolean }
 interface Product { slug: string; label: string; saved: { id: string; name: string } | null; changed: boolean; suggested: string | null }
@@ -21,9 +25,6 @@ interface Data {
   games: Game[]; recent: Recent[]; error?: string;
 }
 
-const card = { background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderRadius: 16 };
-const dim = "rgba(255,255,255,0.65)";
-const field = { background: "#181924", border: "1px solid rgba(255,255,255,0.14)", color: "#fff" };
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const time = (iso: string) => new Date(iso).toLocaleString("es-PE", { timeZone: "America/Lima", hourCycle: "h23", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -37,16 +38,19 @@ async function send(url: string, method: "PUT" | "POST", body?: unknown): Promis
   }
 }
 
+/** Color de cada estado de una recarga (el texto sale de AUTO_LABEL). */
+const TONE: Record<AutoStatus, Tone> = { queued: "info", sending: "info", processing: "info", completed: "ok", manual: "ok", failed: "danger", held: "warn", cancelled: "gray" };
+
 type Msg = { text: string; ok: boolean } | null;
 const Note = ({ msg }: { msg: Msg }) => msg && (
-  <p role="status" className="text-[13px] px-3 py-2 rounded-lg break-words"
-    style={{ background: msg.ok ? "rgba(74,222,128,0.1)" : "rgba(239,68,68,0.1)", color: msg.ok ? "#4ADE80" : "#FCA5A5" }}>{msg.text}</p>
+  <p role="status" className="flex gap-2.5 break-words rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed" style={toneBox(msg.ok ? "ok" : "danger")}>
+    {msg.ok ? <CircleCheck size={17} aria-hidden className="mt-0.5 flex-shrink-0" /> : <TriangleAlert size={17} aria-hidden className="mt-0.5 flex-shrink-0" />}<span className="min-w-0 text-ink">{msg.text}</span>
+  </p>
 );
 
 export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string) => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState<Msg>(null);
@@ -78,11 +82,11 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
 
   // El cambio se ve en cuanto el servidor lo guarda, sin esperar a que EyadStore responda el saldo o los precios.
   async function run(key: string, url: string, body: unknown, done: string, apply: (d: Data) => Data) {
-    setBusy(key); setMsg(null);
+    setBusy(key);
     const r = await send(url, "PUT", body);
     if (r === true) setData((d) => d && apply(d));
     setBusy(null);
-    setMsg(r === true ? { text: done, ok: true } : { text: r, ok: false });
+    snack(r === true ? { text: done, ok: true } : { text: r, ok: false });
     void load();
     return r === true;
   }
@@ -111,123 +115,111 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
     setTesting(false); setTested(out);
   }
   async function retry(r: Recent) {
-    if (!window.confirm(`¿Comprar ahora «${r.product}» del pedido #${r.orderId}?\n\nSi ya la hiciste a mano, cancela: el cliente la recibiría dos veces.`)) return;
-    setBusy(r.id); setMsg(null);
+    if (!(await ask({ title: `¿Comprar ahora «${r.product}» del pedido #${r.orderId}?`, body: "Si ya la hiciste a mano, cancela: el cliente la recibiría dos veces.", confirm: "Comprar ahora" }))) return;
+    setBusy(r.id);
     const x = await retryAuto(r.dbId, { row: Number(r.id) }); // solo esta recarga
     setBusy(null);
-    setMsg(x.error ? { text: `Pedido #${r.orderId}: ${x.error}`, ok: false } : { text: `Pedido #${r.orderId}: se está intentando otra vez.`, ok: true });
+    snack(x.error ? { text: `Pedido #${r.orderId}: ${x.error}`, ok: false } : { text: `Pedido #${r.orderId}: se está intentando otra vez.`, ok: true });
     void load();
   }
 
-  if (!data) {
-    return error
-      ? <div className="p-5 space-y-3 max-w-3xl" style={card}><Note msg={{ text: error, ok: false }} />
-          <button onClick={() => void load(true)} className="text-xs font-semibold px-3 py-2 rounded-lg" style={{ ...field }}>Reintentar</button></div>
-      : <div className="p-10 flex justify-center"><Loader2 className="animate-spin" style={{ color: dim }} /></div>;
-  }
+  if (!data) return error ? <div className="mx-auto max-w-3xl"><LoadError what="las entregas automáticas" onRetry={() => void load(true)} /><p className="mt-3 text-center text-[13px] text-subtle">{error}</p></div> : <Loading label="Cargando las entregas automáticas…" n={4} h={110} />;
   const { mode, settings, balance } = data;
-  const low = balance != null && balance < settings.lowBalanceUsd;
+  const low = balance != null && balance < settings.lowBalanceUsd, on = data.games.filter((g) => g.on).length;
+  const state: { text: string; tone: Tone } = mode === "off" ? { text: "Falta la clave del proveedor", tone: "gray" } : settings.paused ? { text: "En pausa", tone: "warn" }
+    : on ? { text: "Funcionando", tone: "ok" } : { text: "Listas, con todos los juegos apagados", tone: "gray" };
 
   return (
-    <div className="space-y-4 max-w-5xl">
-      {/* Estado */}
-      <section className="p-5 space-y-4" style={card}>
-        <div className="flex items-start gap-3 flex-wrap">
-          <div className="flex-1 min-w-[220px]">
-            <h2 className="text-lg font-black text-white flex items-center gap-2"><Zap size={18} style={{ color: "#FBBF24" }} />
-              {mode === "off" ? "Apagadas: falta la clave del proveedor" : settings.paused ? "En pausa" : data.games.some((g) => g.on) ? "Funcionando" : "Listas, con todos los juegos apagados"}
-              {mode === "sim" && <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(96,165,250,0.16)", color: "#93C5FD" }}>PRUEBA: no se compra nada de verdad</span>}
-            </h2>
-            <p className="text-[13px] mt-1 leading-relaxed" style={{ color: dim }}>
+    <div className="mx-auto max-w-[1280px] space-y-5">
+      <section className="panel p-4 lg:p-5">
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+          <div className="min-w-0 flex-1 basis-72">
+            <div className="flex flex-wrap items-center gap-2"><span className="pill py-1.5 text-[13px]" style={tone(state.tone)}><span aria-hidden className="h-2 w-2 rounded-full bg-current" /> {state.text}</span>
+              {mode === "sim" && <Tag t="info">PRUEBA: no se compra nada de verdad</Tag>}</div>
+            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted">
               {mode === "off"
                 ? "Mientras tanto todo se entrega a mano, como siempre. Se activan al poner la clave de EyadStore (EYAD_STORE_KEY) en las variables de Railway."
                 : "Cuando confirmas el pago, la recarga se compra sola con tu saldo de EyadStore y, al llegar, el pedido pasa a Entregado y se le avisa al cliente. Si algo no cuadra, no se compra y te avisa para hacerlo a mano."}
             </p>
           </div>
-          <div className="flex gap-2 flex-wrap">
-            <button onClick={async () => { setBusy("fresh"); await load(true); setBusy(null); }} disabled={busy !== null}
-              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg hover:opacity-80 disabled:opacity-50"
-              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.8)" }}>
-              <RefreshCw size={12} className={busy === "fresh" ? "animate-spin" : ""} /> Actualizar
-            </button>
+          <div className="flex flex-wrap gap-2">
             {mode !== "off" && (
-              <button onClick={() => void testBuying()} disabled={testing} title="No compra ni cobra nada"
-                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg hover:opacity-80 disabled:opacity-50"
-                style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.8)" }}>
-                {testing ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={12} />} Probar permiso de compra
+              <button type="button" onClick={() => void testBuying()} disabled={testing} title="No compra ni cobra nada" className="btn btn-secondary btn-sm max-sm:min-h-11">
+                {testing ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <ShieldCheck size={15} aria-hidden />} Probar permiso de compra
               </button>
             )}
             {mode !== "off" && (
-              <button disabled={busy !== null} onClick={() => void saveSettings("pause", { paused: !settings.paused }, settings.paused ? "Reanudadas: los próximos pagos que confirmes se entregan solos." : "En pausa: no saldrá ninguna compra nueva. Las que ya se enviaron terminan igual.")}
-                className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50"
-                style={settings.paused ? { background: "#22C55E", color: "#04261a" } : { background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.35)", color: "#FCA5A5" }}>
-                {busy === "pause" ? <Loader2 size={13} className="animate-spin" /> : settings.paused ? <Play size={13} /> : <OctagonPause size={13} />}
+              <button type="button" disabled={busy !== null} onClick={() => void saveSettings("pause", { paused: !settings.paused }, settings.paused ? "Reanudadas: los próximos pagos que confirmes se entregan solos." : "En pausa: no saldrá ninguna compra nueva. Las que ya se enviaron terminan igual.")}
+                className={`btn btn-sm max-sm:min-h-11 ${settings.paused ? "btn-success" : "btn-danger-soft"}`}>
+                {busy === "pause" ? <Loader2 size={15} aria-hidden className="animate-spin" /> : settings.paused ? <Play size={15} aria-hidden /> : <OctagonPause size={15} aria-hidden />}
                 {settings.paused ? "Reanudar" : "Pausar todo"}
               </button>
             )}
           </div>
         </div>
         {mode !== "off" && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl p-4" style={{ background: "rgba(0,0,0,0.25)", border: `1px solid ${low ? "rgba(251,191,36,0.5)" : "rgba(255,255,255,0.06)"}` }}>
-              <p className="text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: dim }}><Wallet size={13} /> Saldo en EyadStore</p>
-              <p className="text-2xl font-black mt-1" style={{ color: low ? "#FBBF24" : "#4ADE80" }}>{balance == null ? "—" : usd(balance)}</p>
-              <p className="text-[12px]" style={{ color: dim }}>
+          <div className="mt-5 grid gap-x-8 gap-y-5 border-t border-line-soft pt-5 sm:grid-cols-2">
+            <div>
+              <p className="flex items-center gap-1.5 text-[13px] text-muted">Saldo en EyadStore
+                <button type="button" aria-label="Leer el saldo y los precios otra vez" title="Leer el saldo y los precios otra vez" disabled={busy !== null} onClick={async () => { setBusy("fresh"); await load(true); setBusy(null); }}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-subtle hover:bg-card-hover hover:text-ink"><RefreshCw size={15} aria-hidden className={busy === "fresh" ? "animate-spin" : ""} /></button></p>
+              <p className={`text-[28px] font-bold leading-tight tracking-tight ${low ? "text-warn" : "text-ink"}`}>{balance == null ? "—" : usd(balance)}</p>
+              <p className="mt-1 text-[13px] text-muted">
                 {data.balanceError ?? (low ? "Poco saldo: recarga para que no se detengan las entregas." : `Te avisamos si baja de ${usd(settings.lowBalanceUsd)}.`)}{" "}
-                {mode === "live" && <a href="https://reseller.eyadstore.gg/" target="_blank" rel="noopener noreferrer" className="underline inline-flex items-center gap-1">Abrir EyadStore <ExternalLink size={11} /></a>}
+                {mode === "live" && <a href="https://reseller.eyadstore.gg/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary underline underline-offset-2">Abrir EyadStore <ExternalLink size={13} aria-hidden /></a>}
               </p>
             </div>
-            <div className="rounded-xl p-4" style={{ background: "rgba(0,0,0,0.25)", border: "1px solid rgba(255,255,255,0.06)" }}>
-              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: dim }}>Gastado hoy</p>
-              <p className="text-2xl font-black mt-1 text-white">{usd(data.spentToday)} <span className="text-[14px] font-bold" style={{ color: dim }}>de {usd(settings.dailyLimitUsd)}</span></p>
-              <div className="h-1.5 rounded-full mt-2 overflow-hidden" style={{ background: "rgba(255,255,255,0.1)" }}>
-                <div className="h-full rounded-full" style={{ width: `${settings.dailyLimitUsd > 0 ? Math.min(100, (data.spentToday / settings.dailyLimitUsd) * 100) : 100}%`, background: "#AA91FF" }} />
+            <div>
+              <p className="flex min-h-9 items-center text-[13px] text-muted">Gastado hoy</p>
+              <p className="text-[28px] font-bold leading-tight tracking-tight text-ink">{usd(data.spentToday)} <span className="text-base font-semibold text-muted">de {usd(settings.dailyLimitUsd)}</span></p>
+              <div aria-hidden className="mt-2.5 h-2 overflow-hidden rounded-full bg-sunken">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${settings.dailyLimitUsd > 0 ? Math.min(100, (data.spentToday / settings.dailyLimitUsd) * 100) : 100}%` }} />
               </div>
             </div>
           </div>
         )}
-        <Note msg={tested} />
-        <Note msg={msg ?? (error ? { text: error, ok: false } : null)} />
+        {(tested || error) && <div className="mt-4 space-y-2"><Note msg={tested} />{error && <Note msg={{ text: error, ok: false }} />}</div>}
       </section>
 
-      {mode !== "off" && data.games.map((g) => (
-        <GameCard key={g.id} game={g} settings={settings} busy={busy !== null} balance={balance} spentToday={data.spentToday}
-          onSave={(body, done) => run(`game-${g.id}`, `/api/admin-auto/games/${g.id}`, body, done, (d) => ({ ...d, games: d.games.map((x) => (x.id === g.id ? applyGame(x, body) : x)) }))} />
-      ))}
+      {mode !== "off" && (
+        <section aria-labelledby="juegos-auto">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 id="juegos-auto" className="text-lg font-bold text-ink">Juegos</h2><p className="text-[13px] text-muted">{on} de {data.games.length} encendidos</p></div>
+          <div className="space-y-3">
+            {data.games.map((g) => (
+              <GameCard key={g.id} game={g} settings={settings} busy={busy !== null} balance={balance} spentToday={data.spentToday}
+                onSave={(body, done) => run(`game-${g.id}`, `/api/admin-auto/games/${g.id}`, body, done, (d) => ({ ...d, games: d.games.map((x) => (x.id === g.id ? applyGame(x, body) : x)) }))} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {mode !== "off" && <SettingsCard key={[settings.rate, settings.minMargin, settings.dailyLimitUsd, settings.lowBalanceUsd].join("|")} settings={settings} busy={busy !== null}
         onSave={(body) => saveSettings("settings", body, "Ajustes guardados.")} />}
 
-      {/* Últimas compras */}
-      <section className="p-5" style={card}>
-        <h2 className="text-[15px] font-black text-white">Últimas recargas automáticas</h2>
-        {!data.recent.length ? <p className="text-[13px] mt-2" style={{ color: dim }}>Aún no hay ninguna.</p> : (
-          <ul className="mt-3 space-y-2">
+      <section className="panel overflow-hidden">
+        <h2 className="border-b border-line-soft px-4 py-4 text-base font-bold text-ink lg:px-5">Últimas recargas automáticas</h2>
+        {!data.recent.length ? <p className="px-5 py-8 text-center text-sm text-muted">Aún no hay ninguna. Saldrán aquí en cuanto confirmes un pago de un juego encendido.</p> : (
+          <ul className="divide-y divide-line-soft">
             {data.recent.map((r) => {
-              const l = AUTO_LABEL[r.status];
               const canRetry = r.last && r.orderStatus === "processing" && (r.status === "held" || r.status === "failed") && !r.closed;
               return (
-                <li key={r.id} className="rounded-xl px-3.5 py-3 text-[13px] flex gap-3 flex-wrap items-start" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.8)" }}>
-                  <div className="flex-1 min-w-[230px]">
-                    <p><b className="text-white">#{r.orderId}</b> · {r.product}{r.quantity > 1 ? ` (${r.unit} de ${r.quantity})` : ""} · {r.customer ?? "Cliente"} <span style={{ color: dim }}>· {time(r.createdAt)}</span></p>
-                    <p className="mt-0.5"><b style={{ color: l.color }}>{l.text}</b>
-                      {r.charged != null && r.status !== "failed" ? <> · {usd(r.charged)}</> : null}
-                      {r.uid ? <> · {autoIdName(r.game).short} {r.uid}{r.server ? ` (${r.server})` : ""}</> : null}{r.player && r.player !== r.uid ? <> · {r.player}</> : null}
-                      {r.simulated ? <span style={{ color: "#93C5FD" }}> · prueba</span> : null}</p>
-                    {r.reason && <p className="mt-0.5" style={{ color: dim }}>{r.reason}</p>}
+                <li key={r.id} className="flex flex-wrap items-start gap-x-5 gap-y-3 px-4 py-3.5 text-[13px] text-muted lg:px-5">
+                  <div className="min-w-0 flex-1 basis-60">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5"><b className="text-sm text-ink">{r.product}{r.quantity > 1 ? ` (${r.unit} de ${r.quantity})` : ""}</b><Tag t={TONE[r.status]}>{AUTO_LABEL[r.status].text}</Tag>{r.simulated && <Tag t="info">Prueba</Tag>}</p>
+                    <p className="mt-1">#{r.orderId} · {r.customer ?? "Cliente"} · {time(r.createdAt)}{r.charged != null && r.status !== "failed" ? <> · <b className="text-ink">{usd(r.charged)}</b></> : null}</p>
+                    {(r.uid || (r.player && r.player !== r.uid)) && <p className="mt-0.5 break-words">{r.uid ? <>{autoIdName(r.game).short} <b className="text-ink">{r.uid}</b>{r.server ? ` (${r.server})` : ""}</> : null}{r.player && r.player !== r.uid ? ` · ${r.player}` : null}</p>}
+                    {r.reason && <p className="mt-1 text-ink">{r.reason}</p>}
                     {(r.status === "processing" || r.status === "sending" || r.status === "failed") && (
-                      <p className="mt-0.5 text-[11px] break-all" style={{ color: "rgba(255,255,255,0.55)" }}>Para soporte de EyadStore: {r.supplierId ? `${r.supplierId} · ` : ""}{r.reference}</p>
+                      <p className="mt-1 break-all text-xs text-subtle">Para soporte de EyadStore: {r.supplierId ? `${r.supplierId} · ` : ""}{r.reference}</p>
                     )}
                   </div>
                   <div className="flex gap-2">
                     {canRetry && (
-                      <button disabled={busy !== null} onClick={() => void retry(r)} className="inline-flex items-center gap-1.5 text-[12px] font-bold px-2.5 py-1.5 rounded-lg disabled:opacity-50"
-                        style={{ background: "rgba(251,191,36,0.14)", border: "1px solid rgba(251,191,36,0.4)", color: "#FDE68A" }}>
-                        {busy === r.id ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />} Reintentar
+                      <button type="button" disabled={busy !== null} onClick={() => void retry(r)} className="btn btn-soft btn-sm max-sm:min-h-11">
+                        {busy === r.id ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <RotateCcw size={15} aria-hidden />} Reintentar
                       </button>
                     )}
-                    <button onClick={() => onOpenChat(r.dbId)} className="inline-flex items-center gap-1.5 text-[12px] font-bold px-2.5 py-1.5 rounded-lg"
-                      style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "#fff" }}><MessageCircle size={13} /> Chat</button>
+                    <button type="button" onClick={() => onOpenChat(r.dbId)} className="btn btn-secondary btn-sm max-sm:min-h-11"><MessageCircle size={15} aria-hidden /> Chat</button>
                   </div>
                 </li>
               );
@@ -250,8 +242,6 @@ function applyGame(g: Game, body: { on?: boolean; packs?: Record<string, string 
     }),
   };
 }
-
-const MANY = 12; // con más productos que estos, la lista va plegada y solo salen los que hay que mirar
 
 /** Un juego: encendido y qué paquete del proveedor corresponde a cada producto, con su costo y ganancia. */
 function GameCard({ game: g, settings, busy, balance, spentToday, onSave }: {
@@ -283,9 +273,8 @@ function GameCard({ game: g, settings, busy, balance, spentToday, onSave }: {
   // Encendido: lo que de verdad se compra solo ahora es lo guardado, no lo elegido en pantalla.
   const works = (g.on ? g.products.map((p) => lineOf(p, p.changed ? null : p.saved?.id ?? null)) : lines).filter((l) => l.works);
   const unsaved = touched.filter((p) => p.changed || pickOf(p) !== (p.saved?.id ?? null)).length;
-  const long = g.products.length > MANY;
   const canSave = dirty && ready && (g.on || !fresh);
-  const shown = !long || all ? lines : lines.filter((l) => l.look || picked.includes(l.p.slug));
+  const shown = all ? lines : lines.filter((l) => l.look || picked.includes(l.p.slug));
   const toReview = lines.filter((l) => l.look).length;
   // Productos sin paquete para los que el proveedor tiene uno igual (p. ej. cantidades nuevas): se eligen de una vez.
   const free = lines.filter((l) => !l.pack && !l.p.changed && l.p.suggested && !(l.p.slug in edits));
@@ -296,100 +285,91 @@ function GameCard({ game: g, settings, busy, balance, spentToday, onSave }: {
 
   async function save(on?: boolean) {
     const body = { ...(on !== undefined ? { on } : {}), ...(dirty && on !== false ? { packs: Object.fromEntries(touched.map((p) => [p.slug, pickOf(p)])) } : {}) };
-    if (on && !window.confirm(`¿Encender las entregas automáticas de ${g.name}?\n\nDesde ahora, al confirmar un pago de estos ${count} productos, la recarga se compra sola con tu saldo. Revisa que cada producto tenga el paquete correcto.`)) return;
+    // Estrenar un juego guarda la propuesta entera: se enseña qué paquete va con cada producto antes de encender.
+    if (on && fresh) setAll(true);
+    const pairs = fresh && lines.length <= 12 ? `\n\n${lines.map((l) => `${l.p.label} → ${l.pack ? `${l.pack.name} (${usd(l.pack.price_usd)})` : "a mano"}`).join("\n")}` : "";
+    if (on && !(await ask({ title: `¿Encender las entregas automáticas de ${g.name}?`, confirm: "Encender", tone: "success", body: `Desde ahora, al confirmar un pago de estos ${count} productos, la recarga se compra sola con tu saldo. Revisa que cada producto tenga el paquete correcto.${pairs}` }))) return;
     const ok = await onSave(body, on === undefined ? `Paquetes de ${g.name} guardados.` : on ? `${g.name}: encendido.` : `${g.name}: apagado. Sus pedidos se entregan a mano.`);
     if (ok && on !== false) { setEdits({}); setPicked([]); } // al apagar no se guardan los paquetes: lo elegido sigue en pantalla
   }
 
   return (
-    <section className="p-5 space-y-3" style={{ ...card, ...(g.on ? { border: "1px solid rgba(74,222,128,0.35)" } : {}) }}>
-      <div className="flex items-center gap-3 flex-wrap">
-        <h2 className="text-[15px] font-black text-white">{g.name}</h2>
-        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={g.on ? { background: "rgba(74,222,128,0.14)", color: "#4ADE80" } : { background: "rgba(255,255,255,0.08)", color: dim }}>{g.on ? "Encendido" : "Apagado"}</span>
-        <div className="ml-auto flex gap-2">
-          {canSave && !long && (
-            <button disabled={busy} onClick={() => void save()} className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50" style={{ background: "#AA91FF", color: "#17122b" }}>Guardar paquetes</button>
+    <section className="panel overflow-hidden">
+      <div className="flex items-center gap-3 py-2.5 pl-4 pr-2 lg:pl-5">
+        <div className="min-w-0 flex-1">
+          <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-bold text-ink">{g.name} <Tag t={g.on ? "ok" : "gray"}>{g.on ? "Encendido" : "Apagado"}</Tag></h3>
+          {ready && (
+            <p className="mt-0.5 text-[13px] text-muted">
+              <b className="text-ink">{works.length} de {g.products.length}</b> productos {g.on ? "se entregan" : "se entregarían"} solos{gains.length ? ` · ganancia del ${Math.min(...gains)} % al ${Math.max(...gains)} %` : ""}
+            </p>
           )}
-          <button disabled={busy || (!g.on && (!ready || !count))} role="switch" aria-checked={g.on} aria-label={`Entregas automáticas de ${g.name}`} onClick={() => void save(!g.on)}
-            className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50"
-            style={g.on ? { background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff" } : { background: "#22C55E", color: "#04261a" }}>
-            {g.on ? "Apagar" : "Encender"}
-          </button>
         </div>
+        <Switch on={g.on} busy={busy} disabled={!g.on && (!ready || !count)} onClick={() => void save(!g.on)} label={`Entregas automáticas de ${g.name}`} />
       </div>
+
       {!ready ? (
-        <p className="text-[13px] flex items-center gap-2" style={{ color: g.error ? "#FCA5A5" : dim }}>
-          {g.error ?? <><Loader2 size={14} className="animate-spin" /> Leyendo los precios del proveedor (puede tardar un minuto)…</>}
+        <p className={`flex items-center gap-2 px-4 pb-4 text-[13px] lg:px-5 ${g.error ? "text-danger" : "text-muted"}`}>
+          {g.error ?? <><Loader2 size={15} aria-hidden className="animate-spin" /> Leyendo los precios del proveedor (puede tardar un minuto)…</>}
         </p>
       ) : (
-        <>
-        {long && (
-          <div className="flex items-center gap-x-3 gap-y-2 flex-wrap text-[13px]" style={{ color: "rgba(255,255,255,0.85)" }}>
-            <p className="flex-1 min-w-[220px]">
-              <b className="text-white">{works.length} de {g.products.length}</b> productos {g.on ? "se entregan" : "se entregarían"} solos
-              {gains.length ? <> · ganancia del {Math.min(...gains)} % al {Math.max(...gains)} %</> : null}
-              {!all && toReview ? <span style={{ color: "#FBBF24" }}> · {toReview === 1 ? "revisa este" : `revisa estos ${toReview}`}:</span> : null}
-            </p>
-            <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="text-xs font-semibold px-3 py-2 rounded-lg"
-              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff" }}>
-              {all ? "Ocultar la lista" : `Ver los ${g.products.length} productos`}
-            </button>
-          </div>
-        )}
-        {long && canSave && (
-          <div className="flex items-center gap-x-3 gap-y-2 flex-wrap rounded-xl px-3 py-2 text-[13px]" style={{ background: "rgba(170,145,255,0.1)", border: "1px solid rgba(170,145,255,0.35)", color: "#DDD3FF" }}>
-            <p className="flex-1 min-w-[220px]">{unsaved === 1 ? "1 cambio sin guardar" : `${unsaved} cambios sin guardar`}: todavía no se {unsaved === 1 ? "usa" : "usan"}.</p>
-            <button type="button" disabled={busy} onClick={() => void save()} className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50" style={{ background: "#AA91FF", color: "#17122b" }}>Guardar paquetes</button>
-          </div>
-        )}
-        {free.length > 0 && (
-          <div className="flex items-center gap-x-3 gap-y-2 flex-wrap rounded-xl px-3 py-2 text-[13px]" style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.3)", color: "#FDE68A" }}>
-            <p className="flex-1 min-w-[220px]">{free.length === 1 ? `«${free[0].p.label}» no tiene paquete` : `${free.length} productos no tienen paquete`}: si los compran, no se entregan solos.</p>
-            <button type="button" disabled={busy} onClick={() => setEdits((prev) => ({ ...prev, ...Object.fromEntries(free.map((l) => [l.p.slug, l.p.suggested])) }))}
-              className="text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50" style={{ background: "rgba(251,191,36,0.16)", border: "1px solid rgba(251,191,36,0.4)", color: "#FDE68A" }}>
-              {free.length === 1 ? "Elegir el que corresponde" : "Elegir los que corresponden"}
-            </button>
-          </div>
-        )}
-        {shown.length > 0 && <ul className="space-y-1.5">
-          <li className="hidden md:grid grid-cols-[1.2fr_0.7fr_2fr_0.8fr_1fr] gap-3 px-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.55)" }}>
-            <span>Tu producto</span><span>Tu precio</span><span>Paquete de EyadStore</span><span>Costo</span><span>Ganancia</span>
-          </li>
-          {shown.map(({ p, id, pack, price, cost, gain, blocked }) => {
-            return (
-              <li key={p.slug} className="grid grid-cols-2 md:grid-cols-[1.2fr_0.7fr_2fr_0.8fr_1fr] gap-x-3 gap-y-1.5 items-center rounded-xl px-3 py-2 text-[13px]"
-                style={{ background: "rgba(255,255,255,0.03)", color: "rgba(255,255,255,0.85)" }}>
-                <span className="font-semibold text-white">{p.label}</span>
-                <span className="text-right md:text-left">{price == null ? "—" : `S/ ${price.toFixed(2)}`}</span>
-                <span className="col-span-2 md:col-span-1 min-w-0">
-                  <select value={id ?? ""} disabled={busy} aria-label={`Paquete de EyadStore para ${p.label}`}
-                    onChange={(e) => { setEdits((prev) => ({ ...prev, [p.slug]: e.target.value || null })); setPicked((prev) => [...prev, p.slug]); }}
-                    className="w-full h-9 px-2 rounded-lg text-[13px]" style={{ ...field, ...(p.changed && !(p.slug in edits) ? { border: "1px solid #FBBF24" } : {}) }}>
-                    <option value="">No se entrega solo (a mano)</option>
-                    {packs.map((x) => <option key={x.id} value={x.id}>{x.name} · {usd(x.price_usd)}{x.available ? "" : " (agotado ahora)"}</option>)}
-                  </select>
-                  {p.changed && <span className="block text-[11px] mt-0.5" style={{ color: "#FBBF24" }}>«{p.saved?.name}» cambió en EyadStore: elige otra vez y guarda.</span>}
-                </span>
-                <span>{pack ? <>{usd(pack.price_usd)} <span className="text-[11px] whitespace-nowrap md:block" style={{ color: dim }}>≈ S/ {cost!.toFixed(2)}</span></> : "—"}</span>
-                <span className="text-right md:text-left font-bold" style={{ color: gain == null ? dim : blocked ? "#FCA5A5" : gain / price! < 0.1 ? "#FBBF24" : "#4ADE80" }}>
-                  {gain == null ? "—" : blocked ? <>No se compra <span className="block text-[11px] font-semibold">ganancia menor al {Math.round(settings.minMargin * 100)} %</span></>
-                    : <>S/ {gain.toFixed(2)} <span className="text-[11px]">({Math.round((gain / price!) * 100)} %)</span></>}
-                </span>
+        <div className="space-y-3 px-4 pb-4 lg:px-5">
+          {free.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl px-3.5 py-2.5 text-[13px]" style={toneBox("warn")}>
+              <p className="min-w-0 flex-1 basis-56 text-ink">{free.length === 1 ? `«${free[0].p.label}» no tiene paquete` : `${free.length} productos no tienen paquete`}: si los compran, no se entregan solos.</p>
+              <button type="button" disabled={busy} onClick={() => setEdits((prev) => ({ ...prev, ...Object.fromEntries(free.map((l) => [l.p.slug, l.p.suggested])) }))} className="btn btn-secondary btn-sm max-sm:min-h-11">
+                {free.length === 1 ? "Elegir el que corresponde" : "Elegir los que corresponden"}
+              </button>
+            </div>
+          )}
+          {!all && toReview > 0 && <p className="flex items-center gap-2 text-[13px] font-semibold text-warn"><TriangleAlert size={16} aria-hidden /> {toReview === 1 ? "Revisa este producto:" : `Revisa estos ${toReview} productos:`}</p>}
+          {shown.length > 0 && (
+            <ul className="divide-y divide-line-soft border-y border-line-soft">
+              <li aria-hidden className="hidden grid-cols-[1.3fr_90px_2fr_110px_120px] gap-4 py-2 text-xs font-semibold text-subtle md:grid">
+                <span>Tu producto</span><span className="text-right">Tu precio</span><span>Paquete de EyadStore</span><span className="text-right">Costo</span><span className="text-right">Ganancia</span>
               </li>
-            );
-          })}
-        </ul>}
-        {over > 0 && (
-          <p className="text-[12px]" style={{ color: "#FDE68A" }}>
-            Ahora mismo no alcanza para {over === works.length ? "ninguno" : `${over} de ${works.length}`}: {balance != null && balance <= left
-              ? `tienes ${usd(balance)} de saldo` : `quedan ${usd(left)} del gasto máximo de hoy`}. Si te compran uno de esos, no se compra solo y te avisa.
-          </p>
-        )}
-        </>
+              {shown.map(({ p, id, pack, price, cost, gain, blocked }) => (
+                <li key={p.slug} className="grid grid-cols-2 items-center gap-x-4 gap-y-2 py-3 text-[13px] text-muted md:grid-cols-[1.3fr_90px_2fr_110px_120px] md:py-2">
+                  <span className="font-semibold text-ink">{p.label}</span>
+                  <span className="text-right tabular-nums">{price == null ? "—" : `S/ ${price.toFixed(2)}`}</span>
+                  <span className="col-span-2 min-w-0 md:col-span-1">
+                    <select value={id ?? ""} disabled={busy} aria-label={`Paquete de EyadStore para ${p.label}`}
+                      onChange={(e) => { setEdits((prev) => ({ ...prev, [p.slug]: e.target.value || null })); setPicked((prev) => [...prev, p.slug]); }}
+                      className={`field min-h-11 py-2 md:min-h-10 md:text-[13px] ${p.changed && !(p.slug in edits) ? "!border-[var(--warn)]" : ""}`}>
+                      <option value="">No se entrega solo (a mano)</option>
+                      {packs.map((x) => <option key={x.id} value={x.id}>{x.name} · {usd(x.price_usd)}{x.available ? "" : " (agotado ahora)"}</option>)}
+                    </select>
+                    {p.changed && <span className="mt-1 block text-[13px] text-warn">«{p.saved?.name}» cambió en EyadStore: elige otra vez y guarda.</span>}
+                  </span>
+                  <span className="tabular-nums md:text-right">{pack ? <><span className="md:hidden">Cuesta </span>{usd(pack.price_usd)} <span className="whitespace-nowrap text-xs text-subtle md:block">≈ S/ {cost!.toFixed(2)}</span></> : <span className="max-md:hidden">—</span>}</span>
+                  <span className={`text-right font-bold tabular-nums ${gain == null ? "text-subtle" : blocked ? "text-danger" : gain / price! < 0.1 ? "text-warn" : "text-ok"}`}>
+                    {gain == null ? <span className="max-md:hidden">—</span> : blocked ? <>No se compra <span className="block text-xs font-semibold">ganancia menor al {Math.round(settings.minMargin * 100)} %</span></>
+                      : <><span className="font-normal text-muted md:hidden">Ganas </span>S/ {gain.toFixed(2)} <span className="text-xs">({Math.round((gain / price!) * 100)} %)</span></>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="btn btn-ghost btn-sm -ml-3 max-sm:min-h-11">
+              {all ? "Ocultar los productos" : `Ver los ${g.products.length} productos`} <ChevronDown size={16} aria-hidden className={`transition-transform ${all ? "rotate-180" : ""}`} />
+            </button>
+            {canSave && (
+              <span className="ml-auto flex flex-wrap items-center gap-3 text-[13px] text-muted">
+                {unsaved === 1 ? "1 cambio sin guardar" : `${unsaved} cambios sin guardar`}
+                <button type="button" disabled={busy} onClick={() => void save()} className="btn btn-primary btn-sm max-sm:min-h-11">Guardar paquetes</button>
+              </span>
+            )}
+          </div>
+          {over > 0 && (
+            <p className="flex gap-2.5 rounded-xl px-3.5 py-2.5 text-[13px]" style={toneBox("warn")}>
+              <Info size={17} aria-hidden className="mt-0.5 flex-shrink-0" /><span className="text-ink">Ahora mismo no alcanza para {over === works.length ? "ninguno" : `${over} de ${works.length}`}: {balance != null && balance <= left
+                ? `tienes ${usd(balance)} de saldo` : `quedan ${usd(left)} del gasto máximo de hoy`}. Si te compran uno de esos, no se compra solo y te avisa.</span>
+            </p>
+          )}
+          {g.error && <p className="text-[13px] font-semibold text-warn">Ahora no se pudo leer el catálogo: {g.error} Estos son los últimos precios leídos y pueden haber cambiado.</p>}
+          {all && g.pricesAt && <p className="text-xs text-subtle">Precios de EyadStore leídos {readAt(g.pricesAt)}. Si al comprar cuesta más de lo permitido, no se compra y te avisa.</p>}
+        </div>
       )}
-      {ready && g.error && <p className="text-[12px] font-semibold" style={{ color: "#FBBF24" }}>Ahora no se pudo leer el catálogo: {g.error} Estos son los últimos precios leídos y pueden haber cambiado.</p>}
-      {ready && g.pricesAt && <p className="text-[11px]" style={{ color: "rgba(255,255,255,0.55)" }}>
-        Precios de EyadStore leídos {readAt(g.pricesAt)}. Si al comprar cuesta más de lo permitido, no se compra y te avisa.</p>}
     </section>
   );
 }
@@ -414,18 +394,18 @@ function SettingsCard({ settings: s, busy, onSave }: { settings: Settings; busy:
     { k: "lowBalanceUsd", label: "Avisar con poco saldo", unit: "US$", help: "Te llega un aviso cuando el saldo baja de aquí." },
   ];
   return (
-    <section className="p-5 space-y-3" style={card}>
-      <h2 className="text-[15px] font-black text-white">Ajustes de seguridad</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <section className="panel p-4 lg:p-5">
+      <h2 className="text-base font-bold text-ink">Ajustes de seguridad</h2>
+      <div className="mt-4 grid gap-x-5 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
         {rows.map((r) => (
-          <label key={r.k} className="block text-[13px]" style={{ color: "rgba(255,255,255,0.85)" }}>
-            <span className="font-semibold">{r.label} <span style={{ color: dim }}>({r.unit})</span></span>
-            <input inputMode="decimal" value={v[r.k]} onChange={(e) => setV((p) => ({ ...p, [r.k]: e.target.value }))} className="mt-1 w-full h-10 px-3 rounded-lg text-[14px]" style={field} />
-            <span className="block text-[11.5px] mt-1 leading-snug" style={{ color: dim }}>{r.help}</span>
+          <label key={r.k} className="block">
+            <span className="field-label">{r.label} ({r.unit})</span>
+            <input inputMode="decimal" value={v[r.k]} onChange={(e) => setV((p) => ({ ...p, [r.k]: e.target.value }))} className="field" />
+            <span className="field-help block">{r.help}</span>
           </label>
         ))}
       </div>
-      <button disabled={busy || !dirty || !valid} onClick={() => void onSave(next)} className="text-xs font-bold px-4 py-2.5 rounded-lg disabled:opacity-40" style={{ background: "#AA91FF", color: "#17122b" }}>Guardar ajustes</button>
+      <button type="button" disabled={busy || !dirty || !valid} onClick={() => void onSave(next)} className="btn btn-primary mt-4 max-sm:w-full">Guardar ajustes</button>
     </section>
   );
 }

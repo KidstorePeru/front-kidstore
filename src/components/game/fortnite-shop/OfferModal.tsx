@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { useFortniteExchangeRate } from "@/hooks/useFortniteExchangeRate";
@@ -14,12 +14,23 @@ import { whatsappLink } from "@/config/site";
 import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { netUrl } from "@/components/purchase/NetPromo";
+import { shopImage } from "./shopImage";
+
+/** Si el optimizador falla con una foto, se pide la original (la dirección va en ?url=). */
+function showOriginal(e: SyntheticEvent<HTMLImageElement>) {
+  const img = e.currentTarget;
+  const url = new URL(img.currentSrc || img.src, location.href).searchParams.get("url");
+  if (!url || !img.srcset) return;
+  img.srcset = "";
+  img.src = url;
+}
 
 // Detalle de la oferta (imágenes, tipo, rareza, precio, tiempo restante, objetos incluidos,
 // estilos) + el flujo de compra de KidStore: usuario de Epic → carrito / comprar ahora (y WhatsApp solo si el
 // cobro con captura de la tienda está apagado en el panel: encendido, todo se completa en la web).
 // En escritorio el detalle se desplaza y la compra queda fija abajo, siempre a la vista.
-export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: ShopText; onClose: () => void }) {
+// `loading`: aún llega el catálogo completo (qué incluye, estilos…); nombre, precio y compra ya están.
+export default function OfferModal({ offer, t, loading, onClose }: { offer: Offer; t: ShopText; loading: boolean; onClose: () => void }) {
   const [imageIndex, setImageIndex] = useState(0);
   // Los estilos de la API son iconos de 128 px: se previsualizan a su tamaño real, sin estirarlos.
   const [variant, setVariant] = useState<{ name: string; image: string } | null>(null);
@@ -28,6 +39,8 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
   const [added, setAdded] = useState(false);
   const now = useNow();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const buyRef = useRef<HTMLDivElement>(null);
+  const [buyInView, setBuyInView] = useState(true);
   const router = useRouter();
   const { addItem, isInCart } = useCart();
   const { overrides } = useVisibility();
@@ -37,7 +50,17 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
   useEffect(() => {
     const prevFocus = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      // El tabulador da la vuelta dentro de la ventana.
+      const all = [...dialogRef.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), input")];
+      const at = document.activeElement, edge = e.shiftKey ? all[0] : all[all.length - 1];
+      if (at === edge || (e.shiftKey && at === dialogRef.current)) {
+        e.preventDefault();
+        (e.shiftKey ? all[all.length - 1] : all[0])?.focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
@@ -46,6 +69,18 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
       prevFocus?.focus?.();
     };
   }, [onClose]);
+
+  // En celular la compra queda al final de un lote largo: mientras no se ve, una barra abajo lleva a ella.
+  useEffect(() => {
+    if (!buyRef.current) return undefined;
+    const io = new IntersectionObserver(([e]) => setBuyInView(e.isIntersecting), { root: dialogRef.current, rootMargin: "0px 0px -72px 0px" });
+    io.observe(buyRef.current);
+    return () => io.disconnect();
+  }, []);
+  function goToBuy() {
+    buyRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    document.getElementById("fns-epic-user")?.focus({ preventScroll: true });
+  }
 
   const outMs = offer.outDate ? new Date(offer.outDate).getTime() - now : null;
   const leftMs = outMs !== null && outMs > 0 ? outMs : 0;
@@ -79,6 +114,7 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
   function validate() {
     if (!epicUser.trim()) {
       setEpicErr(true);
+      document.getElementById("fns-epic-user")?.focus();
       return false;
     }
     return true;
@@ -122,7 +158,8 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
         {/* ── Imagen ── */}
         <div className={`fns-modal__media${isTrack ? " fns-modal__media--track" : ""}${variant ? " has-style" : ""}`}>
           <div className="fns-modal__glow" aria-hidden="true" />
-          <img key={mainImage} className="fns-modal__render" src={mainImage} alt={offer.title} />
+          <img key={mainImage} className="fns-modal__render" alt={offer.title}
+            {...shopImage(mainImage, "(min-width:768px) 560px, 92vw", [640, 828, 1080])} onError={showOriginal} />
           {variant && (
             <div className="fns-modal__style">
               <img src={variant.image} alt={variant.name} width={128} height={128} />
@@ -143,7 +180,7 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
                   aria-label={`${i + 1} / ${offer.images.length}`}
                   aria-pressed={i === imageIndex}
                 >
-                  <img src={src} alt="" loading="lazy" />
+                  <img {...shopImage(src, "56px", [64, 128, 256])} alt="" loading="lazy" />
                 </button>
               ))}
             </div>
@@ -216,6 +253,8 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
               </dl>
             )}
 
+            {loading && <p className="fns-modal__desc" role="status">{t.loadingDetails}</p>}
+
             {offer.included.length > 1 && (
               <section className="fns-modal__block">
                 <h3>
@@ -225,7 +264,7 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
                   {offer.included.map((item, i) => (
                     <li key={`${item.id}-${i}`}>
                       <span className="fns-modal__item-img">
-                        {item.image && <img src={item.image} alt="" loading="lazy" />}
+                        {item.image && <img {...shopImage(item.image, "48px", [64, 128, 256])} alt="" loading="lazy" />}
                       </span>
                       <div>
                         <strong>{item.name}</strong>
@@ -268,7 +307,7 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
           </div>
 
           {/* ── Compra KidStore ── */}
-          <div className="fns-buy">
+          <div className="fns-buy" ref={buyRef}>
             <div className="fns-buy__head">
               <div className="fns-buy__intro">
                 <div className="fns-buy__title">{t.buyTitle}</div>
@@ -305,7 +344,7 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
                   }}
                   onKeyDown={(e) => e.key === "Enter" && handleBuyNow()}
                 />
-                <p id="fns-epic-help" className={`fns-buy__help${epicErr ? " is-error" : ""}`}>
+                <p id="fns-epic-help" role={epicErr ? "alert" : undefined} className={`fns-buy__help${epicErr ? " is-error" : ""}`}>
                   {epicErr ? t.epicRequired : t.epicHelp}
                 </p>
               </div>
@@ -341,6 +380,16 @@ export default function OfferModal({ offer, t, onClose }: { offer: Offer; t: Sho
             </div>
           </div>
         </div>
+
+        {!buyInView && (
+          <div className="fns-buybar">
+            <span className="fns-buybar__price">{localOld && <s>{localOld}</s>}<strong>{localPrice}</strong></span>
+            <button type="button" className="fns-buy__btn fns-buy__btn--now" onClick={inCart ? handleBuyNow : goToBuy}>
+              <BoltIcon />
+              {t.buyNow}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

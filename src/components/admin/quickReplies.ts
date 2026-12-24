@@ -7,6 +7,7 @@
 import { CLUB_CODE_PRODUCT, GAMES, type GameKey, deliveryKind, directMode, directModes, gameOf, idNameOf, isUkraineItem, netInviteKind, type NetInviteKind, usesZone } from "@/lib/paymentProof";
 import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
 import { hoursText } from "@/lib/serviceHours";
+import type { Tone } from "@/lib/tones";
 import { type InfoOrder, deliveryFields, money } from "./orderFields";
 
 /** Quiere comprar otra vez (datos en lib/netInvite.ts). Menos de 400 caracteres: el correo de «mensaje nuevo» corta ahí. */
@@ -18,7 +19,7 @@ const NET_REPLY: Record<NetInviteKind, { label: string; text: string }> = {
 };
 
 export interface QuickReply { id: string; label: string; text: string }
-export interface ReplyGroup { id: string; title: string; color: string; replies: QuickReply[] }
+export interface ReplyGroup { id: string; title: string; tone: Tone; replies: QuickReply[] }
 
 // A qué cuenta entramos y quién envía el código de verificación (igual que back: lib/chatAuto.js).
 const ACCOUNT: Record<string, string> = {
@@ -214,12 +215,12 @@ export function quickReplies(order: InfoOrder, status: string): ReplyGroup[] {
     : mode === "mixed" ? `${gameName} · sin contraseña`
     : kind === "uid" ? `${gameName} · por ${idName.replace(" y tu ", " y ")}`
     : `${gameName} · entrando a su cuenta`;
-  const gameGroup: ReplyGroup = { id: "game", title: gameTitle, color: "#60A5FA", replies: game };
-  const payGroup: ReplyGroup = { id: "pay", title: "Pago", color: "#C084FC", replies: pay };
-  const afterGroup: ReplyGroup = { id: "after", title: "Después de la entrega", color: "#22C55E", replies: after };
-  const refundGroup: ReplyGroup = { id: "refund", title: "Reembolso", color: "#F9A8D4", replies: refund };
-  const generalGroup: ReplyGroup = { id: "general", title: "Generales", color: "#94A3B8", replies: general };
-  const clubGroup: ReplyGroup = { id: "club", title: "Club de Fortnite Global", color: "#34D399", replies: club };
+  const gameGroup: ReplyGroup = { id: "game", title: gameTitle, tone: "info", replies: game };
+  const payGroup: ReplyGroup = { id: "pay", title: "Pago", tone: "violet", replies: pay };
+  const afterGroup: ReplyGroup = { id: "after", title: "Después de la entrega", tone: "ok", replies: after };
+  const refundGroup: ReplyGroup = { id: "refund", title: "Reembolso", tone: "pink", replies: refund };
+  const generalGroup: ReplyGroup = { id: "general", title: "Generales", tone: "gray", replies: general };
+  const clubGroup: ReplyGroup = { id: "club", title: "Club de Fortnite Global", tone: "cyan", replies: club };
 
   if (status === "verificar" || status === "pendiente" || status === "rechazado") groups.push(payGroup, gameGroup, generalGroup, clubGroup);
   else if (status === "entregado") groups.push(afterGroup, clubGroup, gameGroup, generalGroup);

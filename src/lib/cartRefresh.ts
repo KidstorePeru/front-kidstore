@@ -138,17 +138,61 @@ export function refreshWishes(items: WishlistItem[], now = Date.now()): Wishlist
   });
 }
 
-/** Carrito con precios y nombres vigentes; quita lo que ya no se vende. */
-export function refreshCart(items: CartItem[], EN: boolean, now = Date.now()): CartItem[] {
+/** Producto que salió del carrito porque ya no se vende (terminó su oferta o rotó la tienda de Fortnite). */
+export interface RemovedLine { slug: string; name: string }
+
+/** Carrito con precios y nombres vigentes, y aparte lo que se quitó porque ya no se vende (para avisarlo). */
+export function refreshCartFull(items: CartItem[], EN: boolean, now = Date.now()): { items: CartItem[]; removed: RemovedLine[] } {
   let changed = false;
   const out: CartItem[] = [];
+  const removed: RemovedLine[] = [];
   for (const it of items) {
     const cur = currentOf(it, EN, now);
-    if (!cur) { changed = true; continue; }
+    if (!cur) { changed = true; removed.push({ slug: it.slug, name: it.name }); continue; }
     if (cur.name !== it.name || cur.price !== it.price || cur.priceOld !== it.priceOld || it.promoEnd != null) {
       changed = true;
       out.push({ ...it, ...cur, promoEnd: undefined });
     } else out.push(it);
   }
-  return changed ? out : items;
+  return { items: changed ? out : items, removed };
+}
+
+/** Carrito con precios y nombres vigentes; quita lo que ya no se vende. */
+export const refreshCart = (items: CartItem[], EN: boolean, now = Date.now()): CartItem[] => refreshCartFull(items, EN, now).items;
+
+/** Solo imágenes que la web puede mostrar (de la propia web o de la tienda de Fortnite): con otra dirección, next/image
+ *  hace fallar la página entera. */
+const safeImg = (v: unknown) => typeof v === "string"
+  && /^(\/(?![/\\])|https:\/\/fortnite-api\.com\/images\/|https:\/\/([a-z0-9-]+\.)+fortnite-api\.com\/)/i.test(v) ? v : "";
+
+const DATA_TEXT = ["user", "gameName", "platform", "uid", "server", "link"] as const;
+
+/** Lee un carrito guardado en el navegador aunque esté dañado o a medias: lo que no se entiende se descarta y el resto
+ *  se conserva (antes, un solo dato roto podía dejar la página en blanco). */
+export function cleanCart(raw: unknown): CartItem[] {
+  if (!Array.isArray(raw)) return [];
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const time = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+  return raw.flatMap((r): CartItem[] => {
+    if (!r || typeof r !== "object") return [];
+    const i = r as Record<string, unknown>;
+    const slug = text(i.slug), name = text(i.name), price = Number(i.price);
+    if (!slug || !name || !Number.isFinite(price) || price < 0) return [];
+    const priceOld = Number(i.priceOld), quantity = Math.floor(Number(i.quantity));
+    const od = i.orderData && typeof i.orderData === "object" ? i.orderData as Record<string, unknown> : null;
+    const data: NonNullable<CartItem["orderData"]> = {};
+    if (od) {
+      for (const k of DATA_TEXT) if (typeof od[k] === "string" && od[k]) data[k] = (od[k] as string).slice(0, 300);
+      if (typeof od.months === "number" && od.months > 0) data.months = od.months;
+    }
+    return [{
+      slug, name, price, img: safeImg(i.img),
+      priceOld: Number.isFinite(priceOld) ? priceOld : price,
+      region: text(i.region), format: text(i.format), tabLabel: text(i.tabLabel),
+      quantity: quantity >= 1 ? Math.min(quantity, 999) : 1,
+      ...(time(i.promoEnd) != null ? { promoEnd: time(i.promoEnd) } : {}),
+      ...(time(i.expiresAt) != null ? { expiresAt: time(i.expiresAt) } : {}),
+      ...(od ? { orderData: data } : {}),
+    }];
+  });
 }

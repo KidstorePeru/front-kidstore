@@ -4,8 +4,20 @@ import { ChevronIcon, FilterIcon } from "./Icons";
 import type { ShopCategory } from "./model";
 import type { ShopText } from "./i18n";
 
+// Las secciones lejanas aún no están dibujadas (content-visibility) y su alto es aproximado: si está lejos se salta
+// directo y se recoloca mientras se dibujan las de alrededor; si está cerca, se desliza.
 function scrollToSection(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const el = document.getElementById(id);
+  if (!el) return;
+  const far = Math.abs(el.getBoundingClientRect().top) > window.innerHeight * 2;
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!far && !calm) { el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  let frames = 12;
+  const place = () => {
+    el.scrollIntoView({ behavior: "instant", block: "start" });
+    if (frames--) requestAnimationFrame(place);
+  };
+  place();
 }
 
 type NavProps = {
@@ -94,7 +106,7 @@ export const MobileSectionNav = memo(function MobileSectionNav({
           {filterCount > 0 && <span className="fns-rail__badge">{filterCount}</span>}
         </button>
         <button type="button" className="fns-mnav__toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          <span>{active?.label}</span>
+          <span>{active?.label ?? t.sections}</span>
           <ChevronIcon up={open} />
         </button>
       </div>

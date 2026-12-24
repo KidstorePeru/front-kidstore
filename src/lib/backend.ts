@@ -72,12 +72,52 @@ export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Pro
   }
 }
 
-/** Lee el cuerpo JSON de la petición; null si no es JSON válido. */
-export async function readJson(request: Request): Promise<unknown | null> {
+/** Tope de los envíos con capturas (hasta 6 fotos): el back corta en 25 MB y da su propio mensaje. */
+export const IMAGES_BODY = 26 * 1024 * 1024;
+
+/** Lee el cuerpo JSON (un objeto) de la petición; null si no es válido o pasa del tope. Se lee por partes: el tamaño que
+ *  dice la cabecera puede faltar o mentir, y no hay que llenar la memoria del servidor para enterarse. */
+export async function readJson(request: Request, maxBytes = 256 * 1024): Promise<Record<string, unknown> | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > maxBytes || !request.body) return null;
+  const reader = request.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
   try {
-    return await request.json();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) { reader.cancel().catch(() => {}); return null; }
+      parts.push(value);
+    }
+    const data: unknown = JSON.parse(Buffer.concat(parts).toString("utf8"));
+    return data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : null;
   } catch {
     return null;
+  }
+}
+
+/** Imagen privada del backend (comprobante, foto del chat, captura de una reseña) para el panel, tal cual. Solo fotos de
+ *  verdad: un SVG abierto en una pestaña podría ejecutar código dentro de la web. Llamar siempre después de assertAdmin. */
+export async function proxyImage(path: string, failText = "No se pudo cargar la imagen."): Promise<Response> {
+  if (!BACKEND_URL || !ADMIN_TOKEN) return NextResponse.json({ success: false, error: "Backend no configurado." }, { status: 500 });
+  try {
+    const res = await fetch(`${BACKEND_URL}${path}`, {
+      headers: { "x-api-key": API_KEY, "x-admin-key": ADMIN_TOKEN },
+      signal: AbortSignal.timeout(20_000),
+      cache: "no-store",
+    });
+    const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (!res.ok || !/^image\/(png|jpe?g|webp|gif|avif|heic|heif|bmp)$/.test(type)) {
+      const json = type === "application/json" ? await res.json().catch(() => ({})) : (res.body?.cancel().catch(() => {}), {});
+      const error = typeof json.error === "string" ? json.error : failText;
+      return NextResponse.json({ success: false, error }, { status: res.ok ? 502 : res.status });
+    }
+    return new Response(await res.arrayBuffer(), {
+      headers: { "Content-Type": type, "Content-Disposition": "inline", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+    });
+  } catch {
+    return NextResponse.json({ success: false, error: "No se pudo conectar con el servidor." }, { status: 502 });
   }
 }
 

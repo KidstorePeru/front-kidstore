@@ -38,6 +38,9 @@ const DEFAULT_BACKGROUND = `${CDN}default-sparks-sectionbg-v1-1920x1080-9b27879c
 
 export type SectionBackground = string | StaticImageData;
 
+/** Número de día de la tienda (rota a las 00:00 UTC). */
+export const shopDay = (date?: string | null) => Math.floor((Date.parse(date ?? "") || Date.now()) / 86_400_000);
+
 // Clave de comparación: sin acentos, mayúsculas ni signos ("Resident Evil (!)" = "Resident Evil").
 const keyOf = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");

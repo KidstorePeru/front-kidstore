@@ -62,6 +62,66 @@ const isCurrentRotation = (c: Cached) => c.date !== null && Date.parse(c.date) >
 const isFresh = (c: Cached) => isCurrentRotation(c) && Date.now() - c.ts < FRESH_MAX_MS;
 const inBackoff = (lang: string) => (backoff.get(lang)?.until ?? 0) > Date.now();
 
+// El catalogo pesa 1,3 MB y la web usa menos de la mitad: aqui se quitan los campos que no lee
+// components/game/fortnite-shop/model.ts. Si alli se usa un campo nuevo, hay que dejarlo pasar aqui.
+type Json = Record<string, unknown>;
+const obj = (v: unknown) => (v && typeof v === "object" ? (v as Json) : {});
+const list = (v: unknown) => (Array.isArray(v) ? (v as Json[]) : []);
+/** Solo esos campos, y solo si tienen algo. */
+function pick(v: unknown, keys: string[]): Json | undefined {
+  const o = obj(v);
+  const out: Json = {};
+  for (const k of keys) if (o[k] !== undefined && o[k] !== null && o[k] !== "") out[k] = o[k];
+  return Object.keys(out).length ? out : undefined;
+}
+const facts = (i: Json) => ({
+  ...pick(i, ["id", "name", "description"]), type: pick(i.type, ["value", "displayValue"]),
+  rarity: pick(i.rarity, ["displayValue"]), series: pick(i.series, ["value"]), set: pick(i.set, ["text"]),
+});
+const MAX_STYLES = 24; // los estilos que caben en el detalle
+
+function trimEntry(e: Json): Json {
+  const renders = list(obj(e.newDisplayAsset).renderImages).map((r) => pick(r, ["productTag", "image"])).filter(Boolean);
+  let styles = MAX_STYLES;
+  const br = list(e.brItems).map((i) => {
+    const img = obj(i.images);
+    const variants = list(i.variants).map((v) => {
+      const all = list(v.options);
+      const options = all.filter((o) => o.image).slice(0, styles).map((o) => pick(o, ["name", "image"]));
+      styles -= options.length;
+      // Con 2 o mas opciones la tarjeta dice «Estilos seleccionables», tengan foto o no.
+      while (options.length < 2 && options.length < all.length) options.push({ name: "" });
+      return { options };
+    }).filter((v) => v.options.length);
+    return {
+      ...facts(i),
+      images: { icon: img.icon || img.smallIcon || img.featured || undefined, ...(renders.length ? {} : { featured: img.featured || undefined }) },
+      ...(variants.length ? { variants } : {}),
+    };
+  });
+  const parts = (v: unknown) => {
+    const items = list(v).map((i) => ({ ...facts(i), images: pick(i.images, ["small", "large"]) }));
+    return items.length ? items : undefined;
+  };
+  const tracks = list(e.tracks).map((x) => pick(x, ["title", "artist", "album", "releaseYear", "bpm", "duration", "albumArt"])).filter(Boolean);
+  return {
+    ...pick(e, ["offerId", "devName", "regularPrice", "finalPrice", "tileSize", "sortPriority", "layoutId", "outDate"]),
+    banner: pick(e.banner, ["value", "backendValue"]), offerTag: pick(e.offerTag, ["text"]),
+    colors: pick(e.colors, ["color1", "color2", "color3", "textBackgroundColor"]),
+    layout: pick(e.layout, ["id", "name", "category", "index", "rank", "displayType"]),
+    bundle: pick(e.bundle, ["name", "image"]),
+    newDisplayAsset: renders.length ? { renderImages: renders } : undefined,
+    brItems: br.length ? br : undefined, tracks: tracks.length ? tracks : undefined,
+    cars: parts(e.cars), instruments: parts(e.instruments), legoKits: parts(e.legoKits),
+  };
+}
+
+function trim(body: Body): Body {
+  const data = obj(body.data);
+  if (!Array.isArray(data.entries)) return body;
+  return { status: body.status, data: { date: data.date, entries: list(data.entries).map(trimEntry) } };
+}
+
 async function readCached(lang: string): Promise<Cached | null> {
   const mem = memCache.get(lang);
   if (mem) return mem;
@@ -69,7 +129,7 @@ async function readCached(lang: string): Promise<Cached | null> {
     const parsed = JSON.parse(await readFile(diskPath(lang), "utf8")) as Partial<Cached>;
     if (parsed && typeof parsed.ts === "number" && parsed.body) {
       // Las copias de antes de guardar `date` la toman del propio catalogo.
-      const entry: Cached = { body: parsed.body, ts: parsed.ts, date: parsed.date ?? shopDate(parsed.body) };
+      const entry: Cached = { body: trim(parsed.body), ts: parsed.ts, date: parsed.date ?? shopDate(parsed.body) };
       memCache.set(lang, entry);
       return entry;
     }
@@ -79,7 +139,8 @@ async function readCached(lang: string): Promise<Cached | null> {
   return null;
 }
 
-async function saveGood(lang: string, body: Body): Promise<Cached> {
+async function saveGood(lang: string, full: Body): Promise<Cached> {
+  const body = trim(full);
   const entry: Cached = { body, ts: Date.now(), date: shopDate(body) };
   memCache.set(lang, entry);
   try {
@@ -193,10 +254,16 @@ async function withSpanishNames(lang: string, body: Body) {
   return names ? { ...body, _sectionNamesEs: names } : body;
 }
 
-const live = async (lang: string, body: Body) =>
-  NextResponse.json(await withSpanishNames(lang, body), {
-    headers: { "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=1800" },
-  });
+// El navegador puede reusar la respuesta 5 minutos (10 una cache intermedia), pero nunca mas alla
+// de las 00:00 UTC: si no, alguien veria la tienda de ayer. Sin stale-while-revalidate, por lo mismo.
+function cacheControl(entry: Cached): string {
+  if (!isCurrentRotation(entry)) return "no-store"; // el proveedor aun no cambio la suya
+  const left = Math.max(0, Math.floor((rotationStart() + 86_400_000 - Date.now()) / 1000));
+  return `public, max-age=${Math.min(300, left)}, s-maxage=${Math.min(600, left)}`;
+}
+
+const live = async (lang: string, entry: Cached) =>
+  NextResponse.json(await withSpanishNames(lang, entry.body), { headers: { "Cache-Control": cacheControl(entry) } });
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -209,7 +276,7 @@ export async function GET(request: Request) {
   // Copia de la rotacion de hoy con menos de 1 h: al instante y sin aviso.
   if (cached && isFresh(cached)) {
     refreshInBackground(lang, cached);
-    return live(lang, cached.body);
+    return live(lang, cached);
   }
 
   // Hay que pedirla al proveedor, salvo que este en pausa tras fallar y haya copia.
@@ -218,7 +285,7 @@ export async function GET(request: Request) {
     const r = await Promise.race([refresh(lang), untilAborted(request.signal)]);
     // El visitante se fue: nadie lee la respuesta (la peticion al proveedor sigue y se guarda).
     if (r === "aborted") return new Response(null, { status: 499 });
-    if (r.ok) return live(lang, r.entry.body);
+    if (r.ok) return live(lang, r.entry);
     reason = r.reason;
   }
 

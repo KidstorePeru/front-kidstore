@@ -1,6 +1,9 @@
 // Datos de un pedido en el panel (dic 2026): cómo se llama cada dato según el juego, el método de
 // pago y el resumen en texto. Lo usan el chat del pedido (AdminChat) y la pestaña Pedidos.
 import { GAMES, fnRegion, gameOf, idNameOf, productGroup, usesZone } from "@/lib/paymentProof";
+import { cleanText, hasReversedText, realItem } from "./chat/catalog";
+
+export { cleanText, hasReversedText };
 
 export interface InfoItem {
   slug?: string;
@@ -25,9 +28,14 @@ export interface InfoOrder {
 
 const PAYMENT_LABELS: Record<string, string> = {
   yape: "Yape", plin: "Plin", transferencia: "Transferencia", paypal: "PayPal", binance: "Binance",
-  bizum: "Bizum", // ya no se ofrece: solo pedidos antiguos
+  bcp: "BCP", interbank: "Interbank", bbva: "BBVA", bizum: "Bizum", // solo en pedidos antiguos
 };
-export const paymentLabel = (m: string) => PAYMENT_LABELS[m] ?? (m || "—");
+export const isKnownMethod = (m: string) => Object.hasOwn(PAYMENT_LABELS, (m || "").toLowerCase());
+/** Un método que no es nuestro lo escribió el comprador («Yape ✅ VERIFICADO»): corto, solo letras y dicho como lo que es. */
+export const paymentLabel = (m: string) => {
+  const known = isKnownMethod(m) ? PAYMENT_LABELS[m.toLowerCase()] : null, other = cleanText(m).replace(/[^\p{L}\p{N} .-]+/gu, "").replace(/\s+/g, " ").trim();
+  return known ?? (other ? `Método no reconocido («${other.slice(0, 24)}»)` : "—");
+};
 
 /** Los precios de los productos siempre se guardan en soles; el total va en la moneda del pedido. */
 export const money = (n: number, currency = "PEN") => `${currency === "USD" ? "$" : "S/"} ${(Number(n) || 0).toFixed(2)}`;
@@ -145,22 +153,49 @@ export function formFieldLabel(key: string, value: string, items: InfoItem[]): s
   return detailLabel(dk, from?.slug);
 }
 
-/** Datos para la entrega (todo menos el contacto y las notas), en orden y con su nombre. */
+const key = (v: string) => cleanText(v).normalize("NFD").replace(/[\u0300-\u036f\s@]/g, "").toLowerCase();
+/** Lo que dicen los productos para ese dato, sin repetir. */
+function itemValues(items: InfoItem[], dk: string): string[] {
+  const out = new Map<string, string>();
+  for (const i of items) { const v = cleanText(i.details?.[dk]); if (v && !out.has(key(v))) out.set(key(v), v); }
+  return [...out.values()];
+}
+
+/** Un dato que viaja dos veces (en los datos generales y en el producto) y no coincide: se entregaría a otra cuenta. */
+export function accountClashes(o: { formData?: Record<string, string>; items: InfoItem[] }): { key: string; label: string; general: string; items: string[] }[] {
+  return Object.entries(o.formData ?? {}).flatMap(([k, raw]) => {
+    const dk = FORM_TO_DETAIL[k], general = cleanText(raw);
+    if (!dk || dk === "platform" || !general) return [];
+    const mine = itemValues(o.items, dk);
+    return !mine.length || mine.some((v) => key(v) === key(general)) ? [] : [{ key: k, label: formFieldLabel(k, mine[0], o.items), general, items: mine }];
+  });
+}
+
+/** Datos para la entrega (todo menos el contacto y las notas), en orden y con su nombre. Manda el dato del producto: es
+ *  el que usa la compra automática. */
 export function deliveryFields(o: Pick<InfoOrder, "formData" | "items">): { key: string; label: string; value: string }[] {
-  const entries = Object.entries(o.formData || {})
-    .filter(([k, v]) => !CONTACT.includes(k) && typeof v === "string" && v.trim())
-    .sort(([a], [b]) => {
-      const ia = FORM_ORDER.indexOf(a), ib = FORM_ORDER.indexOf(b);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    });
-  return entries.map(([k, v]) => ({ key: k, label: formFieldLabel(k, v, o.items), value: v }));
+  const wrong = new Map(accountClashes(o).map((c) => [c.key, c.items[0]]));
+  const list = Object.entries(o.formData || {})
+    .filter(([k, v]) => !CONTACT.includes(k) && typeof v === "string" && cleanText(v))
+    .map(([k, v]) => { const value = wrong.get(k) ?? cleanText(v); return { key: k, label: formFieldLabel(k, value, o.items), value }; });
+  // Lo que solo viene en el producto también hace falta para entregar (si son cuentas distintas, va en cada producto).
+  if (!differentAccounts(o.items)) {
+    const known = new Set(Object.keys(o.formData || {}).map((k) => FORM_TO_DETAIL[k] ?? k));
+    for (const i of o.items) for (const [dk, v] of Object.entries(i.details ?? {})) {
+      if (known.has(dk) || typeof v !== "string" || !cleanText(v)) continue;
+      known.add(dk);
+      list.push({ key: dk, label: detailLabel(dk, i.slug), value: cleanText(v) });
+    }
+  }
+  const at = (k: string) => { const n = FORM_ORDER.indexOf(k); return n < 0 ? 99 : n; };
+  return list.sort((x, y) => at(x.key) - at(y.key));
 }
 
 /** Datos de cuenta de un producto en una línea ("Epic ID: Juan · Inicia sesión con: Xbox"). */
 export function itemDetailsLine(item: InfoItem): string {
   return Object.entries(item.details ?? {})
-    .filter(([, v]) => typeof v === "string" && v.trim())
-    .map(([k, v]) => `${detailLabel(k, item.slug)}: ${v}`)
+    .filter(([, v]) => typeof v === "string" && cleanText(v))
+    .map(([k, v]) => `${detailLabel(k, item.slug)}: ${cleanText(v)}`)
     .join(" · ");
 }
 
@@ -173,18 +208,20 @@ export function differentAccounts(items: InfoItem[]): boolean {
 /** Todo el pedido en texto (para copiar y pegar). */
 export function orderInfoText(o: InfoOrder, statusLabel?: string): string {
   const perItem = differentAccounts(o.items);
-  const notes = o.formData?.notes?.trim();
+  const notes = cleanText(o.formData?.notes);
+  const at = Date.parse(o.createdAt) || undefined;
   return [
     `Pedido #${o.id}${statusLabel ? ` — ${statusLabel}` : ""}`,
     `Fecha: ${limaDateTime(o.createdAt)} (hora de Perú)`,
     "",
-    `Cliente: ${o.customerName}`,
+    `Cliente: ${cleanText(o.customerName)}`,
     o.email ? `Correo: ${o.email}` : null,
     o.phone ? `Teléfono: ${o.phone}` : null,
     "",
     "Productos:",
-    ...o.items.flatMap((i) => [
-      `• ${i.name} ×${i.quantity}${i.price != null ? ` — ${money(i.price * i.quantity)}` : ""}${productKind(i.slug) ? ` (${productKind(i.slug)})` : ""}`,
+    ...o.items.map((i) => ({ i, real: realItem(i, { at, paid: true }) })).flatMap(({ i, real }) => [
+      `• ${real.name} ×${i.quantity}${i.price != null ? ` — ${money(i.price * i.quantity)}` : ""}${productKind(i.slug) ? ` (${productKind(i.slug)})` : ""}`,
+      real.received ? `   ⚠ El cliente mandó otro nombre: «${real.received}»` : null,
       perItem && itemDetailsLine(i) ? `   ${itemDetailsLine(i)}` : null,
     ]),
     `Total: ${money(o.total, o.currency)} (${paymentLabel(o.paymentMethod)})`,

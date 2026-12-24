@@ -1,50 +1,107 @@
 "use client";
-// Piezas de la página de compra (plantilla para todos los productos):
-//   Step         → recuadro numerado ("1. Elige la cantidad", "2. Tus datos").
-//   OptionGrid   → opciones a elegir (con imagen: filas en el celular y tarjetas en pantallas
-//                  grandes; sin imagen: tarjetas compactas de 2 en 2 / 4 en 4).
+// Piezas de la página de compra (plantilla para todos los productos; la página entera la arma PurchasePage.tsx):
+//   Step         → recuadro numerado. Siempre los mismos: 1 Elige · 2 Tus datos · 3 Revisa y paga (OrderSummary).
+//   OptionGrid   → opciones a elegir (con imagen: tarjetas, 2 por fila en el celular; sin imagen: casillas compactas).
 //   AllAmounts   → «Ver todas las cantidades»: lista compacta y plegada, cuando son muchas para tarjetas grandes.
-//   TextField    → campo con etiqueta, ayuda y error claros.
+//   TextField    → campo con etiqueta, ayuda y error claros. HelpSteps → «¿Dónde lo encuentro?», plegable.
 //   ChoiceChips  → elegir una opción entre varias (p. ej. con qué inicias sesión).
 //   OrderSummary → resumen con total y botones (fijo al bajar en computadora).
-//   MobileBuyBar → total y "Comprar" siempre visibles abajo en el celular.
+//   MobileBuyBar → total y botón siempre visibles abajo en el celular.
 //   HowItWorks   → los 3 pasos del pedido y las preguntas frecuentes, plegables.
-//   PurchaseTabs / PurchaseCrumbs / PurchaseHeader → pestañas del juego, migas y título.
-//   NoticeBox / InfoList → avisos de color y listas (requisitos, qué incluye).
-//   AccessNotice → "tus datos se envían por WhatsApp" (o por el chat seguro del pedido).
-import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
+//   PurchaseTabs → pestañas del juego.
+//   NoticeBox / InfoList / AccessNotice → avisos de color y listas (requisitos, qué incluye, cómo se envía el acceso).
+import { forwardRef, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronRight, Heart, Loader2, Lock, MessageCircle, Shield, ShoppingCart, Zap } from "lucide-react";
+import {
+  Check, CheckCircle2, ChevronDown, Heart, Loader2, Lock, MessageCircle, MousePointerClick, ShieldCheck, ShoppingCart, Zap,
+  type LucideIcon,
+} from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
 import { clubCodeOption, deliveryKind, needsAccess } from "@/lib/paymentProof";
+import { PAYMENT_METHODS } from "@/config/payments";
+import { toneBox, tone as toneStyle, type Tone } from "@/lib/tones";
 import OffHoursNotice from "@/components/ui/OffHoursNotice";
 
 export const BADGE_CLASS: Record<string, string> = {
   "Popular":"badge-popular", "Oferta":"badge-oferta", "Mejor valor":"badge-valor", "Nuevo":"badge-nuevo",
 };
 
-const discount = (price: number, old: number) => (old > price ? Math.round((1 - price / old) * 100) : 0);
+const MIN_OFFER = 5; // con menos de 5 % no se tacha nada: «-1 %» quita más confianza de la que da
+/** Rebaja que se enseña (la misma en la tarjeta y en el resumen), o null si es muy pequeña o no hay. */
+export function offerOf(price: number | null, old: number | null): { pct: number; saving: number } | null {
+  if (price == null || old == null || old <= price) return null;
+  const pct = Math.round((1 - price / old) * 100);
+  return pct >= MIN_OFFER ? { pct, saving: old - price } : null;
+}
+
+/** Qué falta para comprar: decide el texto del botón (elegir → continuar → comprar). */
+export type BuyState = "choose" | "data" | "ready";
+
+const SCROLL_MT = "scroll-mt-32 md:scroll-mt-44"; // alto de la cabecera + pestañas, que van fijas
 
 // ── Paso numerado ────────────────────────────────────────────────────────────
-export const Step = forwardRef<HTMLElement, { n: number; title: string; hint?: string; children: ReactNode }>(
-  function Step({ n, title, hint, children }, ref) {
+export function StepNumber({ n }: { n: number }) {
+  return (
+    <span aria-hidden className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary">{n}</span>
+  );
+}
+
+/** Error junto a lo que falta. */
+export const StepError = ({ children }: { children: ReactNode }) => <p role="alert" className="field-error">{children}</p>;
+
+export const Step = forwardRef<HTMLElement, {
+  n: number; title: string; hint?: string; children: ReactNode;
+  /** Ya está completo: sale un check a la derecha. */
+  done?: boolean;
+}>(
+  function Step({ n, title, hint, done = false, children }, ref) {
+    const { lang } = usePreferences();
     return (
-      <section ref={ref} className="rounded-2xl p-4 sm:p-6 scroll-mt-40"
-        style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
-        <header className="flex items-center gap-3 mb-4">
-          <span className="w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
-            style={{ background:"var(--primary)", color:"var(--on-primary)" }}>{n}</span>
-          <div>
-            <h2 className="text-base font-bold leading-tight" style={{ color:"var(--text)" }}>{title}</h2>
-            {hint && <p className="text-xs mt-0.5" style={{ color:"var(--text-subtle)" }}>{hint}</p>}
+      <section ref={ref} className={`panel p-4 sm:p-6 ${SCROLL_MT}`}>
+        <header className="mb-4 flex items-center gap-3">
+          <StepNumber n={n} />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[17px] font-bold leading-tight text-ink">
+              <span className="sr-only">{lang === "EN" ? "Step" : "Paso"} {n}: </span>{title}
+            </h2>
+            {hint && <p className="mt-0.5 text-[13px] text-subtle">{hint}</p>}
           </div>
+          {done && <CheckCircle2 size={20} className="flex-shrink-0 text-ok" role="img" aria-label={lang === "EN" ? "Done" : "Listo"} />}
         </header>
         {children}
       </section>
     );
   },
 );
+
+// ── Imagen del producto ──────────────────────────────────────────────────────
+/** Cómo va la imagen en su recuadro: "contain" dibujo suelto (completo, sobre fondo oscuro); "cover" ilustración con
+ *  lo importante al centro; "cover-top" portada alta con el logo arriba (Fortnite, Discord, Rocket League). */
+export type ImgFit = "contain" | "cover" | "cover-top";
+const FIT_CLASS: Record<ImgFit, string> = {
+  contain: "object-contain", cover: "object-cover", "cover-top": "object-cover object-top",
+};
+// Muchos dibujos traen un margen transparente enorme y quedaban diminutos: se amplían (por carpeta) hasta llenar su
+// recuadro (medido con todas las imágenes de cada juego, para no cortar ninguna).
+const ZOOM: Record<string, number> = {
+  "genshin-impact": 1.25, "honkai-star-rail": 1.7, "honor-of-kings": 1.6, "mobile-legends": 1.7, "pokemon-go": 1.25,
+  "team-fight-tactics": 1.3, "wuthering-waves": 2, "zenless-zone-zero": 1.45, "wildrift": 1.1, "discord": 1.22,
+  "/fortnite/club-v2.webp": 1.06, // trae un borde blanco
+};
+
+/** Foto del producto dentro de su recuadro (el recuadro va con `relative overflow-hidden`). */
+function ProductImage({ src, fit = "contain", pad = "inset-2 sm:inset-2.5", size, className = "" }: {
+  src: string; fit?: ImgFit; pad?: string; size: (zoom: number) => string; className?: string;
+}) {
+  const zoom = fit === "cover" ? 1 : ZOOM[src] ?? ZOOM[src.split("/")[1]] ?? 1;
+  return (
+    <span className={`absolute block ${fit === "contain" ? pad : "inset-0"}`}
+      style={zoom === 1 ? undefined : { transform: `scale(${zoom})`, transformOrigin: fit === "cover-top" ? "50% 25%" : undefined }}>
+      <Image src={src} alt="" fill quality={90} sizes={size(zoom)} className={`${FIT_CLASS[fit]} ${className}`} />
+    </span>
+  );
+}
 
 // ── Opciones ─────────────────────────────────────────────────────────────────
 export interface PurchaseOption {
@@ -53,69 +110,98 @@ export interface PurchaseOption {
   subtitle?: string;
   /** Texto delante del precio, p. ej. "Desde". */
   pricePrefix?: string;
-  /** "contain" para imágenes cuadradas (se ven completas sobre fondo suave). */
-  imgFit?: "cover" | "contain";
+  imgFit?: ImgFit;
+}
+
+/** Lleva a lo que falta y deja el teclado en la primera opción del grupo sin elegir. */
+export function goTo(el: HTMLElement | null, block: ScrollLogicalPosition) {
+  if (!el) return;
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block });
+  const group = [...el.querySelectorAll('[role="radiogroup"], fieldset')]
+    .find((g) => g.querySelector('[role="radio"], [aria-pressed]') && !g.querySelector('[aria-checked="true"], [aria-pressed="true"]'));
+  group?.querySelector<HTMLElement>('[role="radio"][tabindex="0"], [aria-pressed]')?.focus({ preventScroll: true });
+}
+
+/** Flechas del teclado dentro del grupo, como en cualquier lista de opciones. */
+function arrowMove(e: KeyboardEvent<HTMLElement>) {
+  const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+  if (!step) return;
+  const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+  const next = all[(all.indexOf(e.target as HTMLButtonElement) + step + all.length) % all.length];
+  if (!next) return;
+  e.preventDefault();
+  next.focus();
+  next.click();
 }
 
 export function OptionGrid({ options, selected, onSelect, label, oneRow = false }: {
   options: PurchaseOption[]; selected: string | null; onSelect: (id: string) => void; label: string;
-  /** En pantallas grandes, cinco tarjetas en una sola fila (en vez de cuatro y una suelta). */
+  /** En pantallas grandes, cinco tarjetas en una sola fila (en vez de tres y dos). */
   oneRow?: boolean;
 }) {
   const { formatPrice } = usePreferences();
+  const n = options.length;
   const withImages = options.some((o) => o.img);
+  const few = withImages && n <= 2;                                       // una o dos: tarjetas a lo ancho
+  const lines = few || options.some((o) => o.title.length > 40);          // nombres muy largos: una por fila en el celular
+  const three = n === 3 || n === 5 || n === 6 || n === 9;                 // sin tarjetas sueltas en la última fila
+  const tall = withImages && options.some((o) => o.imgFit === "cover-top");
+  const cols = !withImages ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
+    : few ? "grid-cols-1 sm:grid-cols-2"
+    : `${lines ? "grid-cols-1" : "grid-cols-2"} sm:grid-cols-3 ${oneRow ? "xl:grid-cols-5" : three ? "" : "xl:grid-cols-4"}`;
+  const pic = few ? "w-[104px] self-stretch min-h-[104px]"
+    : `${lines ? "w-[104px] self-stretch min-h-[104px] sm:min-h-0" : tall ? "w-full aspect-square" : "w-full h-[92px]"} sm:h-auto sm:w-full ${three && !tall && !oneRow ? "sm:aspect-[4/3]" : "sm:aspect-square"}`;
+  const inGroup = options.some((o) => o.id === selected);
+  // Los precios de una fila quedan a la misma altura aunque unos tengan rebaja y otros no.
+  const reserve = !few && options.some((o) => offerOf(o.price, o.priceOld));
+
   return (
-    <div role="radiogroup" aria-label={label}
-      className={`grid gap-2.5 sm:gap-3 ${withImages ? `grid-cols-1 sm:grid-cols-2 ${oneRow ? "xl:grid-cols-5" : "xl:grid-cols-4"}` : "grid-cols-2 sm:grid-cols-4"}`}>
-      {options.map((o) => {
+    <div role="radiogroup" aria-label={label} onKeyDown={arrowMove} className={`grid gap-2.5 sm:gap-3 ${cols}`}>
+      {options.map((o, i) => {
         const active = o.id === selected;
-        const pct = discount(o.price, o.priceOld);
+        const off = offerOf(o.price, o.priceOld);
+        const badge = o.badge && (
+          <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${BADGE_CLASS[o.badge] ?? "badge-popular"}`}>{o.badgeLabel ?? o.badge}</span>
+        );
         return (
           <button key={o.id} type="button" role="radio" aria-checked={active} onClick={() => onSelect(o.id)}
-            className={`group relative rounded-xl overflow-hidden flex items-stretch text-left transition-all duration-150 hover:border-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${withImages ? "xl:flex-col" : "flex-col"}`}
-            style={{
-              background: active ? "color-mix(in srgb, var(--primary) 7%, var(--card))" : "var(--card)",
-              border: `2px solid ${active ? "var(--primary)" : "var(--border)"}`,
-            }}>
+            tabIndex={active || (!inGroup && i === 0) ? 0 : -1}
+            className={`group relative flex overflow-hidden rounded-xl text-left transition duration-150 ${
+              few ? "flex-row" : lines ? "flex-row sm:flex-col" : "flex-col"} ${
+              active ? "bg-primary-soft ring-2 ring-primary" : "bg-card ring-1 ring-line hover:bg-card-hover hover:ring-primary"}`}>
             {o.img && (
-              <div className="relative w-[72px] xl:w-full flex-shrink-0 overflow-hidden" style={{ aspectRatio:"3/4" }}>
-                {/* El corte es el de `xl:` (min-width): con max-width, a 1280 px exactos se pedía la chica y se veía pixelada. */}
-                <Image src={o.img} alt="" fill quality={90} sizes="(min-width: 1280px) 200px, 72px"
-                  className={o.imgFit === "contain" ? "object-contain" : "object-cover"}
-                  style={o.imgFit === "contain" ? { background:"color-mix(in srgb, var(--primary) 10%, var(--card))" } : undefined} />
-              </div>
+              <span className={`stage relative block flex-shrink-0 overflow-hidden ${pic}`}>
+                <ProductImage src={o.img} fit={o.imgFit} className="transition-transform duration-200 group-hover:scale-[1.04]"
+                  size={(z) => few ? `${104 * z}px` : `(min-width: 1280px) ${(three ? 232 : 172) * z}px, (min-width: 640px) ${30 * z}vw, ${(tall ? 172 : 104) * z}px`} />
+                {badge && <span className="absolute bottom-1.5 left-1.5 flex">{badge}</span>}
+              </span>
             )}
-            <div className={`flex-1 min-w-0 flex flex-col gap-1 ${o.img ? "p-3 justify-center" : "p-3 sm:p-4 justify-start"}`}>
-              <div className={`flex items-center gap-x-2 gap-y-1.5 flex-wrap pr-7 ${o.img ? "xl:pr-0" : ""}`}>
-                {/* Nombres cortos (cantidades) en una línea; los largos (paquetes) pueden partirse. */}
-                <span className={`text-sm font-bold leading-snug ${o.title.length > 20 ? "" : "whitespace-nowrap"}`} style={{ color:"var(--text)" }}>{o.title}</span>
-                {o.badge && (
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${BADGE_CLASS[o.badge] ?? "badge-popular"}`}>
-                    {o.badgeLabel ?? o.badge}
+            <span className={`flex min-w-0 flex-1 flex-col p-2.5 sm:p-3.5 ${few ? "justify-center" : ""}`}>
+              <span className={`text-sm font-bold leading-snug text-ink sm:text-[15px] ${!o.img || few ? "pr-6" : lines ? "max-sm:pr-6" : ""}`}>{o.title}</span>
+              {o.subtitle && <span className="mt-0.5 text-[13px] leading-snug text-muted">{o.subtitle}</span>}
+              {!o.img && badge && <span className="mt-1.5 flex">{badge}</span>}
+              <span className={`flex pt-1.5 ${few ? "flex-wrap items-baseline gap-x-2 gap-y-0.5"
+                : lines ? "mt-auto flex-wrap items-baseline gap-x-2 gap-y-0.5 sm:flex-col sm:flex-nowrap" : "mt-auto flex-col gap-y-0.5"}`}>
+                <span className="whitespace-nowrap text-[17px] font-bold leading-tight tabular-nums text-ink sm:text-xl">
+                  {o.pricePrefix && <span className="mr-1 text-[13px] font-semibold text-muted">{o.pricePrefix}</span>}
+                  {formatPrice(o.price)}
+                </span>
+                {(off || reserve) && (
+                  <span className={`flex min-h-4 items-baseline gap-1.5 whitespace-nowrap text-xs tabular-nums sm:min-h-5 sm:text-[13px] ${off ? "" : lines ? "max-sm:hidden" : ""}`}>
+                    {off && <>
+                      <s className="text-subtle">{formatPrice(o.priceOld)}</s>
+                      <span className="font-bold text-ok">−{off.pct} %</span>
+                    </>}
                   </span>
                 )}
-              </div>
-              {o.subtitle && (
-                <span className="text-xs leading-snug" style={{ color:"var(--text-muted)" }}>{o.subtitle}</span>
-              )}
-              <span className={`text-lg font-extrabold leading-none ${o.img ? "" : "mt-auto pt-1"}`} style={{ color:"var(--text)" }}>
-                {o.pricePrefix && <span className="text-xs font-semibold mr-1" style={{ color:"var(--text-muted)" }}>{o.pricePrefix}</span>}
-                {formatPrice(o.price)}
               </span>
-              {pct > 0 && (
-                <span className="text-xs flex items-center gap-x-1.5 flex-wrap">
-                  <span className="line-through whitespace-nowrap" style={{ color:"var(--text-subtle)" }}>{formatPrice(o.priceOld)}</span>
-                  <span className="font-bold" style={{ color:"#059669" }}>-{pct}%</span>
-                </span>
-              )}
-            </div>
-            {/* Marca de elegido: círculo vacío / con check (se entiende como "opción") */}
-            <span className="absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center transition-all"
-              style={active
-                ? { background:"var(--primary)", color:"var(--on-primary)" }
-                : { background:"var(--card)", border:"2px solid var(--border)" }}>
-              {active && <Check size={14} strokeWidth={3} />}
             </span>
+            {active && (
+              <span aria-hidden className="absolute right-2 top-2 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-primary text-on-primary shadow-soft">
+                <Check size={14} strokeWidth={3} />
+              </span>
+            )}
           </button>
         );
       })}
@@ -131,29 +217,24 @@ export function AllAmounts({ options, selected, onSelect, title, hint, open: ini
   const { formatPrice } = usePreferences();
   const [open, setOpen] = useState(initial);
   return (
-    <div className="mt-3 rounded-xl overflow-hidden" style={{ border:"1px solid var(--border)" }}>
+    <div className="mt-3 overflow-hidden rounded-xl ring-1 ring-line">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--primary)]"
-        style={{ background:"var(--bg)", color:"var(--text)" }}>
+        className="flex w-full items-center justify-between gap-3 bg-page px-4 py-3 text-left text-ink transition-colors hover:bg-card-hover focus-visible:-outline-offset-2">
         <span>
           <span className="block text-sm font-bold">{title}</span>
-          <span className="block text-xs mt-0.5" style={{ color:"var(--text-muted)" }}>{hint}</span>
+          <span className="mt-0.5 block text-[13px] text-muted">{hint}</span>
         </span>
-        <ChevronDown size={18} className={`flex-shrink-0 transition-transform ${open ? "rotate-180" : ""}`} style={{ color:"var(--text-subtle)" }} />
+        <ChevronDown size={18} aria-hidden className={`flex-shrink-0 text-subtle transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div role="group" aria-label={title} className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-2 p-3" style={{ borderTop:"1px solid var(--border)" }}>
+        <div role="group" aria-label={title} className="grid grid-cols-3 gap-2 border-t border-line p-3 sm:grid-cols-5 lg:grid-cols-6">
           {options.map((o) => {
             const active = o.id === selected;
             return (
               <button key={o.id} type="button" aria-pressed={active} aria-label={`${o.name}, ${formatPrice(o.price)}`} onClick={() => onSelect(o.id)}
-                className="rounded-lg px-1.5 py-2.5 text-center transition-colors hover:border-[var(--primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-                style={{
-                  background: active ? "color-mix(in srgb, var(--primary) 9%, var(--card))" : "var(--card)",
-                  border: `1.5px solid ${active ? "var(--primary)" : "var(--border)"}`,
-                }}>
-                <span className="block text-[15px] font-extrabold leading-tight" style={{ color: active ? "var(--primary)" : "var(--text)" }}>{o.label}</span>
-                <span className="block text-xs mt-0.5 whitespace-nowrap" style={{ color:"var(--text-muted)" }}>{formatPrice(o.price)}</span>
+                className={`rounded-lg px-1.5 py-2.5 text-center transition-colors ${active ? "bg-primary-soft ring-2 ring-primary" : "bg-card ring-1 ring-line hover:ring-primary"}`}>
+                <span className={`block text-[15px] font-bold leading-tight tabular-nums ${active ? "text-primary" : "text-ink"}`}>{o.label}</span>
+                <span className="mt-0.5 block whitespace-nowrap text-xs tabular-nums text-muted">{formatPrice(o.price)}</span>
               </button>
             );
           })}
@@ -164,25 +245,43 @@ export function AllAmounts({ options, selected, onSelect, title, hint, open: ini
 }
 
 // ── Campo de texto ───────────────────────────────────────────────────────────
-export function TextField({ id, label, value, onChange, placeholder, hint, error, autoComplete }: {
+export function TextField({ id, label, value, onChange, placeholder, hint, error, autoComplete, numeric = false }: {
   id: string; label: string; value: string; onChange: (v: string) => void;
   placeholder?: string; hint?: ReactNode; error?: string; autoComplete?: string;
+  /** Solo números: en el celular sale el teclado numérico. */
+  numeric?: boolean;
 }) {
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-semibold mb-1.5" style={{ color:"var(--text)" }}>{label}</label>
-      <input id={id} type="text" value={value} placeholder={placeholder} autoComplete={autoComplete}
+      <label htmlFor={id} className="field-label">{label}</label>
+      <input id={id} type="text" value={value} placeholder={placeholder} autoComplete={autoComplete} spellCheck={false}
+        autoCapitalize="none" inputMode={numeric ? "numeric" : undefined}
         aria-invalid={!!error} aria-describedby={hint || error ? `${id}-help` : undefined}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full h-12 px-4 rounded-xl text-[15px] outline-none transition-shadow focus:ring-2 focus:ring-[var(--primary)]"
-        style={{ background:"var(--bg)", border:`1.5px solid ${error ? "#DC2626" : "var(--border)"}`, color:"var(--text)" }} />
-      {(error || hint) && (
-        <p id={`${id}-help`} className="text-xs mt-1.5 flex items-start gap-1.5"
-          style={{ color: error ? "#DC2626" : "var(--text-subtle)" }}>
-          {error ?? hint}
-        </p>
-      )}
+        onChange={(e) => onChange(e.target.value)} className="field" />
+      {error ? <p id={`${id}-help`} role="alert" className="field-error">{error}</p>
+        : hint && <p id={`${id}-help`} className="field-help">{hint}</p>}
     </div>
+  );
+}
+
+/** Ayuda plegable (pasos + imagen opcional): «¿Dónde encuentro mi ID?». */
+export function HelpSteps({ title, steps, img }: { title: string; steps: string[]; img?: { src: string; w: number; h: number; alt: string } }) {
+  return (
+    <details className="group rounded-xl bg-page ring-1 ring-line">
+      <summary className="flex min-h-11 list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold text-primary [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown size={16} aria-hidden className="flex-shrink-0 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-3 px-4 pb-4">
+        <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-muted">
+          {steps.map((s) => <li key={s}>{s}</li>)}
+        </ol>
+        {img && (
+          <Image src={img.src} alt={img.alt} width={img.w} height={img.h} sizes="(max-width: 1024px) 100vw, 640px"
+            className="h-auto w-full rounded-lg ring-1 ring-line" />
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -194,251 +293,273 @@ export function ChoiceChips({ label, options, value, onChange, error }: {
 }) {
   return (
     <fieldset>
-      <legend className="block text-sm font-semibold mb-2" style={{ color:"var(--text)" }}>{label}</legend>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <legend className="field-label">{label}</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {options.map((o) => {
           const active = value === o.id;
           return (
             <button key={o.id} type="button" aria-pressed={active} onClick={() => onChange(o.id)}
-              className={`h-11 px-3 rounded-xl flex items-center gap-2 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] ${o.wide ? "col-span-2" : ""}`}
-              style={{
-                background: active ? "color-mix(in srgb, var(--primary) 8%, var(--card))" : "var(--bg)",
-                border: `1.5px solid ${active ? "var(--primary)" : error ? "#DC2626" : "var(--border)"}`,
-                color: active ? "var(--primary)" : "var(--text)",
-              }}>
-              {o.icon && <span className="flex-shrink-0" style={{ color: active ? "var(--primary)" : "var(--text-muted)" }}>{o.icon}</span>}
-              <span className="truncate">{o.label}</span>
+              className={`flex min-h-12 items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold leading-tight transition-colors ${o.wide ? "col-span-2" : ""} ${
+                active ? "bg-primary-soft text-primary ring-2 ring-primary"
+                  : `bg-card text-ink ring-1 hover:bg-card-hover hover:ring-primary ${error ? "ring-danger" : "ring-line-strong"}`}`}>
+              {o.icon && <span aria-hidden className={`flex-shrink-0 ${active ? "text-primary" : "text-muted"}`}>{o.icon}</span>}
+              <span className="min-w-0 flex-1">{o.label}</span>
+              {active && <Check size={16} strokeWidth={3} aria-hidden className="flex-shrink-0" />}
             </button>
           );
         })}
       </div>
-      {error && <p className="text-xs mt-1.5" style={{ color:"#DC2626" }}>{error}</p>}
+      {error && <StepError>{error}</StepError>}
     </fieldset>
   );
 }
 
 // ── Resumen y botones ────────────────────────────────────────────────────────
-// Sin nada elegido (price = null): muestra "Elige…" y los botones llevan a elegir.
-// `children`: datos que se piden junto al pedido (p. ej. el Epic ID de los pases).
+const buyLabel = (state: BuyState, choose: string, EN: boolean) =>
+  state === "choose" ? choose : state === "data" ? (EN ? "Continue" : "Continuar") : EN ? "Buy now" : "Comprar ahora";
+
+// Paso 3. Sin nada elegido (price = null): invita a elegir y el botón lleva al paso 1.
 // `accessSlugs`: slugs del carrito de lo elegido (o de todas las opciones si no hay nada elegido).
 // Con ellos se sabe si la entrega va sin acceso a la cuenta (regalo, UID, grupo, código, enlace):
 // "Sin contraseña"; si no, "Acceso cifrado" (el acceso se envía con el botón seguro del chat).
-export function OrderSummary({ img, title, rows, price, priceOld, inCart, added, wished, onBuy, onAdd, onWish, notice, checking = false, accessSlugs, children }: {
-  img?: string; title: string; rows: { label: string; value: string }[];
-  price: number | null; priceOld: number | null; inCart: boolean; added: boolean; wished: boolean;
+export function OrderSummary({ img, imgFit = "contain", title, rows, price, priceOld, state, inCart, added, wished, onBuy, onAdd, onWish, notice, checking = false, accessSlugs }: {
+  img?: string; imgFit?: ImgFit;
+  /** Lo elegido; sin nada elegido, qué falta («Elige una cantidad»). */
+  title: string;
+  rows: { label: string; value: string }[];
+  price: number | null; priceOld: number | null; state: BuyState; inCart: boolean; added: boolean; wished: boolean;
   onBuy: () => void; onAdd: () => void; onWish: () => void; notice?: string | null;
   /** Se está comprobando el ID del jugador antes de seguir. */
   checking?: boolean;
-  accessSlugs?: string[]; children?: ReactNode;
+  accessSlugs?: string[];
 }) {
   const { formatPrice, lang } = usePreferences();
   const EN = lang === "EN";
   const noAccess = !!accessSlugs?.length && !needsAccess(deliveryKind(accessSlugs));
   // Club Global: lo activa él con un código o lo activamos con su cuenta (elige tras pagar).
   const clubCode = !!accessSlugs?.length && clubCodeOption(accessSlugs);
-  const saving = price != null && priceOld != null && priceOld > price ? priceOld - price : 0;
+  const chosen = price != null;
+  const off = offerOf(price, priceOld);
+  const wishLabel = wished ? (EN ? "Remove from wishlist" : "Quitar de favoritos") : (EN ? "Add to wishlist" : "Guardar en favoritos");
+  const trust: [LucideIcon, string][] = [
+    [ShieldCheck, EN ? "Secure payment" : "Pago seguro"],
+    [Lock, noAccess ? (EN ? "No password" : "Sin contraseña") : clubCode ? (EN ? "Code or access" : "Código o acceso") : (EN ? "Encrypted access" : "Acceso cifrado")],
+    [MessageCircle, EN ? "WhatsApp help" : "Ayuda por WhatsApp"],
+  ];
   return (
-    <aside className="rounded-2xl overflow-hidden" style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
-      <div className="p-5 flex items-center gap-4" style={{ borderBottom:"1px solid var(--border)" }}>
-        {img && (
-          <div className="relative w-14 flex-shrink-0 rounded-lg overflow-hidden" style={{ aspectRatio:"3/4" }}>
-            <Image src={img} alt="" fill quality={90} sizes="56px" className="object-cover" />
-          </div>
+    <aside className="panel p-4 sm:p-5" aria-label={EN ? "Your order" : "Tu pedido"}>
+      <header className="flex items-center gap-3">
+        <StepNumber n={3} />
+        <h2 className="flex-1 text-[17px] font-bold leading-tight text-ink">
+          <span className="sr-only">{EN ? "Step 3: " : "Paso 3: "}</span>{EN ? "Review and pay" : "Revisa y paga"}
+        </h2>
+        {chosen && (
+          <button type="button" onClick={onWish} aria-pressed={wished} aria-label={wishLabel} title={wishLabel}
+            className={`btn btn-icon -my-2 -mr-1.5 ${wished ? "text-danger" : "btn-ghost"}`}>
+            <Heart size={20} fill={wished ? "currentColor" : "none"} aria-hidden />
+          </button>
         )}
-        <div className="flex-1 min-w-0">
-          <p className="text-xs" style={{ color:"var(--text-subtle)" }}>{EN ? "Your order" : "Tu pedido"}</p>
-          <p className="text-base font-bold leading-tight" style={{ color: price == null ? "var(--text-muted)" : "var(--text)" }}>{title}</p>
+      </header>
+
+      {chosen ? (
+        <div className="mt-4 flex items-center gap-3.5">
+          {img && (
+            <span className="stage relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl">
+              <ProductImage src={img} fit={imgFit} pad="inset-1" size={(z) => `${64 * z}px`} />
+            </span>
+          )}
+          <p className="min-w-0 flex-1 break-words text-[15px] font-bold leading-snug text-ink">{title}</p>
         </div>
-        {price != null && <button type="button" onClick={onWish} aria-pressed={wished}
-          aria-label={wished ? (EN ? "Remove from wishlist" : "Quitar de favoritos") : (EN ? "Add to wishlist" : "Guardar en favoritos")}
-          className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors"
-          style={{ border:"1px solid var(--border)", background: wished ? "rgba(239,68,68,0.08)" : "transparent" }}>
-          <Heart size={18} style={{ color: wished ? "#EF4444" : "var(--text-muted)" }} fill={wished ? "#EF4444" : "none"} />
-        </button>}
-      </div>
+      ) : (
+        <p className="mt-4 flex items-center gap-3 rounded-xl border border-dashed border-line-strong px-4 py-4 text-sm leading-snug text-muted">
+          <MousePointerClick size={20} aria-hidden className="flex-shrink-0 text-primary" />
+          {EN ? `${title} and you'll see the total here.` : `${title} y aquí verás el total.`}
+        </p>
+      )}
 
-      <dl className="px-5 py-4 space-y-2.5 text-sm" style={{ borderBottom:"1px solid var(--border)" }}>
-        {rows.map((r) => (
-          <div key={r.label} className="flex justify-between gap-4">
-            <dt style={{ color:"var(--text-muted)" }}>{r.label}</dt>
-            <dd className="font-semibold text-right" style={{ color:"var(--text)" }}>{r.value}</dd>
-          </div>
-        ))}
-        {saving > 0 && (
-          <div className="flex justify-between gap-4">
-            <dt style={{ color:"var(--text-muted)" }}>{EN ? "You save" : "Ahorras"}</dt>
-            <dd className="font-semibold" style={{ color:"#059669" }}>{formatPrice(saving)}</dd>
-          </div>
-        )}
-      </dl>
+      {(rows.length > 0 || off) && (
+        <dl className="mt-4 space-y-2 border-t border-line-soft pt-4 text-sm">
+          {rows.map((r) => (
+            <div key={r.label} className="flex justify-between gap-4">
+              <dt className="text-muted">{r.label}</dt>
+              <dd className="text-right font-semibold text-ink">{r.value}</dd>
+            </div>
+          ))}
+          {off && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-muted">{EN ? "You save" : "Ahorras"}</dt>
+              <dd className="font-bold tabular-nums text-ok">{formatPrice(off.saving)}</dd>
+            </div>
+          )}
+        </dl>
+      )}
 
-      {children && <div className="px-5 py-4" style={{ borderBottom:"1px solid var(--border)" }}>{children}</div>}
-
-      <div className="p-5 space-y-3">
-        <div className="flex items-end justify-between gap-3">
-          <span className="text-sm font-semibold" style={{ color:"var(--text)" }}>Total</span>
-          <span className="text-right">
-            {saving > 0 && priceOld != null && <span className="block text-xs line-through" style={{ color:"var(--text-subtle)" }}>{formatPrice(priceOld)}</span>}
-            <span className="text-3xl font-extrabold leading-none" style={{ color: price == null ? "var(--text-subtle)" : "var(--text)" }}>{price == null ? "—" : formatPrice(price)}</span>
+      {price != null && (
+        <div className="mt-4 flex items-end justify-between gap-3 border-t border-line-soft pt-4">
+          <span className="pb-0.5 text-sm font-semibold text-ink">Total</span>
+          <span className="flex flex-wrap items-baseline justify-end gap-x-2 text-right tabular-nums">
+            {off && priceOld != null && <s className="text-[13px] text-subtle">{formatPrice(priceOld)}</s>}
+            <span className="text-[28px] font-bold leading-none text-ink">{formatPrice(price)}</span>
           </span>
         </div>
+      )}
 
+      <div className="mt-4 space-y-2.5">
         <OffHoursNotice variant="compact" />
-
         {notice && (
-          <p role="alert" className="text-xs font-semibold rounded-lg px-3 py-2"
-            style={{ color:"#B91C1C", background:"rgba(220,38,38,0.08)" }}>{notice}</p>
+          <p role="alert" className="rounded-xl px-3.5 py-2.5 text-[13px] font-semibold leading-snug" style={toneBox("danger")}>{notice}</p>
         )}
-
-        <button type="button" onClick={onBuy} disabled={checking} aria-busy={checking}
-          className="w-full h-13 py-3.5 rounded-xl text-base font-bold flex items-center justify-center gap-2 transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-80 disabled:cursor-wait"
-          style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
-          {checking ? <><Loader2 size={18} className="animate-spin" /> {EN ? "Checking…" : "Comprobando…"}</>
-            : <><Zap size={18} /> {EN ? "Buy now" : "Comprar ahora"}</>}
+        <button type="button" onClick={onBuy} disabled={checking} aria-busy={checking} className="btn btn-primary btn-lg w-full">
+          {checking ? <><Loader2 size={18} aria-hidden className="animate-spin" /> {EN ? "Checking…" : "Comprobando…"}</>
+            : <>{state === "ready" && <Zap size={18} aria-hidden />} {buyLabel(state, title, EN)}</>}
         </button>
-        <button type="button" onClick={onAdd} disabled={checking}
-          className="w-full py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
-          style={{ border:"1.5px solid var(--border)", color:"var(--text)", background:"transparent" }}>
-          {added || inCart ? <Check size={16} style={{ color:"#059669" }} /> : <ShoppingCart size={16} />}
-          {added ? (EN ? "Added to cart" : "¡Agregado al carrito!") : inCart ? (EN ? "In your cart" : "Ya está en tu carrito") : (EN ? "Add to cart" : "Agregar al carrito")}
-        </button>
-
-        <ul className="pt-2 grid grid-cols-3 gap-2 text-[11px] text-center" style={{ color:"var(--text-muted)" }}>
-          <li className="flex flex-col items-center gap-1"><Shield size={16} style={{ color:"#059669" }} />{EN ? "Secure payment" : "Pago seguro"}</li>
-          <li className="flex flex-col items-center gap-1"><Lock size={16} style={{ color:"var(--primary)" }} />
-            {noAccess ? (EN ? "No password" : "Sin contraseña") : clubCode ? (EN ? "Code or access" : "Código o acceso") : (EN ? "Encrypted access" : "Acceso cifrado")}
-          </li>
-          <li className="flex flex-col items-center gap-1"><MessageCircle size={16} style={{ color:"#25D366" }} />{EN ? "WhatsApp help" : "Ayuda por WhatsApp"}</li>
-        </ul>
+        {chosen && (
+          <button type="button" onClick={onAdd} disabled={checking} className="btn btn-secondary w-full">
+            {added || inCart ? <Check size={17} aria-hidden className="text-ok" /> : <ShoppingCart size={17} aria-hidden />}
+            <span aria-live="polite">{added ? (EN ? "Added to cart" : "¡Agregado al carrito!") : inCart ? (EN ? "In your cart" : "Ya está en tu carrito") : (EN ? "Add to cart" : "Agregar al carrito")}</span>
+          </button>
+        )}
       </div>
+
+      <ul className="mt-4 grid grid-cols-3 gap-2 text-center text-xs leading-tight text-muted">
+        {trust.map(([Icon, text]) => (
+          <li key={text} className="flex flex-col items-center gap-1.5"><Icon size={18} aria-hidden className="text-ok" />{text}</li>
+        ))}
+      </ul>
+      <ul className="mt-4 flex justify-center gap-1.5 border-t border-line-soft pt-4" aria-label={EN ? "Payment methods" : "Formas de pago"}>
+        {PAYMENT_METHODS.map((m) => (
+          <li key={m.id}><Image src={m.logo} alt={m.name} title={m.name} width={30} height={30} className="h-[30px] w-[30px] rounded-lg object-cover ring-1 ring-line-soft" /></li>
+        ))}
+      </ul>
     </aside>
   );
 }
 
 // ── Barra inferior en el celular ─────────────────────────────────────────────
-export function MobileBuyBar({ title, price, onBuy, checking = false }: { title: string; price: number | null; onBuy: () => void; checking?: boolean }) {
+/** Va DESPUÉS del pie: deja debajo su mismo alto libre, para que no tape los últimos enlaces (Libro de Reclamaciones…). */
+export function MobileBuyBar({ title, price, state, onBuy, checking = false }: {
+  title: string; price: number | null; state: BuyState; onBuy: () => void; checking?: boolean;
+}) {
   const { formatPrice, lang } = usePreferences();
+  const EN = lang === "EN";
+  const bottom = "pb-[max(12px,env(safe-area-inset-bottom))]";
   return (
-    <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 px-4 pt-3 flex items-center gap-3"
-      style={{ background:"var(--card)", borderTop:"1px solid var(--border)", boxShadow:"0 -8px 24px rgba(0,0,0,0.08)",
-        paddingBottom:"max(12px, env(safe-area-inset-bottom))" }}>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs truncate" style={{ color:"var(--text-subtle)" }}>{title}</p>
-        <p className="text-xl font-extrabold leading-tight" style={{ color:"var(--text)" }}>{price == null ? "—" : formatPrice(price)}</p>
+    <>
+      <div aria-hidden className={`lg:hidden ${bottom}`}><div className="h-[62px]" /></div>
+      <div data-buybar className={`fixed inset-x-0 bottom-0 z-40 flex items-center gap-3 border-t border-line bg-surface px-4 pt-3 shadow-float lg:hidden ${bottom}`}>
+        <div className="flex min-h-[50px] min-w-0 flex-1 flex-col justify-center">
+          {price == null ? <p className="text-[15px] font-bold leading-tight text-ink">{title}</p> : <>
+            <p className="truncate text-[13px] text-muted">{title}</p>
+            <p className="text-xl font-bold leading-tight tabular-nums text-ink">{formatPrice(price)}</p>
+          </>}
+        </div>
+        <button type="button" onClick={onBuy} disabled={checking} aria-busy={checking} className="btn btn-primary btn-lg flex-shrink-0">
+          {checking ? <><Loader2 size={18} aria-hidden className="animate-spin" /> {EN ? "Checking…" : "Comprobando…"}</>
+            : state === "choose" ? (EN ? "See options" : "Ver opciones")
+            : state === "data" ? (EN ? "Continue" : "Continuar") : <><Zap size={18} aria-hidden /> {EN ? "Buy" : "Comprar"}</>}
+        </button>
       </div>
-      <button type="button" onClick={onBuy} disabled={checking} aria-busy={checking}
-        className="px-6 py-3.5 rounded-xl text-base font-bold flex items-center gap-2 disabled:opacity-80"
-        style={{ background:"var(--primary)", color:"var(--on-primary)" }}>
-        {checking ? <Loader2 size={18} className="animate-spin" /> : <Zap size={18} />}
-        {checking ? (lang === "EN" ? "Checking…" : "Comprobando…") : lang === "EN" ? "Buy now" : "Comprar"}
-      </button>
-    </div>
+    </>
   );
 }
 
 // ── Cómo funciona + preguntas ────────────────────────────────────────────────
 export function HowItWorks({ steps, faqs }: { steps: { title: string; text: string }[]; faqs: { q: string; a: ReactNode }[] }) {
   const { lang } = usePreferences();
-  const [open, setOpen] = useState<number | null>(null);
   return (
-    <section className="rounded-2xl p-4 sm:p-6" style={{ background:"var(--card)", border:"1px solid var(--border)" }}>
-      <h2 className="text-base font-bold mb-4" style={{ color:"var(--text)" }}>{lang === "EN" ? "How it works" : "¿Cómo funciona?"}</h2>
-      <ol className="grid sm:grid-cols-3 gap-3 mb-5">
+    <section className="panel p-4 sm:p-6">
+      <h2 className="text-[17px] font-bold text-ink">{lang === "EN" ? "How it works" : "¿Cómo funciona?"}</h2>
+      <ol className="mt-4 grid gap-5 sm:grid-cols-3 sm:gap-6">
         {steps.map((s, i) => (
-          <li key={s.title} className="rounded-xl p-4" style={{ background:"var(--bg)", border:"1px solid var(--border)" }}>
-            <span className="text-xs font-bold" style={{ color:"var(--primary)" }}>{lang === "EN" ? "Step" : "Paso"} {i + 1}</span>
-            <p className="text-sm font-bold mt-1" style={{ color:"var(--text)" }}>{s.title}</p>
-            <p className="text-xs mt-1 leading-relaxed" style={{ color:"var(--text-muted)" }}>{s.text}</p>
+          <li key={s.title} className="flex gap-3 sm:block">
+            <span aria-hidden className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary">{i + 1}</span>
+            <div className="min-w-0 sm:mt-3">
+              <h3 className="text-[15px] font-bold leading-tight text-ink">{s.title}</h3>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{s.text}</p>
+            </div>
           </li>
         ))}
       </ol>
-      <div className="divide-y" style={{ borderTop:"1px solid var(--border)", borderColor:"var(--border)" }}>
-        {faqs.map((f, i) => {
-          const isOpen = open === i;
-          return (
-            <div key={f.q} style={{ borderColor:"var(--border)" }}>
-              <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i)}
-                className="w-full py-3.5 flex items-center justify-between gap-3 text-left text-sm font-semibold"
-                style={{ color:"var(--text)" }}>
-                {f.q}
-                <ChevronDown size={18} className="flex-shrink-0 transition-transform" style={{ transform: isOpen ? "rotate(180deg)" : "none", color:"var(--text-muted)" }} />
-              </button>
-              {isOpen && <div className="pb-4 text-sm leading-relaxed" style={{ color:"var(--text-muted)" }}>{f.a}</div>}
-            </div>
-          );
-        })}
+      <div className="mt-5 divide-y divide-line-soft border-t border-line-soft">
+        {faqs.map((f) => (
+          <details key={f.q} className="group">
+            <summary className="flex min-h-12 list-none items-center justify-between gap-3 py-3 text-[15px] font-semibold leading-snug text-ink transition-colors hover:text-primary [&::-webkit-details-marker]:hidden">
+              {f.q}
+              <ChevronDown size={18} aria-hidden className="flex-shrink-0 text-subtle transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="pb-4 text-sm leading-relaxed text-muted">{f.a}</div>
+          </details>
+        ))}
       </div>
     </section>
   );
 }
 
 // ── Pestañas del juego (fijas arriba) ────────────────────────────────────────
-/** keepScroll: cambiar de pestaña dentro de la misma página no la sube al inicio. */
-export function PurchaseTabs({ tabs, active }: {
-  tabs: { id: string; label: string; href: string; keepScroll?: boolean }[]; active: string;
-}) {
-  // En el celular no caben todas: se desplaza la barra para que se vea la pestaña activa.
-  const barRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const bar = barRef.current;
-    const tab = bar?.querySelector<HTMLElement>("[data-active]");
-    if (bar && tab && bar.scrollWidth > bar.clientWidth) {
-      bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
-    }
-  }, [active]);
-  return (
-    <div className="sticky top-[66px] md:top-[107px] z-30 w-full"
-      style={{ background:"var(--navbar-bg)", backdropFilter:"blur(16px)", WebkitBackdropFilter:"blur(16px)", borderBottom:"1px solid var(--border)" }}>
-      <div ref={barRef} className="relative max-w-[1200px] mx-auto px-4 lg:px-8 flex overflow-x-auto" style={{ scrollbarWidth:"none" }}>
-        {/* Centradas cuando caben; si no, se desplazan (justify-center cortaría la primera). */}
-        <span className="flex-1" aria-hidden />
-        {tabs.map((tab) => (
-          <Link key={tab.id} href={tab.href} scroll={tab.keepScroll ? false : undefined}
-            data-active={tab.id === active ? "" : undefined}
-            className="flex-shrink-0 px-5 py-4 text-sm font-semibold relative whitespace-nowrap"
-            style={{ color: tab.id === active ? "var(--primary)" : "var(--text-muted)" }}>
-            {tab.label}
-            {tab.id === active && <span className="absolute bottom-0 left-3 right-3 h-[2px] rounded-full" style={{ background:"var(--primary)" }} />}
-          </Link>
-        ))}
-        <span className="flex-1" aria-hidden />
-      </div>
-    </div>
-  );
+export interface PurchaseTab { id: string; label: string; href: string; icon?: LucideIcon; samePage?: boolean }
+
+/** samePage: cambia al momento, sin volver a pedir la página al servidor (Next avisa a useSearchParams). */
+function switchHere(e: MouseEvent<HTMLAnchorElement>, href: string) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  window.history.pushState(null, "", href);
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
-// ── Migas: Inicio › Juego › Sección ──────────────────────────────────────────
-export function PurchaseCrumbs({ EN, game, href, label }: { EN: boolean; game: string; href: string; label: string }) {
+export function PurchaseTabs({ tabs, active }: { tabs: PurchaseTab[]; active: string }) {
+  const { lang } = usePreferences();
+  // En el celular no caben todas: se desplaza la barra para que se vea la activa, y el borde se difumina donde hay más.
+  const barRef = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ left: false, right: false });
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const tab = bar.querySelector<HTMLElement>("[aria-current]");
+    if (tab && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+    const measure = () => {
+      const left = bar.scrollLeft > 4, right = bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 4;
+      setEdge((e) => (e.left === left && e.right === right ? e : { left, right }));
+    };
+    measure();
+    bar.addEventListener("scroll", measure, { passive: true });
+    const size = new ResizeObserver(measure);
+    size.observe(bar);
+    return () => { bar.removeEventListener("scroll", measure); size.disconnect(); };
+  }, [active, tabs.length, lang]);
+  const mask = edge.left || edge.right
+    ? `linear-gradient(to right, ${edge.left ? "transparent, #000 28px" : "#000"}, ${edge.right ? "#000 calc(100% - 28px), transparent" : "#000"})` : undefined;
   return (
-    <nav aria-label="breadcrumb" className="flex items-center gap-1.5 text-xs mb-4 flex-wrap" style={{ color:"var(--text-subtle)" }}>
-      <Link href="/" className="hover:underline">{EN ? "Home" : "Inicio"}</Link><ChevronRight size={12} />
-      <Link href={href} className="hover:underline">{game}</Link><ChevronRight size={12} />
-      <span style={{ color:"var(--text-muted)" }}>{label}</span>
+    <nav aria-label={lang === "EN" ? "Sections" : "Secciones"} className="sticky top-[66px] z-30 w-full border-b border-line bg-surface md:top-[107px]">
+      <div ref={barRef} className="relative mx-auto flex max-w-[1200px] overflow-x-auto px-2 [scrollbar-width:none] sm:px-4 lg:px-8 [&::-webkit-scrollbar]:hidden"
+        style={{ maskImage: mask, WebkitMaskImage: mask }}>
+        {/* Centradas cuando caben; si no, se desplazan (justify-center cortaría la primera). */}
+        <span className="flex-1" aria-hidden />
+        {tabs.map(({ id, label, href, icon: Icon, samePage }) => {
+          const on = id === active;
+          return (
+            <Link key={id} href={href} aria-current={on ? "page" : undefined}
+              onClick={samePage ? (e) => switchHere(e, href) : undefined}
+              className={`relative flex h-[52px] flex-shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-sm transition-colors focus-visible:-outline-offset-2 sm:px-5 ${on ? "font-bold text-primary" : "font-semibold text-muted hover:text-ink"}`}>
+              {Icon && <Icon size={17} aria-hidden />}
+              {label}
+              {on && <span aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-t-full bg-primary" />}
+            </Link>
+          );
+        })}
+        <span className="flex-1" aria-hidden />
+      </div>
     </nav>
   );
 }
 
-// ── Título y una línea con lo más importante ─────────────────────────────────
-export function PurchaseHeader({ title, line, rating }: { title: string; line: string; rating?: ReactNode }) {
-  return (
-    <header className="mb-6">
-      <h1 className="text-2xl sm:text-3xl font-extrabold" style={{ color:"var(--text)" }}>{title}</h1>
-      <p className="text-sm mt-1 flex items-center gap-x-3 gap-y-1 flex-wrap" style={{ color:"var(--text-muted)" }}>
-        <span>{line}</span>{rating}
-      </p>
-    </header>
-  );
-}
-
 // ── Aviso de color con ícono ─────────────────────────────────────────────────
-export function NoticeBox({ color, icon, title, children }: { color: string; icon: ReactNode; title: string; children: ReactNode }) {
+export function NoticeBox({ tone, icon, title, children }: { tone: Tone; icon: ReactNode; title: string; children: ReactNode }) {
   return (
-    <div className="mt-5 flex items-start gap-3 rounded-xl p-4"
-      style={{ background:`color-mix(in srgb, ${color} 9%, transparent)`, border:`1px solid color-mix(in srgb, ${color} 45%, transparent)` }}>
-      <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background:color, color:"#fff" }}>{icon}</span>
-      <div className="text-sm leading-relaxed" style={{ color:"var(--text)" }}>
-        <p className="font-bold">{title}</p>
-        <div className="mt-0.5" style={{ color:"var(--text-muted)" }}>{children}</div>
+    <div className="flex items-start gap-3 rounded-xl p-3.5 sm:p-4" style={toneBox(tone)}>
+      <span aria-hidden className="mt-0.5 flex-shrink-0">{icon}</span>
+      <div className="min-w-0 text-sm leading-relaxed">
+        <p className="font-bold text-ink">{title}</p>
+        <div className="mt-0.5 text-muted">{children}</div>
       </div>
     </div>
   );
@@ -448,7 +569,7 @@ export function NoticeBox({ color, icon, title, children }: { color: string; ico
 export function AccessNotice({ viaChat, EN, account }: { viaChat: boolean; EN: boolean; account?: string }) {
   if (viaChat) {
     return (
-      <NoticeBox color="#059669" icon={<Lock size={17} />}
+      <NoticeBox tone="ok" icon={<Lock size={19} />}
         title={EN ? `Your ${account ? `${account} ` : ""}account access, sent securely` : `El acceso a tu cuenta${account ? ` de ${account}` : ""}, de forma segura`}>
         {EN
           ? "Don't type it here. After paying and uploading your payment screenshot, your order chat opens: send us the access there with the secure button (it's encrypted and deleted when we finish). If you get a verification code, send it in the same chat."
@@ -457,7 +578,7 @@ export function AccessNotice({ viaChat, EN, account }: { viaChat: boolean; EN: b
     );
   }
   return (
-    <NoticeBox color="#25D366" icon={<MessageCircle size={18} />}
+    <NoticeBox tone="ok" icon={<MessageCircle size={19} />}
       title={EN ? "Your details are sent on WhatsApp" : "Tus datos se envían por WhatsApp"}>
       {EN
         ? `After paying, we'll ask for your ${account ? `${account} ` : ""}account access on WhatsApp. Many accounts have two-step verification, so we'll ask you for the code you receive. Never type your password on the website.`
@@ -470,15 +591,13 @@ export function AccessNotice({ viaChat, EN, account }: { viaChat: boolean; EN: b
 export function InfoList({ title, items, tone = "neutral" }: { title: string; items: ReactNode[]; tone?: "neutral" | "warn" }) {
   const warn = tone === "warn";
   return (
-    <div className="rounded-xl p-4" style={{
-      background: warn ? "rgba(245,158,11,0.07)" : "var(--bg)",
-      border: `1px solid ${warn ? "rgba(245,158,11,0.35)" : "var(--border)"}`,
-    }}>
-      <p className="text-sm font-bold mb-2" style={{ color: warn ? "#B45309" : "var(--text)" }}>{title}</p>
-      <ul className="space-y-1.5">
+    <div className={`rounded-xl p-3.5 sm:p-4 ${warn ? "" : "bg-page ring-1 ring-line"}`} style={warn ? toneBox("warn") : undefined}>
+      <p className="text-sm font-bold" style={warn ? { color: toneStyle("warn").color } : undefined}>{title}</p>
+      <ul className="mt-2 space-y-1.5">
         {items.map((it, i) => (
-          <li key={i} className="text-sm flex gap-2 leading-snug" style={{ color:"var(--text-muted)" }}>
-            <span aria-hidden style={{ color: warn ? "#B45309" : "var(--primary)" }}>•</span><span>{it}</span>
+          <li key={i} className="flex gap-2.5 text-sm leading-snug text-muted">
+            <span aria-hidden className={`mt-[7px] h-1.5 w-1.5 flex-shrink-0 rounded-full ${warn ? "bg-warn" : "bg-primary"}`} />
+            <span className="min-w-0">{it}</span>
           </li>
         ))}
       </ul>

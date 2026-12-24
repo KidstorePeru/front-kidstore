@@ -1,18 +1,8 @@
-"use client";
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { useAuthModal } from "@/components/auth/AuthModal";
+import type { Metadata } from "next";
+import AuthRedirect from "@/components/auth/AuthRedirect";
+
+export const metadata: Metadata = { title: "Iniciar sesión — KidStore", robots: { index: false, follow: false } };
 
 export default function LoginPage() {
-  const { openModal } = useAuthModal();
-  const router        = useRouter();
-
-  useEffect(() => {
-    router.replace("/");
-    // Small delay so the home page renders before modal opens
-    const t = setTimeout(() => openModal("login"), 80);
-    return () => clearTimeout(t);
-  }, [openModal, router]);
-
-  return null;
+  return <AuthRedirect view="login" />;
 }

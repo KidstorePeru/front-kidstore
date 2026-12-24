@@ -1,21 +1,20 @@
 "use client";
 // Piezas comunes de las páginas de compra de Fortnite (pavos, paquetes y pases), hechas con la
-// plantilla de compra (components/purchase/PurchaseKit):
-//   FortniteTabs       → pestañas de Fortnite (fijas arriba).
-//   FortniteCrumbs     → Inicio › Fortnite › <pestaña>.
-//   FortniteHeader     → título y una línea de lo más importante.
+// plantilla de compra (components/purchase):
+//   FORTNITE / getTabs / fortniteTabHref → nombre, pestañas y enlaces de Fortnite.
 //   AccessNotice       → cómo se envía el acceso a la cuenta (chat seguro o WhatsApp).
 //   GiftNotice         → pases: van como regalo (el cliente agrega un bot; 48 h; sin contraseña).
 //   BotList            → IDs de nuestros bots para copiar.
 //   PlatformChips      → con qué inicias sesión en Fortnite.
-//   getTabs / fortniteTabHref / PlatformIcon / ALL_PLATFORMS → datos y enlaces comunes.
+//   RegionPicker       → región de la cuenta (Global o Ucrania).
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, Copy, Gift, Globe } from "lucide-react";
+import { Bot, Check, ChevronDown, Coins, Copy, Gift, Globe2, Package, ShoppingBag, Ticket } from "lucide-react";
 import { FORTNITE_BOTS } from "@/data/fortniteBots";
+import { toneBox } from "@/lib/tones";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
-import {
-  AccessNotice as KitAccessNotice, ChoiceChips, InfoList, NoticeBox, PurchaseCrumbs, PurchaseHeader, PurchaseTabs,
-} from "@/components/purchase/PurchaseKit";
+import { AccessNotice as KitAccessNotice, ChoiceChips, InfoList, NoticeBox, type PurchaseTab } from "@/components/purchase/PurchaseKit";
+
+export const FORTNITE = { slug: "fortnite", name: "Fortnite" };
 
 // ── Pestañas ─────────────────────────────────────────────────
 /** Pestañas con página de compra propia (todo en una página, plantilla de compra). */
@@ -26,14 +25,17 @@ export function fortniteTabHref(id: string): string {
   return FORTNITE_OWN_PAGES.includes(id) ? `/games/fortnite/${id}` : `/games/fortnite?tab=${id}`;
 }
 
-export function getTabs(lang: string, tabVisible: (id: string) => boolean) {
+/** main: en la página principal (/games/fortnite), Tienda y Bots cambian al momento sin salir de ella. */
+export function getTabs(lang: string, tabVisible: (id: string) => boolean, main = false): PurchaseTab[] {
+  const EN = lang === "EN";
   return [
-    { id:"tienda",   label: lang === "EN" ? "🛒 Shop"           : "🛒 Tienda"          },
-    { id:"bots",     label: lang === "EN" ? "🤖 Add Bots"       : "🤖 Agregar Bots"    },
-    { id:"pavos",    label: lang === "EN" ? "⬡ V-Bucks Top-Up"  : "⬡ Recarga de Pavos" },
-    { id:"paquetes", label: lang === "EN" ? "📦 Bundles"         : "📦 Paquetes"         },
-    { id:"pases",    label: lang === "EN" ? "🎫 Passes"          : "🎫 Pases"            },
-  ].filter(t => tabVisible(t.id));
+    { id:"tienda",   icon: ShoppingBag, label: EN ? "Shop"           : "Tienda"           },
+    { id:"bots",     icon: Bot,         label: EN ? "Add Bots"       : "Agregar Bots"     },
+    { id:"pavos",    icon: Coins,       label: EN ? "V-Bucks Top-Up" : "Recarga de Pavos" },
+    { id:"paquetes", icon: Package,     label: EN ? "Bundles"        : "Paquetes"         },
+    { id:"pases",    icon: Ticket,      label: EN ? "Passes"         : "Pases"            },
+  ].filter((t) => tabVisible(t.id))
+    .map((t) => ({ ...t, href: fortniteTabHref(t.id), samePage: main && !FORTNITE_OWN_PAGES.includes(t.id) }));
 }
 
 // ── Plataformas (con qué inicia sesión el cliente) ────────────
@@ -46,22 +48,6 @@ export const ALL_PLATFORMS = [
   { id:"apple", label:"Apple" }, { id:"lego", label:"LEGO" },
 ];
 
-/** keepScroll: en la página principal (/games/fortnite) cambiar entre Tienda y Bots no sube la página. */
-export function FortniteTabs({ tabs, active, keepScroll = false }: {
-  tabs: { id: string; label: string }[]; active: string; keepScroll?: boolean;
-}) {
-  return (
-    <PurchaseTabs active={active} tabs={tabs.map((t) => ({
-      ...t, href: fortniteTabHref(t.id), keepScroll: keepScroll && !FORTNITE_OWN_PAGES.includes(t.id),
-    }))} />
-  );
-}
-
-export function FortniteCrumbs({ EN, label }: { EN: boolean; label: string }) {
-  return <PurchaseCrumbs EN={EN} game="Fortnite" href="/games/fortnite" label={label} />;
-}
-
-export const FortniteHeader = PurchaseHeader;
 export { InfoList };
 
 /** Cómo se envía el acceso a la cuenta (Epic o, en el Club vía Xbox, la de Xbox). */
@@ -72,7 +58,7 @@ export function AccessNotice({ viaChat, EN, account = "epic" }: { viaChat: boole
 /** Pases: se entregan como regalo dentro de Fortnite (no se pide contraseña). */
 export function GiftNotice({ viaChat, EN }: { viaChat: boolean; EN: boolean }) {
   return (
-    <NoticeBox color="#2563EB" icon={<Gift size={17} />}
+    <NoticeBox tone="info" icon={<Gift size={19} />}
       title={EN ? "Sent as a gift — we don't need your password" : "Llega como regalo: no necesitamos tu contraseña"}>
       <p>
         {EN
@@ -100,33 +86,30 @@ export function BotList({ EN, showAll = false }: { EN: boolean; showAll?: boolea
   }
   return (
     <div>
-      <p className="text-sm font-semibold mb-1" style={{ color:"var(--text)" }}>
+      <p className="text-[15px] font-bold text-ink">
         {EN ? "Add any of these Epic IDs as a friend" : "Agrega como amigo a cualquiera de estos Epic ID"}
       </p>
-      <p className="text-xs mb-3" style={{ color:"var(--text-subtle)" }}>
+      <p className="mb-3 mt-0.5 text-[13px] leading-snug text-subtle">
         {EN ? "From Fortnite or the Epic Games app: Friends → Add friend. Just one is enough."
             : "Desde Fortnite o la app de Epic Games: Amigos → Agregar amigo. Basta con uno."}
       </p>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
         {list.map((id) => {
           const ok = copied === id;
           return (
             <button key={id} type="button" onClick={() => copy(id)}
               aria-label={EN ? `Copy ${id}` : `Copiar ${id}`}
-              className="h-11 px-2.5 sm:px-3 rounded-xl flex items-center justify-between gap-1.5 text-[13px] sm:text-sm font-bold tracking-tight sm:tracking-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-              style={{ background:"var(--bg)", border:`1.5px solid ${ok ? "#059669" : "var(--border)"}`, color:"var(--text)" }}>
+              className={`flex h-12 items-center justify-between gap-1.5 rounded-xl px-3 text-[13px] font-bold tracking-tight transition-colors sm:text-sm sm:tracking-normal ${ok ? "bg-ok-soft text-ok ring-2 ring-ok" : "bg-card text-ink ring-1 ring-line-strong hover:bg-card-hover hover:ring-primary"}`}>
               <span className="truncate">{id}</span>
-              <span className="flex items-center gap-1 text-xs font-semibold flex-shrink-0" style={{ color: ok ? "#059669" : "var(--text-muted)" }}>
-                {ok ? <><Check size={14} />{EN ? "Copied" : "Copiado"}</> : <Copy size={14} />}
-              </span>
+              <span className="flex-shrink-0" aria-hidden>{ok ? <Check size={16} strokeWidth={3} /> : <Copy size={15} className="text-muted" />}</span>
             </button>
           );
         })}
       </div>
+      <p role="status" className="sr-only">{copied && (EN ? `${copied} copied` : `${copied} copiado`)}</p>
       {!all && (
-        <button type="button" onClick={() => setAll(true)}
-          className="mt-2 text-sm font-semibold inline-flex items-center gap-1 hover:underline" style={{ color:"var(--primary)" }}>
-          {EN ? `See all ${FORTNITE_BOTS.length} bots` : `Ver los ${FORTNITE_BOTS.length} bots`} <ChevronDown size={15} />
+        <button type="button" onClick={() => setAll(true)} className="btn btn-ghost btn-sm mt-2 text-primary">
+          {EN ? `See all ${FORTNITE_BOTS.length} bots` : `Ver los ${FORTNITE_BOTS.length} bots`} <ChevronDown size={15} aria-hidden />
         </button>
       )}
     </div>
@@ -177,34 +160,29 @@ function UaFlag() {
 
 export function RegionPicker({ EN, value, onChange }: { EN: boolean; value: FnRegion; onChange: (r: FnRegion) => void }) {
   const opts: { id: FnRegion; icon: ReactNode; text: string }[] = [
-    { id: "global", icon: <Globe size={18} />, text: EN ? "Any account, from any country" : "Cualquier cuenta, de cualquier país" },
+    { id: "global", icon: <Globe2 size={18} />, text: EN ? "Any account, from any country" : "Cualquier cuenta, de cualquier país" },
     { id: "ua", icon: <UaFlag />, text: EN ? "Only accounts with Ukraine region · cheaper" : "Solo cuentas con región Ucrania · más barato" },
   ];
   return (
     <fieldset className="mb-4">
-      <legend className="block text-sm font-semibold mb-2" style={{ color:"var(--text)" }}>{EN ? "Your account's region" : "Región de tu cuenta"}</legend>
+      <legend className="field-label">{EN ? "Your account's region" : "Región de tu cuenta"}</legend>
       <div className="grid grid-cols-2 gap-2">
         {opts.map((o) => {
           const active = value === o.id;
           return (
             <button key={o.id} type="button" aria-pressed={active} onClick={() => onChange(o.id)}
-              className="px-3 py-2.5 rounded-xl flex items-start gap-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
-              style={{
-                background: active ? "color-mix(in srgb, var(--primary) 8%, var(--card))" : "var(--bg)",
-                border: `1.5px solid ${active ? "var(--primary)" : "var(--border)"}`,
-              }}>
-              <span className="mt-0.5 flex-shrink-0 flex" style={{ color: active ? "var(--primary)" : "var(--text-muted)" }}>{o.icon}</span>
+              className={`flex items-start gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors ${active ? "bg-primary-soft ring-2 ring-primary" : "bg-card ring-1 ring-line-strong hover:bg-card-hover hover:ring-primary"}`}>
+              <span className={`mt-0.5 flex flex-shrink-0 ${active ? "text-primary" : "text-muted"}`}>{o.icon}</span>
               <span className="min-w-0">
-                <span className="block text-sm font-bold" style={{ color: active ? "var(--primary)" : "var(--text)" }}>{regionName(o.id, EN)}</span>
-                <span className="block text-xs leading-snug mt-0.5" style={{ color:"var(--text-muted)" }}>{o.text}</span>
+                <span className={`block text-sm font-bold ${active ? "text-primary" : "text-ink"}`}>{regionName(o.id, EN)}</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-muted">{o.text}</span>
               </span>
             </button>
           );
         })}
       </div>
       {value === "ua" && (
-        <p className="text-xs mt-2 leading-relaxed px-3 py-2 rounded-lg"
-          style={{ background:"color-mix(in srgb, #FFD700 16%, transparent)", border:"1px solid color-mix(in srgb, #D97706 35%, transparent)", color:"var(--text)" }}>
+        <p className="mt-2 rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed" style={{ ...toneBox("warn"), color:"var(--text)" }}>
           {EN
             ? <>Only works if your Epic Games account has <b>Country/Region: Ukraine</b> (check it in your account settings). If it is from another country, choose <b>Global</b>.</>
             : <>Solo sirve si tu cuenta de Epic Games tiene <b>País/Región: Ucrania</b> (lo ves en la configuración de tu cuenta). Si es de otro país, elige <b>Global</b>.</>}

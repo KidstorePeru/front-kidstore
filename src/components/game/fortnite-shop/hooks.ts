@@ -8,6 +8,8 @@ import type { ApiEntry } from "./model";
    marcada `_stale` en vez de un error. */
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
+const RETRY_MS = 90_000; // la rotación tarda un poco en llegar al proveedor
+const ES = "es-419";
 type NamesEs = Record<string, string> | null;
 const cache = new Map<string, { entries: ApiEntry[]; date: string; namesEs: NamesEs; ts: number }>();
 
@@ -16,6 +18,7 @@ export function nextShopReset(now = Date.now()): number {
   const d = new Date(now);
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
 }
+const isToday = (date: string | null) => !!date && Date.parse(date) >= nextShopReset() - 86_400_000;
 
 interface ShopState {
   status: "loading" | "ready" | "error";
@@ -27,31 +30,49 @@ interface ShopState {
   error: string | null;
 }
 
-export function useShopData(apiLang: string) {
+/** `initial`: la tienda que ya vino dibujada del servidor (en español). Con ella, el catálogo completo se pide cuando el
+ *  navegador queda libre, o ya mismo si hace falta (`eager`: abrió un objeto, busca o cambió de idioma). */
+export function useShopData(apiLang: string, initial: { date: string; stale: boolean } | null, eager: boolean) {
   const [state, setState] = useState<ShopState>({
-    status: "loading",
+    status: initial ? "ready" : "loading",
     entries: null,
-    date: null,
+    date: initial?.date ?? null,
     namesEs: null,
-    stale: false,
+    stale: initial?.stale ?? false,
     error: null,
   });
   const [reloadKey, setReloadKey] = useState(0);
   const forceRef = useRef(false);
+  const [idle, setIdle] = useState(!initial);
+  const start = idle || eager || apiLang !== ES || reloadKey > 0;
 
   useEffect(() => {
+    if (start) return undefined;
+    const go = () => setIdle(true);
+    if (typeof window.requestIdleCallback !== "function") { // Safari
+      const id = setTimeout(go, 1500);
+      return () => clearTimeout(id);
+    }
+    const id = window.requestIdleCallback(go, { timeout: 4000 });
+    return () => window.cancelIdleCallback(id);
+  }, [start]);
+
+  const quiet = !!initial; // ya hay tienda en pantalla: la primera carga no se anuncia
+  useEffect(() => {
+    if (!start) return undefined;
     const force = forceRef.current;
     forceRef.current = false;
     const hit = cache.get(apiLang);
-    if (!force && hit && Date.now() - hit.ts < CACHE_TTL_MS) {
+    if (!force && hit && Date.now() - hit.ts < CACHE_TTL_MS && isToday(hit.date)) {
       // Sincroniza con la caché del módulo al cambiar de idioma (sistema externo al estado).
       setState({ status: "ready", entries: hit.entries, date: hit.date, namesEs: hit.namesEs, stale: false, error: null });
       return undefined;
     }
     const ctrl = new AbortController();
     // La tienda anterior sigue visible mientras llega la nueva (cambio de idioma o recarga).
-    setState((s) => ({ ...s, status: "loading", error: null }));
-    fetch(`/api/fortnite-shop?language=${encodeURIComponent(apiLang)}`, { signal: ctrl.signal, cache: "no-store" })
+    if (force || !quiet || apiLang !== ES) setState((s) => ({ ...s, status: "loading", error: null }));
+    // La respuesta caduca como mucho al cambiar la tienda; «Actualizar» y la recarga automática se la saltan.
+    fetch(`/api/fortnite-shop?language=${encodeURIComponent(apiLang)}`, { signal: ctrl.signal, cache: force ? "reload" : "default" })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
@@ -67,21 +88,23 @@ export function useShopData(apiLang: string) {
         setState((s) => ({ ...s, status: "error", error: err instanceof Error ? err.message : String(err) }));
       });
     return () => ctrl.abort();
-  }, [apiLang, reloadKey]);
-
-  // Recarga automática ~90 s después de la rotación (00:00 UTC).
-  useEffect(() => {
-    const id = setTimeout(() => {
-      forceRef.current = true;
-      setReloadKey((k) => k + 1);
-    }, nextShopReset() - Date.now() + 90_000);
-    return () => clearTimeout(id);
-  }, [reloadKey]);
+  }, [apiLang, reloadKey, start, quiet]);
 
   const reload = useCallback(() => {
     forceRef.current = true;
     setReloadKey((k) => k + 1);
   }, []);
+
+  // Recarga automática ~90 s después de la rotación (00:00 UTC), o cada 90 s si lo que se ve no es la de hoy. También al
+  // volver a la pestaña: en un celular dormido los relojes se paran y se quedaba la tienda de ayer.
+  const { date } = state;
+  useEffect(() => {
+    if (!date) return undefined;
+    const id = setTimeout(reload, isToday(date) ? nextShopReset() - Date.now() + RETRY_MS : RETRY_MS);
+    const back = () => { if (document.visibilityState === "visible" && !isToday(date)) reload(); };
+    document.addEventListener("visibilitychange", back);
+    return () => { clearTimeout(id); document.removeEventListener("visibilitychange", back); };
+  }, [reloadKey, date, reload]);
 
   return { ...state, reload };
 }
@@ -110,12 +133,14 @@ function subscribeClock(fn: () => void) {
   };
 }
 const getClock = () => clock;
+const noClock = () => 0;
 const noSubscribe = () => () => {};
 
 // `enabled = false` deja de escuchar el reloj (tarjetas fuera de pantalla): no se vuelve a
 // pintar cada segundo, y al activarse de nuevo se pone al día con la hora actual.
+// En el servidor y al hidratar devuelve 0 (hora desconocida): si no, el HTML llevaría la hora del servidor.
 export function useNow(enabled = true): number {
-  return useSyncExternalStore(enabled ? subscribeClock : noSubscribe, getClock, getClock);
+  return useSyncExternalStore(enabled ? subscribeClock : noSubscribe, getClock, noClock);
 }
 
 // Tiempo que le queda a un objeto en la tienda como DD:HH:MM:SS ("06:13:28:05").

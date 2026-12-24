@@ -1,0 +1,69 @@
+// Quién espera algo de nosotros y desde cuándo (Inicio, menú y avisos del panel).
+import { autoStage, needsHands } from "@/lib/autoOrders";
+import { deliveryKind } from "@/lib/paymentProof";
+import { HOURS, isOpenAt } from "@/lib/serviceHours";
+import type { Order } from "./types";
+
+/** "Esperando pago" (WhatsApp) con más de 48 h: casi siempre quedó abandonado. Sigue en Pedidos, pero ya no es una tarea. */
+const STALE_PENDING_MS = 48 * 3_600_000;
+export const isStalePending = (o: { status: string; createdAt: string }, now: number) =>
+  o.status === "pendiente" && now - Date.parse(o.createdAt) > STALE_PENDING_MS;
+
+/** Pagados de verdad (para lo gastado por cliente y los más vendidos). */
+export const isPaid = (o: { status: string }) => o.status === "procesando" || o.status === "entregado";
+
+// ── Semáforo de espera ──
+const DAY = 86_400_000, HOUR = 3_600_000, LIMA = 5 * HOUR;
+/** Minutos transcurridos SOLO en horario de atención: lo que llegó de madrugada no amanece en rojo. */
+export function openMinutes(from: number, to: number): number {
+  const first = Math.floor((from - LIMA) / DAY), last = Math.floor((to - LIMA) / DAY);
+  if (last - first > 14) return Infinity;
+  let ms = 0;
+  for (let d = first; d <= last; d++) {
+    const start = d * DAY + LIMA, [open, close] = HOURS[(((d + 4) % 7) + 7) % 7]; // el día 0 (1 ene 1970) fue jueves
+    ms += Math.max(0, Math.min(to, start + close * HOUR) - Math.max(from, start + open * HOUR));
+  }
+  return ms / 60_000;
+}
+export type WaitLevel = "calm" | "amber" | "red";
+/** Ámbar a los 15 minutos y rojo a los 30, solo mientras estamos atendiendo. */
+export function waitLevel(since: number, now: number): WaitLevel {
+  if (!isOpenAt(now)) return "calm";
+  const m = openMinutes(since, now);
+  return m >= 30 ? "red" : m >= 15 ? "amber" : "calm";
+}
+
+export type Reason = "problema" | "verificar" | "recarga" | "tarda" | "codigo" | "entregar" | "mensaje";
+export interface Waiting { order: Order; reason: Reason; reasons: Reason[]; since: number; level: WaitLevel; gift: boolean }
+
+/** Los regalos de Fortnite exigen 48 h de amistad con el bot: mientras tanto no es una demora nuestra. */
+const GIFT_MS = 48 * HOUR;
+const onlyGifts = (o: Order) => deliveryKind(o.items.map((i) => i.slug)) === "gift";
+
+/** Pedidos que esperan algo del equipo: problemas, pagos por verificar, pagados por entregar y mensajes sin leer. El que
+ *  lleva más tiempo, primero; los regalos que todavía cumplen sus 48 h, al final. */
+export function waitingList(orders: Order[], now: number): Waiting[] {
+  const out: Waiting[] = [];
+  for (const o of orders) {
+    const reasons: Reason[] = [];
+    const created = Date.parse(o.createdAt) || now, chat = Date.parse(o.chatLastAt ?? "") || created;
+    if (o.hasProof && o.chatProblem) reasons.push("problema");
+    if (o.status === "verificar") reasons.push("verificar");
+    const stage = autoStage(o, now);
+    if (stage === "stuck") reasons.push("recarga");
+    else if (stage === "slow") reasons.push("tarda");
+    else if (needsHands(o, now)) reasons.push(o.clubChoice === "code" && !o.clubCodeSent ? "codigo" : "entregar");
+    if (o.hasProof && o.chatUnread > 0) reasons.push("mensaje");
+    if (!reasons.length) continue;
+    const work = o.status === "verificar" || o.status === "procesando";
+    const since = work ? created : chat;
+    const gift = reasons.every((r) => r === "entregar") && now - created < GIFT_MS && onlyGifts(o);
+    out.push({ order: o, reason: reasons[0], reasons, since, level: gift ? "calm" : waitLevel(since, now), gift });
+  }
+  return out.sort((a, b) => Number(a.gift) - Number(b.gift) || a.since - b.since);
+}
+
+/** Lo que falta por hacer (el número de Inicio y de la pestaña del navegador). */
+export function countTodo(orders: Order[], waiting: Waiting[], now: number): number {
+  return waiting.length + orders.filter((o) => o.reviewStatus === "pending" || (o.status === "pendiente" && !isStalePending(o, now))).length;
+}

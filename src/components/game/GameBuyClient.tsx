@@ -10,8 +10,6 @@
 // en el panel, por el botón seguro del chat del pedido (cifrado, se borra al terminar); apagado, por WhatsApp.
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
 import { lineKey, maxQuantity, useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -19,12 +17,11 @@ import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
 import { PROOF_FLOW_KEYS, cleanZone, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
-import CustomerReviews from "@/components/reviews/CustomerReviews";
-import ReviewBadge from "@/components/reviews/ReviewBadge";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
+import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/PurchasePage";
 import {
-  AccessNotice, AllAmounts, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary,
-  PurchaseCrumbs, PurchaseHeader, PurchaseTabs, Step, TextField,
+  AccessNotice, AllAmounts, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, TextField,
+  type BuyState,
 } from "@/components/purchase/PurchaseKit";
 import { PlayerCheck, lookNotice, playerCheckError, regionError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 import { GAME_DEFS, type BuyGameId, type GameDef, type Sel, groupHref } from "./gameBuyConfigs";
@@ -40,20 +37,17 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   const { toggle: toggleWish, isWished } = useWishlist();
 
   const vis = useGameVisibility(def.slug);
-  const { overrides, ready: settled } = useVisibility();
+  const { overrides } = useVisibility();
   const viaChat = flowOn(overrides, PROOF_FLOW_KEYS[def.flow]); // pedido con captura + chat en la web
-  const TABS = vis.filterTabs(def.groups.map((g) => ({ id: g.id, label: L(g.tab) })))
+  const TABS = vis.filterTabs(def.groups.map((g) => ({ id: g.id, label: L(g.tab), icon: g.icon })))
     .map((t) => ({ ...t, href: groupHref(def, t.id) }));
   const g = def.groups.find((x) => x.id === group) ?? def.groups[0];
   const options = vis.filterProducts(g.items);
   const [selected, setSelected] = useState<string | null>(slug);
   const p = options.find((o) => o.slug === selected) ?? null;
 
-  // Pestaña oculta desde el panel (o sin productos): a otra pestaña, o a la lista de juegos.
+  // Pestaña oculta desde el panel o en el código (o sin productos): se avisa y se ofrecen las demás.
   const hidden = options.length === 0 || !vis.tabVisible(g.id);
-  const fallback = TABS.find((t) => t.id !== g.id)?.href ?? "/games";
-  // Hasta saber lo que dice el panel no se salta: puede estar visible ahí y oculta solo en el código.
-  useEffect(() => { if (hidden && settled) router.replace(fallback); }, [hidden, settled, fallback, router]);
 
   // Quien llega desde el enlace viejo (?tab=…) ve la dirección limpia.
   useEffect(() => {
@@ -98,7 +92,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     : def.idName ? L(def.idName) : "UID";
   const check = usePlayerCheck({ product: byId && (!needsServer || server) ? cartSlug : null, uid: byId ? field : "", server, min: kind === "roblox" ? 3 : 5, person: kind !== "pass" });
   const busy = useRef(false); // un solo clic a la vez mientras se comprueba al jugador
-  if (hidden) return null;
+  if (hidden) return <Unavailable game={def} others={TABS.filter((t) => t.id !== g.id)} />;
 
   const priceOf = (o: typeof options[number]) => def.price?.(o, sel) ?? { price: o.price, priceOld: o.priceOld };
   const chooseText = L(g.choose);
@@ -124,35 +118,39 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     setNotice(null);
   }
 
+  // Lo que falta para comprar (también decide el texto del botón).
+  const missing: Record<string, boolean> = {};
+  if (!p) missing.option = true;
+  for (const c of plan.chips) if (!sel[c.key]) missing[c.key] = true;
+  if (plan.field && !(plan.field.valid ?? ((v: string) => v.trim().length > 0))(field)) missing.field = true;
+  if (plan.zone && !server) missing.zone = true;
+  if (plan.confirm && !confirmed) missing.confirm = true;
+  const state: BuyState = !p ? "choose" : Object.keys(missing).length ? "data" : "ready";
+
   function validate(): boolean {
-    const e: Record<string, boolean> = {};
-    if (!p) e.option = true;
-    for (const c of plan.chips) if (!sel[c.key]) e[c.key] = true;
-    if (plan.field && !(plan.field.valid ?? ((v: string) => v.trim().length > 0))(field)) e.field = true;
-    if (plan.zone && !server) e.zone = true;
-    if (plan.confirm && !confirmed) e.confirm = true;
+    const e = missing;
     setErrors(e);
     if (e.option) {
       setNotice(EN ? `${chooseText} in step 1.` : `${chooseText} en el paso 1.`);
-      optionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      goTo(optionRef.current, "start");
       return false;
     }
-    const missing = plan.chips.find((c) => e[c.key]);
-    if (missing) {
-      setNotice(L(missing.notice));
-      detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const chip = plan.chips.find((c) => e[c.key]);
+    if (chip) {
+      setNotice(L(chip.notice));
+      goTo(detailsRef.current, "start");
       return false;
     }
     if (e.confirm && plan.confirm) {
       // A la casilla, no al inicio del paso 2: en el celular los requisitos ocupan más que la pantalla.
       setNotice(L(plan.confirm.error));
-      confirmRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      goTo(confirmRef.current, "center");
       confirmRef.current?.querySelector("input")?.focus({ preventScroll: true });
       return false;
     }
     if ((e.field && plan.field) || (e.zone && plan.zone)) {
       setNotice(e.field && plan.field ? L((field.trim() && plan.field.wrong) || plan.field.error) : L(plan.zone!.error));
-      fieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      goTo(fieldRef.current, "center");
       fieldRef.current?.querySelectorAll("input")[e.field ? 0 : 1]?.focus({ preventScroll: true });
       return false;
     }
@@ -170,7 +168,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     if (r === "ok" || r === "stale") return r === "ok"; // «stale»: cambió los datos o salió de la página mientras se comprobaba
     if (r === "bad" || r === "region") setErrors((prev) => ({ ...prev, field: true }));
     setNotice(r === "look" ? lookNotice(EN) : r === "region" ? regionError(EN, idName, place) : playerCheckError(EN, idName, place, kind ?? "id"));
-    fieldRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    goTo(fieldRef.current, "center");
     return false;
   }
 
@@ -219,137 +217,119 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
 
   const cur = p ? priceOf(p) : null;
   const gets = p?.gets ? L(p.gets) : null;
-  const hasStep2 = plan.chips.length > 0 || !!plan.notices || !!plan.access;
+  const what = plan.access ? undefined : plan.field?.key === "uid" ? idName : plan.field?.key === "gameName" ? (EN ? "username" : "usuario") : undefined;
+  const facts = [
+    ...(plan.facts ?? def.facts).map(([icon, es, en]) => ({ icon, text: EN ? en : es })),
+  ];
+  facts.splice(1, 0, accessFact(EN, viaChat, !!plan.access, what)); // tras el tiempo de entrega
+  const hasStep2 = plan.chips.length > 0 || !!plan.notices || !!plan.access || !!plan.field;
+
+  const fieldError = !errors.field || !plan.field ? undefined
+    : byId && !missing.field ? (EN ? `Check your ${idName}` : `Revisa tu ${idName}`)
+    : L((field.trim() && plan.field.wrong) || plan.field.error);
 
   return (
-    <>
-      <Navbar />
-      <main className="pb-28 lg:pb-0" style={{ background:"var(--bg)", minHeight:"100vh" }}>
+    <PurchasePage
+      game={def} section={L(g.section)} title={L(g.title)} facts={facts} tabs={TABS} activeTab={g.id}
+      steps={<>
+        <Step ref={optionRef} n={1} title={L(g.step1)} done={!!p}>
+          <OptionGrid
+            label={L(g.section)} oneRow={!!g.all && cards.length === 5}
+            selected={p?.slug ?? null}
+            onSelect={choose}
+            options={cards.map((o) => ({
+              id: o.slug, img: o.img, imgFit: def.imgFit, ...priceOf(o),
+              title: EN ? o.nameEN || o.name : o.name,
+              badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
+            }))}
+          />
+          {g.all && options.length > cards.length && (
+            <AllAmounts
+              title={`${L(g.all.title)} (${options.length})`} hint={L(g.all.hint(options[0].short ?? [options[0].name, options[0].name], options.at(-1)!.short ?? [options.at(-1)!.name, options.at(-1)!.name]))}
+              open={options.some((o) => o.slug === slug && !cards.includes(o))}
+              selected={p?.slug ?? null} onSelect={choose}
+              options={options.map((o) => {
+                const name = EN ? o.nameEN || o.name : o.name;
+                return { id: o.slug, name, label: o.short ? L(o.short) : name, price: priceOf(o).price };
+              })}
+            />
+          )}
+          {errors.option && <StepError>{chooseText}</StepError>}
+        </Step>
 
-        {TABS.length > 1 && <PurchaseTabs tabs={TABS} active={g.id} />}
-
-        <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
-          <PurchaseCrumbs EN={EN} game={def.name} href={`/games/${def.slug}`} label={L(g.section)} />
-          <PurchaseHeader rating={<ReviewBadge game={def.slug} EN={EN} href="#resenas" />} title={L(g.title)} line={L(plan.line ?? def.line)} />
-
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start">
-            {/* En el celular: paso 1 → paso 2 → resumen → cómo funciona */}
-            <div className="contents lg:flex lg:flex-col lg:gap-6">
-              <div className="order-1">
-                <Step ref={optionRef} n={1} title={L(g.step1)}>
-                  <OptionGrid
-                    label={L(g.section)} oneRow={!!g.all && cards.length === 5}
-                    selected={p?.slug ?? null}
-                    onSelect={choose}
-                    options={cards.map((o) => ({
-                      id: o.slug, img: o.img, ...priceOf(o),
-                      title: EN ? o.nameEN || o.name : o.name,
-                      badge: o.badge || undefined, badgeLabel: o.badge ? badge(o.badge) : undefined,
-                    }))}
-                  />
-                  {g.all && options.length > cards.length && (
-                    <AllAmounts
-                      title={`${L(g.all.title)} (${options.length})`} hint={L(g.all.hint(options[0].short ?? [options[0].name, options[0].name], options.at(-1)!.short ?? [options.at(-1)!.name, options.at(-1)!.name]))}
-                      open={options.some((o) => o.slug === slug && !cards.includes(o))}
-                      selected={p?.slug ?? null} onSelect={choose}
-                      options={options.map((o) => {
-                        const name = EN ? o.nameEN || o.name : o.name;
-                        return { id: o.slug, name, label: o.short ? L(o.short) : name, price: priceOf(o).price };
-                      })}
-                    />
-                  )}
-                  {errors.option && <p className="text-xs mt-2" style={{ color:"#DC2626" }}>{chooseText}</p>}
-                </Step>
-              </div>
-
-              {hasStep2 && (
-                <div className="order-2">
-                  <Step ref={detailsRef} n={2} title={L(plan.step2 ?? (["Tu cuenta", "Your account"] as const))}>
-                    <div className="[&>*:first-child]:mt-0">
-                    {plan.chips.length > 0 && <div className="space-y-5">
-                      {plan.chips.map((c) => (
-                        <ChoiceChips key={c.key}
-                          label={L(c.label)}
-                          value={sel[c.key] ?? null}
-                          onChange={(id) => pick(c.key, id)}
-                          error={errors[c.key] ? L(c.error) : undefined}
-                          options={c.options.map((o) => ({
-                            id: o.id, label: typeof o.label === "string" ? o.label : L(o.label), wide: o.wide,
-                            icon: o.icon ? <PlatformIcon id={o.id} size={18} /> : undefined,
-                          }))}
-                        />
-                      ))}
-                    </div>}
-                    {plan.notices}
-                    {plan.confirm && (
-                      <label ref={confirmRef} className="mt-4 flex items-start gap-3 rounded-xl px-3.5 py-3 cursor-pointer select-none text-sm"
-                        style={{ border: `1px solid ${errors.confirm ? "#DC2626" : "var(--border)"}`, background: "var(--card)", color: "var(--text)" }}>
-                        <input type="checkbox" checked={confirmed} className="mt-0.5 w-4 h-4 flex-shrink-0 accent-[var(--primary)]"
-                          onChange={(ev) => { setConfirmed(ev.target.checked); setErrors((prev) => ({ ...prev, confirm: false })); setNotice(null); }} />
-                        <span>
-                          {L(plan.confirm.label)}
-                          {errors.confirm && <span className="block text-xs mt-1" style={{ color: "#DC2626" }}>{L(plan.confirm.error)}</span>}
-                        </span>
-                      </label>
-                    )}
-                    {plan.access && <AccessNotice viaChat={viaChat} EN={EN} account={plan.access} />}
-                    </div>
-                  </Step>
+        {hasStep2 && (
+          <Step ref={detailsRef} n={2} title={L(plan.step2 ?? (["Tus datos", "Your details"] as const))}
+            done={!Object.keys(missing).some((k) => k !== "option") && check.view !== "invalid" && check.view !== "format"}>
+            <div className="space-y-4">
+              {plan.chips.map((c) => (
+                <ChoiceChips key={c.key}
+                  label={L(c.label)}
+                  value={sel[c.key] ?? null}
+                  onChange={(id) => pick(c.key, id)}
+                  error={errors[c.key] ? L(c.error) : undefined}
+                  options={c.options.map((o) => ({
+                    id: o.id, label: typeof o.label === "string" ? o.label : L(o.label), wide: o.wide,
+                    icon: o.icon ? <PlatformIcon id={o.id} size={18} /> : undefined,
+                  }))}
+                />
+              ))}
+              {plan.notices}
+              {plan.confirm && (
+                <div>
+                  <label ref={confirmRef}
+                    className={`flex cursor-pointer select-none items-start gap-3 rounded-xl bg-card px-3.5 py-3 text-sm leading-snug text-ink ring-1 transition-colors hover:bg-card-hover ${errors.confirm ? "ring-danger" : confirmed ? "ring-primary" : "ring-line-strong"}`}>
+                    <input type="checkbox" checked={confirmed} className="mt-px h-5 w-5 flex-shrink-0 accent-primary"
+                      aria-invalid={!!errors.confirm} aria-describedby={errors.confirm ? `${game}-confirm-help` : undefined}
+                      onChange={(ev) => { setConfirmed(ev.target.checked); setErrors((prev) => ({ ...prev, confirm: false })); setNotice(null); }} />
+                    <span>{L(plan.confirm.label)}</span>
+                  </label>
+                  {errors.confirm && <p id={`${game}-confirm-help`} role="alert" className="field-error">{L(plan.confirm.error).replace(/ \((paso|step) 2\)/, "")}</p>}
                 </div>
               )}
-
-              <div className="order-4">
-                <HowItWorks steps={plan.how.steps} faqs={plan.how.faqs} />
-              </div>
-
-              <div className="order-5 empty:hidden">
-                <CustomerReviews EN={EN} game={def.slug} gameName={def.name} />
-              </div>
-            </div>
-
-            <div className="order-3 lg:sticky lg:top-[180px] space-y-4">
-              <OrderSummary
-                img={p?.img} title={p ? title : chooseText}
-                rows={[
-                  ...(gets && gets !== title ? [{ label: EN ? "You get" : "Recibes", value: gets }] : []),
-                  ...plan.rows,
-                ]}
-                price={cur?.price ?? null} priceOld={cur?.priceOld ?? null}
-                inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
-                onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice} checking={check.confirming}
-                accessSlugs={cartSlug ? [cartSlug] : options.map((o) => def.cart?.(o, sel, EN).slug ?? o.slug)}
-              >
-                {plan.field && (
-                  <div ref={fieldRef} className="space-y-3 scroll-mt-40">
-                    <div className={plan.zone ? "grid grid-cols-[minmax(0,1fr)_112px] gap-2.5 items-start" : undefined}>
-                      <TextField id={`${game}-${plan.field.key}`} label={L(plan.field.label)} value={field} autoComplete="off"
-                        placeholder={L(plan.field.placeholder)}
-                        onChange={(v) => {
-                          // «123456789 (2345)», tal como se copia del juego: cada número a su casilla.
-                          const both = plan.zone ? /^\s*(\d{5,20})\s*[([]\s*(\d{2,6})\s*[)\]]\s*$/.exec(v) : null;
-                          setFields((prev) => ({ ...prev, [plan.field!.key]: both ? both[1] : v, ...(both ? { zone: both[2] } : {}) }));
-                          setErrors((prev) => ({ ...prev, field: false, ...(both ? { zone: false } : {}) })); setNotice(null);
-                        }}
-                        error={errors.field ? (byId && field.trim() ? (EN ? `Check your ${idName}` : `Revisa tu ${idName}`) : L((field.trim() && plan.field.wrong) || plan.field.error)) : undefined}
-                        hint={plan.field.hint ? L(plan.field.hint) : undefined} />
-                      {plan.zone && (
-                        <TextField id={`${game}-zone`} label={L(plan.zone.label)} value={zone} autoComplete="off"
-                          placeholder={L(plan.zone.placeholder)}
-                          onChange={(v) => { setFields((prev) => ({ ...prev, zone: v })); setErrors((prev) => ({ ...prev, zone: false, field: false })); setNotice(null); }}
-                          error={errors.zone ? (zone.trim() ? (EN ? "Check it" : "Revísalo") : EN ? "Missing" : "Falta") : undefined} />
-                      )}
-                    </div>
-                    {kind && <PlayerCheck check={check} EN={EN} idName={idName} place={place} kind={kind} />}
-                    {plan.field.help}
+              {plan.field && (
+                <div ref={fieldRef} className="max-w-xl space-y-3 scroll-mt-40">
+                  <div className={plan.zone ? "grid grid-cols-[minmax(0,1fr)_112px] items-start gap-2.5" : undefined}>
+                    <TextField id={`${game}-${plan.field.key}`} label={L(plan.field.label)} value={field} autoComplete="off"
+                      placeholder={L(plan.field.placeholder)} numeric={kind === "id"}
+                      onChange={(v) => {
+                        // «123456789 (2345)», tal como se copia del juego: cada número a su casilla.
+                        const both = plan.zone ? /^\s*(\d{5,20})\s*[([]\s*(\d{2,6})\s*[)\]]\s*$/.exec(v) : null;
+                        setFields((prev) => ({ ...prev, [plan.field!.key]: both ? both[1] : v, ...(both ? { zone: both[2] } : {}) }));
+                        setErrors((prev) => ({ ...prev, field: false, ...(both ? { zone: false } : {}) })); setNotice(null);
+                      }}
+                      error={fieldError}
+                      hint={plan.field.hint ? L(plan.field.hint) : undefined} />
+                    {plan.zone && (
+                      <TextField id={`${game}-zone`} label={L(plan.zone.label)} value={zone} autoComplete="off" numeric
+                        placeholder={L(plan.zone.placeholder)}
+                        onChange={(v) => { setFields((prev) => ({ ...prev, zone: v })); setErrors((prev) => ({ ...prev, zone: false, field: false })); setNotice(null); }}
+                        error={errors.zone ? (zone.trim() ? (EN ? "Check it" : "Revísalo") : EN ? "Missing" : "Falta") : undefined} />
+                    )}
                   </div>
-                )}
-              </OrderSummary>
+                  {kind && <PlayerCheck check={check} EN={EN} idName={idName} place={place} kind={kind} />}
+                  {plan.field.help}
+                </div>
+              )}
+              {plan.access && <AccessNotice viaChat={viaChat} EN={EN} account={plan.access} />}
             </div>
-          </div>
-        </div>
-      </main>
-      <MobileBuyBar title={p ? title : chooseText} price={cur?.price ?? null} onBuy={onBuy} checking={check.confirming} />
-      <Footer />
-    </>
+          </Step>
+        )}
+      </>}
+      how={<HowItWorks steps={plan.how.steps} faqs={plan.how.faqs} />}
+      summary={
+        <OrderSummary
+          img={p?.img} imgFit={def.imgFit} title={p ? title : chooseText}
+          rows={p ? [
+            ...(gets && gets !== title ? [{ label: EN ? "You get" : "Recibes", value: gets }] : []),
+            ...plan.rows,
+          ] : []}
+          price={cur?.price ?? null} priceOld={cur?.priceOld ?? null} state={state}
+          inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
+          onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice} checking={check.confirming}
+          accessSlugs={cartSlug ? [cartSlug] : options.map((o) => def.cart?.(o, sel, EN).slug ?? o.slug)}
+        />
+      }
+      bar={<MobileBuyBar title={p ? title : chooseText} price={cur?.price ?? null} state={state} onBuy={onBuy} checking={check.confirming} />}
+    />
   );
 }

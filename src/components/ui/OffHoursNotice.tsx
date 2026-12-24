@@ -7,8 +7,8 @@ import { Moon } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
 import { funnyLine, hoursText, openingLabel } from "@/lib/serviceHours";
 import { useFunnyTicket, useServiceHours } from "@/lib/useServiceHours";
+import { toneBox } from "@/lib/tones";
 
-const TONE = { background: "rgba(99,102,241,0.08)", border: "1px solid rgba(99,102,241,0.30)" };
 
 export default function OffHoursNotice({ variant = "checkout", className = "" }: { variant?: "checkout" | "order" | "compact"; className?: string }) {
   const hours = useServiceHours();
@@ -22,12 +22,12 @@ export default function OffHoursNotice({ variant = "checkout", className = "" }:
 
   if (variant === "compact") {
     return (
-      <div role="note" className={`rounded-xl px-3 py-2.5 text-xs leading-relaxed ${className}`} style={{ ...TONE, color: "var(--text)" }}>
-        <p className="font-semibold flex items-center gap-1.5">
-          <Moon size={13} style={{ color: "#6366F1" }} className="flex-shrink-0" />
+      <div role="note" className={`rounded-xl px-3.5 py-3 text-[13px] leading-snug ${className}`} style={toneBox("violet")}>
+        <p className="flex items-start gap-2 font-semibold text-ink">
+          <Moon size={15} aria-hidden className="mt-px flex-shrink-0 text-violet" />
           {EN ? `Closed now · we'll handle your order ${when}` : `Fuera de horario · atendemos tu pedido ${when}`}
         </p>
-        <p className="mt-1 italic" style={{ color: "var(--text-muted)" }}>{joke}</p>
+        <p className="mt-1 pl-[23px] text-muted">{joke}</p>
       </div>
     );
   }
@@ -42,15 +42,13 @@ export default function OffHoursNotice({ variant = "checkout", className = "" }:
           : `Puedes pedir con normalidad: tu pedido queda registrado y lo atendemos ${when} (hora de Perú). El tiempo de entrega empieza a contar desde que abrimos.`);
 
   return (
-    <div role="note" className={`rounded-2xl p-4 flex gap-3 ${className}`} style={TONE}>
-      <span className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style={{ background: "rgba(99,102,241,0.15)" }}>
-        <Moon size={18} style={{ color: "#6366F1" }} />
-      </span>
-      <div className="min-w-0 text-sm leading-relaxed">
-        <p className="font-bold" style={{ color: "var(--text)" }}>{title}</p>
-        <p className="mt-0.5" style={{ color: "var(--text)" }}>{body}</p>
-        <p className="mt-1.5 italic" style={{ color: "var(--text-muted)" }}>{joke}</p>
-        <p className="mt-2 text-[11px]" style={{ color: "var(--text-subtle)" }}>{EN ? "Hours: " : "Horario: "}{hoursText(EN)}</p>
+    <div role="note" className={`flex gap-3 rounded-2xl p-4 ${className}`} style={toneBox("violet")}>
+      <Moon size={20} aria-hidden className="mt-0.5 flex-shrink-0 text-violet" />
+      <div className="min-w-0 text-sm leading-relaxed text-ink">
+        <p className="text-[15px] font-bold leading-snug">{title}</p>
+        <p className="mt-1">{body}</p>
+        <p className="mt-1.5 text-muted">{joke}</p>
+        <p className="mt-2 text-[13px] text-muted">{EN ? "Hours: " : "Horario: "}{hoursText(EN)}</p>
       </div>
     </div>
   );

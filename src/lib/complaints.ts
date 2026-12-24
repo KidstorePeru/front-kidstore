@@ -33,6 +33,29 @@ export const EMPTY_FORM: ComplaintForm = {
   detail: "", request: "", replyVia: "email", accept: false,
 };
 
+// Borrador: lo escrito se guarda solo en esta pestaña y unas horas, por si la página se recarga antes de enviarlo.
+// La casilla de conformidad no se guarda: se marca al leer la hoja completa.
+const DRAFT_KEY = "kidstore_libro_borrador";
+const DRAFT_MS = 6 * 3600_000;
+type Draft = Partial<Omit<ComplaintForm, "accept">>;
+
+export function readDraft(): Draft | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null") as { at: number; form: Record<string, unknown> } | null;
+    if (!d || Date.now() - d.at > DRAFT_MS) { clearDraft(); return null; }
+    // Solo los campos que existen hoy y con el tipo que toca.
+    const form = Object.fromEntries(Object.entries(d.form).filter(([k, v]) => k !== "accept" && typeof v === typeof EMPTY_FORM[k as keyof ComplaintForm])) as Draft;
+    return Object.values(form).some((v) => v !== "" && v !== false) ? form : null;
+  } catch { return null; }
+}
+export function saveDraft({ accept, ...form }: Partial<ComplaintForm>) {
+  void accept;
+  try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ at: Date.now(), form })); } catch { /* sin almacenamiento: no hay borrador */ }
+}
+export function clearDraft() {
+  try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* igual */ }
+}
+
 /** RUC peruano: 11 números y el último es el dígito verificador (módulo 11). */
 export function validRuc(ruc: string): boolean {
   if (!/^(10|15|16|17|20)\d{9}$/.test(ruc)) return false;

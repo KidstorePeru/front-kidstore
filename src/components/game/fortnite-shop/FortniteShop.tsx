@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { Roboto_Flex } from "next/font/google";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useFortniteExchangeRate } from "@/hooks/useFortniteExchangeRate";
@@ -12,6 +12,7 @@ import { MobileSectionNav, SectionNavRail } from "./SectionNav";
 import { useActiveSection, useShopData } from "./hooks";
 import { buildShop, filterShop, type Offer } from "./model";
 import { SHOP_LANGS, type OfferKind, type ShopLangKey } from "./i18n";
+import { expandShop, type SlimShop } from "./slim";
 import "./fortnite-shop.css";
 
 // Fuente de la tienda: Roboto Flex (Google Fonts, licencia OFL: uso web y comercial libre).
@@ -27,30 +28,37 @@ const robotoFlex = Roboto_Flex({
 
 // Réplica de la tienda de objetos oficial (orden, tamaños y diseño) con los datos de
 // fortnite-api.com. El detalle de cada objeto integra el flujo de compra de KidStore.
-export default function FortniteShop() {
+// `initial` es la tienda de hoy que ya viene dibujada del servidor; `promo` va entre el encabezado y los objetos.
+export default function FortniteShop({ initial, promo, rating }: { initial: SlimShop | null; promo?: ReactNode; rating?: ReactNode }) {
   // El idioma de la tienda es el de toda la web (se guarda en localStorage desde PreferencesContext).
   const { lang, setLang } = usePreferences();
   const langKey: ShopLangKey = lang === "EN" ? "en" : "es";
   const t = SHOP_LANGS[langKey];
-  const { status, error, entries, date, namesEs, stale, reload } = useShopData(t.apiLang);
-
-  const shop = useMemo(
-    () => (entries ? buildShop(entries, t, { date, namesEs }) : null),
-    [entries, t, date, namesEs],
-  );
-  const itemCount = useMemo(
-    () => (shop ? shop.sections.reduce((n, s) => n + s.groups.reduce((m, g) => m + g.offers.length, 0), 0) : null),
-    [shop],
-  );
 
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [types, setTypes] = useState<Set<OfferKind>>(() => new Set());
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [openOffer, setOpenOffer] = useState<Offer | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const filtering = Boolean(deferredQuery.trim()) || types.size > 0;
+
+  const { status, error, entries, date, namesEs, stale, reload } = useShopData(t.apiLang, initial, openId !== null || filtering || query !== "");
+
+  const shop = useMemo(
+    () => (entries ? buildShop(entries, t, { date, namesEs }) : initial ? expandShop(initial, t) : null),
+    [entries, initial, t, date, namesEs],
+  );
+  const offers = useMemo(() => {
+    const map = new Map<string, Offer>();
+    for (const s of shop?.sections ?? []) for (const g of s.groups) for (const o of g.offers) map.set(o.id, o);
+    return map;
+  }, [shop]);
+  // Se guarda el id, no el objeto: así el detalle abierto se completa solo cuando llega el catálogo entero.
+  const [lastOpen, setLastOpen] = useState<Offer | null>(null);
+  const openOffer = openId === null ? null : offers.get(openId) ?? lastOpen;
+  const open = useCallback((o: Offer) => { setLastOpen(o); setOpenId(o.id); }, []);
 
   const visibleShop = useMemo(() => (shop ? filterShop(shop, deferredQuery, types) : null), [shop, deferredQuery, types]);
-  const filtering = Boolean(deferredQuery.trim()) || types.size > 0;
 
   const sectionIds = useMemo(() => visibleShop?.sections.map((s) => s.domId) ?? [], [visibleShop]);
   const activeSectionId = useActiveSection(sectionIds);
@@ -71,7 +79,7 @@ export default function FortniteShop() {
   }, []);
   const toggleFilters = useCallback(() => setFiltersOpen((v) => !v), []);
   const closeFilters = useCallback(() => setFiltersOpen(false), []);
-  const closeOffer = useCallback(() => setOpenOffer(null), []);
+  const closeOffer = useCallback(() => setOpenId(null), []);
 
   const navProps = {
     categories: visibleShop?.categories ?? [],
@@ -94,14 +102,16 @@ export default function FortniteShop() {
             <ShopHeader
               t={t}
               shopDate={date}
-              itemCount={itemCount}
+              itemCount={shop ? offers.size : null}
               langKey={langKey}
               onLang={changeLang}
               query={query}
               onQuery={setQuery}
               onRefresh={reload}
               loading={status === "loading"}
+              rating={rating}
             />
+            {promo && <div data-theme="dark" className="fns-promo">{promo}</div>}
             {visibleShop && <MobileSectionNav {...navProps} />}
 
             {filtersOpen && shop && (
@@ -157,12 +167,13 @@ export default function FortniteShop() {
               </div>
             )}
 
-            {visibleShop?.sections.map((section) => (
+            {visibleShop?.sections.map((section, i) => (
               <ShopSection
                 key={section.id}
                 section={section}
+                first={i === 0}
                 t={t}
-                onOpen={setOpenOffer}
+                onOpen={open}
                 filtering={filtering}
                 sym={sym}
                 perVb={perVb}
@@ -172,7 +183,7 @@ export default function FortniteShop() {
         </div>
       </div>
 
-      {openOffer && <OfferModal offer={openOffer} t={t} onClose={closeOffer} />}
+      {openOffer && <OfferModal offer={openOffer} t={t} loading={!entries && status !== "error"} onClose={closeOffer} />}
     </div>
   );
 }

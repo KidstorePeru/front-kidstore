@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ClockIcon, CloseIcon, InfoIcon, RefreshIcon, SearchIcon } from "./Icons";
 import { formatCountdown, nextShopReset, useNow } from "./hooks";
 import { SHOP_LANGS, type ShopLangKey, type ShopText } from "./i18n";
@@ -17,6 +17,7 @@ export default function ShopHeader({
   onQuery,
   onRefresh,
   loading,
+  rating,
 }: {
   t: ShopText;
   shopDate: string | null;
@@ -27,17 +28,19 @@ export default function ShopHeader({
   onQuery: (q: string) => void;
   onRefresh: () => void;
   loading: boolean;
+  rating?: ReactNode;
 }) {
   const now = useNow();
   const [showInfo, setShowInfo] = useState(false);
   // `date` de la API es la medianoche UTC del día de la tienda: se formatea en UTC.
-  const date = new Date(shopDate ?? now).toLocaleDateString(t.locale, {
+  // now === 0 en el servidor: sin fecha del catálogo, no se pone ninguna.
+  const date = shopDate || now ? new Date(shopDate ?? now).toLocaleDateString(t.locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  });
+  }) : "";
 
   return (
     <div className="fns-header">
@@ -46,25 +49,25 @@ export default function ShopHeader({
           <Slanted text={t.shopEyebrow(new Intl.NumberFormat(t.locale).format(itemCount))} />
         </p>
       )}
-      {/* h2: el h1 de la página es "Fortnite" (FortnitePageClient); mismo estilo por la clase. */}
-      <h2 className="fns-header__title">
-        <Slanted text={t.shopTitle} />
-      </h2>
+      <h1 className="fns-header__title">
+        <Slanted text={t.shopTitle} /> <span className="fns-sr-only">{t.ofFortnite}</span>
+      </h1>
 
       <div className="fns-header__meta">
-        <span suppressHydrationWarning>{date.charAt(0).toUpperCase() + date.slice(1)}</span>
+        <span>{date.charAt(0).toUpperCase() + date.slice(1)}</span>
         <button type="button" className="fns-header__info" onClick={() => setShowInfo((v) => !v)} aria-expanded={showInfo}>
           <InfoIcon size={16} />
           {t.giftTitle}
         </button>
+        {rating && <span data-theme="dark" className="fns-header__rating">{rating}</span>}
       </div>
       {showInfo && <p className="fns-header__note">{t.giftText}</p>}
 
       <div className="fns-countdown" role="timer" aria-live="off">
         <ClockIcon />
         <span className="fns-countdown__label">{t.changesIn}</span>
-        <span className="fns-countdown__time" suppressHydrationWarning>
-          {formatCountdown(nextShopReset(now) - now)}
+        <span className="fns-countdown__time">
+          {now ? formatCountdown(nextShopReset(now) - now) : "--:--:--"}
         </span>
       </div>
 

@@ -1,7 +1,7 @@
 import AdminLoginPage from "@/components/admin/AdminLoginPage";
 
 export const metadata = {
-  title: "Admin Login — KidStore",
+  title: "Entrar al panel — KidStore",
   robots: "noindex, nofollow",
 };
 

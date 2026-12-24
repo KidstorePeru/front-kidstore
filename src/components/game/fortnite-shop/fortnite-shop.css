@@ -49,7 +49,7 @@
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Alto de lo que queda fijo arriba en la web (navbar + barra de pestañas). */
-  --fns-sticky-top: 119px;
+  --fns-sticky-top: 118px;
 
   position: relative;
   color: #fff;
@@ -65,7 +65,7 @@
 }
 @media (min-width: 48rem) {
   .fnshop {
-    --fns-sticky-top: 160px;
+    --fns-sticky-top: 159px;
   }
 }
 
@@ -327,6 +327,22 @@
 .fns-header__info:hover {
   color: #fff;
 }
+.fns-header__info,
+.fns-header__rating > a {
+  min-height: 36px;
+}
+.fns-header__rating {
+  background: none;
+}
+/* Aviso de la web automática, entre el encabezado y los objetos */
+.fns-promo {
+  max-width: 1040px;
+  margin: 0 auto 20px;
+  background: none;
+  font-family: Manrope, system-ui, sans-serif;
+  font-size-adjust: none;
+  font-variation-settings: normal;
+}
 .fns-header__note {
   font-family: var(--font-body);
   max-width: 640px;
@@ -393,8 +409,9 @@
   transition: border-color 0.15s, background-color 0.15s;
 }
 .fns-search:focus-within {
-  border-color: rgba(255, 255, 255, 0.7);
-  background: rgba(0, 0, 0, 0.5);
+  border-color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
 }
 .fns-search input {
   flex: 1;
@@ -408,14 +425,14 @@
   font-size: var(--text-xs);
 }
 .fns-search input::placeholder {
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.78);
 }
 .fns-search input::-webkit-search-cancel-button {
   display: none;
 }
 .fns-search .fns-icon-button {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
 }
 .fns-lang {
   display: flex;
@@ -426,7 +443,9 @@
   backdrop-filter: blur(12px);
 }
 .fns-lang button {
-  padding: 6px 13px;
+  min-width: 44px;
+  height: 36px;
+  padding: 0 13px;
   border-radius: 999px;
   font-family: var(--font-ui);
   font-size: 13px;
@@ -447,16 +466,42 @@
 .fns-refresh.is-spinning svg {
   animation: fns-spin 0.9s linear infinite;
 }
-@media (max-width: 29.99rem) {
+/* En celular, buscador, idioma y actualizar en una sola fila: los objetos quedan más arriba */
+@media (max-width: 39.99rem) {
+  .fns-header {
+    padding-bottom: 16px;
+  }
+  .fns-header__meta {
+    gap: 2px 12px;
+  }
+  .fns-header__info,
+  .fns-header__rating {
+    font-size: 13px;
+  }
   .fns-search {
-    flex-basis: 100%;
+    flex-basis: 130px;
+    gap: 8px;
+    padding-inline-start: 12px;
+  }
+  .fns-lang button {
+    min-width: 36px;
+    padding: 0 9px;
   }
 }
 
 /* ══════════════════════════════════════════════════════
    Secciones y grupos
    ══════════════════════════════════════════════════════ */
+/* Las secciones que no se ven no se dibujan (content-visibility). El alto que ocupan mientras tanto sale de sus filas
+   (--r2/--r3/--r4, ver ShopSection), así la barra de desplazamiento y los saltos del menú no se mueven. */
 .fns-section {
+  --rows: var(--r2);
+  --cell: calc((100vw - 24px) / 2);
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--title, 28px) + var(--more, 0px) + var(--rows) * (var(--cell) * 1.595 - 7px));
+  /* aire a los lados para que no se corte el contorno de las tarjetas */
+  margin-inline: -8px;
+  padding-inline: 8px;
   padding-top: 8px;
   padding-bottom: 48px;
   margin-bottom: 8px;
@@ -501,8 +546,28 @@
   grid-template-columns: repeat(2, 1fr);
 }
 
+/* «Ver los N objetos»: solo en celular (2 columnas) */
+.fns-section__more {
+  display: none;
+}
+@media (max-width: 39.99rem) {
+  .fns-section.is-cut {
+    --more: 72px;
+  }
+  .fns-section.is-cut .is-extra {
+    display: none;
+  }
+  .fns-section.is-cut .fns-section__more {
+    display: block;
+    width: calc(100% - 12px);
+    min-height: 48px;
+    margin: 12px 6px 0;
+  }
+}
+
 @media (min-width: 30rem) {
   .fns-section {
+    --title: 72px;
     padding-bottom: 0;
   }
   .fns-section__groups {
@@ -513,14 +578,24 @@
   .fns-group__grid {
     grid-template-columns: repeat(3, 1fr);
   }
+  .fns-section {
+    --rows: var(--r3);
+    --cell: calc((100vw - 24px) / 3);
+  }
 }
 @media (min-width: 48rem) {
   .fns-group__grid {
     grid-template-columns: repeat(4, 1fr);
   }
+  .fns-section {
+    --rows: var(--r4);
+    --cell: calc((100vw - 48px) / 4);
+  }
 }
 @media (min-width: 64rem) {
   .fns-section {
+    --cell: calc((min(100vw, var(--max-shop)) - 180px) / 4);
+    --title: 94px;
     padding-bottom: 60px;
     scroll-margin-top: calc(var(--fns-sticky-top) + 8px);
   }
@@ -1213,13 +1288,20 @@
 .fns-card__title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
+  -webkit-line-clamp: 2; /* con una sola línea quedaba «Alas de…» en el celular */
   overflow: hidden;
   overflow-wrap: anywhere;
   font-family: var(--font-ui);
   font-weight: 600;
-  font-size: var(--text-sm);
-  line-height: 24px;
+  font-size: 0.9375rem;
+  line-height: 19px;
+}
+@media (min-width: 40rem) {
+  .fns-card__title {
+    -webkit-line-clamp: 1;
+    font-size: var(--text-sm);
+    line-height: 24px;
+  }
 }
 .fns-card--wide .fns-card__title {
   -webkit-line-clamp: 2;
@@ -1329,6 +1411,12 @@
   color: #fff;
   filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.45));
   transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+}
+/* En celular tapaba el precio de las tarjetas pequeñas (y sin ratón no hay franja que descubrir) */
+@media (max-width: 47.99rem) {
+  .fns-card:not(.fns-card--wide) .fns-card__plus {
+    display: none;
+  }
 }
 /* Franja al pasar el ratón: tipo de la oferta sobre negro al 70 %; si tiene características,
    "TIPO + CARACTERÍSTICAS" en negro sobre blanco brillante (igual que la oficial). */
@@ -1568,7 +1656,7 @@
 .fns-modal__subtitle {
   font-family: var(--font-ui);
   font-size: var(--text-xs);
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.78);
 }
 .fns-modal__title {
   font-family: var(--font-display);
@@ -1630,7 +1718,7 @@
   color: #ffd0ca;
 }
 .fns-chip--muted {
-  color: rgba(255, 255, 255, 0.66);
+  color: rgba(255, 255, 255, 0.78);
 }
 .fns-modal__desc,
 .fns-modal__tag {
@@ -1657,10 +1745,10 @@
   border: 1px solid var(--modal-line);
 }
 .fns-modal__track dt {
-  font-size: 11px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.72);
 }
 .fns-modal__track dd {
   margin-top: 2px;
@@ -1719,7 +1807,7 @@
   text-overflow: ellipsis;
 }
 .fns-modal__items span {
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.72);
   font-size: 12px;
 }
 .fns-modal__variants {
@@ -1758,7 +1846,7 @@
   font-family: var(--font-body);
   font-size: 13px;
   line-height: 1.5;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.76);
 }
 .fns-modal__gift svg {
   flex-shrink: 0;
@@ -1767,6 +1855,48 @@
 }
 .fns-modal__gift strong {
   color: #fff;
+}
+
+/* Barra de compra del detalle en celular (ver OfferModal) */
+.fns-buybar {
+  display: none;
+}
+@media (max-width: 47.99rem) {
+  .fns-buybar {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: #121729;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 -12px 24px -12px rgba(0, 0, 0, 0.7);
+  }
+  .fns-buybar__price {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+  .fns-buybar__price s {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.72);
+  }
+  .fns-buybar__price strong {
+    font-size: 1.25rem;
+    font-variation-settings: var(--fv-medium);
+    color: #4ade80;
+  }
+  .fns-buybar .fns-buy__btn {
+    flex: none;
+    height: 48px;
+    padding-inline: 18px;
+    font-size: 14px;
+  }
 }
 
 /* ── Compra KidStore ── */
@@ -1802,7 +1932,7 @@
   font-family: var(--font-body);
   font-size: 12px;
   line-height: 1.35;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.72);
 }
 .fns-buy__price {
   flex: none;
@@ -1820,7 +1950,7 @@
 }
 .fns-buy__price s {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.72);
 }
 .fns-buy__field {
   display: flex;
@@ -1841,7 +1971,7 @@
   height: 46px;
   padding: 0 14px;
   border-radius: var(--radius-sm);
-  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
   background: rgba(0, 0, 0, 0.35);
   color: #fff;
   font-family: var(--font-ui);
@@ -1852,11 +1982,11 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .fns-buy__input::placeholder {
-  color: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.6);
 }
 .fns-buy__input:focus {
-  border-color: rgba(255, 255, 255, 0.75);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.1);
+  border-color: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35);
 }
 .fns-buy__input.is-error {
   border-color: #f87171;
@@ -1866,7 +1996,7 @@
   font-family: var(--font-body);
   font-size: 12px;
   line-height: 1.35;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.72);
 }
 .fns-buy__help.is-error {
   color: #f87171;
@@ -1937,7 +2067,7 @@
   box-shadow: 0 8px 24px rgba(255, 255, 255, 0.08);
 }
 .fns-buy__btn--cart.is-added {
-  background: #10b981;
+  background: #0b7a55;
   color: #fff;
   box-shadow: none;
 }
@@ -1946,8 +2076,8 @@
   color: #111;
 }
 .fns-buy__btn--wa {
-  background: #22c55e;
-  color: #fff;
+  background: #25d366;
+  color: #08210f;
 }
 
 @media (min-width: 48rem) {
@@ -2031,7 +2161,7 @@
     font-size: 12px;
   }
   .fns-modal__items span {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 
@@ -2094,7 +2224,7 @@
     top: calc(15% + 7px);
     right: 7px;
     padding: 3px 7px 3px 6px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .fns-card__leave svg {
     width: 10px;
@@ -2297,3 +2427,42 @@
 .fns-buy__net:hover { background: rgba(247, 255, 25, 0.14); }
 .fns-buy__net svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 1px; color: #f7ff19; }
 .fns-buy__net strong { font-weight: 700; }
+
+/* ══════════════════════════════════════════════════════
+   Celular y tableta: sin desenfoques de fondo (15 a la vez trababan el desplazamiento).
+   Se cambian por fondos casi opacos para que el texto se lea igual.
+   ══════════════════════════════════════════════════════ */
+@media (max-width: 63.99rem) {
+  .fnshop *,
+  .fnshop *::before {
+    backdrop-filter: none !important;
+  }
+  .fns-pill-button {
+    background: #fff;
+  }
+  .fns-notice,
+  .fns-header__note,
+  .fns-mnav__bar {
+    background: rgba(8, 12, 32, 0.92);
+  }
+  .fns-mnav__list {
+    background: rgba(8, 12, 32, 0.97);
+  }
+  .fns-search,
+  .fns-lang,
+  .fns-refresh {
+    background: rgba(8, 12, 32, 0.62);
+  }
+  .fns-filters {
+    background: rgb(10, 12, 20);
+  }
+  .fns-modal {
+    background: rgba(2, 6, 24, 0.88);
+  }
+  .fns-card__leave {
+    background: rgba(0, 0, 0, 0.66);
+  }
+  .fns-modal__close {
+    background: rgba(0, 0, 0, 0.72);
+  }
+}

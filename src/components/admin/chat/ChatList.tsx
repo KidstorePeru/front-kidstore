@@ -1,0 +1,151 @@
+"use client";
+// La lista de conversaciones: quién espera, por qué producto y qué quedó a medio escribir.
+import { useMemo, useState } from "react";
+import { ArrowRight, MessageCircle, MessageCircleWarning, Pencil, Search, SearchX, Ticket, TriangleAlert, X, Zap, type LucideIcon } from "lucide-react";
+import { autoStage } from "@/lib/autoOrders";
+import { tone, type Tone } from "@/lib/tones";
+import { cleanText } from "../orderFields";
+import { StatusPill } from "../panel/status";
+import { hasDanger, orderWarnings, realItems } from "../priceCheck";
+import { ProductImage } from "../ProductThumb";
+import { RegionTags } from "../RegionTag";
+import type { RealItem } from "./catalog";
+import { type NextChat, waited, waiting } from "./next";
+import { useDrafts } from "./store";
+import type { ChatOrder } from "./types";
+
+const STEP = 60;
+const seen = new WeakMap<ChatOrder, { real: RealItem[]; danger: boolean }>(); // cada pedido se revisa una vez por carga
+function look(o: ChatOrder) {
+  let r = seen.get(o);
+  if (!r) seen.set(o, r = { real: realItems(o), danger: ["verificar", "procesando"].includes(o.status) && hasDanger(orderWarnings(o)) });
+  return r;
+}
+/** Nombres del catálogo (los usa también el buscador). */
+export const productNames = (o: ChatOrder) => look(o).real.map((r) => r.name);
+
+function Tag({ t, Icon, title, children }: { t: Tone; Icon: LucideIcon; title: string; children: string }) {
+  return <span title={title} className="pill" style={tone(t)}><Icon size={13} aria-hidden /> {children}</span>;
+}
+const AUTO = {
+  running: { t: "info", text: "Recargando", title: "Se está comprando sola: no la hagas a mano" },
+  slow: { t: "warn", text: "Está tardando", title: "No la hagas a mano todavía: podría llegar dos veces" },
+  stuck: { t: "warn", text: "Revisar recarga", title: "Una recarga no salió sola: abre el pedido para ver por qué" },
+} as const;
+
+export function ChatList({ chats, selected, reading, now, filter, onFilter, query, onQuery, next, onOpen, loading, error, onRetry, className = "" }: {
+  chats: ChatOrder[];
+  selected: string | null;
+  /** El chat que alguien está viendo ahora: sus mensajes ya están leídos. */
+  reading: string | null;
+  now: number;
+  filter: "activos" | "todos"; onFilter: (f: "activos" | "todos") => void;
+  query: string; onQuery: (q: string) => void;
+  next: NextChat | null;
+  onOpen: (dbId: string) => void;
+  loading: boolean; error: boolean; onRetry?: () => void;
+  className?: string;
+}) {
+  const drafts = useDrafts(), searching = !!query.trim();
+  const [limit, setLimit] = useState(STEP);
+  const shown = useMemo(() => {
+    const at = chats.findIndex((c) => c.dbId === selected);
+    return chats.slice(0, Math.max(limit, at + 1));
+  }, [chats, limit, selected]);
+
+  return (
+    <section aria-label="Lista de chats" className={`panel min-h-0 min-w-0 flex-col overflow-hidden ${className}`}>
+      <div className="flex-shrink-0 space-y-2.5 border-b border-line p-3">
+        <div role="group" aria-label="Qué chats ver" className="flex rounded-xl bg-sunken p-1">
+          {(["activos", "todos"] as const).map((f) => (
+            <button key={f} type="button" aria-pressed={filter === f} onClick={() => { onFilter(f); setLimit(STEP); }}
+              className={`min-h-10 flex-1 rounded-[9px] text-[13px] font-bold transition-colors lg:min-h-9 ${filter === f ? "bg-card text-ink shadow-soft" : "text-muted hover:text-ink"}`}>{f === "activos" ? "En curso" : "Todos"}</button>
+          ))}
+        </div>
+        <div className="relative">
+          <Search size={17} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-subtle" />
+          <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} aria-label="Buscar un chat por nombre, número, producto o ID" placeholder="Nombre, n.º, producto, ID…" autoComplete="off"
+            className="field min-h-11 py-2 pl-10 pr-10 text-base lg:min-h-10 lg:text-sm [&::-webkit-search-cancel-button]:hidden" />
+          {query && <button type="button" onClick={() => onQuery("")} aria-label="Borrar la búsqueda" className="absolute right-0.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:text-ink"><X size={16} aria-hidden /></button>}
+        </div>
+        {searching ? <p role="status" className="text-xs text-subtle">{chats.length === 1 ? "1 chat" : `${chats.length} chats`} · buscando en todos</p>
+          : next && (
+            <button type="button" onClick={() => onOpen(next.order.dbId)} title={`#${next.order.id} · ${next.why} (Alt+N)`} className="flex min-h-12 w-full items-center gap-2 rounded-xl bg-primary-soft px-3 py-1.5 text-left hover:ring-1 hover:ring-primary">
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-[13px] font-bold text-primary">Siguiente pendiente <kbd className="hidden rounded border border-line bg-card px-1.5 font-mono text-xs font-medium text-muted lg:inline">Alt+N</kbd></span>
+                <span className="block truncate text-xs text-muted">#{next.order.id} · {waiting(next.since, now)}</span>
+              </span>
+              <ArrowRight size={17} aria-hidden className="flex-shrink-0 text-primary" />
+            </button>
+          )}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {error && chats.length > 0 && <p role="status" className="border-b border-line bg-warn-soft px-4 py-2 text-[13px] font-semibold text-warn">Sin conexión: esta lista puede estar atrasada.</p>}
+        {chats.length === 0 && (loading ? (
+          <div role="status" className="divide-y divide-line-soft">
+            <span className="sr-only">Cargando los chats…</span>
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} aria-hidden className="flex animate-pulse gap-3 px-4 py-3.5" style={{ opacity: 1 - i * 0.14 }}>
+                <span className="h-11 w-11 rounded-[10px] bg-sunken" />
+                <span className="flex-1 space-y-2 pt-1"><span className="block h-3 w-1/2 rounded bg-sunken" /><span className="block h-3 w-4/5 rounded bg-sunken" /><span className="block h-5 w-2/5 rounded-full bg-sunken" /></span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center px-6 py-12 text-center">
+            <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">{error ? <TriangleAlert size={22} aria-hidden /> : searching ? <SearchX size={22} aria-hidden /> : <MessageCircle size={22} aria-hidden />}</span>
+            <p className="text-sm font-bold text-ink">{error ? "No se pudieron cargar los chats" : searching ? `Ningún chat con «${query.trim()}»` : filter === "activos" ? "No hay chats en curso" : "Aún no hay chats"}</p>
+            <p className="mt-1 text-[13px] text-muted">{error ? "El servidor no responde. Se vuelve a intentar solo." : searching ? "Prueba con el número de pedido, el correo o el ID del juego." : filter === "activos" ? "Cuando entre un pedido con comprobante, sale aquí." : "Cada pedido con comprobante abre su chat."}</p>
+            {error && onRetry ? <button type="button" onClick={onRetry} className="btn btn-primary btn-sm mt-4 min-h-11">Reintentar</button>
+              : searching ? <button type="button" onClick={() => onQuery("")} className="btn btn-secondary btn-sm mt-4 min-h-11">Borrar la búsqueda</button>
+              : filter === "activos" ? <button type="button" onClick={() => onFilter("todos")} className="btn btn-secondary btn-sm mt-4 min-h-11">Ver todos los chats</button> : null}
+          </div>
+        ))}
+        <ul className="divide-y divide-line-soft">
+          {shown.map((o) => {
+            const on = o.dbId === selected, auto = autoStage(o, now), { real, danger } = look(o);
+            const unread = o.dbId === reading ? 0 : o.chatUnread, draft = on ? null : drafts.of(o.dbId), at = Date.parse(o.chatLastAt ?? o.createdAt) || now;
+            return (
+              <li key={o.dbId}>
+                <button type="button" onClick={() => onOpen(o.dbId)} aria-current={on ? "true" : undefined}
+                  className={`flex w-full items-start gap-3 border-l-[3px] py-3 pl-3 pr-3.5 text-left transition-colors ${on ? "border-primary bg-primary-soft" : "border-transparent hover:bg-card-hover"}`}>
+                  <span className="relative flex-shrink-0">
+                    <ProductImage src={real[0]?.img ?? o.items[0]?.img} name="" size={44} />
+                    {o.items.length > 1 && <span className="absolute -bottom-1 -right-1 rounded-full border border-line bg-card px-1.5 text-xs font-bold leading-[18px] text-ink">+{o.items.length - 1}</span>}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className={`min-w-0 flex-1 truncate text-sm text-ink ${unread ? "font-bold" : "font-semibold"}`}>{cleanText(o.customerName) || "Cliente"}</span>
+                      <span className={`flex-shrink-0 text-xs ${unread ? "font-bold text-ok" : "text-subtle"}`}>{waited(at, now)}</span>
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-2">
+                      {draft
+                        ? <span className={`min-w-0 flex-1 truncate text-[13px] ${draft.failed ? "font-semibold text-danger" : "text-muted"}`}>{draft.failed ? <TriangleAlert size={13} aria-hidden className="mr-1 inline align-[-2px]" /> : <b className="text-warn"><Pencil size={13} aria-hidden className="mr-1 inline align-[-2px]" />Borrador: </b>}{draft.text}</span>
+                        : <span className="min-w-0 flex-1 truncate text-[13px] text-muted">#{o.id} · {real.map((r) => r.name).join(", ")}</span>}
+                      {unread > 0 && <span aria-label={`${unread} sin leer`} className="flex h-[22px] min-w-[22px] flex-shrink-0 items-center justify-center rounded-full bg-[var(--ok-solid)] px-1.5 text-xs font-bold text-white">{unread}</span>}
+                    </span>
+                    <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {o.chatProblem && <Tag t="danger" Icon={MessageCircleWarning} title="El cliente reportó un problema y sigue sin resolverse">Problema</Tag>}
+                      {danger && <Tag t="danger" Icon={TriangleAlert} title="Algo no cuadra con el catálogo o con la captura: ábrelo antes de confirmar">Revisar</Tag>}
+                      <StatusPill status={o.status} />
+                      <RegionTags items={o.items} />
+                      {auto && <Tag t={AUTO[auto].t} Icon={Zap} title={AUTO[auto].title}>{AUTO[auto].text}</Tag>}
+                      {o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent && <Tag t="warn" Icon={Ticket} title="Eligió activar el Club con un código: envíaselo">Código</Tag>}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {shown.length < chats.length && (
+          <div className="p-3 text-center">
+            <button type="button" onClick={() => setLimit((n) => Math.max(n, shown.length) + STEP)} className="btn btn-secondary btn-sm min-h-11 w-full">Ver {Math.min(STEP, chats.length - shown.length)} más</button>
+            <p className="mt-1.5 text-xs text-subtle">Viendo {shown.length} de {chats.length}</p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

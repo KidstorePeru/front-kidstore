@@ -71,6 +71,8 @@ function summarize(list: readonly RawProduct[]): Product[] {
   });
 }
 
+// El orden es el de la web (portada, menú y lista): primero los más conocidos. «Nuevo» solo en los que acaban de llegar; la
+// etiqueta «Oferta» la calcula la tarjeta con los descuentos reales.
 export const games: Game[] = [
   {
     id: "1", name: "Fortnite", slug: "fortnite",
@@ -80,19 +82,46 @@ export const games: Game[] = [
     products: summarize(ALL_FORTNITE_PRODUCTS.filter((p) => isOnSale(p, Date.now()))),
   },
   {
+    id: "5", name: "Roblox", slug: "roblox",
+    image: "/games/roblox.jpg", banner: "/games/roblox.jpg",
+    category: "otros", tags: ["Popular"],
+    popular: true,
+    products: summarize(ALL_ROBLOX_PRODUCTS),
+  },
+  {
+    id: "14", name: "Free Fire", slug: "free-fire",
+    image: "/games/free-fire.jpg", banner: "/games/free-fire.jpg",
+    category: "battle-royale", tags: ["Battle Royale", "Nuevo"],
+    popular: true,
+    products: summarize(ALL_FREE_FIRE_PRODUCTS),
+  },
+  {
+    id: "6", name: "Genshin Impact", slug: "genshin-impact",
+    image: "/games/genshin-impact.jpg", banner: "/games/genshin-impact.jpg",
+    category: "rpg", tags: ["RPG", "Popular"],
+    popular: true, featured: true,
+    products: summarize(ALL_GENSHIN_PRODUCTS),
+  },
+  {
+    id: "15", name: "Mobile Legends", slug: "mobile-legends",
+    image: "/games/mobile-legends.jpg", banner: "/games/mobile-legends.jpg",
+    category: "moba", tags: ["MOBA", "Nuevo"],
+    popular: true,
+    products: summarize(ALL_MOBILE_LEGENDS_PRODUCTS),
+  },
+  {
+    id: "3", name: "Marvel Rivals", slug: "marvel-rivals",
+    image: "/games/marvel-rivals.jpg", banner: "/games/marvel-rivals.jpg",
+    category: "shooter", tags: ["Shooter"],
+    popular: true, featured: true,
+    products: summarize(ALL_MARVEL_RIVALS_PRODUCTS),
+  },
+  {
     id: "2", name: "Wild Rift", slug: "wild-rift",
     image: "/games/wild-rift.jpg", banner: "/games/wild-rift.jpg",
     category: "moba", tags: ["MOBA", "Popular"],
     popular: true, featured: true,
     products: summarize(ALL_WILDRIFT_PRODUCTS),
-  },
-  {
-    id: "3", name: "Marvel Rivals", slug: "marvel-rivals",
-    image: "/games/marvel-rivals.jpg", banner: "/games/marvel-rivals.jpg",
-    category: "shooter", tags: ["Shooter", "Nuevo"],
-    popular: true, featured: true,
-    offer: { label: "Oferta", labelEN: "Deal", description: "Lattices con descuento", descriptionEN: "Discounted Lattices" },
-    products: summarize(ALL_MARVEL_RIVALS_PRODUCTS),
   },
   {
     id: "4", name: "Pokémon GO", slug: "pokemon-go",
@@ -102,27 +131,18 @@ export const games: Game[] = [
     products: summarize(ALL_POKEMON_GO_PRODUCTS),
   },
   {
-    id: "5", name: "Roblox", slug: "roblox",
-    image: "/games/roblox.jpg", banner: "/games/roblox.jpg",
-    category: "otros", tags: ["Popular"],
-    popular: true,
-    offer: { label: "Oferta", labelEN: "Deal", description: "Hasta -30 % en Robux", descriptionEN: "Up to 30% off Robux" },
-    products: summarize(ALL_ROBLOX_PRODUCTS),
-  },
-  {
-    id: "6", name: "Genshin Impact", slug: "genshin-impact",
-    image: "/games/genshin-impact.jpg", banner: "/games/genshin-impact.jpg",
-    category: "rpg", tags: ["RPG", "Popular"],
-    popular: true, featured: true,
-    offer: { label: "Oferta", labelEN: "Deal", description: "Descuento en Cristales de Génesis", descriptionEN: "Discount on Genesis Crystals" },
-    products: summarize(ALL_GENSHIN_PRODUCTS),
-  },
-  {
     id: "7", name: "Zenless Zone Zero", slug: "zenless-zone-zero",
     image: "/games/zenless-zone-zero.jpg", banner: "/games/zenless-zone-zero.jpg",
-    category: "rpg", tags: ["RPG", "Nuevo"],
+    category: "rpg", tags: ["RPG"],
     popular: true,
     products: summarize(ALL_ZZZ_PRODUCTS),
+  },
+  {
+    id: "13", name: "Rocket League", slug: "rocket-league",
+    image: "/games/rocket-league.jpg", banner: "/games/rocket-league.jpg",
+    category: "otros", tags: ["Popular"],
+    popular: true,
+    products: summarize(ALL_ROCKET_LEAGUE_PRODUCTS),
   },
   {
     id: "8", name: "Honkai: Star Rail", slug: "honkai-star-rail",
@@ -146,42 +166,6 @@ export const games: Game[] = [
     products: summarize(ALL_HOK_PRODUCTS),
   },
   {
-    id: "11", name: "Teamfight Tactics", slug: "team-fight-tactics",
-    image: "/games/team-fight-tactics.jpg", banner: "/games/team-fight-tactics.jpg",
-    category: "estrategia", tags: ["Estrategia"],
-    popular: false,
-    products: summarize(ALL_TFT_PRODUCTS),
-  },
-  {
-    id: "12", name: "Discord", slug: "discord",
-    image: "/games/discord.jpg", banner: "/games/discord.jpg",
-    category: "suscripciones", tags: ["Suscripción"],
-    popular: false,
-    products: summarize(ALL_DISCORD_PRODUCTS),
-  },
-  {
-    id: "13", name: "Rocket League", slug: "rocket-league",
-    image: "/games/rocket-league.jpg", banner: "/games/rocket-league.jpg",
-    category: "otros", tags: ["Popular"],
-    popular: true,
-    offer: { label: "Oferta", labelEN: "Deal", description: "Descuento en créditos", descriptionEN: "Discount on credits" },
-    products: summarize(ALL_ROCKET_LEAGUE_PRODUCTS),
-  },
-  {
-    id: "14", name: "Free Fire", slug: "free-fire",
-    image: "/games/free-fire.jpg", banner: "/games/free-fire.jpg",
-    category: "battle-royale", tags: ["Battle Royale", "Nuevo"],
-    popular: true,
-    products: summarize(ALL_FREE_FIRE_PRODUCTS),
-  },
-  {
-    id: "15", name: "Mobile Legends", slug: "mobile-legends",
-    image: "/games/mobile-legends.jpg", banner: "/games/mobile-legends.jpg",
-    category: "moba", tags: ["MOBA", "Nuevo"],
-    popular: true,
-    products: summarize(ALL_MOBILE_LEGENDS_PRODUCTS),
-  },
-  {
     id: "16", name: "Blood Strike", slug: "blood-strike",
     image: "/games/blood-strike.jpg", banner: "/games/blood-strike.jpg",
     category: "battle-royale", tags: ["Battle Royale", "Nuevo"],
@@ -194,5 +178,19 @@ export const games: Game[] = [
     category: "otros", tags: ["Nuevo"],
     popular: false,
     products: summarize(ALL_STUMBLE_GUYS_PRODUCTS),
+  },
+  {
+    id: "12", name: "Discord", slug: "discord",
+    image: "/games/discord.jpg", banner: "/games/discord.jpg",
+    category: "suscripciones", tags: ["Suscripción"],
+    popular: false,
+    products: summarize(ALL_DISCORD_PRODUCTS),
+  },
+  {
+    id: "11", name: "Teamfight Tactics", slug: "team-fight-tactics",
+    image: "/games/team-fight-tactics.jpg", banner: "/games/team-fight-tactics.jpg",
+    category: "estrategia", tags: ["Estrategia"],
+    popular: false,
+    products: summarize(ALL_TFT_PRODUCTS),
   },
 ];

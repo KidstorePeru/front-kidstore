@@ -9,11 +9,10 @@ export default function ReviewBadge({ game, EN, href }: { game: string; EN: bool
   const data = useReviews({ game, limit: 1 });
   if (!data || data.stats.count === 0) return null;
   return (
-    <Link href={href ?? reviewsHref(game)} className="inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-      style={{ color: "var(--text)" }}>
-      <Star size={13} fill="#F59E0B" style={{ color: "#F59E0B" }} />
+    <Link href={href ?? reviewsHref(game)} className="inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-ink hover:underline">
+      <Star size={15} fill="currentColor" className="text-star" aria-hidden />
       {data.stats.avg.toFixed(1)}
-      <span className="font-normal" style={{ color: "var(--text-muted)" }}>· {countLabel(data.stats.count, EN)}</span>
+      <span className="font-normal text-muted">· {countLabel(data.stats.count, EN)}</span>
     </Link>
   );
 }

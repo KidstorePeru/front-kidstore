@@ -20,28 +20,24 @@ export default function CustomerReviews({ EN, game, gameName }: { EN: boolean; g
 
   if (empty) {
     return (
-      <section id="resenas" aria-labelledby="reviews-title" className="rounded-2xl p-5 sm:p-6 scroll-mt-40"
-        style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
-        <div className="flex items-start gap-3">
-          <span className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-            style={{ background: "color-mix(in srgb, #F59E0B 14%, transparent)", color: "#B45309" }}>
-            <MessageSquareHeart size={20} />
+      <section id="resenas" aria-labelledby="reviews-title" className="panel scroll-mt-40 p-5 sm:p-6">
+        <div className="flex items-start gap-3.5">
+          <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-warn-soft text-warn">
+            <MessageSquareHeart size={21} aria-hidden />
           </span>
           <div className="min-w-0">
-            <h2 id="reviews-title" className="text-base font-extrabold" style={{ color: "var(--text)" }}>
-              {EN ? `${gameName} reviews` : `Reseñas de ${gameName}`}
-            </h2>
-            <p className="text-sm mt-0.5" style={{ color: "var(--text-muted)" }}>
+            <h2 id="reviews-title" className="text-lg font-semibold text-ink">{EN ? `${gameName} reviews` : `Reseñas de ${gameName}`}</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
               {EN
                 ? `There are no published reviews for ${gameName} yet. After your purchase you can leave yours from "My order".`
                 : `Todavía no hay reseñas publicadas de ${gameName}. Después de tu compra podrás dejar la tuya desde «Mi pedido».`}
             </p>
             {global && global.stats.count > 0 && (
-              <Link href={reviewsHref()} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold hover:underline" style={{ color: "var(--primary)" }}>
-                <AvgStars value={global.stats.avg} size={14} />
-                <span style={{ color: "var(--text)" }}>{global.stats.avg.toFixed(1)}</span>
-                <span style={{ color: "var(--text-muted)" }}>· {countLabel(global.stats.count, EN)} {EN ? "across the store" : "en toda la tienda"}</span>
-                <ArrowRight size={14} />
+              <Link href={reviewsHref()} className="mt-2 inline-flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-primary hover:underline">
+                <AvgStars value={global.stats.avg} size={15} />
+                <span className="text-ink">{global.stats.avg.toFixed(1)}</span>
+                <span className="text-muted">· {countLabel(global.stats.count, EN)} {EN ? "across the store" : "en toda la tienda"}</span>
+                <ArrowRight size={15} aria-hidden />
               </Link>
             )}
           </div>
@@ -51,14 +47,11 @@ export default function CustomerReviews({ EN, game, gameName }: { EN: boolean; g
   }
 
   return (
-    <section id="resenas" aria-labelledby="reviews-title" className="rounded-2xl p-5 sm:p-6 scroll-mt-40"
-      style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
+    <section id="resenas" aria-labelledby="reviews-title" className="panel scroll-mt-40 p-5 sm:p-6">
       <div className="mb-4">
-        <h2 id="reviews-title" className="text-lg font-extrabold" style={{ color: "var(--text)" }}>
-          {EN ? `${gameName} reviews` : `Reseñas de ${gameName}`}
-        </h2>
-        <p className="text-xs mt-0.5 flex items-center gap-1" style={{ color: "var(--text-subtle)" }}>
-          <BadgeCheck size={13} style={{ color: "#059669" }} />
+        <h2 id="reviews-title" className="text-lg font-semibold text-ink sm:text-xl">{EN ? `${gameName} reviews` : `Reseñas de ${gameName}`}</h2>
+        <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted">
+          <BadgeCheck size={15} className="flex-shrink-0 text-ok" aria-hidden />
           {EN ? "Real reviews from verified orders of this game" : "Reseñas reales de pedidos verificados de este juego"}
         </p>
       </div>
@@ -66,25 +59,23 @@ export default function CustomerReviews({ EN, game, gameName }: { EN: boolean; g
       <ReviewSummary stats={data.stats} EN={EN} active={rating} onPick={setRating} />
 
       {rating && (
-        <p className="text-xs mt-3" style={{ color: "var(--text-muted)" }}>
+        <p className="mt-3 text-sm text-muted" role="status">
           {EN ? `Showing ${rating}-star reviews.` : `Mostrando reseñas de ${rating} estrellas.`}{" "}
-          <button className="font-semibold underline" style={{ color: "var(--primary)" }} onClick={() => setRating(null)}>
-            {EN ? "Show all" : "Ver todas"}
-          </button>
+          <button type="button" className="min-h-8 font-semibold text-primary underline" onClick={() => setRating(null)}>{EN ? "Show all" : "Ver todas"}</button>
         </p>
       )}
 
-      <div className="mt-4 flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1">
+      <div className="relative -mx-1 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2">
         {data.reviews.map((r) => (
-          <ReviewCard key={r.id} r={r} EN={EN} onZoom={setZoom} className="snap-start flex-shrink-0 w-[260px] sm:w-[280px]" />
+          <ReviewCard key={r.id} r={r} EN={EN} onZoom={setZoom} photo="thumb" className="w-[272px] flex-shrink-0 snap-start sm:w-[300px]" />
         ))}
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3 flex-wrap text-sm">
-        <Link href={reviewsHref(game)} className="inline-flex items-center gap-1.5 font-semibold hover:underline" style={{ color: "var(--primary)" }}>
-          {EN ? `See all ${gameName} reviews` : `Ver todas las reseñas de ${gameName}`} <ArrowRight size={14} />
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 text-sm">
+        <Link href={reviewsHref(game)} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-primary hover:underline">
+          {EN ? `See all ${gameName} reviews` : `Ver todas las reseñas de ${gameName}`} <ArrowRight size={15} aria-hidden />
         </Link>
-        <Link href={reviewsHref()} className="text-xs hover:underline" style={{ color: "var(--text-muted)" }}>
+        <Link href={reviewsHref()} className="inline-flex min-h-11 items-center text-[13px] text-muted hover:underline">
           {EN ? "Reviews of the whole store" : "Reseñas de toda la tienda"}
         </Link>
       </div>

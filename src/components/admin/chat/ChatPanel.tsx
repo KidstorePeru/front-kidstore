@@ -1,0 +1,381 @@
+"use client";
+// La conversación de un pedido: qué falta hacer, los mensajes y todos sus datos en una pantalla.
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowLeft, ArrowRight, Ban, CheckCheck, ChevronDown, ClipboardList, Copy, ImagePlus, Link2, Loader2, Lock, LockOpen,
+  MessageCircle, MessageCircleWarning, MoreHorizontal, PackageCheck, ShieldCheck, Ticket, Undo2, WifiOff, XCircle, type LucideIcon,
+} from "lucide-react";
+import AutoBox from "@/components/admin/AutoBox";
+import Dialog from "@/components/ui/Dialog";
+import { parseActivationLink } from "@/lib/activationLink";
+import { autoConfirmNote, autoValid } from "@/lib/autoOrders";
+import { clubMessageCode } from "@/lib/club";
+import { useChatScroll } from "@/lib/useChatScroll";
+import { cleanText, deliveryFields, isKnownMethod, money, orderInfoText, paymentLabel, waPhone } from "../orderFields";
+import { ask, snack } from "../panel/ask";
+import { StatusPill, statusOf } from "../panel/status";
+import { copyText } from "../panel/ui";
+import { expectedUsd, orderWarnings, realItems, type OrderWarning } from "../priceCheck";
+import { ProductImage } from "../ProductThumb";
+import { quickReplies } from "../quickReplies";
+import { ErrorLine, Note } from "./bits";
+import { Messages, ToBottom } from "./Bubbles";
+import { Composer, type ComposerHandle } from "./Composer";
+import { customerCard, rejectedBefore } from "./customer";
+import { type NextChat, waiting } from "./next";
+import { autoNote, hasClub, isLinkOrder, orderNotes } from "./notes";
+import { OrderInfo } from "./OrderInfo";
+import { ClubSheet, ConfirmSheet, DeliverSheet, RefundSheet, RejectSheet, type SheetKind, useShots } from "./Sheets";
+import { useShopIndex, useUsdRate } from "./shop";
+import { imageFiles, type Outgoing, useDraft } from "./store";
+import { type ChatOrder, type SetStatus, type StatusOpts, UNPAID } from "./types";
+import { useAdminChat } from "./useAdminChat";
+import { WarningBar } from "./Warnings";
+
+const WIDE = 700;
+const DONE: Record<string, string> = { procesando: "Pago confirmado", entregado: "Pedido entregado", rechazado: "Pago rechazado", reembolsado: "Reembolso guardado" };
+
+export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpen, onRead }: {
+  order: ChatOrder;
+  now: number;
+  onSetStatus: SetStatus;
+  onBack?: () => void;
+  /** Todos los pedidos del panel: de aquí salen los demás del mismo cliente. */
+  orders?: ChatOrder[];
+  /** El siguiente que espera algo (sin contar este). */
+  next?: NextChat | null;
+  onOpen?: (dbId: string) => void;
+  /** Alguien está viendo este chat. */
+  onRead?: () => void;
+}) {
+  const { messages, loaded, live, patch } = useAdminChat(order.dbId, onRead);
+  const status = live.status || order.status, unpaid = UNPAID.includes(status), after = status === "entregado" || status === "reembolsado";
+  const club = live.club, withClub = hasClub(order, live), link = isLinkOrder(order);
+
+  // ── Envío ──
+  const onSent = useCallback((m: Outgoing) => { if (m.clubCode) patch((l) => (l.club ? { ...l, club: { ...l.club, codeSent: true } } : l)); }, [patch]);
+  const draft = useDraft(order.dbId, onSent);
+  const composer = useRef<ComposerHandle>(null);
+  const out = draft.out.filter((m) => !messages.some((x) => x.clientId === m.clientId || (m.id != null && x.id === m.id)));
+  const toMessage = (text: string): Outgoing => {
+    // Club Global: si pegas el mensaje del código (o solo el código), le llega como código con su botón.
+    const clubCode = withClub ? clubMessageCode(text) : null;
+    if (clubCode) return { clubCode };
+    // Prueba de Nitro: si mandas solo el link, le llega como tarjeta con «Activar mi Nitro» y los pasos.
+    return link && parseActivationLink(text) === text ? { activationLink: text } : { text };
+  };
+  const codes = useMemo(() => [...new Set(messages.flatMap((m) => (m.clubCode ? [m.clubCode] : [])))], [messages]);
+  const linkSent = messages.some((m) => !!m.activationLink);
+  const groups = useMemo(() => quickReplies(order, status), [order, status]);
+
+  // ── Comprobar el pedido contra el catálogo, la tienda del día y el tipo de cambio ──
+  const shop = useShopIndex(order.items, now), rate = useUsdRate(order.currency === "USD");
+  const real = useMemo(() => realItems({ items: order.items, createdAt: order.createdAt, status }, shop), [order, status, shop]);
+  const customer = useMemo(() => customerCard(order, orders ?? [order]), [order, orders]);
+  const hour = Math.floor(now / 3_600_000);
+  const check = useCallback((always: boolean): OrderWarning[] => {
+    const list = orderWarnings({ ...order, status }, { usdRate: rate, shop, always, now: hour * 3_600_000 }), n = rejectedBefore(customer, status);
+    if (!n) return list;
+    const info = list.filter((w) => w.tone === "info");
+    return [...list.filter((w) => w.tone !== "info"), { id: "rejected", tone: "warn", text: n === 1 ? "A este cliente ya le rechazaste un pago antes." : `A este cliente ya le rechazaste ${n} pagos antes.` }, ...info];
+  }, [order, status, rate, shop, hour, customer]);
+  const warnings = useMemo(() => check(false), [check]);
+  const notes = useMemo(() => orderNotes(order, status, live, linkSent), [order, status, live, linkSent]);
+
+  // ── Cambios de estado ──
+  const [sheet, setSheet] = useState<SheetKind | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState<string | null>(null); // lo que se acaba de resolver: ofrece el siguiente
+  const [info, setInfo] = useState(false); // «Datos del pedido» en pantallas angostas
+  const shots = useShots();
+  const openSheet = (k: SheetKind) => { shots.reset(); setError(""); setInfo(false); setSheet(k); };
+  const closeSheet = () => { if (!busy) setSheet(null); };
+
+  async function setStatus(ui: string, opts?: StatusOpts) {
+    setBusy(true); setError("");
+    const r = await onSetStatus(order.dbId, ui, { ...opts, from: status });
+    setBusy(false);
+    if (r !== true) { setError(r); return; }
+    setSheet(null); shots.reset();
+    patch({ status: ui }); // se ve al instante; el chat trae el resto enseguida
+    setDone(ui);
+  }
+  const autoText = autoConfirmNote({ ...order, items: order.items.map((i, n) => ({ ...i, name: real[n].name })) });
+  const confirmPayment = () => {
+    if (check(true).some((w) => w.tone !== "info") || autoText) openSheet("confirm");
+    else void setStatus("procesando");
+  };
+
+  // Reabrir / cerrar el chat de un pedido entregado o reembolsado.
+  async function setChatState(state: "open" | "closed") {
+    setBusy(true); setError("");
+    try {
+      const res = await fetch(`/api/admin-orders/${order.dbId}/chat`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) setError(json?.error || `No se pudo cambiar (error ${res.status}).`);
+      else {
+        if (state === "closed" && live.chat.problem) setDone("resuelto");
+        patch((l) => ({ ...l, chat: { ...l.chat, state, closed: state === "closed" ? "admin" : null, problem: state === "open" ? l.chat.problem : false } }));
+      }
+    } catch { setError("No se pudo conectar con el servidor. Inténtalo de nuevo."); } finally { setBusy(false); }
+  }
+
+  /** Club: con un código ya enviado, entrar a su cuenta puede activarlo (y cobrarlo) dos veces. */
+  const guard = async () => !(withClub && (club?.codeSent || codes.length) && status === "procesando") || !!(await ask({
+    title: "Ya le enviaste un código del Club", tone: "danger", confirm: "Ya lo anulé: ver acceso",
+    body: `Si ahora lo activas con su cuenta, ${codes.length ? `el código ${codes.join(", ")}` : "ese código"} seguirá sirviendo y el Club se cobraría dos veces.\n\nPrimero anúlalo en kidstoreperu.net y después entra a su cuenta.`,
+  }));
+
+  // ── Imágenes pegadas (Ctrl+V) o arrastradas: a la ventana abierta (entrega o reembolso) o, si no, al mensaje ──
+  const canWrite = status !== "cancelado";
+  const [dragging, setDragging] = useState(false);
+  const routeFiles = (files: File[]) => {
+    if (sheet === "deliver" || sheet === "refund") { if (!busy) void shots.add(files); }
+    else if (!sheet && canWrite && !document.querySelector("dialog[open]")) composer.current?.addFiles(files);
+  };
+  const onPasted = useEffectEvent((files: File[]) => routeFiles(files));
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const files = imageFiles(e.clipboardData);
+      if (!files.length) return;
+      e.preventDefault();
+      onPasted(files);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+  const dropProps = {
+    onDragOver: (e: React.DragEvent) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); if (!dragging) setDragging(true); } },
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); },
+    onDrop: (e: React.DragEvent) => {
+      setDragging(false);
+      const files = imageFiles(e.dataTransfer);
+      if (files.length) { e.preventDefault(); routeFiles(files); }
+    },
+  };
+
+  // ── Tamaño ── (por el ancho del chat, no el de la pantalla: a su lado están el menú y la lista)
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1280);
+  const box = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const size = new ResizeObserver(([e]) => setWide(e.contentRect.width >= WIDE));
+    size.observe(el);
+    return () => size.disconnect();
+  }, []);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  // Uno que falla cuenta doble: sus botones («Reintentar») ocupan otra línea y tienen que verse.
+  const { away, unseen, toBottom } = useChatScroll(listRef, { count: messages.length + out.length + out.filter((m) => m.state === "failed").length, mine: out.length > 0 || messages.at(-1)?.from === "admin", ready: loaded });
+  // Una imagen que no carga cambia de alto por su aviso: si se estaba viendo lo último, se sigue viendo.
+  const onBroken = useEffectEvent(() => { if (!away) requestAnimationFrame(() => requestAnimationFrame(toBottom)); });
+  useEffect(() => {
+    const el = listRef.current, h = () => onBroken();
+    el?.addEventListener("error", h, true); // no burbujea: se escucha en captura
+    return () => el?.removeEventListener("error", h, true);
+  }, []);
+
+  // ── Un solo botón principal según el paso; el resto, en «Más» ──
+  const sendCode = withClub && status === "procesando" && club?.choice === "code" && !club.codeSent;
+  const main: { label: string; short: string; Icon: LucideIcon; run: () => void; soft?: boolean } | null =
+    unpaid ? { label: "Confirmar pago", short: "Confirmar pago", Icon: ShieldCheck, run: confirmPayment, soft: status === "rechazado" }
+    : sendCode ? { label: "Enviar código del Club", short: "Enviar código", Icon: Ticket, run: () => openSheet("club") }
+    : status === "procesando" ? { label: "Marcar entregado", short: "Marcar entregado", Icon: PackageCheck, run: () => openSheet("deliver") } : null;
+  const wa = waPhone(order.phone);
+  const copy = async (text: string, ok: string) => snack(await copyText(text) ? { text: ok } : { text: "El navegador no dejó copiar: selecciónalo y cópialo a mano", ok: false });
+  const more: MenuItem[] = [
+    ...(sendCode ? [{ label: "Marcar entregado", Icon: PackageCheck, run: () => openSheet("deliver") }] : []),
+    ...(withClub && !sendCode && (status === "procesando" || status === "entregado") ? [{ label: "Enviar un código del Club", Icon: Ticket, run: () => openSheet("club") }] : []),
+    { label: "Copiar todo el pedido", Icon: Copy, run: () => void copy(orderInfoText(order, statusOf(status).label), "Pedido copiado") },
+    ...(wa ? [{ label: "Escribir por WhatsApp", Icon: MessageCircle, href: `https://wa.me/${wa}` }] : []),
+    // Solo copiar: abrirla desde aquí marcaría los mensajes como vistos por el cliente.
+    ...(order.trackUrl ? [{ label: "Copiar enlace del pedido", Icon: Link2, run: () => void copy(order.trackUrl!, "Enlace copiado") }] : []),
+    ...(["verificar", "procesando", "pendiente"].includes(status) ? [{ label: "Rechazar el pago", Icon: XCircle, run: () => openSheet("reject"), danger: true }] : []),
+    ...(status !== "reembolsado" && status !== "pendiente" ? [{ label: "Reembolsar", Icon: Undo2, run: () => openSheet("refund"), danger: true }] : []),
+  ];
+  const mainButton = main && (
+    <button type="button" disabled={busy} onClick={main.run} className={`btn btn-sm min-h-11 ${main.soft ? "btn-secondary" : "btn-success"} ${wide ? "lg:min-h-10" : "min-w-0 flex-1"}`}>
+      {busy && !sheet ? <Loader2 size={17} className="animate-spin" aria-hidden /> : <main.Icon size={17} aria-hidden />} <span className="truncate">{wide ? main.label : main.short}</span>
+    </button>
+  );
+
+  const name = cleanText(order.customerName) || "Cliente", total = money(order.total, order.currency), fields = deliveryFields(order);
+  const products = order.items.map((i, n) => `${real[n].name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ");
+  const auto = <AutoBox order={order} status={status} now={now} />;
+  const usd = expectedUsd(order, rate);
+  const infoBox = <OrderInfo order={order} status={status} real={real} notes={notes} auto={auto} customer={customer} usd={usd} onOpen={onOpen && ((id) => { setInfo(false); onOpen(id); })} />;
+  const short = wide ? [] : [autoNote(order, status, now), ...notes.filter((n) => n.act)].filter((n) => n !== null);
+  const base = { order, busy, error, onClose: closeSheet, onStatus: setStatus };
+
+  return (
+    <div ref={box} className="panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" {...dropProps}>
+      {/* Cabecera */}
+      <header className="flex-shrink-0 border-b border-line">
+        <div className="flex min-h-[60px] items-center gap-2.5 py-2 pl-2 pr-2 lg:pl-4 lg:pr-3">
+          {onBack && <button type="button" onClick={onBack} aria-label="Volver a la lista de chats" className="btn btn-ghost btn-icon lg:hidden"><ArrowLeft size={20} aria-hidden /></button>}
+          <ProductImage src={real[0]?.img ?? order.items[0]?.img} name="" size={42} className="max-sm:hidden" />
+          <div className="min-w-0 flex-1">
+            <h2 className="flex items-center gap-2">
+              <span className="truncate text-[15px] font-bold text-ink">{name}</span>
+              {live.offline ? <span className="flex flex-shrink-0 items-center gap-1 text-xs font-bold text-warn"><WifiOff size={14} aria-hidden /> Reconectando…</span>
+                : live.online ? <span title="Está en la página de su pedido" className="flex flex-shrink-0 items-center gap-1.5 text-xs font-bold text-ok"><span aria-hidden className="h-2 w-2 rounded-full bg-[var(--ok)]" /> En la página</span> : null}
+            </h2>
+            <p className="truncate text-[13px] text-muted" title={products}><b className="font-semibold text-ink">#{order.id}</b> · {total} · {paymentLabel(order.paymentMethod)}<span className="max-sm:hidden"> · {products}</span></p>
+          </div>
+          {(wide || !mainButton) && <StatusPill status={status} className="flex-shrink-0" />}
+          {wide && mainButton}
+          <MoreMenu items={more} disabled={busy} label={wide ? "Más" : ""} />
+        </div>
+        {!wide && mainButton && (
+          <div className="flex items-center gap-2 px-3 pb-2.5">
+            <StatusPill status={status} className="flex-shrink-0" />
+            {mainButton}
+          </div>
+        )}
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          {after && loaded && <ChatStateBar closed={live.chat.closed} problem={live.chat.problem} reopened={live.chat.state === "open"} refunded={status === "reembolsado"} busy={busy} onSet={setChatState} />}
+          <div className="flex max-h-[42%] flex-shrink-0 flex-col"><WarningBar list={warnings} narrow={!wide} onOpen={onOpen} /></div>
+          {!wide && (
+            <div className="flex-shrink-0 space-y-1.5 border-b border-line px-3 py-2">
+              {short.slice(0, 2).map((n) => <button key={n.id} type="button" onClick={() => setInfo(true)} className="block w-full text-left"><Note note={n} compact /></button>)}
+              <button type="button" onClick={() => setInfo(true)} aria-haspopup="dialog" className="flex min-h-11 w-full items-center gap-2 rounded-xl bg-primary-soft px-3 text-left text-[13px] font-bold text-primary">
+                <ClipboardList size={17} aria-hidden className="flex-shrink-0" /> <span className="flex-shrink-0">Datos del pedido</span>
+                <span className="min-w-0 flex-1 truncate font-semibold text-muted">{fields.length ? fields.map((f) => f.value).join(" · ") : products}</span>
+                <ArrowRight size={16} aria-hidden className="flex-shrink-0" />
+              </button>
+            </div>
+          )}
+          {error && !sheet && <div className="flex-shrink-0 border-b border-line bg-danger-soft px-4 py-2.5"><ErrorLine>{error}</ErrorLine></div>}
+          {done && <DoneBar what={DONE[done] ?? "Problema resuelto"} strong={!main} next={next ?? null} now={now} onOpen={onOpen} onClose={() => setDone(null)} />}
+
+          {/* Mensajes */}
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div ref={listRef} role="log" aria-label={`Conversación con ${name}`} tabIndex={0} className="@container/msgs min-h-0 flex-1 overflow-y-auto overscroll-contain bg-page px-3 pb-4 pt-1 lg:px-4">
+              {!loaded ? <LoadingMessages offline={live.offline} />
+                : messages.length + out.length === 0
+                  ? <p className="flex h-full items-center justify-center text-center text-sm text-muted">Aún no hay mensajes en este pedido.</p>
+                  : <Messages messages={messages} out={out} dbId={order.dbId} seenByCustomer={live.seenByCustomer} total={isKnownMethod(order.paymentMethod) ? `${total} por ${paymentLabel(order.paymentMethod)}` : total} guard={guard} onRetry={draft.retry} onDiscard={draft.discard} />}
+            </div>
+            <ToBottom away={away} unseen={unseen} onClick={toBottom} />
+          </div>
+
+          {canWrite
+            ? <Composer ref={composer} draft={draft} groups={groups} closed={!!live.chat.closed && after} wide={wide} toMessage={toMessage} />
+            : <p className="flex flex-shrink-0 items-center justify-center gap-2 border-t border-line px-4 py-3.5 text-[13px] font-semibold text-muted"><Ban size={16} aria-hidden /> Pedido cancelado: aquí ya no se puede escribir.</p>}
+        </div>
+
+        {/* Pantallas anchas: los datos siempre a la vista, sin quitarle alto a los mensajes. */}
+        {wide && <aside aria-label="Datos del pedido" className="w-[304px] flex-shrink-0 overflow-y-auto overscroll-contain border-l border-line px-4 py-4 2xl:w-[380px]">{infoBox}</aside>}
+      </div>
+
+      {dragging && !sheet && (
+        <div className="pointer-events-none absolute inset-2 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary bg-surface/90">
+          <p className="flex items-center gap-2 text-base font-bold text-primary"><ImagePlus size={22} aria-hidden /> Suelta las imágenes para enviarlas</p>
+        </div>
+      )}
+
+      <Dialog open={info && !wide} onClose={() => setInfo(false)} title={`Datos del pedido #${order.id}`} variant="sheet" closeOnBack>{info && infoBox}</Dialog>
+
+      {sheet === "confirm" && <ConfirmSheet {...base} warnings={check(true).filter((w) => w.tone !== "info")} auto={autoText} autoOk={autoValid(order) > 0} what={{ products, account: fields.map((f) => f.value).join(" · ") }} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })} />}
+      {sheet === "deliver" && <DeliverSheet {...base} shots={shots} wide={wide} dragging={dragging} isLink={link} linkSent={linkSent}
+        clubWarning={withClub && club?.choice === "access" && (club.codeSent || codes.length) ? `Le enviaste ${codes.length ? `el código ${codes.join(", ")}` : "un código"} y pidió que lo actives con su cuenta. Si lo activaste tú, anula ese código en kidstoreperu.net: todavía sirve.` : null} />}
+      {sheet === "refund" && <RefundSheet {...base} shots={shots} wide={wide} dragging={dragging} codes={codes} linkSent={linkSent} />}
+      {sheet === "reject" && <RejectSheet {...base} initial={order.proofSeenIn?.length ? "Comprobante repetido o de otro pedido" : ""} />}
+      {sheet === "club" && <ClubSheet order={order} club={club} onClose={() => setSheet(null)} onSent={() => { setSheet(null); patch((l) => (l.club ? { ...l, club: { ...l.club, codeSent: true } } : l)); }} />}
+    </div>
+  );
+}
+
+/** Primera carga: huecos con la forma de una conversación. */
+function LoadingMessages({ offline }: { offline: boolean }) {
+  return (
+    <div role="status" className="space-y-3 pt-4">
+      <p className={offline ? "text-center text-[13px] font-semibold text-warn" : "sr-only"}>{offline ? "El servidor no responde. Se vuelve a intentar solo…" : "Cargando la conversación…"}</p>
+      {[["60%", 150], ["70%", 64], ["45%", 44], ["62%", 64]].map(([w, h], i) => (
+        <div key={i} aria-hidden className={`animate-pulse rounded-2xl border border-line-soft bg-card ${i % 2 ? "ml-auto" : ""}`} style={{ width: w, height: h }} />
+      ))}
+    </div>
+  );
+}
+
+function ChatStateBar({ closed, problem, reopened, refunded, busy, onSet }: {
+  closed: null | "cancelled" | "admin" | "received" | "timeout"; problem: boolean; reopened: boolean; refunded: boolean; busy: boolean; onSet: (s: "open" | "closed") => void;
+}) {
+  const Icon = problem ? MessageCircleWarning : closed ? Lock : LockOpen;
+  const text = problem ? "Avisó de un problema: el chat sigue abierto"
+    : closed ? `Chat cerrado para el cliente: ${closed === "received" ? "confirmó que lo recibió" : closed === "timeout" ? `pasaron 48 h desde ${refunded ? "el reembolso" : "la entrega"}` : "lo cerraste tú"}`
+    : reopened ? "Chat abierto: lo reabriste"
+    : refunded ? "Chat abierto: se cierra solo a las 48 h del reembolso" : "Chat abierto: se cierra cuando confirme que lo recibió o a las 48 h";
+  return (
+    <div className={`flex flex-shrink-0 items-center gap-2 border-b border-line px-3 py-1.5 text-[13px] lg:px-4 ${problem ? "bg-danger-soft font-bold text-danger" : "text-muted"}`}>
+      <Icon size={16} aria-hidden className="flex-shrink-0" /> <span className="min-w-0 flex-1 leading-snug">{text}</span>
+      <button type="button" disabled={busy} onClick={() => onSet(closed ? "open" : "closed")} className="btn btn-secondary btn-sm min-h-10 flex-shrink-0 px-3 lg:min-h-8">
+        {problem && <CheckCheck size={16} aria-hidden />} {closed ? "Reabrir" : problem ? "Resuelto: cerrar" : "Cerrar chat"}
+      </button>
+    </div>
+  );
+}
+
+/** Después de resolver uno, el siguiente que lleva más tiempo esperando está a un toque (o Alt+N). */
+function DoneBar({ what, strong, next, now, onOpen, onClose }: {
+  what: string;
+  /** Este pedido ya no pide nada: el siguiente es el botón principal. */
+  strong: boolean;
+  next: NextChat | null; now: number; onOpen?: (dbId: string) => void; onClose: () => void;
+}) {
+  return (
+    <div role="status" className="flex flex-shrink-0 items-center gap-3 border-b border-line bg-ok-soft px-3 py-2 text-[13px] text-ink lg:px-4">
+      <CheckCheck size={18} aria-hidden className="flex-shrink-0 text-ok" />
+      <p className="min-w-0 flex-1 leading-snug"><b className="block">{what}</b>
+        <span className="block truncate text-muted">{next ? <>Sigue #{next.order.id} · {waiting(next.since, now)} · {next.why}</> : "No queda nadie esperando."}</span></p>
+      {next && onOpen
+        ? <button type="button" onClick={() => onOpen(next.order.dbId)} title="También con Alt+N" aria-label={`Atender el siguiente: pedido #${next.order.id}`} className={`btn btn-sm min-h-11 flex-shrink-0 lg:min-h-9 ${strong ? "btn-primary" : "btn-secondary"}`}><span>Atender<span className="max-sm:hidden"> siguiente</span></span> <ArrowRight size={16} aria-hidden /></button>
+        : <button type="button" onClick={onClose} className="btn btn-ghost btn-sm min-h-10 lg:min-h-9">Entendido</button>}
+    </div>
+  );
+}
+
+interface MenuItem { label: string; Icon: LucideIcon; run?: () => void; href?: string; danger?: boolean }
+function MoreMenu({ items, disabled, label }: { items: MenuItem[]; disabled: boolean; label: string }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    root.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    const out = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", out);
+    return () => document.removeEventListener("pointerdown", out);
+  }, [open]);
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!open) return;
+    if (e.key === "Escape" || e.key === "Tab") { if (e.key === "Escape") e.stopPropagation(); setOpen(false); button.current?.focus(); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const all = [...(root.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])], at = all.indexOf(document.activeElement as HTMLElement);
+    all[(at + (e.key === "ArrowDown" ? 1 : -1) + all.length) % all.length]?.focus();
+  };
+  const cls = (danger?: boolean) => `flex min-h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm font-semibold hover:bg-card-hover focus-visible:bg-card-hover lg:min-h-10 ${danger ? "text-danger" : "text-ink"}`;
+  const inside = ({ Icon, label: text }: MenuItem): ReactNode => <><Icon size={18} aria-hidden className="flex-shrink-0" /> {text}</>;
+  return (
+    <div ref={root} className="relative flex-shrink-0" onKeyDown={onKey}>
+      <button ref={button} type="button" disabled={disabled} onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open} aria-label={label ? undefined : "Más acciones"}
+        className={label ? "btn btn-secondary btn-sm min-h-11 px-3 lg:min-h-10" : "btn btn-ghost btn-icon"}>
+        {label ? <>{label} <ChevronDown size={16} aria-hidden /></> : <MoreHorizontal size={22} aria-hidden />}
+      </button>
+      {open && (
+        <div role="menu" aria-label="Más acciones" className="absolute right-0 top-full z-40 mt-1.5 w-64 rounded-2xl border border-line bg-surface p-1.5 shadow-float">
+          {items.map((i, n) => (
+            <div key={i.label} className={i.danger && !items[n - 1]?.danger ? "mt-1 border-t border-line-soft pt-1" : ""}>
+              {i.href
+                ? <a role="menuitem" href={i.href} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} className={cls()}>{inside(i)}</a>
+                : <button type="button" role="menuitem" onClick={() => { setOpen(false); button.current?.focus(); i.run?.(); }} className={cls(i.danger)}>{inside(i)}</button>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
