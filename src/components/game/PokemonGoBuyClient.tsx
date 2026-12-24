@@ -25,6 +25,7 @@ import {
   AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, TextField, type BuyState,
 } from "@/components/purchase/PurchaseKit";
 import { isBlank } from "@/components/purchase/typed";
+import { oneOf } from "@/components/purchase/again";
 import { useKeptChoice } from "@/components/purchase/useKeptChoice";
 
 const SLUG = "pokemon-go";
@@ -81,6 +82,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
   useKeptChoice(`${SLUG}/${group}`, {
     items: LISTS[group], select: setSelected, data: { trainer, platform },
     restore: (d) => { setTrainer(d.trainer); setPlatform(d.platform); },
+    fill: (d) => { setTrainer(d.gameName ?? ""); setPlatform(oneOf(PLATFORMS.map((x) => x.id), d.platform)); },
   });
   const optionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);

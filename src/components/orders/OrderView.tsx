@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BellRing, Bookmark, CircleHelp, ImagePlus, Loader2, Lock, MessageCircle, ShoppingBag, Store, Ticket } from "lucide-react";
 import { whatsappLink } from "@/config/site";
+import { BuyAgainButton, useBuyAgain } from "@/components/purchase/BuyAgain";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { showNetInvite } from "@/lib/netInvite";
@@ -63,6 +64,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const { user, loading: authLoading } = useAuth();
   const guest = !authLoading && !user;
   const push = useOrderPush(token, EN);
+  const again = useBuyAgain(EN);
   const chatRef = useRef<ChatHandle>(null);
   const stepRef = useRef<HTMLDivElement>(null);
   const base = `/orders/track/${encodeURIComponent(token)}`;
@@ -232,6 +234,8 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
         <p className="mt-0.5 hidden text-[13px] text-muted lg:block">{orderDate(order.createdAt, EN)}</p>
         <div className="mt-3 lg:hidden"><ProgressBar steps={steps} EN={EN} /></div>
         <div className="mt-5 hidden lg:block" role="group" aria-label={EN ? "Order progress" : "Avance del pedido"}><ProgressLine steps={steps} EN={EN} turn={chat ? loaded && turn : status === "pending"} /></div>
+        {/* Cuando ya está todo listo; antes, lo que toca es confirmar que lo recibió. */}
+        {status === "delivered" && (!chat || (loaded && (chat.received || !!chat.info.closed))) && <BuyAgainButton items={order.items} again={again} EN={EN} className="btn-soft mt-4 w-full" />}
       </section>
 
       {/* Qué toca hacer */}
@@ -271,6 +275,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
 
       <input ref={proofFile} type="file" accept="image/*" hidden aria-label={EN ? "Payment screenshot" : "Captura del pago"}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) proof.take(f); }} />
+      {again.dialog}
       {chat && <AccessDialog open={access} onClose={() => setAccess(false)} EN={EN} base={base} state={accounts} />}
     </div>
   );

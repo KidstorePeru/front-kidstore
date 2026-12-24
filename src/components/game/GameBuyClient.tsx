@@ -26,7 +26,7 @@ import {
 import { MAX_LINK, isBlank } from "@/components/purchase/typed";
 import { PlayerCheck, lookNotice, playerCheckError, regionError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 import { useKeptChoice } from "@/components/purchase/useKeptChoice";
-import { GAME_DEFS, type BuyGameId, type GameDef, type Sel, groupHref } from "./gameBuyConfigs";
+import { GAME_DEFS, type BuyGameId, type GameDef, type Sel, fromOrder, groupHref } from "./gameBuyConfigs";
 
 export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; group: string; slug: string | null }) {
   const def: GameDef = GAME_DEFS[game];
@@ -66,6 +66,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   useKeptChoice(`${def.slug}/${g.id}`, {
     items: g.items, select: setSelected, data: { sel, fields, confirmed },
     restore: (d) => { setSel(d.sel); setFields(d.fields); setConfirmed(d.confirmed); },
+    fill: (d) => { const saved = fromOrder(def, g.id, d); setSel(saved.sel); setFields(saved.fields); },
   });
   const optionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);

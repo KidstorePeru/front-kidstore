@@ -1,0 +1,22 @@
+// Identidad y cantidad de una línea del carrito (sin React: también lo usan las reglas de «Comprar de nuevo»).
+import type { CartItem } from "@/context/CartContext";
+
+/** Identidad de una línea del carrito: el producto + los datos para los que se compró (UID, Epic ID,
+ *  meses…). El mismo paquete para dos cuentas distintas son dos líneas (antes se juntaban y se perdía
+ *  un dato). Los regalos de la tienda siguen siendo una línea por objeto. */
+export function lineKey(item: Pick<CartItem, "slug" | "orderData" | "tabLabel">): string {
+  if (item.tabLabel === "Tienda") return item.slug;
+  const od = item.orderData ?? {};
+  const sig = (["user", "gameName", "platform", "months", "uid", "server", "link"] as const)
+    .map(k => String(od[k] ?? "").trim()).join("|");
+  return sig.replace(/\|/g, "") ? `${item.slug}#${sig}` : item.slug;
+}
+
+// Los objetos de la tienda diaria de Fortnite (tabLabel "Tienda") se regalan de uno en uno:
+// una sola unidad por objeto. Para volver a comprarlo hay que cerrar antes ese pedido.
+// Pase Booyah y tarjetas de Free Fire: uno por cuenta (repetidos en la misma, el segundo se pierde). Para otra cuenta se
+// agrega al carrito con su ID: es otra línea («Comprar ahora», en cambio, corrige el ID de la que ya está).
+const ONE_PER_ACCOUNT = /^ff-(pase-booyah|tarjeta-(semanal|mensual))$/;
+export function maxQuantity(item: Pick<CartItem, "tabLabel" | "slug">): number {
+  return item.tabLabel === "Tienda" || ONE_PER_ACCOUNT.test(item.slug) ? 1 : Infinity;
+}

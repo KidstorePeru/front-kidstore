@@ -40,6 +40,7 @@ export default function Dialog({
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const downOutside = useRef(false);
+  const openedAt = useRef(0);
   const lastFocus = useRef<HTMLElement | null>(null);
   // El navegador solo deja frenar el primer Esc o «atrás» de Android; el segundo seguido cierra la ventana aunque su dueño no
   // quiera (está enviando un pago). Si tras avisarle sigue con `open`, se vuelve a abrir tal como estaba.
@@ -63,6 +64,7 @@ export default function Dialog({
       }
       d.toggleAttribute("data-ks-again", again); // sin volver a animar la entrada
       d.showModal();
+      openedAt.current = performance.now();
       if (again) d.focus({ preventScroll: true }); // por si lo que tenía el foco ya no puede recibirlo (botón «Enviando»)
       ((again ? was : initialFocus?.current) ?? d).focus({ preventScroll: true });
     } else if (!open && d.open) d.close();
@@ -85,6 +87,10 @@ export default function Dialog({
         onClose();
       }}
       onFocus={(e) => { lastFocus.current = e.target; }}
+      // El segundo toque de un doble toque cae en la ventana recién abierta: ni la cierra ni pulsa lo que quedó debajo del dedo.
+      onClickCapture={(e) => {
+        if (e.isTrusted && e.detail > 0 && e.timeStamp - openedAt.current < 350) { e.preventDefault(); e.stopPropagation(); }
+      }}
       // Solo cierra si el toque EMPIEZA y TERMINA fuera (seleccionar texto y soltar fuera ya no la cierra).
       onPointerDown={(e) => { downOutside.current = e.target === e.currentTarget; }}
       onClick={(e) => { if (!keepOnOutside && downOutside.current && e.target === e.currentTarget) onClose(); }}

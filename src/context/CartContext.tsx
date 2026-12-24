@@ -8,6 +8,9 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { onClockChange, realNow, syncClock } from "@/lib/clock";
 import { cleanCart, refreshCartFull, type RemovedLine } from "@/lib/cartRefresh";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
+import { lineKey, maxQuantity } from "@/lib/cartLine";
+
+export { lineKey, maxQuantity };
 
 // ── Types ──────────────────────────────────────────────────────
 export interface CartItem {
@@ -46,6 +49,8 @@ interface CartContextType {
   totalItems:  number;
   totalPrice:  number;
   addItem: (item: Omit<CartItem, "quantity">, opts?: { bump?: boolean }) => void;
+  /** «Comprar de nuevo»: agrega varias líneas a la vez. La que ya está (mismo producto y mismos datos) no se suma. */
+  addLines:    (lines: CartItem[]) => void;
   /** `key` = lineKey(item) (un mismo producto puede ir en varias líneas, p. ej. para dos UID). */
   removeItem:  (key: string) => void;
   updateQty:   (key: string, qty: number) => void;
@@ -65,26 +70,6 @@ interface CartContextType {
 // ── Helpers ────────────────────────────────────────────────────
 const CART_KEY = "kidstore_cart";
 const REMOVED_KEY = "kidstore_cart_removed";
-
-/** Identidad de una línea del carrito: el producto + los datos para los que se compró (UID, Epic ID,
- *  meses…). El mismo paquete para dos cuentas distintas son dos líneas (antes se juntaban y se perdía
- *  un dato). Los regalos de la tienda siguen siendo una línea por objeto. */
-export function lineKey(item: Pick<CartItem, "slug" | "orderData" | "tabLabel">): string {
-  if (item.tabLabel === "Tienda") return item.slug;
-  const od = item.orderData ?? {};
-  const sig = (["user", "gameName", "platform", "months", "uid", "server", "link"] as const)
-    .map(k => String(od[k] ?? "").trim()).join("|");
-  return sig.replace(/\|/g, "") ? `${item.slug}#${sig}` : item.slug;
-}
-
-// Los objetos de la tienda diaria de Fortnite (tabLabel "Tienda") se regalan de uno en uno:
-// una sola unidad por objeto. Para volver a comprarlo hay que cerrar antes ese pedido.
-// Pase Booyah y tarjetas de Free Fire: uno por cuenta (repetidos en la misma, el segundo se pierde). Para otra cuenta se
-// agrega al carrito con su ID: es otra línea («Comprar ahora», en cambio, corrige el ID de la que ya está).
-const ONE_PER_ACCOUNT = /^ff-(pase-booyah|tarjeta-(semanal|mensual))$/;
-export function maxQuantity(item: Pick<CartItem, "tabLabel" | "slug">): number {
-  return item.tabLabel === "Tienda" || ONE_PER_ACCOUNT.test(item.slug) ? 1 : Infinity;
-}
 
 // Carritos guardados durante el Black Friday 2026 (en el navegador del cliente): al abrirlos,
 // el precio de oferta vencido vuelve al normal, que durante la oferta era el tachado.
@@ -213,6 +198,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, [change]);
 
+  const addLines = useCallback((lines: CartItem[]) => change(prev => lines.reduce((list, line) => {
+    const key = lineKey(line), twin = list.find(i => lineKey(i) === key);
+    const quantity = Math.min(Math.max(line.quantity, twin?.quantity ?? 0), maxQuantity(line));
+    return twin ? list.map(i => (i === twin ? { ...line, quantity } : i)) : [...list, { ...line, quantity }];
+  }, prev)), [change]);
+
   const removeItem = useCallback((key: string) => {
     change(prev => prev.filter(i => lineKey(i) !== key));
   }, [change]);
@@ -237,7 +228,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   return (
     <CartContext.Provider value={{
       items, totalItems, totalPrice,
-      addItem, removeItem, updateQty, clearCart, restoreCart, holdCart, isInCart,
+      addItem, addLines, removeItem, updateQty, clearCart, restoreCart, holdCart, isInCart,
       removed, dismissRemoved, ready,
     }}>
       {children}

@@ -24,6 +24,7 @@ import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/Pur
 import {
   AccessNotice, ChoiceChips, HowItWorks, MobileBuyBar, NoticeBox, OptionGrid, OrderSummary, Step, StepError, goTo, type BuyState,
 } from "@/components/purchase/PurchaseKit";
+import { oneOf } from "@/components/purchase/again";
 import { useKeptChoice } from "@/components/purchase/useKeptChoice";
 
 const SLUG = "wild-rift";
@@ -76,7 +77,9 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
-  useKeptChoice(`${SLUG}/${group}`, { items: cores ? WILD_CORES : BUNDLES, select: setSelected, data: platform, restore: setPlatform });
+  useKeptChoice(`${SLUG}/${group}`, {
+    items: cores ? WILD_CORES : BUNDLES, select: setSelected, data: platform, restore: setPlatform, fill: (d) => setPlatform(oneOf(PLATFORMS.map((x) => x.id), d.platform)),
+  });
   const optionRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);
 

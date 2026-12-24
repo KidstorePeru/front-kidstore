@@ -25,7 +25,7 @@ export interface StoreProduct {
   name: string; nameEN: string;
   /** Pestaña o forma de entrega («Recarga de Pavos», «Vía Cuenta»). */
   kind: string; kindEN: string;
-  img: string; price: number; priceOld: number;
+  img: string; price: number; priceOld: number; region: string; format: string;
   /** Fin de su oferta con fecha (ms). */
   offerEnd?: number;
   /** Prueba con requisitos (no cualquiera puede usarla): no se anuncia como rebaja. */
@@ -36,7 +36,7 @@ interface Raw {
   slug: string; name?: string; nameEN?: string; amount?: string; amountEN?: string; tab?: string;
   tabLabel?: string; tabLabelEN?: string; subtitle?: string; subtitleEN?: string; productType?: string; img: string;
   price?: number; priceOld?: number; priceCuenta?: number; priceOldCuenta?: number; priceUID?: number; priceOldUID?: number;
-  offerEnd?: number; isTrialProduct?: boolean;
+  offerEnd?: number; isTrialProduct?: boolean; region?: string; format?: string;
 }
 
 function toProduct(game: string, fallbackTab: string, p: Raw): StoreProduct {
@@ -49,6 +49,7 @@ function toProduct(game: string, fallbackTab: string, p: Raw): StoreProduct {
     game, slug: p.slug, tab: p.tab ?? fallbackTab, name, nameEN: p.nameEN ?? p.amountEN ?? name,
     kind: (club ? p.subtitle : p.tabLabel) ?? "", kindEN: (club ? p.subtitleEN : p.tabLabelEN ?? p.tabLabel) ?? "",
     img: p.img, price, priceOld: p.priceOld ?? (byUid ? p.priceOldUID : p.priceOldCuenta) ?? price,
+    region: p.region ?? "", format: p.format ?? "",
     offerEnd: p.offerEnd, trial: p.isTrialProduct,
   };
 }

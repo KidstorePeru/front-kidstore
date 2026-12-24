@@ -49,7 +49,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
-  useKeptChoice(SLUG, { items: LATTICES, select: setSelected, data: uid, restore: setUid });
+  useKeptChoice(SLUG, { items: LATTICES, select: setSelected, data: uid, restore: setUid, fill: (d) => setUid(d.user ?? "") });
   const check = usePlayerCheck({ product: p?.slug ?? null, uid });
   const busy = useRef(false); // un solo clic a la vez mientras se comprueba al jugador
   const optionRef = useRef<HTMLElement>(null);

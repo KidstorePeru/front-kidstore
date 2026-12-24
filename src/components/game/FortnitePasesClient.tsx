@@ -77,6 +77,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   useKeptChoice(`${SLUG}/pases`, {
     items: PASES, select: setSelected, data: { months, epicId },
     restore: (d) => { setMonths(d.months); setEpicId(d.epicId); },
+    fill: (d) => { setMonths(d.months ?? null); setEpicId(d.gameName ?? ""); },
   });
   const pickRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);

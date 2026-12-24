@@ -12,6 +12,7 @@ import {
 import { HelpSteps as Help, InfoList, NoticeBox, type ImgFit } from "@/components/purchase/PurchaseKit";
 import type { Fact } from "@/components/purchase/PurchasePage";
 import { isPlayerId } from "@/components/purchase/typed";
+import type { AgainData } from "@/components/purchase/again";
 import type { CheckKind } from "@/components/purchase/PlayerCheck";
 import { ALL_PLATFORMS as EPIC_PLATFORMS } from "./FortnitePurchaseParts";
 import type { GameKey } from "@/lib/paymentProof";
@@ -111,6 +112,17 @@ export interface GameDef {
 
 /** Enlace de cada pestaña: la primera es la página del juego. */
 export const groupHref = (def: GameDef, id: string) => (id === def.groups[0].id ? `/games/${def.slug}` : `/games/${def.slug}/${id}`);
+
+/** «Comprar de nuevo»: los datos de un pedido anterior, puestos en los campos del paso 2. */
+export function fromOrder(def: GameDef, group: string, d: AgainData): { sel: Sel; fields: Record<string, string> } {
+  const sel: Sel = { ...def.defaults, ...(d.method ? { method: d.method } : {}) };
+  for (const c of def.plan({ group, item: null, sel, EN: false, viaChat: true, tabs: [] }).chips) {
+    // El servidor se guardó con su nombre en español; la plataforma, con su código.
+    const o = c.options.find(({ id, label }) => (c.key === "platform" ? id === d.platform : c.key === "server" && (typeof label === "string" ? label : label[0]) === d.server));
+    if (o) sel[c.key] = o.id;
+  }
+  return { sel, fields: { gameName: d.gameName ?? "", uid: d.uid ?? "", zone: d.server ?? "" } };
+}
 
 // ── Piezas comunes ────────────────────────────────────────────────────────────
 const T = (EN: boolean, t: L2) => (EN ? t[1] : t[0]);

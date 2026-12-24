@@ -17,7 +17,7 @@ import { PROOF_FLOW_KEY, flowOn, uaSlug } from "@/lib/paymentProof";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useBadge } from "@/i18n";
 import {
-  FORTNITE, getTabs, AccessNotice, PlatformChips,
+  ALL_PLATFORMS, FORTNITE, getTabs, AccessNotice, PlatformChips,
   RegionPicker, regionName, regionPrice, type FnRegion,
 } from "@/components/game/FortnitePurchaseParts";
 import NetPromo from "@/components/purchase/NetPromo";
@@ -25,6 +25,7 @@ import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/Pur
 import {
   HowItWorks, MobileBuyBar, OptionGrid, OrderSummary, Step, StepError, goTo, type BuyState,
 } from "@/components/purchase/PurchaseKit";
+import { oneOf } from "@/components/purchase/again";
 import { useKeptChoice } from "@/components/purchase/useKeptChoice";
 
 const SLUG = "fortnite";
@@ -64,6 +65,7 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
   useKeptChoice(`${SLUG}/pavos`, {
     items: PAVOS, select: setSelected, data: { region, platform },
     restore: (d) => { setRegion(d.region); setPlatform(d.platform); },
+    fill: (d) => { setRegion(d.ua ? "ua" : "global"); setPlatform(oneOf(ALL_PLATFORMS.map((x) => x.id), d.platform)); },
   });
   const amountRef = useRef<HTMLElement>(null);
   const detailsRef = useRef<HTMLElement>(null);

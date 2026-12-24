@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import type { PastItem } from "@/components/purchase/again";
 import { api, getToken } from "@/lib/api";
 import { setUnreadMessages } from "@/lib/unread";
 
@@ -12,7 +13,9 @@ export interface MyOrder {
   status:        string;
   createdAt:     string;
   updatedAt?:    string;
-  items: { id: string; name: string; price: number; quantity: number; image?: string | null }[];
+  items: PastItem[];
+  /** Hecho sin iniciar sesión, con este correo. */
+  guest?:        boolean;
   /** Código de la página del pedido (/mi-pedido?c=…); con comprobante, ahí está el chat. */
   trackToken?:   string | null;
   hasChat?:      boolean;

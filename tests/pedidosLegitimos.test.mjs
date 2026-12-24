@@ -160,6 +160,6 @@ test("las plataformas que ofrece la web son las que el panel reconoce", () => {
 
 test("lo que el carrito deja llevar una sola vez es lo mismo que el panel avisa", () => {
   const rule = (f) => /ONE_PER_ACCOUNT = (\/.+\/)/.exec(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"))?.[1];
-  assert.ok(rule("context/CartContext.tsx"));
-  assert.equal(rule("components/admin/priceCheck.ts"), rule("context/CartContext.tsx"));
+  assert.ok(rule("lib/cartLine.ts"));
+  assert.equal(rule("components/admin/priceCheck.ts"), rule("lib/cartLine.ts"));
 });

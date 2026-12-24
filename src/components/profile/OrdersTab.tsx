@@ -5,6 +5,8 @@ import Link from "next/link";
 import { MessageCircle, RefreshCw, Search, SearchX, X } from "lucide-react";
 import StatusPill from "@/components/orders/StatusPill";
 import { FormError } from "@/components/auth/FormKit";
+import { ownItems } from "@/components/purchase/again";
+import { BuyAgainButton, useBuyAgain } from "@/components/purchase/BuyAgain";
 import { ORDER_STATUS, orderStatus } from "@/lib/orderStatus";
 import { normalizeText } from "@/lib/search";
 import { Empty, Thumb } from "./parts";
@@ -30,6 +32,7 @@ export default function OrdersTab({ EN, my }: { EN: boolean; my: ReturnType<type
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [now] = useState(() => Date.now());
+  const again = useBuyAgain(EN);
 
   if (!orders) return failed ? (
     <div className="panel p-5 sm:p-6">
@@ -118,7 +121,7 @@ export default function OrdersTab({ EN, my }: { EN: boolean; my: ReturnType<type
         <section key={g.title} aria-label={g.title}>
           {groups.length > 1 && <h2 className="mb-3 text-[17px] font-bold text-ink">{g.title}</h2>}
           <ul className="grid gap-3 lg:grid-cols-2 lg:gap-4">
-            {g.list.map((o) => <OrderCard key={`${o.orderId}-${o.createdAt}`} o={o} EN={EN} now={now} />)}
+            {g.list.map((o) => <OrderCard key={`${o.orderId}-${o.createdAt}`} o={o} EN={EN} now={now} again={again} />)}
           </ul>
         </section>
       ))}
@@ -127,11 +130,12 @@ export default function OrdersTab({ EN, my }: { EN: boolean; my: ReturnType<type
           {EN ? `Show more (${found.length - limit})` : `Ver más pedidos (${found.length - limit})`}
         </button>
       )}
+      {again.dialog}
     </div>
   );
 }
 
-function OrderCard({ o, EN, now }: { o: MyOrder; EN: boolean; now: number }) {
+function OrderCard({ o, EN, now, again }: { o: MyOrder; EN: boolean; now: number; again: ReturnType<typeof useBuyAgain> }) {
   const made = new Date(o.createdAt);
   const date = made.toLocaleString(EN ? "en-US" : "es-PE", {
     day: "numeric", month: "short", hour: "numeric", minute: "2-digit", ...(made.getFullYear() !== new Date(now).getFullYear() ? { year: "numeric" } : {}),
@@ -180,6 +184,7 @@ function OrderCard({ o, EN, now }: { o: MyOrder; EN: boolean; now: number }) {
           </Link>
         )}
       </div>
+      {o.status === "delivered" && <BuyAgainButton items={ownItems(o)} again={again} EN={EN} order={o.orderId} className="btn-soft mt-3 w-full" />}
     </li>
   );
 }
