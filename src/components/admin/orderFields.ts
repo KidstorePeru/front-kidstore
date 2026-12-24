@@ -94,7 +94,7 @@ const GROUP_LABEL: Record<string, string> = {
   wwlunitauid: "Lunita · por UID", wwpaseuid: "Suscripción Mensual · por UID",
   hoktokens: "Tokens · por ID de jugador", ffdiamantes: "Diamantes · por ID de jugador",
   ffbooyah: "Pase Booyah · por ID de jugador", fftarjetas: "Tarjeta de Diamantes · por ID de jugador", bsoro: "Oro · por ID de jugador",
-  mldiamantes: "Diamantes · por ID y Zone ID", mlsemanal: "Pase Semanal · por ID y Zone ID", sggemas: "Gemas · por ID de usuario", tftcoins: "TFT Coins", lolrp: "RP · con su cuenta", rlcreditos: "Créditos",
+  mldiamantes: "Diamantes · por ID y Zone ID", mlsemanal: "Pase Semanal · por ID y Zone ID", sggemas: "Gemas · por ID de usuario", tftcoins: "TFT Coins", lolrp: "RP · con su cuenta", brgemas: "Gemas · con su cuenta", brpases: "Pase · con su cuenta", rlcreditos: "Créditos",
   rbxusuario: "Robux · solo con su usuario", rbxpass: "Robux · comprando su Gamepass",
   rbxrobux: "Robux · con su cuenta", rbxplus: "Roblox Plus", rbxgrupo: "Robux · desde el grupo",
   dcnitro: "Nitro · con su cuenta", dcprueba: "Nitro de prueba 3 meses · se envía un link", dcmejoras: "Mejoras del servidor",

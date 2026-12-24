@@ -149,7 +149,7 @@ function oddGift(name: string, price: number): string | null {
 }
 
 /** De estos la web solo deja llevar uno (los mismos que CartContext.tsx → maxQuantity). */
-const ONE_PER_ACCOUNT = /^ff-(pase-booyah|tarjeta-(semanal|mensual))$/;
+const ONE_PER_ACCOUNT = /^(ff-(pase-booyah|tarjeta-(semanal|mensual))|brawl-pass(-plus)?|brawl-cup-pro-pass)$/;
 /** Más de esto en una línea casi nunca es normal. */
 const MANY = 10;
 

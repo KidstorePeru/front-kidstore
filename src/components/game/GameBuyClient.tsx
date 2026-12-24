@@ -15,7 +15,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
-import { PROOF_FLOW_KEYS, cleanZone, flowOn } from "@/lib/paymentProof";
+import { PROOF_FLOW_KEYS, cleanZone, codeLogin, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
 import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/PurchasePage";
@@ -205,7 +205,8 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
     if (!(await ready()) || !p) return;
     const line = cartLine(p), key = lineKey(line);
     if (inCartNow.some((i) => lineKey(i) === key && i.quantity >= maxQuantity(i))) {
-      setNotice(EN ? "It's already in your cart: one per account. For another account, change the ID." : "Ya está en tu carrito: es uno por cuenta. Para otra cuenta, cambia el ID.");
+      setNotice(plan.field ? (EN ? "It's already in your cart: one per account. For another account, change the ID." : "Ya está en tu carrito: es uno por cuenta. Para otra cuenta, cambia el ID.")
+        : (EN ? "It's already in your cart: one per account. For another account, place another order." : "Ya está en tu carrito: es uno por cuenta. Para otra cuenta, haz otro pedido."));
       return;
     }
     addItem(line);
@@ -266,7 +267,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
 
         {hasStep2 && (
           <Step ref={detailsRef} n={2} title={L(plan.step2 ?? (["Tus datos", "Your details"] as const))}
-            done={!Object.keys(missing).some((k) => k !== "option") && check.view !== "invalid" && check.view !== "format"}>
+            done={(plan.chips.length > 0 || !!plan.field || !!plan.confirm) && !Object.keys(missing).some((k) => k !== "option") && check.view !== "invalid" && check.view !== "format"}>
             <div className="space-y-4">
               {plan.chips.map((c) => (
                 <ChoiceChips key={c.key}
@@ -317,7 +318,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
                   {plan.field.help}
                 </div>
               )}
-              {plan.access && <AccessNotice viaChat={viaChat} EN={EN} account={plan.access} />}
+              {plan.access && <AccessNotice viaChat={viaChat} EN={EN} account={plan.access} byCode={codeLogin(def.flow)} />}
             </div>
           </Step>
         )}

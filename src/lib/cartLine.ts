@@ -16,7 +16,8 @@ export function lineKey(item: Pick<CartItem, "slug" | "orderData" | "tabLabel">)
 // una sola unidad por objeto. Para volver a comprarlo hay que cerrar antes ese pedido.
 // Pase Booyah y tarjetas de Free Fire: uno por cuenta (repetidos en la misma, el segundo se pierde). Para otra cuenta se
 // agrega al carrito con su ID: es otra línea («Comprar ahora», en cambio, corrige el ID de la que ya está).
-const ONE_PER_ACCOUNT = /^ff-(pase-booyah|tarjeta-(semanal|mensual))$/;
+// Pases de Brawl Stars: también uno por cuenta, pero la línea no dice de qué cuenta es: para otra, otro pedido.
+const ONE_PER_ACCOUNT = /^(ff-(pase-booyah|tarjeta-(semanal|mensual))|brawl-pass(-plus)?|brawl-cup-pro-pass)$/;
 export function maxQuantity(item: Pick<CartItem, "tabLabel" | "slug">): number {
   return item.tabLabel === "Tienda" || ONE_PER_ACCOUNT.test(item.slug) ? 1 : Infinity;
 }

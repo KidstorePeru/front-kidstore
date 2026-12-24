@@ -26,6 +26,7 @@ import { ALL_MOBILE_LEGENDS_PRODUCTS } from "@/data/mobilelegends";
 import { ALL_STUMBLE_GUYS_PRODUCTS }   from "@/data/stumbleguys";
 import { ALL_TFT_PRODUCTS }           from "@/data/tft";
 import { ALL_LOL_PRODUCTS }           from "@/data/leagueoflegends";
+import { ALL_BRAWL_STARS_PRODUCTS }   from "@/data/brawlstars";
 import { ALL_DISCORD_PRODUCTS }       from "@/data/discord";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "@/data/rocketleague";
 
@@ -139,6 +140,11 @@ export const CATALOG: CatalogGame[] = [
     slug: "league-of-legends", name: "League of Legends",
     tabs: [{ id: "rp", label: "RP" }],
     products: prods(ALL_LOL_PRODUCTS, "rp"),
+  },
+  {
+    slug: "brawl-stars", name: "Brawl Stars",
+    tabs: [{ id: "gemas", label: "Gemas" }, { id: "pases", label: "Pases" }],
+    products: prods(ALL_BRAWL_STARS_PRODUCTS, "gemas"),
   },
   {
     slug: "team-fight-tactics", name: "Teamfight Tactics",

@@ -24,6 +24,7 @@ export const GAMES = {
   stumbleguys: "Stumble Guys",
   tft: "Teamfight Tactics",
   lol: "League of Legends",
+  brawl: "Brawl Stars",
   rocketleague: "Rocket League",
   roblox: "Roblox",
   discord: "Discord",
@@ -91,6 +92,8 @@ const GROUPS: GroupDef[] = [
   { id: "sggemas", game: "stumbleguys", test: /^sg-\d+-gemas$/, mode: "uid" },
   { id: "tftcoins", game: "tft", test: /^tft-coins-\d+$/ },
   { id: "lolrp", game: "lol", test: /^lol-\d+-rp$/ },
+  { id: "brgemas", game: "brawl", test: /^brawl-\d+-gemas$/ },
+  { id: "brpases", game: "brawl", list: ["brawl-pass", "brawl-pass-plus", "brawl-cup-pro-pass"] },
   { id: "rlcreditos", game: "rocketleague", test: /^creditos-\d+$/ },
   { id: "rbxusuario", game: "roblox", test: /^usuario-\d+-robux$/, mode: "user" },
   { id: "rbxpass", game: "roblox", test: /^gamepass-\d+$/, mode: "pass" },
@@ -237,6 +240,17 @@ export function accessGameName(kind: string | null | undefined): string | null {
 
 /** ¿Hay que pedirle el acceso a su cuenta? (no en regalos ni en recargas por UID) */
 export const needsAccess = (kind: DeliveryKind) => kind !== "gift" && kind !== "uid";
+
+/** Cómo se entra a lo que pide una cuenta, sin contar lo demás del pedido: Brawl Stars con un regalo de Fortnite es «brawl»,
+ *  no «multi», porque solo se pide la cuenta de Brawl Stars. Si nada pide cuenta, lo mismo que deliveryKind. */
+export function askedKind(ids: string[]): DeliveryKind {
+  const own = ids.filter((id) => needsAccess(deliveryKind([id])));
+  return deliveryKind(own.length ? own : ids);
+}
+
+/** Juegos a los que se entra con el correo y un código que llega en ese momento (Supercell ID): no existe contraseña y nunca
+ *  se pide. Vale con la clave de un juego o con la forma de entrega del pedido. Igual en el back: lib/paymentProof.js. */
+export const codeLogin = (kind: string | null | undefined) => kind === "brawl";
 
 /** Club de Fortnite Global: se puede activar con un código (ver lib/club.ts). */
 export const CLUB_CODE_PRODUCT = "club-turquia";

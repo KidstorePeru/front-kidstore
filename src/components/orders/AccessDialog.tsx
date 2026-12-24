@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { Eye, EyeOff, Loader2, Lock, ShieldCheck } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { api } from "@/lib/api";
-import { accessGameName } from "@/lib/paymentProof";
+import { accessGameName, codeLogin } from "@/lib/paymentProof";
 import { type AccessState, type Account, accountGame, accountKind, accountLogin, accountProducts, sharersOf } from "./access";
 
 /**
@@ -38,6 +38,8 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [same, setSame] = useState(false);
+  // Con Supercell ID no hay contraseña: solo su correo (el código llega cuando entramos y va por el chat).
+  const byCode = codeLogin(account?.game);
   // Otras que faltan y suelen usar esa misma cuenta (los juegos de HoYoverse, los de Riot, los de Epic).
   const others = account ? sharersOf(account, choices) : [];
   const [busy, setBusy] = useState(false);
@@ -45,13 +47,14 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!login.trim() || !password || busy) return;
+    if (!login.trim() || (!byCode && !password) || busy) return;
+    if (byCode && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login.trim())) { setError(EN ? "Check the email: it's the one you use for your Supercell ID." : "Revisa el correo: es el que usas en tu Supercell ID."); return; }
     setBusy(true);
     setError("");
     // El servidor recibe qué producto es (su código) y anota el nombre que tiene en el pedido.
     const send = (items: string[]) => api<{ success: boolean; items?: string[] }>(`${base}/access`, {
       method: "POST",
-      body: JSON.stringify({ login: login.trim(), password, items }),
+      body: JSON.stringify({ login: login.trim(), password: byCode ? "" : password, items }),
     });
     const items = [account, ...(same ? others : [])].flatMap((a) => a?.refs[0] ?? []);
     let { data, error: err, status } = await send(items);
@@ -67,7 +70,9 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
     <form onSubmit={submit} autoComplete="off" className="space-y-4" aria-describedby={error ? `${id}-e` : undefined}>
       <p className="flex items-start gap-2.5 rounded-xl bg-ok-soft p-3 text-[13px] leading-relaxed text-ink">
         <ShieldCheck size={20} aria-hidden className="mt-0.5 flex-shrink-0 text-ok" />
-        {EN ? "It's stored encrypted, only our team sees it and it's deleted automatically when your order ends (max. 24 h). If you get a verification code, send it in the chat."
+        {byCode ? (EN ? "We only need your email: Supercell ID has no password. It's stored encrypted and deleted automatically when your order ends (max. 24 h). When we sign in you'll get a code: send it in the chat."
+            : "Solo necesitamos tu correo: Supercell ID no usa contraseña. Se guarda cifrado y se borra solo al terminar tu pedido (máx. 24 h). Cuando entremos te llegará un código: mándalo por el chat.")
+          : EN ? "It's stored encrypted, only our team sees it and it's deleted automatically when your order ends (max. 24 h). If you get a verification code, send it in the chat."
             : "Se guarda cifrado, solo lo ve nuestro equipo y se borra solo al terminar tu pedido (máx. 24 h). Si te llega un código de verificación, mándalo por el chat."}
       </p>
       {account && (choices.length > 1 ? (
@@ -89,11 +94,11 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
         <p className="text-sm leading-snug text-muted [overflow-wrap:anywhere]">{EN ? "For" : "Para"} <b className="font-semibold text-ink">{accountProducts(account, EN)}</b> · {accountGame(account)}</p>
       ))}
       <div>
-        <label htmlFor={`${id}-l`} className="field-label">{EN ? "Email or username" : "Correo o usuario"}</label>
-        <input id={`${id}-l`} value={login} onChange={(e) => setLogin(e.target.value)} maxLength={200} autoComplete="off" autoCapitalize="none" spellCheck={false} required
+        <label htmlFor={`${id}-l`} className="field-label">{byCode ? (EN ? "Your Supercell ID email" : "Correo de tu Supercell ID") : EN ? "Email or username" : "Correo o usuario"}</label>
+        <input id={`${id}-l`} value={login} onChange={(e) => { setLogin(e.target.value); setError(""); }} maxLength={200} inputMode={byCode ? "email" : undefined} autoComplete="off" autoCapitalize="none" spellCheck={false} required
           name="ks-account-login" className="field" />
       </div>
-      <div>
+      {!byCode && <div>
         <label htmlFor={`${id}-p`} className="field-label">{EN ? "Password" : "Contraseña"}</label>
         <span className="relative block">
           <input id={`${id}-p`} value={password} onChange={(e) => setPassword(e.target.value)} maxLength={200} required
@@ -103,7 +108,7 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
             {show ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
           </button>
         </span>
-      </div>
+      </div>}
       {others.length > 0 && (
         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm leading-snug text-ink">
           <input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} className="h-[18px] w-[18px] flex-shrink-0 accent-[var(--primary)]" />
@@ -111,7 +116,7 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
         </label>
       )}
       {error && <p id={`${id}-e`} role="alert" className="field-error">{error}</p>}
-      <button type="submit" disabled={busy || !login.trim() || !password} className="btn btn-success w-full">
+      <button type="submit" disabled={busy || !login.trim() || (!byCode && !password)} className="btn btn-success w-full">
         {busy ? <Loader2 size={17} aria-hidden className="animate-spin" /> : <Lock size={17} aria-hidden />} {EN ? "Send securely" : "Enviar de forma segura"}
       </button>
     </form>

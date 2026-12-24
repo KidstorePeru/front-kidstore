@@ -73,7 +73,7 @@ function clean(o, about, ctx = {}) {
 test("todo el catálogo, en español y en inglés, con los datos de cada juego", async () => {
   let n = 0;
   for (const slug of SLUGS) for (const EN of [false, true]) {
-    const it = cart(slug, { EN, n: ++n, quantity: /^ff-(pase|tarjeta)/.test(slug) ? 1 : 1 + (n % 3) });
+    const it = cart(slug, { EN, n: ++n, quantity: /^(ff-(pase|tarjeta)|brawl-(pass|cup))/.test(slug) ? 1 : 1 + (n % 3) });
     if (!it) continue;
     const o = await buy([it], { lang: EN ? "EN" : "ES" });
     clean(o, `${slug} ${EN ? "EN" : "ES"}`);
@@ -142,7 +142,7 @@ test("carritos mezclados al azar, con cuentas distintas y nombres de todo tipo",
   for (let k = 0; k < 250; k++) {
     const EN = rnd(2) === 1, lines = new Map();
     for (let i = 0, many = 1 + rnd(5); i < many; i++) {
-      const slug = pick(SLUGS, rnd(SLUGS.length)), it = cart(slug, { EN, n: rnd(50), quantity: /^ff-(pase|tarjeta)/.test(slug) ? 1 : 1 + rnd(4) });
+      const slug = pick(SLUGS, rnd(SLUGS.length)), it = cart(slug, { EN, n: rnd(50), quantity: /^(ff-(pase|tarjeta)|brawl-(pass|cup))/.test(slug) ? 1 : 1 + rnd(4) });
       if (it) lines.set(`${slug}#${JSON.stringify(it.orderData)}`, it);
     }
     if (!lines.size) continue;

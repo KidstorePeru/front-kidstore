@@ -238,8 +238,9 @@ function AccessCard({ m, dbId, guard }: { m: ChatMessage; dbId: string; guard: (
         : data ? (
           <div className="mt-2">
             <div className="divide-y divide-line-soft">
-              <Secret label="Correo o usuario" value={data.login} visible />
-              <Secret label="Contraseña" value={data.password} visible={show} onToggle={() => setShow((v) => !v)} />
+              <Secret label={data.password ? "Correo o usuario" : "Correo"} value={data.login} visible />
+              {data.password ? <Secret label="Contraseña" value={data.password} visible={show} onToggle={() => setShow((v) => !v)} />
+                : <p className="py-2 text-[13px] leading-snug">Sin contraseña: se entra con un código que le llega al cliente. Pídeselo con el atajo <b>«Pedir código»</b>.</p>}
             </div>
             <p className="mt-1.5 text-xs text-subtle">Se oculta solo en 2 minutos y se borra al marcar Entregado o Rechazado.</p>
           </div>

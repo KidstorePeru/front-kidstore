@@ -27,7 +27,7 @@ export const accessFact = (EN: boolean, viaChat: boolean, needs: boolean, what?:
 const ACCENT: Record<string, string> = {
   "fortnite": "#38A6FF", "wild-rift": "#38BDF8", "marvel-rivals": "#FBD133", "pokemon-go": "#FFCB05", "roblox": "#F2392F",
   "genshin-impact": "#E8C67A", "zenless-zone-zero": "#D7F205", "honkai-star-rail": "#9DB2FF", "wuthering-waves": "#6FE0CF",
-  "honor-of-kings": "#F0B94B", "team-fight-tactics": "#F5A93B", "league-of-legends": "#D9A941", "discord": "#7C88FF", "rocket-league": "#FF7F1F",
+  "honor-of-kings": "#F0B94B", "team-fight-tactics": "#F5A93B", "league-of-legends": "#D9A941", "brawl-stars": "#FFC61A", "discord": "#7C88FF", "rocket-league": "#FF7F1F",
   "free-fire": "#FFA024", "mobile-legends": "#4FA6FF", "blood-strike": "#FF5140", "stumble-guys": "#3CCBFF",
 };
 export interface GameRef { slug: string; name: string }

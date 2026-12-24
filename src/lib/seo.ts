@@ -49,6 +49,7 @@ export const GROUP_PAGES: Record<string, Record<string, string>> = {
   "stumble-guys":       { gemas: "/games/stumble-guys" },
   "team-fight-tactics": { coins: "/games/team-fight-tactics" },
   "league-of-legends":  { rp: "/games/league-of-legends" },
+  "brawl-stars":        { gemas: "/games/brawl-stars", pases: "/games/brawl-stars/pases" },
   "discord":            { nitro: "/games/discord", mejoras: "/games/discord/mejoras" },
   "rocket-league":      { creditos: "/games/rocket-league" },
 };

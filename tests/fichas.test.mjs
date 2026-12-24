@@ -32,7 +32,7 @@ test("un ID de jugador solo lleva números (con o sin espacios)", () => {
 test("«Oferta» lleva descuento de verdad y «Mejor valor» es lo más barato por unidad", async () => {
   // Juegos cuya cantidad ya es todo lo que se recibe (en los de HoYoverse el paquete grande trae además un bono del juego).
   const lists = {
-    fortnite: "PAVOS", wildrift: "WILD_CORES", freefire: "DIAMANTES_FF", bloodstrike: "ORO", mobilelegends: "DIAMANTES_ML", stumbleguys: "GEMAS", leagueoflegends: "RP",
+    fortnite: "PAVOS", wildrift: "WILD_CORES", freefire: "DIAMANTES_FF", bloodstrike: "ORO", mobilelegends: "DIAMANTES_ML", stumbleguys: "GEMAS", leagueoflegends: "RP", brawlstars: "GEMAS_BRAWL",
     rocketleague: "CREDITOS", marvelrivals: "LATTICES", roblox: "VIA_CUENTA",
   };
   for (const [file, name] of Object.entries(lists)) {

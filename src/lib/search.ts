@@ -27,6 +27,7 @@ const KEYWORDS: Record<string, string> = {
   "stumble-guys":       "stumble gemas fichas",
   "team-fight-tactics": "tft riot games coins",
   "league-of-legends":  "lol leagueoflegends riot games points rp lan las",
+  "brawl-stars":        "brawlstars bs supercell pase",
   "discord":            "nitro boost",
   "rocket-league":      "creditos credits",
 };

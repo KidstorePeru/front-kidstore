@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { whatsappLink } from "@/config/site";
 import { type OrderRefund, refundMoney } from "@/lib/orderChat";
-import { type DeliveryKind, type DirectMode, accessGameName } from "@/lib/paymentProof";
+import { type DeliveryKind, type DirectMode, accessGameName, codeLogin } from "@/lib/paymentProof";
 import type { Tone } from "@/lib/tones";
 import { type AccessState, accountGame, accountLogin, accountProducts } from "./access";
 import { CopyBox } from "./chat/CodeCards";
@@ -20,6 +20,8 @@ export interface Step {
   tone: Tone;
   /** Le toca hacer algo a él. */
   turn: boolean;
+  /** En vez de «No tienes que hacer nada». */
+  tag?: string;
   title: string;
   text: string;
   action?: { label: string; icon: LucideIcon; do: StepDo; green?: boolean };
@@ -96,7 +98,8 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
         : !got ? (EN ? "Send us the access to each account" : "Envíanos el acceso de cada cuenta")
         : left === 1 ? (EN ? "We still need the access to one account" : "Falta el acceso de una cuenta")
         : (EN ? `We still need ${left} accesses` : `Faltan ${left} accesos`),
-      text: next ? (EN ? `It's your ${accountLogin(next)} account. It's encrypted and deleted when we finish.` : `Es tu cuenta de ${accountLogin(next)}. Va cifrado y se borra al terminar.`)
+      text: next ? codeLogin(next.game) ? (EN ? "We only need your Supercell ID email, no password. It's encrypted and deleted when we finish." : "Solo necesitamos el correo de tu Supercell ID, sin contraseña. Va cifrado y se borra al terminar.")
+        : (EN ? `It's your ${accountLogin(next)} account. It's encrypted and deleted when we finish.` : `Es tu cuenta de ${accountLogin(next)}. Va cifrado y se borra al terminar.`)
         : (got ? (EN ? `We already have ${got} of ${accounts.length}. ` : `Ya tenemos ${got} de ${accounts.length}. `) : "")
           + (left === 1 ? (EN ? "It's encrypted and deleted when we finish." : "Va cifrado y se borra al terminar.")
             : (EN ? "Send them one at a time: they're encrypted and deleted when we finish." : "Envíalos uno por uno: van cifrados y se borran al terminar.")),
@@ -109,15 +112,19 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
     return { icon: KeyRound, tone: "ok", turn: true, hours: true,
       title: game ? (EN ? `Send us your ${game} account access` : `Envíanos el acceso a tu cuenta de ${game}`)
         : (EN ? "Send us your account access" : "Envíanos el acceso a tu cuenta"),
-      text: EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar.",
+      text: codeLogin(kind) ? (EN ? "We only need your Supercell ID email, no password. It's encrypted and deleted when we finish." : "Solo necesitamos el correo de tu Supercell ID, sin contraseña. Va cifrado y se borra al terminar.")
+        : EN ? "We need it to load your order. It's encrypted and deleted when we finish." : "Lo necesitamos para cargar tu pedido. Va cifrado y se borra al terminar.",
       action: canSendAccess ? send : undefined,
       link: clubCode ? { label: EN ? "I'd rather activate it myself with a code" : "Mejor lo activo yo con un código", do: "code" } : undefined };
   }
   if (status === "processing") {
+    const code = codeLogin(kind) || access.accounts.some((a) => codeLogin(a.game)); // el código llega siempre
     return { icon: Gamepad2, tone: "primary", turn: false, hours: true,
+      tag: code && !closed ? (EN ? "Keep an eye on your email" : "Atento a tu correo") : undefined,
       title: closed ? (access.accounts.length > 1 ? (EN ? "We have the access to your accounts" : "Ya tenemos el acceso a tus cuentas") : (EN ? "We have your account access" : "Ya tenemos el acceso a tu cuenta")) : (EN ? "We're loading your order" : "Estamos cargando tu pedido"),
       text: (clubSent ? (EN ? "Your Crew code is in the chat: you can redeem it now. " : "Tu código del Club está en el chat: ya puedes canjearlo. ") : "")
-        + (EN ? "Keep your email at hand: if you get a verification code, type it in the chat." : "Ten tu correo a mano: si te llega un código de verificación, escríbelo en el chat."),
+        + (code ? (EN ? "Keep your email at hand: when we sign in, Supercell will send you a code. Type it in the chat as soon as you get it." : "Ten tu correo a mano: cuando entremos, Supercell te enviará un código. Escríbelo en el chat apenas te llegue.")
+          : EN ? "Keep your email at hand: if you get a verification code, type it in the chat." : "Ten tu correo a mano: si te llega un código de verificación, escríbelo en el chat."),
       link: canSendAccess ? { label: access.accounts.length > 1 ? (EN ? "Send an access again" : "Volver a enviar un acceso") : (EN ? "Send the access again" : "Volver a enviar el acceso"), do: "access" } : undefined };
   }
   if (status === "rejected") {
@@ -198,7 +205,7 @@ export default function NextStep({ step, EN, proof, onDo, children }: { step: St
   const tag = step.turn ? TAGS.turn : TAGS.wait;
   const image = step.action?.do === "image" ? step.action : step.link?.do === "image" ? step.link : null;
   return (
-    <StepCard icon={step.icon} tone={step.tone} tag={EN ? tag.en : tag.es} title={step.title} text={step.text}>
+    <StepCard icon={step.icon} tone={step.tone} tag={step.tag ?? (EN ? tag.en : tag.es)} title={step.title} text={step.text}>
       <>
         {step.extra}
         {image && <ProofAction EN={EN} label={image.label} main={image === step.action} proof={proof} onPick={() => onDo("image")} />}

@@ -16,7 +16,7 @@ const METHOD_LABEL: Record<string, [string, string]> = {
 const COVER: Record<GameKey | "fortnite", string> = {
   fortnite: "fortnite", wildrift: "wild-rift", marvelrivals: "marvel-rivals", pokemongo: "pokemon-go", genshin: "genshin-impact", hsr: "honkai-star-rail",
   zzz: "zenless-zone-zero", wuwa: "wuthering-waves", hok: "honor-of-kings", freefire: "free-fire", bloodstrike: "blood-strike", mlbb: "mobile-legends",
-  stumbleguys: "stumble-guys", tft: "team-fight-tactics", lol: "league-of-legends", rocketleague: "rocket-league", roblox: "roblox", discord: "discord",
+  stumbleguys: "stumble-guys", tft: "team-fight-tactics", lol: "league-of-legends", brawl: "brawl-stars", rocketleague: "rocket-league", roblox: "roblox", discord: "discord",
 };
 export const orderDate = (iso: string, EN: boolean) => new Date(iso).toLocaleString(EN ? "en-US" : "es-PE", { dateStyle: "medium", timeStyle: "short" });
 export const money = (n: number, currency: string) => `${currency === "USD" ? "$" : "S/"} ${amountText(n)}`;

@@ -16,6 +16,7 @@ import { ALL_MOBILE_LEGENDS_PRODUCTS } from "./mobilelegends";
 import { ALL_STUMBLE_GUYS_PRODUCTS }   from "./stumbleguys";
 import { ALL_TFT_PRODUCTS }           from "./tft";
 import { ALL_LOL_PRODUCTS }           from "./leagueoflegends";
+import { ALL_BRAWL_STARS_PRODUCTS }   from "./brawlstars";
 import { ALL_DISCORD_PRODUCTS }       from "./discord";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "./rocketleague";
 
@@ -106,6 +107,13 @@ export const games: Game[] = [
     category: "moba", tags: ["MOBA", "Nuevo"],
     popular: true,
     products: summarize(ALL_LOL_PRODUCTS),
+  },
+  {
+    id: "19", name: "Brawl Stars", slug: "brawl-stars",
+    image: "/games/brawl-stars.jpg", banner: "/games/brawl-stars.jpg", logoAt: "top",
+    category: "shooter", tags: ["Shooter", "Nuevo"],
+    popular: true,
+    products: summarize(ALL_BRAWL_STARS_PRODUCTS),
   },
   {
     id: "6", name: "Genshin Impact", slug: "genshin-impact",

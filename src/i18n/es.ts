@@ -17,6 +17,7 @@ export const es = {
     itemsPlural:   "productos",
     maxOne:        "Los objetos de la tienda de Fortnite se compran de uno en uno.",
     onePerAccount: "Es uno por cuenta. Para otra cuenta, agrégalo desde su página con el otro ID.",
+    onePerOrder: "Es uno por cuenta. Para otra cuenta, haz otro pedido.",
   },
 
   // ── Checkout ──────────────────────────────────────────

@@ -18,6 +18,7 @@ export const en: Translations = {
     itemsPlural:   "items",
     maxOne:        "Fortnite Item Shop items can only be bought one at a time.",
     onePerAccount: "One per account. For another account, add it from its page with the other ID.",
+    onePerOrder: "One per account. For another account, place another order.",
   },
 
   // ── Checkout ──────────────────────────────────────────

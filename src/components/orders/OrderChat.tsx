@@ -4,7 +4,7 @@
 import { type ReactNode, type Ref, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ImagePlus, Lock, Maximize2, MessageCircle, MessagesSquare, RotateCcw, WifiOff } from "lucide-react";
 import { whatsappLink } from "@/config/site";
-import { needsAccess } from "@/lib/paymentProof";
+import { codeLogin, needsAccess } from "@/lib/paymentProof";
 import { lastId } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
 import { useMinute, useServiceHours } from "@/lib/useServiceHours";
@@ -160,7 +160,7 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
 
       {canWrite ? (
         <Composer ref={composer} token={token} EN={EN} replies={replies} onSend={submit} onFocus={() => { if (isTouchScreen()) onFull(true); }}
-          secure={chat.order?.status !== "processing" || !needsAccess(chat.kind) || (chat.club?.option && chat.club.choice !== "access" && !chat.accessSent) ? null : chat.accessSent ? "sent" : "button"} />
+          secure={chat.order?.status !== "processing" || !needsAccess(chat.kind) || (chat.access.accounts.length > 0 && chat.access.accounts.every((a) => codeLogin(a.game))) || (chat.club?.option && chat.club.choice !== "access" && !chat.accessSent) ? null : chat.accessSent ? "sent" : "button"} />
       ) : (
         <Closed EN={EN} chat={chat} orderNo={orderNo} onReopen={onReopen} busy={reopening} />
       )}

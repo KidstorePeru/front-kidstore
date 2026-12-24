@@ -27,6 +27,7 @@ import { DIAMANTES_ML, PASES_ML } from "@/data/mobilelegends";
 import { GEMAS } from "@/data/stumbleguys";
 import { TFT_COINS } from "@/data/tft";
 import { RP } from "@/data/leagueoflegends";
+import { GEMAS_BRAWL, PASES_BRAWL } from "@/data/brawlstars";
 import { CREDITOS } from "@/data/rocketleague";
 import { SOLO_USUARIO, VIA_CUENTA, ROBLOX_PLUS, VIA_GRUPO, VIA_GAMEPASS, GRUPOS, gamepassPrice, plusTierBenefits, robuxNumber } from "@/data/roblox";
 import { NITRO, MEJORAS } from "@/data/discord";
@@ -227,16 +228,18 @@ function FreeFireNotice({ slug, EN }: { slug?: string; EN: boolean }) {
   );
 }
 
-/** "Cómo funciona" cuando entramos a su cuenta (el acceso se envía después de pagar). */
+/** "Cómo funciona" cuando entramos a su cuenta (el acceso se envía después de pagar). `code`: se entra con su correo y un
+ *  código, sin contraseña (lib/paymentProof.ts → codeLogin). */
 function accessHow(EN: boolean, viaChat: boolean, o: {
-  what: L2; ask: L2; done: L2; account: L2; faqs?: { q: L2; a: L2 }[]; doneText?: L2;
+  what: L2; ask: L2; done: L2; account: L2; faqs?: { q: L2; a: L2 }[]; doneText?: L2; code?: { steps: L2; why: L2 };
 }) {
   return {
     steps: [
       { title: T(EN, ["Eliges y pagas", "Choose and pay"]),
         text: EN ? `Pick ${o.what[1]}${o.ask[1]}, and ${PAY[1]}${viaChat ? ", then upload the screenshot" : ""}.`
                  : `Elige ${o.what[0]}${o.ask[0]}, y ${PAY[0]}${viaChat ? "; luego subes la captura" : ""}.` },
-      viaChat
+      o.code ? { title: T(EN, ["Accedemos a tu cuenta", "We access your account"]), text: T(EN, o.code.steps) }
+      : viaChat
         ? { title: T(EN, ["Nos envías el acceso", "Send us the access"]),
             text: T(EN, ["Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro.",
                          "Upload your payment screenshot and, in your order chat, send us your account access with the secure button."]) }
@@ -248,7 +251,8 @@ function accessHow(EN: boolean, viaChat: boolean, o: {
     faqs: [
       { q: T(EN, ["¿Qué necesitan de mi cuenta?", "What do you need from my account?"]), a: T(EN, o.account) },
       { q: T(EN, ["¿Por qué me pedirán un código?", "Why will you ask me for a code?"]),
-        a: EN ? `Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the delivery.`
+        a: o.code ? T(EN, o.code.why)
+          : EN ? `Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the delivery.`
               : `Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos la entrega.` },
       ...(o.faqs ?? []).map((f) => ({ q: T(EN, f.q), a: T(EN, f.a) })),
     ],
@@ -368,6 +372,16 @@ const LOL_LOGIN = loginChip("League of Legends", [
   { id: "playstation", label: "PlayStation", icon: true },
 ]);
 const LOL_SERVER = serverChip([["LAN", "LAN"], ["LAS", "LAS"]]);
+/** Brawl Stars: se entra con Supercell ID (su correo y un código que le llega en ese momento). */
+const supercellCode = (viaChat: boolean): { steps: L2; why: L2 } => ({
+  steps: viaChat
+    ? ["Subes la captura del pago y, en el chat de tu pedido, nos envías el correo de tu Supercell ID con el botón seguro. Te llega un código a ese correo y nos lo pasas por el chat.",
+       "Upload your payment screenshot and, in your order chat, send us your Supercell ID email with the secure button. A code arrives at that email and you send it to us in the chat."]
+    : ["Te contactamos por WhatsApp para pedirte el correo de tu Supercell ID y el código que te llegue.",
+       "We contact you on WhatsApp to ask for your Supercell ID email and the code you receive."],
+  why: [`Supercell ID no usa contraseña: cada vez que alguien inicia sesión, envía un código a tu correo. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} apenas te llegue y terminamos la entrega.`,
+        `Supercell ID has no password: every time someone signs in, it sends a code to your email. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} as soon as you get it and we finish the delivery.`],
+});
 const WW_LOGIN = loginChip("Wuthering Waves", [
   { id: "kuro", label: "Kuro", icon: true }, { id: "email", label: ["Correo", "Email"], icon: true },
   { id: "facebook", label: "Facebook", icon: true }, { id: "google", label: "Google", icon: true },
@@ -852,6 +866,45 @@ export const GAME_DEFS = {
           BONUS(["RP", "RP"], [1275, 105]),
         ] }),
     }),
+  },
+  brawl: {
+    slug: "brawl-stars", name: "Brawl Stars", flow: "brawl",
+    facts: [["fast", "En minutos", "In minutes"], ["region", "Región Global", "Global region"]],
+    groups: [
+      { id: "gemas", tab: ["Gemas", "Gems"], icon: Gem, items: GEMAS_BRAWL.map((p) => ({ ...base(p) })),
+        section: ["Gemas", "Gems"],
+        title: ["Recarga de Gemas de Brawl Stars", "Brawl Stars Gems top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+      { id: "pases", tab: ["Pases", "Passes"], icon: Ticket, items: PASES_BRAWL.map((p) => ({ ...base(p) })),
+        section: ["Pases", "Passes"],
+        title: ["Brawl Pass y Pro Pass de Brawl Stars", "Brawl Stars Brawl Pass and Pro Pass"],
+        step1: ["Elige el pase", "Choose the pass"], choose: ["Elige un pase", "Choose a pass"] },
+    ],
+    plan: ({ group, EN, viaChat }) => {
+      const pass = group === "pases";
+      return {
+        chips: [],
+        access: "Brawl Stars",
+        step2: ["Acceso a tu cuenta", "Your account access"],
+        notices: pass ? (
+          <NoticeBox tone="warn" icon={<CalendarDays size={19} />} title={T(EN, ["El pase es para la temporada actual", "The pass is for the current season"])}>
+            {T(EN, ["Mira en el juego cuántos días le quedan. Si ya tienes ese pase en esta temporada, no lo compres. El Brawl Pass Plus ya incluye todo lo del Brawl Pass: elige solo uno de los dos.",
+                    "Check in the game how many days are left. If you already have that pass this season, don't buy it. Brawl Pass Plus already includes everything in Brawl Pass: choose only one of the two."])}
+          </NoticeBox>
+        ) : undefined,
+        rows: [row(EN, REGION, "Global"), row(EN, DELIVERY, MINUTES)],
+        how: accessHow(EN, viaChat, { what: pass ? ["el pase", "the pass"] : ["la cantidad", "the amount"], ask: ["", ""],
+          done: pass ? ["Recibes tu pase", "Get your pass"] : ["Recibes tus Gemas", "Get your Gems"], doneText: pass ? undefined : THEY_ARRIVE,
+          code: supercellCode(viaChat),
+          account: ["Solo el correo de tu Supercell ID y el código que te llegue cuando entremos. No necesitamos ninguna contraseña.",
+                    "Only your Supercell ID email and the code you receive when we sign in. We don't need any password."],
+          faqs: [
+            { q: ["¿Y si mi cuenta no tiene Supercell ID?", "What if my account doesn't have a Supercell ID?"],
+              a: ["Créalo gratis antes de comprar: en Brawl Stars, entra a Ajustes, toca Supercell ID y sigue los pasos con tu correo. Sin él no podemos acceder a tu cuenta.",
+                  "Create it for free before buying: in Brawl Stars, open Settings, tap Supercell ID and follow the steps with your email. Without it we can't access your account."] },
+          ] }),
+      };
+    },
   },
   rocketleague: {
     slug: "rocket-league", name: "Rocket League", flow: "rocketleague",

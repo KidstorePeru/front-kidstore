@@ -578,7 +578,23 @@ export function NoticeBox({ tone, icon, title, children }: { tone: Tone; icon: R
 }
 
 /** Cómo se envía el acceso a la cuenta. Con el chat del pedido encendido: botón seguro; si no, WhatsApp. */
-export function AccessNotice({ viaChat, EN, account }: { viaChat: boolean; EN: boolean; account?: string }) {
+export function AccessNotice({ viaChat, EN, account, byCode = false }: {
+  viaChat: boolean; EN: boolean; account?: string;
+  /** Se entra con su correo y un código, sin contraseña (Supercell ID). */
+  byCode?: boolean;
+}) {
+  if (byCode) {
+    return (
+      <NoticeBox tone="ok" icon={viaChat ? <Lock size={19} /> : <MessageCircle size={19} />}
+        title={EN ? `We need to access your ${account} account` : `Necesitamos acceder a tu cuenta de ${account}`}>
+        {viaChat
+          ? (EN ? "After paying and uploading your screenshot, your order chat opens: send us your Supercell ID email there with the secure button. When we sign in, you'll get a code at that email: send it to us in the same chat. No password needed."
+                : "Después de pagar y subir la captura se abre el chat de tu pedido: ahí nos envías el correo de tu Supercell ID con el botón seguro. Cuando entremos, te llegará un código a ese correo: nos lo pasas por el mismo chat. No hace falta ninguna contraseña.")
+          : (EN ? "After paying, we'll ask you on WhatsApp for your Supercell ID email and the code you receive. No password needed."
+                : "Después de pagar te pedimos por WhatsApp el correo de tu Supercell ID y el código que te llegue. No hace falta ninguna contraseña.")}
+      </NoticeBox>
+    );
+  }
   if (viaChat) {
     return (
       <NoticeBox tone="ok" icon={<Lock size={19} />}

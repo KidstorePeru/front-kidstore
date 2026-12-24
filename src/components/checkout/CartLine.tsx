@@ -91,7 +91,7 @@ export default function CartLine({ item, problem = "", onQty, onRemove }: {
             {item.quantity > 1 && <span className="block whitespace-nowrap text-[13px] text-subtle">{formatPrice(item.price)} {EN ? "each" : "c/u"}</span>}
           </p>
         </div>
-        {atMax && <p className="mt-1.5 text-[13px] leading-snug text-subtle">{item.tabLabel === "Tienda" ? t.cart.maxOne : t.cart.onePerAccount}</p>}
+        {atMax && <p className="mt-1.5 text-[13px] leading-snug text-subtle">{item.tabLabel === "Tienda" ? t.cart.maxOne : item.orderData?.uid ? t.cart.onePerAccount : t.cart.onePerOrder}</p>}
       </div>
     </li>
   );

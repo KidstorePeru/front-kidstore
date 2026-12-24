@@ -16,6 +16,7 @@ import { ALL_MOBILE_LEGENDS_PRODUCTS } from "@/data/mobilelegends";
 import { ALL_STUMBLE_GUYS_PRODUCTS } from "@/data/stumbleguys";
 import { ALL_TFT_PRODUCTS } from "@/data/tft";
 import { ALL_LOL_PRODUCTS } from "@/data/leagueoflegends";
+import { ALL_BRAWL_STARS_PRODUCTS } from "@/data/brawlstars";
 import { ALL_DISCORD_PRODUCTS } from "@/data/discord";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "@/data/rocketleague";
 import { gameKey, productKey, tabKey } from "@/config/visibility";
@@ -60,7 +61,7 @@ const ROBLOX = [...ALL_ROBLOX_PRODUCTS, ...ROBLOX_CATALOG.filter((p) => !ALL_ROB
 
 const FIXED: StoreProduct[] = ([
   ["roblox", "usuario", ROBLOX], ["free-fire", "diamantes", ALL_FREE_FIRE_PRODUCTS],
-  ["league-of-legends", "rp", ALL_LOL_PRODUCTS],
+  ["league-of-legends", "rp", ALL_LOL_PRODUCTS], ["brawl-stars", "gemas", ALL_BRAWL_STARS_PRODUCTS],
   ["genshin-impact", "cristales", ALL_GENSHIN_PRODUCTS], ["mobile-legends", "diamantes", ALL_MOBILE_LEGENDS_PRODUCTS],
   ["marvel-rivals", "lattices", ALL_MARVEL_RIVALS_PRODUCTS], ["wild-rift", "cores", ALL_WILDRIFT_PRODUCTS],
   ["pokemon-go", "coins", ALL_POKEMON_GO_PRODUCTS], ["zenless-zone-zero", "fotogramas", ALL_ZZZ_PRODUCTS],

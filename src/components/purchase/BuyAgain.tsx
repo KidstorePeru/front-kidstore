@@ -80,7 +80,9 @@ function AgainDialog({ EN, lines, open, onClose }: { EN: boolean; lines: AgainLi
       {text}{name && <span className="sr-only">: {name}</span>}{going === id && <Loader2 size={14} className="animate-spin" aria-hidden />}
     </Link>
   );
-  const alone = ready.some((l) => l.line.quantity > 1) || ready.length > 1;
+  // Brawl Stars no guarda nada que revisar: su correo se pide después de pagar.
+  const withData = ready.some((l) => l.line.orderData);
+  const alone = withData && (ready.some((l) => l.line.quantity > 1) || ready.length > 1);
 
   return (
     <Dialog open={open} onClose={onClose} title={EN ? "Buy again" : "Comprar de nuevo"} width={480} closeOnBack closeLabel={EN ? "Close" : "Cerrar"}
@@ -96,13 +98,14 @@ function AgainDialog({ EN, lines, open, onClose }: { EN: boolean; lines: AgainLi
         {inCart.length > 0 && !going && <p className="mt-2.5 text-center text-[13px] leading-snug text-muted">{EN ? "It's added to what you already have in your cart." : "Se agrega a lo que ya tienes en tu carrito."}</p>}
       </>}>
       {ready.length > 0 && <>
-        <p className="text-[15px] leading-relaxed text-muted">{EN ? "We'll use the same details as last time. Check that they're still right." : "Usaremos los mismos datos de la vez pasada. Revisa que sigan siendo los correctos."}</p>
+        <p className="text-[15px] leading-relaxed text-muted">{withData ? (EN ? "We'll use the same details as last time. Check that they're still right." : "Usaremos los mismos datos de la vez pasada. Revisa que sigan siendo los correctos.")
+          : (EN ? "After you pay, we'll ask you for access to your account." : "Después de pagar te pedimos el acceso a tu cuenta.")}</p>
         <ul className="divide-y divide-line">
           {ready.map((l, i) => (
             <Row key={i} img={l.line.img} name={`${l.line.name}${l.line.quantity > 1 ? ` ×${l.line.quantity}` : ""}`} price={formatPrice(l.line.price * l.line.quantity)}
               where={[gameNameOf(l.line), regionLabel(l.line, EN)].filter(Boolean).join(" · ")}>
               <ItemData item={l.line} EN={EN} className="mt-1" />
-              {go(`${i}`, l.href, EN ? "Change my details" : "Cambiar mis datos", l.line.name, () => keepAgain(l.href, l.data))}
+              {l.line.orderData && go(`${i}`, l.href, EN ? "Change my details" : "Cambiar mis datos", l.line.name, () => keepAgain(l.href, l.data))}
             </Row>
           ))}
         </ul>
