@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import {
   ADMIN_COOKIE, adminCredentials, createAdminSession, readDevice, safeEqual, setAdminCookie, setDeviceCookie,
 } from "@/lib/adminSession";
-import { KNOWS_PASSWORD } from "@/lib/auditText";
-import { proxyToBackend, readJson } from "@/lib/backend";
+import { readJson } from "@/lib/backend";
+import { alertOwner } from "@/lib/loginAlert";
 import { clientIp, deviceName, fromThisSite, ipKey, loginGuard } from "@/lib/loginGuard";
 import { checkTotp, totpState } from "@/lib/totp";
 
@@ -11,7 +11,6 @@ export const dynamic = "force-dynamic";
 
 const MAX_BODY = 4 * 1024;
 const FAIL_MS = 700; // todo acceso fallido tarda lo mismo en responder
-const ALERT_GAP_MS = 60 * 60_000;
 // Códigos de 6 cifras equivocados desde equipos desconocidos: quien llega hasta ahí ya sabe la contraseña, así que tiene un
 // tope propio, para todo internet. Con 30 cada 15 min, desde muchas IP, había un 50 % de acertar en 80 días; así, en 2,6 años.
 const MAX_WRONG_CODES = 10;
@@ -29,19 +28,7 @@ const tooMany = (wait: number) => {
   return reply(429, `Demasiados intentos fallidos. Espera ${min} min e inténtalo de nuevo.`, { code: "LOCKED", retryAfter: s }, { "Retry-After": String(s) });
 };
 
-// Correo al dueño (lo manda el back): entró un equipo nuevo, o alguien agotó los intentos. Va aparte: si el back no
-// responde, el acceso sigue igual. Lo de «bloqueado», como mucho una vez por hora; aparte, el más serio: quien probaba
-// códigos tenía la contraseña correcta (hay que cambiarla ya).
-const shared = globalThis as typeof globalThis & { __ksBlockedAlertAt?: number; __ksStolenAlertAt?: number; __ksWrongCodes?: { n: number; resetAt: number } };
-function alertOwner(kind: "login" | "blocked", ip: string, device: string, knowsPassword = false) {
-  if (kind === "blocked") {
-    const gap = knowsPassword ? "__ksStolenAlertAt" : "__ksBlockedAlertAt";
-    if (Date.now() - (shared[gap] ?? 0) < ALERT_GAP_MS) return;
-    shared[gap] = Date.now();
-  }
-  const body = { kind, ip, device: knowsPassword ? device + KNOWS_PASSWORD : device, ...(knowsPassword ? { knowsPassword } : {}) };
-  proxyToBackend("/admin/login-alert", { method: "POST", admin: true, body, timeoutMs: 10_000 }).catch(() => {});
-}
+const shared = globalThis as typeof globalThis & { __ksWrongCodes?: { n: number; resetAt: number } };
 /** ms que faltan para volver a aceptar códigos de equipos desconocidos (0 = se aceptan). */
 const codesWait = (now = Date.now()) => {
   const c = shared.__ksWrongCodes;
@@ -70,7 +57,7 @@ export async function POST(request: Request) {
 
   const fail = async (error: string, code: string) => {
     console.warn(`[admin-login] Intento fallido de acceso al panel (${code}, IP ${ip}).`);
-    if (guard.wait(key, !!known) > 0 || (!known && codesWait() > 0)) alertOwner("blocked", ip, device, code === "TOTP_WRONG");
+    if (guard.wait(key, !!known) > 0 || (!known && codesWait() > 0)) alertOwner("blocked", ip, device, code === "TOTP_WRONG" ? "knows" : undefined);
     const left = guard.left(key);
     await new Promise((r) => setTimeout(r, Math.max(0, started + FAIL_MS - Date.now())));
     const hint = left === 0 ? " Era el último intento: espera 15 min." : left <= 2 ? ` Te queda${left === 1 ? "" : "n"} ${left} intento${left === 1 ? "" : "s"}.` : "";

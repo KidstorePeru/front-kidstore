@@ -126,7 +126,7 @@ const REST: { Icon: LucideIcon; t: Tone; body: ReactNode }[] = [
   { Icon: ToggleRight, t: "violet", body: <><b>Cobro con captura:</b> elige qué juegos piden la captura del pago y se atienden por chat. Apagado, ese juego vuelve a WhatsApp.</> },
   { Icon: Eye, t: "info", body: <><b>Qué se muestra:</b> oculta un juego, una pestaña o un producto sin borrarlo (por ejemplo, si se agotó).</> },
   { Icon: Sparkles, t: "warn", body: <><b>Temporada:</b> la decoración de fechas especiales, como Halloween. Sigue el calendario sola.</> },
-  { Icon: ShieldCheck, t: "ok", body: <><b>Seguridad:</b> activa ahí la <b>verificación en dos pasos</b> (además de la contraseña, pide un código de tu celular), quita los equipos que ya no usas de los que reciben avisos y mira los últimos movimientos del panel.</> },
+  { Icon: ShieldCheck, t: "ok", body: <><b>Seguridad:</b> activa ahí la <b>verificación en dos pasos</b> (además de la contraseña, pide un código de tu celular), comprueba que el <b>respaldo</b> de cada día está hecho, quita los equipos que ya no usas de los que reciben avisos y mira los últimos movimientos del panel.</> },
   { Icon: SunMoon, t: "cyan", body: <><b>Tema claro u oscuro:</b> se cambia al final del menú (también en el celular) y se recuerda en ese equipo.</> },
 ];
 const KEYS = [

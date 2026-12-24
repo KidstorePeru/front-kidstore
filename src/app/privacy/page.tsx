@@ -10,7 +10,7 @@ export default function PrivacyPage() {
   const isEN = usePreferences().lang === "EN";
   return (
     <LegalPage EN={isEN} title={isEN ? "Privacy Policy" : "Política de Privacidad"} lead={isEN ? "Your privacy is important to us" : "Tu privacidad es importante para nosotros"}
-      updated={isEN ? "Last updated: December 23, 2026" : "Última actualización: 23 de diciembre de 2026"}
+      updated={isEN ? "Last updated: December 24, 2026" : "Última actualización: 24 de diciembre de 2026"}
       related={{
         title: isEN ? "See also:" : "Ver también:",
         links: [{ href: "/terms", label: isEN ? "Terms" : "Términos" }, { href: "/refunds", label: isEN ? "Refunds" : "Reembolsos" }],
@@ -83,8 +83,8 @@ export default function PrivacyPage() {
       <Section icon={<Lock size={18}/>} title={isEN ? "Security" : "Seguridad"}>
         <P>
           {isEN
-            ? <>KidStore uses <strong>up-to-date security systems</strong>. Your KidStore password is stored <strong>encrypted</strong> and never shared. Never write your game password in messages or forms: account access is sent only with the <strong>secure button</strong> in your order chat; it&apos;s stored encrypted, only our team sees it and it&apos;s <strong>deleted when the order ends</strong> (within 24 h at most). We access game accounts <strong>only for the time needed</strong> to complete deliveries.</>
-            : <>KidStore utiliza <strong>sistemas de seguridad actualizados</strong>. Tu contrase&ntilde;a de KidStore se almacena de forma <strong>cifrada</strong> y nunca se comparte. Nunca escribas la contrase&ntilde;a de tu juego en mensajes ni formularios: el acceso a tu cuenta se env&iacute;a solo con el <strong>bot&oacute;n seguro</strong> del chat de tu pedido; se guarda cifrado, solo lo ve nuestro equipo y <strong>se borra al terminar el pedido</strong> (como m&aacute;ximo en 24 h). Accedemos a las cuentas de juego <strong>solo el tiempo necesario</strong> para completar las entregas.</>}
+            ? <>KidStore uses <strong>up-to-date security systems</strong>. Your KidStore password is stored <strong>encrypted</strong> and never shared. Never write your game password in messages or forms: account access is sent only with the <strong>secure button</strong> in your order chat; it&apos;s stored encrypted, only our team sees it and it&apos;s <strong>deleted when the order ends</strong> (within 24 h at most). We access game accounts <strong>only for the time needed</strong> to complete deliveries. We also keep <strong>encrypted backups</strong> of our database for up to 6 months, so information you ask us to delete may remain in them until they expire. Access sent with the secure button is never included.</>
+            : <>KidStore utiliza <strong>sistemas de seguridad actualizados</strong>. Tu contrase&ntilde;a de KidStore se almacena de forma <strong>cifrada</strong> y nunca se comparte. Nunca escribas la contrase&ntilde;a de tu juego en mensajes ni formularios: el acceso a tu cuenta se env&iacute;a solo con el <strong>bot&oacute;n seguro</strong> del chat de tu pedido; se guarda cifrado, solo lo ve nuestro equipo y <strong>se borra al terminar el pedido</strong> (como m&aacute;ximo en 24 h). Accedemos a las cuentas de juego <strong>solo el tiempo necesario</strong> para completar las entregas. Tambi&eacute;n guardamos <strong>copias de seguridad cifradas</strong> de nuestra base de datos durante un m&aacute;ximo de 6 meses, as&iacute; que lo que nos pidas borrar puede seguir en ellas hasta que venzan. El acceso que env&iacute;as con el bot&oacute;n seguro nunca va en esas copias.</>}
         </P>
       </Section>
 

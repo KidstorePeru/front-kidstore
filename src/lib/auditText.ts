@@ -1,7 +1,7 @@
 // Registro del panel (GET /admin/audit) en palabras sencillas, para la pestaña Seguridad. El servidor guarda
 // { action, detail }; si aparece una acción que no está aquí, se muestra con su nombre técnico: nunca se esconde nada.
 
-export type AuditKind = "access" | "alert" | "order" | "chat" | "auto" | "review" | "complaint" | "device" | "account" | "settings";
+export type AuditKind = "access" | "alert" | "order" | "chat" | "auto" | "review" | "complaint" | "backup" | "device" | "account" | "settings";
 export interface AuditEntry { id: number; action: string; detail?: Record<string, unknown> | null; at: string }
 
 const STATUS: Record<string, string> = {
@@ -51,9 +51,14 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
     case "auto.target":       return { kind: "auto", ...inOrder("Se corrigió el ID de una recarga") };
     case "auto.retry":        return { kind: "auto", ...inOrder("Se reintentó una recarga automática") };
     case "auto.manual":       return { kind: "auto", ...inOrder("Se marcó una recarga como hecha a mano") };
+    case "backup.run":        return { kind: "backup", text: "Se pidió un respaldo a mano" }; // se anota al empezar: cómo salió se ve en Respaldos
+    case "backup.download":   return { kind: "access", text: `Se descargó el respaldo${/^\d{4}-\d\d-\d\d$/.test(s("day")) ? ` del ${s("day").split("-").reverse().join("/")}` : ""}`, note: "El archivo va cifrado: sin el código de recuperación no se abre" };
+    case "backup.key":        return { kind: "access", text: "Se vio el código de recuperación de los respaldos" };
+    case "backup.alert":      return { kind: "alert", text: `Se te avisó: la tienda llevaba ${Number(d.days) > 0 ? `${Number(d.days)} días` : "más de 48 horas"} sin respaldo` };
   }
   // Acciones de acceso y avisos: el nombre exacto lo pone el servidor.
   if (s("device").endsWith(KNOWS_PASSWORD)) return { kind: "alert", text: "Alguien puso bien tu contraseña y falló el código de 6 cifras", note: `Si no fuiste tú, cámbiala ya. ${(where ?? "").replace(KNOWS_PASSWORD, "")}` };
+  if (d.inside === true) return { kind: "alert", text: "Alguien dentro del panel falló la contraseña al pedir el código de recuperación", note: `Si no fuiste tú, cámbiala ya en Railway. ${where ?? ""}`.trim() };
   if (/block/.test(action) || (/login/.test(action) && s("kind") === "blocked")) return { kind: "alert", text: "Se bloqueó el acceso por varios intentos fallidos", note: where };
   if (/login|session/.test(action)) return { kind: "access", text: "Entró un equipo nuevo al panel", note: where };
   if (/push|device/.test(action)) {

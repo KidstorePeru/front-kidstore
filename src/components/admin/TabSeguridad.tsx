@@ -1,18 +1,20 @@
 "use client";
-// Panel → Seguridad: verificación en dos pasos, equipos que reciben avisos y últimos movimientos. Aquí no se guarda ni se
+// Panel → Seguridad: verificación en dos pasos, respaldos, equipos que reciben avisos y últimos movimientos. Aquí no se guarda ni se
 // envía ninguna clave: la del segundo paso se crea en este navegador y el dueño la copia en Railway.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  BellRing, BookMarked, CheckCircle2, CircleAlert, Clock, Copy, Eye, KeyRound, LogIn, MessageCircle, Monitor, PackageCheck, RefreshCw,
+  BellRing, BookMarked, CheckCircle2, CircleAlert, Clock, DatabaseBackup, Eye, KeyRound, LogIn, MessageCircle, Monitor, PackageCheck, RefreshCw,
   Settings2, ShieldAlert, ShieldCheck, Smartphone, Star, Trash2, TriangleAlert, UserRound, Zap, type LucideIcon,
 } from "lucide-react";
 import { auditText, deviceTitle, type AuditEntry, type AuditKind } from "@/lib/auditText";
+import { dateTime, time, when } from "@/lib/limaTime";
 import { chatDay, isNewDay } from "@/lib/orderChat";
 import { deviceLabel, devicePushState } from "@/lib/push";
 import { qrMatrix, qrPath } from "@/lib/qr";
-import { timeoutSignal } from "@/lib/timeoutSignal";
 import { tone, toneBox, type Tone } from "@/lib/tones";
 import { canTestCode, inGroups, newTotpSecret, otpauthUrl, testCode } from "@/lib/totpSetup";
+import BackupBlock from "./BackupBlock";
+import { call, Card, CopyButton, Failed, NEEDS_UPDATE, Note, Skeleton, Var, type Load } from "./securityUi";
 
 interface Status {
   totp: "off" | "on" | "bad"; trusted: boolean; oldVars: "none" | "left" | "used";
@@ -20,39 +22,14 @@ interface Status {
 }
 /** `current`: es el equipo desde el que se mira. `seenAt`: la última vez que abrió el panel. Un servidor anterior no los manda. */
 interface Device { id: number; label?: string | null; createdAt?: string | null; seenAt?: string | null; lastOkAt?: string | null; current?: boolean }
-/** "old": el servidor de la tienda aún no tiene esa ruta (versión anterior). */
-type Load<T> = { state: "loading" } | { state: "error"; text: string } | { state: "old" } | { state: "ok"; data: T };
-
-/** Hora de Lima. El «a. m.» no se separa de su hora al partir la línea. */
-const lima = (t: string | number, o: Intl.DateTimeFormatOptions) =>
-  new Date(t).toLocaleString("es-PE", { timeZone: "America/Lima", ...o }).replace(/(\d)\s([ap])\.\s?m\./, "$1\u00a0$2.\u00a0m.");
-const dateTime = (t: string | number) => lima(t, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-const time = (t: string | number) => lima(t, { hour: "numeric", minute: "2-digit" });
-/** «hoy, 2:08 a. m.», «lun. 21 dic., 9:15 p. m.» */
-const when = (iso: string) => `${chatDay(iso).replace(/^(Hoy|Ayer)$/, (d) => d.toLowerCase())}, ${time(iso)}`;
-
-async function call<T>(url: string, init?: RequestInit): Promise<Load<T>> {
-  try {
-    const res = await fetch(url, { cache: "no-store", ...init, signal: timeoutSignal(20_000) });
-    if (res.status === 401) {
-      window.location.replace(`/admin/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-      return { state: "loading" };
-    }
-    const json = await res.json().catch(() => null);
-    if (res.ok && json?.success !== false && json) return { state: "ok", data: json as T };
-    if (res.status === 404 && !json?.code) return { state: "old" };
-    return { state: "error", text: json?.error || "No se pudo cargar." };
-  } catch {
-    return { state: "error", text: "No se pudo conectar. Revisa tu internet." };
-  }
-}
 
 export default function TabSeguridad() {
   const [status, setStatus] = useState<Load<Status>>({ state: "loading" });
-  const [changes, setChanges] = useState(0); // equipos quitados aquí: la lista de movimientos se vuelve a pedir
+  const [changes, setChanges] = useState(0); // algo se hizo aquí (quitar un equipo, un respaldo): la lista de movimientos se vuelve a pedir
   const load = useCallback(async () => setStatus(await call<Status>("/api/admin-security")), []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- load() espera al servidor antes de tocar el estado
   useEffect(() => { void load(); }, [load]);
+  const changed = useCallback(() => setChanges((n) => n + 1), []);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
@@ -62,73 +39,15 @@ export default function TabSeguridad() {
         {/* En el celular, una sola columna en otro orden: los equipos van antes que la lista larga de movimientos. */}
         <div className="contents xl:flex xl:flex-col xl:gap-5">
           <TwoSteps status={status} />
+          <BackupBlock onChange={changed} />
           <Movements changes={changes} />
         </div>
         <div className="contents xl:flex xl:flex-col xl:gap-5">
-          <Devices onChange={() => setChanges((n) => n + 1)} />
+          <Devices onChange={changed} />
           <Tips />
         </div>
       </div>
     </div>
-  );
-}
-
-/* ── Piezas ─────────────────────────────────────────────────────────────── */
-
-function Card({ title, text, side, order, children }: { title: string; text?: string; side?: ReactNode; order: string; children: ReactNode }) {
-  return (
-    <section className={`panel min-w-0 p-5 sm:p-6 ${order}`}>
-      <div className="flex min-h-9 items-center justify-between gap-3">
-        <h2 className="min-w-0 text-lg font-bold leading-snug text-ink">{title}</h2>
-        {side && <div className="flex-shrink-0">{side}</div>}
-      </div>
-      {text && <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted">{text}</p>}
-      <div className="mt-5">{children}</div>
-    </section>
-  );
-}
-
-const Skeleton = ({ rows = 3 }: { rows?: number }) => (
-  <div aria-hidden className="space-y-4">
-    {Array.from({ length: rows }, (_, i) => (
-      <div key={i} className="flex items-center gap-3">
-        <span className="h-10 w-10 flex-shrink-0 animate-pulse rounded-xl bg-sunken" />
-        <span className="flex-1 space-y-2">
-          <span className="block h-3.5 w-3/4 animate-pulse rounded bg-sunken" />
-          <span className="block h-3 w-1/3 animate-pulse rounded bg-sunken" />
-        </span>
-      </div>
-    ))}
-  </div>
-);
-
-function Failed({ text, onRetry }: { text: string; onRetry: () => void }) {
-  return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm" style={toneBox("danger")}>
-      <span className="font-semibold">{text}</span>
-      <button type="button" onClick={onRetry} className="btn btn-secondary btn-sm max-sm:min-h-11"><RefreshCw size={15} aria-hidden /> Reintentar</button>
-    </div>
-  );
-}
-
-const Note = ({ children, icon: Icon = Clock }: { children: ReactNode; icon?: LucideIcon }) => (
-  <p className="flex items-start gap-2.5 text-sm leading-relaxed text-muted"><Icon size={17} className="mt-0.5 flex-shrink-0 text-subtle" aria-hidden /><span>{children}</span></p>
-);
-const NEEDS_UPDATE = "Se verá aquí cuando el servidor de la tienda tenga la versión nueva.";
-
-const Var = ({ children }: { children: ReactNode }) => <code className="whitespace-nowrap rounded-md bg-sunken px-1.5 py-0.5 font-mono text-[12.5px] font-semibold text-ink">{children}</code>;
-
-function CopyButton({ text, label, className = "btn btn-secondary btn-sm whitespace-nowrap max-sm:min-h-11 max-sm:flex-1 max-sm:px-2" }: { text: string; label: string; className?: string }) {
-  const [state, setState] = useState<"" | "ok" | "bad">("");
-  useEffect(() => { if (!state) return; const t = setTimeout(() => setState(""), 2500); return () => clearTimeout(t); }, [state]);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setState("ok"); } catch { setState("bad"); }
-  };
-  return (
-    <button type="button" className={className} aria-live="polite" onClick={() => void copy()}>
-      {state === "ok" ? <CheckCircle2 size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
-      {state === "ok" ? "Copiado" : state === "bad" ? "Cópialo a mano" : label}
-    </button>
   );
 }
 
@@ -391,7 +310,7 @@ function Devices({ onChange }: { onChange: () => void }) {
   const many = list.state === "ok" && list.data.devices.length > 1;
 
   return (
-    <Card title="Equipos que reciben avisos" order="order-2" text="Aquí llegan los pedidos, los pagos y los mensajes de los clientes. Quita los que no reconozcas o ya no uses.">
+    <Card title="Equipos que reciben avisos" order="order-3" text="Aquí llegan los pedidos, los pagos y los mensajes de los clientes. Quita los que no reconozcas o ya no uses.">
       {list.state === "loading" && <Skeleton rows={2} />}
       {list.state === "error" && <Failed text={list.text} onRetry={() => { setList({ state: "loading" }); void load(); }} />}
       {list.state === "old" && <Note>{count !== null && <strong className="text-ink">{count === 0 ? "Ningún equipo tiene los avisos activos. " : `${count === 1 ? "Un equipo tiene" : `${count} equipos tienen`} los avisos activos. `}</strong>}La lista con sus nombres se verá aquí cuando el servidor de la tienda tenga la versión nueva.</Note>}
@@ -432,7 +351,7 @@ function Devices({ onChange }: { onChange: () => void }) {
 
 const KIND: Record<AuditKind, { Icon: LucideIcon; t: Tone }> = {
   access: { Icon: Eye, t: "violet" }, alert: { Icon: ShieldAlert, t: "danger" }, order: { Icon: PackageCheck, t: "info" }, chat: { Icon: MessageCircle, t: "info" },
-  auto: { Icon: Zap, t: "warn" }, review: { Icon: Star, t: "warn" }, complaint: { Icon: BookMarked, t: "pink" }, device: { Icon: BellRing, t: "primary" }, account: { Icon: UserRound, t: "warn" }, settings: { Icon: Settings2, t: "gray" },
+  auto: { Icon: Zap, t: "warn" }, review: { Icon: Star, t: "warn" }, complaint: { Icon: BookMarked, t: "pink" }, backup: { Icon: DatabaseBackup, t: "info" }, device: { Icon: BellRing, t: "primary" }, account: { Icon: UserRound, t: "warn" }, settings: { Icon: Settings2, t: "gray" },
 };
 const PAGE = 15;
 
@@ -460,7 +379,7 @@ function Movements({ changes }: { changes: number }) {
 
   const entries = list.state === "ok" ? list.data.entries : [];
   return (
-    <Card title="Últimos movimientos" order="order-3" text="Lo que se hizo en el panel, del más nuevo al más antiguo. Hora de Perú."
+    <Card title="Últimos movimientos" order="order-4" text="Lo que se hizo en el panel, del más nuevo al más antiguo. Hora de Perú."
       side={list.state === "ok" && <button type="button" onClick={() => void load()} className="btn btn-ghost btn-sm -mr-3 max-sm:min-h-11"><RefreshCw size={15} aria-hidden /> Actualizar</button>}>
       {list.state === "loading" && <Skeleton rows={4} />}
       {list.state === "error" && <Failed text={list.text} onRetry={() => { setList({ state: "loading" }); void load(); }} />}
@@ -506,7 +425,7 @@ const TIPS: { title: string; text: ReactNode }[] = [
 
 function Tips() {
   return (
-    <Card title="Para estar más seguro" order="order-4">
+    <Card title="Para estar más seguro" order="order-5">
       <ul className="space-y-4">
         {TIPS.map((t) => (
           <li key={t.title} className="flex items-start gap-3">

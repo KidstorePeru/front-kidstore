@@ -137,5 +137,30 @@ export async function proxyImage(path: string, failText = "No se pudo cargar la 
   }
 }
 
+/** Archivo del backend para descargar. Va pasando por partes, sin juntarlo aquí en memoria. null si no llegó un archivo (así
+ *  nunca se descarga un mensaje de error con nombre de archivo). Llamar siempre después de assertAdmin. */
+export async function proxyDownload(path: string): Promise<Response | null> {
+  if (!BACKEND_URL || !ADMIN_TOKEN) return null;
+  // El tope es hasta que empieza a llegar: con internet lento, la descarga puede tardar lo que haga falta.
+  const late = new AbortController(), timer = setTimeout(() => late.abort(), 30_000);
+  try {
+    const res = await fetch(`${BACKEND_URL}${path}`, { headers: { "x-api-key": API_KEY, "x-admin-key": ADMIN_TOKEN }, signal: late.signal, cache: "no-store" });
+    const name = /^attachment; filename="([\w.-]{1,80})"$/.exec(res.headers.get("content-disposition") ?? "")?.[1];
+    if (!res.ok || !res.body || !name || res.headers.get("content-type") !== "application/octet-stream") {
+      console.error(`[proxy GET ${path}]`, "no llegó un archivo:", res.status);
+      res.body?.cancel().catch(() => {});
+      return null;
+    }
+    return new Response(res.body, {
+      headers: { "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+    });
+  } catch (err) {
+    console.error(`[proxy GET ${path}]`, "sin respuesta del backend:", err instanceof Error ? err.message : err);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export const badRequest = () =>
   NextResponse.json({ success: false, error: "Solicitud no válida." }, { status: 400 });
