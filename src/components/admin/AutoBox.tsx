@@ -73,7 +73,8 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
 
   /** ¿El pedido se entregó o se reembolsó DESPUÉS de pedir esta recarga (y luego se reabrió)? Pudo hacerse a mano. */
   const closed = (r: AutoRow) => [order.deliveredAt, order.refundedAt].some((t) => !!t && Date.parse(t) > Date.parse(r.since));
-  const sure = (r: AutoRow) => !closed(r) || window.confirm(`¿Comprar ahora «${nameOf(r)}»?\n\n${CLOSED} ${TWICE}`);
+  /** Siempre pregunta: una recarga que no salió sola pudo hacerse ya a mano, y el proveedor no lo sabe. */
+  const sure = (r: AutoRow) => window.confirm(`¿Comprar ahora «${nameOf(r)}»?\n\n${closed(r) ? `${CLOSED} ` : ""}${TWICE}`);
 
   const hasZone = (game: string) => AUTO_ZONES.includes(game);
   const openFix = (key: string, r: { game: string; uid: string | null; server: string | null }) => { setError(null); setFix({ key, uid: r.uid ?? "", server: (hasZone(r.game) ? r.server : AUTO_SERVERS[r.game]?.find((s) => s.id === r.server)?.label) ?? "" }); };

@@ -2,7 +2,7 @@
 // Panel → Entregas automáticas (dic 2026): recargas que se compran solas al proveedor (EyadStore) cuando confirmas el
 // pago. Aquí se enciende cada juego, se ve el saldo, lo que cuesta cada recarga y lo que queda de ganancia.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Loader2, MessageCircle, OctagonPause, Play, RefreshCw, RotateCcw, Wallet, Zap } from "lucide-react";
+import { ExternalLink, Loader2, MessageCircle, OctagonPause, Play, RefreshCw, ShieldCheck, RotateCcw, Wallet, Zap } from "lucide-react";
 import { catalogPrice } from "@/components/admin/priceCheck";
 import { AUTO_LABEL, autoIdName, retryAuto, type AutoStatus } from "@/lib/autoOrders";
 
@@ -39,7 +39,7 @@ async function send(url: string, method: "PUT" | "POST", body?: unknown): Promis
 
 type Msg = { text: string; ok: boolean } | null;
 const Note = ({ msg }: { msg: Msg }) => msg && (
-  <p role="status" className="text-[13px] px-3 py-2 rounded-lg"
+  <p role="status" className="text-[13px] px-3 py-2 rounded-lg break-words"
     style={{ background: msg.ok ? "rgba(74,222,128,0.1)" : "rgba(239,68,68,0.1)", color: msg.ok ? "#4ADE80" : "#FCA5A5" }}>{msg.text}</p>
 );
 
@@ -48,6 +48,8 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [tested, setTested] = useState<Msg>(null);
   const hasData = useRef(false);
   const seq = useRef(0); // solo cuenta la última lectura pedida: una vieja que llega tarde no pisa un cambio recién hecho
 
@@ -86,7 +88,30 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
   }
   const saveSettings = (key: string, body: Partial<Settings>, done: string) =>
     run(key, "/api/admin-auto", body, done, (d) => ({ ...d, settings: { ...d.settings, ...body } }));
+  /** ¿EyadStore nos deja comprar? Lo prueba el servidor de la tienda con una compra vacía, que no puede comprar nada.
+   *  Con su propio estado: «Pausar todo» sigue disponible mientras espera. */
+  async function testBuying() {
+    setTesting(true); setTested(null);
+    let out: Msg;
+    try {
+      const res = await fetch("/api/admin-auto/test", { method: "POST" });
+      const r = (await res.json()) as { success?: boolean; state?: "open" | "refused" | "unsure"; reason?: string; ip?: string; locked?: boolean; simulated?: boolean; error?: string };
+      if (!res.ok || !r.success) out = { ok: false, text: r.error || `No se pudo probar (error ${res.status}).` };
+      else {
+        const pre = r.simulated ? "PRUEBA, no se consultó a EyadStore. " : "";
+        out = r.state === "open"
+          ? { ok: true, text: `${pre}EyadStore no está bloqueando a nuestro servidor. Eso no asegura que acepte una recarga concreta: si rechaza alguna, el pedido dirá por qué. No se compró ni se cobró nada.` }
+          : r.state === "refused"
+            ? { ok: false, text: `${pre}${r.reason ?? "EyadStore no nos deja comprar."}${r.ip ? ` Dirección (IP) de nuestro servidor, por si te la piden: ${r.ip}${r.locked ? " (tu cuenta tiene encendido el candado de IP)" : ""}.` : ""} No se cobró nada. Haz a mano solo las recargas que digan «No se compró»: las que digan «Comprando» o «Recargando» todavía pueden llegar solas.` }
+            : { ok: false, text: `${pre}No se pudo saber si nos deja comprar. ${r.reason ?? ""} Prueba otra vez en unos minutos. No se cobró nada.` };
+      }
+    } catch {
+      out = { ok: false, text: "No se pudo conectar con el servidor. Inténtalo de nuevo." };
+    }
+    setTesting(false); setTested(out);
+  }
   async function retry(r: Recent) {
+    if (!window.confirm(`¿Comprar ahora «${r.product}» del pedido #${r.orderId}?\n\nSi ya la hiciste a mano, cancela: el cliente la recibiría dos veces.`)) return;
     setBusy(r.id); setMsg(null);
     const x = await retryAuto(r.dbId, { row: Number(r.id) }); // solo esta recarga
     setBusy(null);
@@ -126,6 +151,13 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
               <RefreshCw size={12} className={busy === "fresh" ? "animate-spin" : ""} /> Actualizar
             </button>
             {mode !== "off" && (
+              <button onClick={() => void testBuying()} disabled={testing} title="No compra ni cobra nada"
+                className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-lg hover:opacity-80 disabled:opacity-50"
+                style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.8)" }}>
+                {testing ? <Loader2 size={12} className="animate-spin" /> : <ShieldCheck size={12} />} Probar permiso de compra
+              </button>
+            )}
+            {mode !== "off" && (
               <button disabled={busy !== null} onClick={() => void saveSettings("pause", { paused: !settings.paused }, settings.paused ? "Reanudadas: los próximos pagos que confirmes se entregan solos." : "En pausa: no saldrá ninguna compra nueva. Las que ya se enviaron terminan igual.")}
                 className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-lg disabled:opacity-50"
                 style={settings.paused ? { background: "#22C55E", color: "#04261a" } : { background: "rgba(239,68,68,0.12)", border: "1px solid rgba(239,68,68,0.35)", color: "#FCA5A5" }}>
@@ -154,6 +186,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
             </div>
           </div>
         )}
+        <Note msg={tested} />
         <Note msg={msg ?? (error ? { text: error, ok: false } : null)} />
       </section>
 
