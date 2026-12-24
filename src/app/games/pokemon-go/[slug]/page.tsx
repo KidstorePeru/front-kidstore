@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props) {
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
   return {
     ...productMetadata("pokemon-go", product.tab, `${product.name} — Pokémon GO — KidStore`, `Compra ${product.name} para Pokémon GO en soles. Cuentas de cualquier región, entrega en minutos.`),
-    // Entrada de un evento que ya pasó: Google no la guarda.
+    // Pestaña oculta desde el código (config/visibility.ts): Google no la guarda.
     ...(!isVisible(tabKey("pokemon-go", product.tab)) ? { robots: { index: false, follow: true } } : {}),
   };
 }

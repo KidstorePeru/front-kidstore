@@ -24,7 +24,7 @@ export const GAME_LINES: { slug: string; es: string; en: string }[] = [
   { slug: "wuthering-waves",    es: "Wuthering Waves (Lunita, Suscripción Mensual)",          en: "Wuthering Waves (Lunite, Monthly Subscription)" },
   { slug: "marvel-rivals",      es: "Marvel Rivals (Lattices)",                               en: "Marvel Rivals (Lattices)" },
   { slug: "wild-rift",          es: "Wild Rift (Wild Cores, paquetes)",                       en: "Wild Rift (Wild Cores, bundles)" },
-  { slug: "pokemon-go",         es: "Pokémon GO (Pokémonedas, pases)",                        en: "Pokémon GO (PokéCoins, passes)" },
+  { slug: "pokemon-go",         es: "Pokémon GO (Pokémonedas, pases, entradas)",                        en: "Pokémon GO (PokéCoins, passes, tickets)" },
   { slug: "honor-of-kings",     es: "Honor of Kings (Tokens)",                                en: "Honor of Kings (Tokens)" },
   { slug: "free-fire",          es: "Free Fire (Diamantes, Pase Booyah, tarjetas semanal y mensual)", en: "Free Fire (Diamonds, Booyah Pass, weekly and monthly memberships)" },
   { slug: "blood-strike",       es: "Blood Strike (Oro)",                                     en: "Blood Strike (Gold)" },

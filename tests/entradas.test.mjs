@@ -1,5 +1,5 @@
-// Entradas de Pokémon GO: el Área Silvestre 2026 ya pasó. No se vende, pero los pedidos viejos la siguen reconociendo y el
-// dueño puede volver a mostrarla desde el panel. Y el texto de PayPal, sin porcentajes que no se cumplan. Ejecutar: npm test
+// Entradas de Pokémon GO: el dueño vende la del evento de cada mes (dic 2026), así que por defecto se muestran y solo las
+// apaga el panel. Y el texto de PayPal, sin porcentajes que no se cumplan. Ejecutar: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -27,24 +27,20 @@ const ticket = { slug: "entrada-area-silvestre-2026", tabLabel: "Entradas" };
 const TAB = tabKey("pokemon-go", "entradas");
 const shown = (overrides) => storeProducts(0).filter((p) => productShown(p, (k) => isVisible(k, overrides))).map((p) => p.slug);
 
-test("la entrada de un evento que ya pasó no se vende en ningún sitio", () => {
-  assert.ok(!shown({}).includes(ticket.slug));
-  assert.ok(shown({}).includes("pokecoins-550") && shown({}).includes("pase-go-deluxe"), "el resto de Pokémon GO sigue");
+test("las entradas de evento se venden (cada mes hay una): tienda, buscador, preguntas frecuentes y carrito", () => {
+  assert.ok(shown({}).includes(ticket.slug));
   const visible = storeProducts(0).filter((p) => productShown(p, (k) => isVisible(k)));
-  for (const q of ["area silvestre", "entrada pokemon", "wild area"]) assert.ok(!searchStore(q, games, visible).products.some((p) => p.slug === ticket.slug), q);
-  assert.doesNotMatch(JSON.stringify(GAME_LINES), /entradas|tickets/i);
+  for (const q of ["area silvestre", "entrada pokemon", "wild area"]) assert.ok(searchStore(q, games, visible).products.some((p) => p.slug === ticket.slug), q);
+  assert.match(JSON.stringify(GAME_LINES), /entradas/i);
+  assert.equal(hiddenInStore(ticket, {}), false);
 });
 
-test("un carrito viejo con la entrada avisa y no se puede pagar", () => {
-  assert.equal(hiddenInStore(ticket, {}), true);
-  assert.equal(hiddenInStore({ slug: "pokecoins-550", tabLabel: "Pokémonedas" }, {}), false);
-});
-
-test("los pedidos viejos y el panel la siguen reconociendo, y al mostrarla desde el panel vuelve", () => {
+test("el dueño puede apagarlas desde el panel: salen de la tienda y un carrito viejo no se puede pagar", () => {
+  assert.ok(!shown({ [TAB]: false }).includes(ticket.slug));
+  assert.ok(shown({ [TAB]: false }).includes("pase-go-deluxe"), "el resto de Pokémon GO sigue");
+  assert.equal(hiddenInStore(ticket, { [TAB]: false }), true);
   assert.equal(gameNameOf(ticket), "Pokémon GO");
   assert.equal(CATALOG.find((g) => g.slug === "pokemon-go").products.find((p) => p.slug === ticket.slug)?.name, "Área Silvestre de Pokémon GO 2026");
-  assert.ok(shown({ [TAB]: true }).includes(ticket.slug));
-  assert.equal(hiddenInStore(ticket, { [TAB]: true }), false);
 });
 
 test("PayPal: el texto dice las comisiones de verdad, sin un total en % que cambia con el monto", () => {

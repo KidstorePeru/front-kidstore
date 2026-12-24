@@ -62,7 +62,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
 
   // Pestaña oculta desde el panel (o sin productos): se avisa y se ofrecen las demás.
   const hidden = options.length === 0 || !vis.tabVisible(group);
-  // Las entradas son de eventos con fecha: un enlace viejo lleva al juego. Antes se espera al panel, que puede tenerlas a la vista.
+  // Con las entradas ocultas desde el panel, un enlace viejo lleva al juego (antes se espera a saber qué dice el panel).
   const goToGame = ready && hidden && group === "entradas";
   useEffect(() => {
     if (goToGame) router.replace(pokemonGoTabHref("coins"));

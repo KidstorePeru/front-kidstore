@@ -24,7 +24,6 @@ export const DEFAULT_VISIBILITY: Record<string, boolean> = {
   "rocket-league:tab:paquetes":  true,
   "roblox:tab:gamepass":         false, // oculto: EyadStore lo tiene en pausa (dic 2026). Al mostrarlo, revisar antes su precio
   "roblox:tab:plus":             true,
-  "pokemon-go:tab:entradas":     false, // oculta: el Área Silvestre 2026 fue el 14 y 15 de noviembre. Al mostrarla para otro evento, ocultar esa entrada
 };
 
 /**
