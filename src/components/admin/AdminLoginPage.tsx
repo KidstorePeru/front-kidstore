@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ArrowLeft, ChevronDown, CircleAlert, Clock, Eye, EyeOff, Loader2, LockKeyhole, MessageCircle, ReceiptText, Truck } from "lucide-react";
 import { AdminLoginError, lastAdminEmail, useAdminAuth } from "@/context/AdminAuthContext";
@@ -31,7 +30,6 @@ const TASKS = [
 ];
 
 export default function AdminLoginPage() {
-  const router = useRouter();
   const { loginAdmin } = useAdminAuth();
 
   const [step, setStep] = useState<"password" | "code">("password");
@@ -79,7 +77,8 @@ export default function AdminLoginPage() {
       const before = lastAdminEmail().toLowerCase();
       await loginAdmin(who.email, who.password, step === "code" ? { code, remember: form.get("remember") === "on" } : undefined);
       if (before !== who.email.toLowerCase()) clearDrafts(); // lo que otra persona dejó a medias en este equipo
-      router.replace(wanted() ?? "/admin"); // «Entrando…» sigue hasta que se abre el panel
+      // Carga la página entera: el panel lee de la dirección qué sección o chat abrir. «Entrando…» sigue hasta entonces.
+      window.location.replace(wanted() ?? "/admin");
     } catch (e) {
       busy.current = false;
       setSending(false);

@@ -2,7 +2,7 @@
 // minutos y el botón se quedaba en «Enviando…». Pasado el tope NO se sabe si el servidor lo guardó, y así se dice.
 import { RELOAD_EVENT } from "../panel/api";
 
-export { UNSURE } from "../panel/api";
+export { inDoubt, OFFLINE, UNSURE } from "../panel/api";
 
 export const SHORT_MS = 25_000;
 /** Con fotos, por una señal lenta. */

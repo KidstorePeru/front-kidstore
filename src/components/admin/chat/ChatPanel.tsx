@@ -26,7 +26,7 @@ import { Messages, ToBottom } from "./Bubbles";
 import { chatDoubts, shownName } from "./claims";
 import { Composer, type ComposerHandle } from "./Composer";
 import { customerCard, rejectedBefore } from "./customer";
-import { call, inTime, PHOTOS_MS, recheck, SHORT_MS, UNSURE } from "./net";
+import { call, inDoubt, inTime, OFFLINE, PHOTOS_MS, recheck, SHORT_MS, UNSURE } from "./net";
 import { type NextChat, visitChat, waited } from "./next";
 import { autoNote, hasClub, isLinkOrder, orderNotes } from "./notes";
 import { OrderInfo } from "./OrderInfo";
@@ -99,14 +99,18 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const [sheet, setSheet] = useState<SheetKind | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [doubt, setDoubt] = useState<string | null>(null); // el estado que se pidió, si no se sabe si se guardó
   const [done, setDone] = useState<{ what: string; at: number } | null>(null); // lo que se acaba de resolver: ofrece el siguiente
   const resolved = (what: string) => setDone({ what: DONE[what] ?? "Problema resuelto", at: messages.at(-1)?.id ?? 0 });
   const [info, setInfo] = useState(false); // «Datos del pedido» en pantallas angostas
   const shots = useShots();
   const [seenStatus, setSeenStatus] = useState(status); // el estado que se veía al abrir la ventana
-  const openSheet = (k: SheetKind) => { shots.reset(); setError(""); setInfo(false); setSeenStatus(status); setSheet(k); };
+  const openSheet = (k: SheetKind) => { shots.reset(); setError(""); setDoubt(null); setInfo(false); setSeenStatus(status); setSheet(k); };
+  if (doubt && doubt === status) { // sí se había guardado: la duda se va sola
+    setDoubt(null); setError(""); setSheet(null);
+    resolved(doubt);
   // Alguien lo cambió con la ventana abierta: se cierra, para no confirmar lo que otra persona acaba de rechazar.
-  if (sheet && !busy && seenStatus !== status) {
+  } else if (sheet && !busy && seenStatus !== status) {
     setSheet(null);
     setError(`Este pedido acaba de pasar a «${statusOf(status).label}». Revísalo antes de seguir.`);
   }
@@ -120,12 +124,16 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
 
   async function setStatus(ui: string, opts?: StatusOpts) {
     if (saving.has(order.dbId)) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setDoubt(null);
     const seen = new Promise<true>((ok) => { saving.set(order.dbId, { ui, reached: () => ok(true) }); });
     const r = await inTime(Promise.race([onSetStatus(order.dbId, ui, { ...opts, from: status }), seen]), opts?.images?.length ? PHOTOS_MS : SHORT_MS)
       .finally(() => { saving.delete(order.dbId); setBusy(false); });
     if (r === null) recheck(order.dbId); // repetirlo no lo hace dos veces: va con el estado que se veía (`from`)
-    if (r !== true) { setError(r ?? UNSURE); return; }
+    if (r !== true) {
+      const why = r ?? UNSURE;
+      setError(why); setDoubt(inDoubt(why) && ui !== status ? ui : null);
+      return;
+    }
     setSheet(null); shots.reset();
     patch({ status: ui, newProof: false }); // se ve al instante; el chat trae el resto enseguida
     resolved(ui);
@@ -144,7 +152,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     if (ok && json.success) {
       if (state === "closed" && live.chat.problem) resolved("resuelto");
       patch((l) => ({ ...l, chat: { ...l.chat, state, closed: state === "closed" ? "admin" : null, problem: state === "open" ? l.chat.problem : false } }));
-    } else setError(late ? UNSURE : !code ? "No se pudo conectar con el servidor. Inténtalo de nuevo." : typeof json.error === "string" ? json.error : `No se pudo cambiar (error ${code}).`);
+    } else setError(late ? UNSURE : !code ? OFFLINE : typeof json.error === "string" ? json.error : `No se pudo cambiar (error ${code}).`);
   }
 
   /** Club: con un código ya enviado, entrar a su cuenta puede activarlo (y cobrarlo) dos veces. */

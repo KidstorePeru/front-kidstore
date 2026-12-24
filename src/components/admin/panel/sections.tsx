@@ -3,8 +3,9 @@
 // traen de fondo (preloadSections): entrar es inmediato, y a un panel que lleva días abierto no le faltan sus archivos cuando
 // ya hay otra versión publicada.
 import dynamic from "next/dynamic";
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { CloudOff, Loader2, RefreshCw } from "lucide-react";
+import { timeoutSignal } from "@/lib/timeoutSignal";
 import { Empty, Loading } from "./ui";
 
 /** No bajó: sin conexión, o el panel se abrió antes de publicar otra versión. El menú y lo demás siguen funcionando. */
@@ -13,7 +14,7 @@ function NotLoaded() {
   // Recargar sin conexión dejaría la página de error del navegador: antes se mira si la web responde.
   async function reload() {
     setState("busy");
-    const up = await fetch(window.location.href, { method: "HEAD", cache: "no-store" }).then((r) => r.ok, () => false);
+    const up = await fetch(window.location.href, { method: "HEAD", cache: "no-store", signal: timeoutSignal(10_000) }).then((r) => r.ok, () => false);
     if (up) window.location.reload(); else setState("off");
   }
   return (
@@ -27,7 +28,13 @@ function NotLoaded() {
   );
 }
 
-const loading = () => <div className="mx-auto max-w-[1180px]"><Loading label="Abriendo la sección…" n={3} h={110} /></div>;
+/** Con la red colgada la descarga ni llega ni falla: a los 20 s se ofrece recargar. Si al final llega, la sección se abre igual. */
+function Opening() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 20_000); return () => clearTimeout(t); }, []);
+  return slow ? <NotLoaded /> : <div className="mx-auto max-w-[1180px]"><Loading label="Abriendo la sección…" n={3} h={110} /></div>;
+}
+const loading = () => <Opening />;
 const loads: (() => Promise<unknown>)[] = [];
 /** Lo intenta dos veces; si no baja, la sección lo dice en su sitio en vez de tumbar el panel entero. */
 function section<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {

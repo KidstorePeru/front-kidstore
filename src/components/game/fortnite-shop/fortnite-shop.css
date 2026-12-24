@@ -305,6 +305,12 @@
   text-wrap: balance;
   text-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
 }
+/* En celulares angostos no cabía por 5 px: al llegar su letra pasaba a dos líneas y empujaba la tienda */
+@media (max-width: 400px) {
+  .fns-header__title {
+    font-size: 7.4vw;
+  }
+}
 .fns-header__meta {
   display: flex;
   flex-wrap: wrap;
@@ -332,7 +338,15 @@
   min-height: 36px;
 }
 .fns-header__rating {
+  min-height: 36px;
   background: none;
+}
+/* en su propia fila desde el principio: si no, cambia de fila al llegar la letra */
+@media (max-width: 383px) {
+  .fns-header__rating {
+    flex: 0 0 100%;
+    text-align: center;
+  }
 }
 /* Aviso de la web automática, entre el encabezado y los objetos */
 .fns-promo {
@@ -2278,6 +2292,13 @@
   }
   .fns-modal__items div {
     font-size: 12px;
+  }
+  /* completos: hay que revisar si ya se tiene alguno antes de comprar */
+  .fns-modal__items strong {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
   }
   .fns-modal__items span {
     font-size: 12px;

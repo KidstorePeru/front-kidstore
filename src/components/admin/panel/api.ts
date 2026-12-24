@@ -23,6 +23,9 @@ export function lostSession() {
   window.location.replace(loginUrl());
 }
 export const UNSURE = "No hubo respuesta a tiempo: no sabemos si se guardó. Revisa cómo quedó el pedido y, si sigue igual, inténtalo de nuevo.";
+export const OFFLINE = "No se pudo conectar con el servidor. Inténtalo de nuevo.";
+/** El cambio pudo guardarse aunque aquí no llegara la respuesta: el aviso se quita solo si el pedido llega a ese estado. */
+export const inDoubt = (error: string) => error === UNSURE || error === OFFLINE;
 
 /** `fetch` del panel: si la sesión ya no vale, lleva a la entrada. Con la red colgada no espera para siempre: 65 s, algo más
  *  de lo que espera nuestro propio servidor (60 s como mucho), así que si hay red siempre contesta él antes. */
@@ -181,7 +184,7 @@ export async function pushStatus(dbId: string, uiStatus: string, opts: PushOpts 
     }
     return error || `No se pudo cambiar el estado (error ${res.status}).`;
   } catch (err) {
-    if (!(err instanceof DOMException && err.name === "AbortError")) return "No se pudo conectar con el servidor. Inténtalo de nuevo.";
+    if (!(err instanceof DOMException && err.name === "AbortError")) return OFFLINE;
     window.dispatchEvent(new CustomEvent<string>(RELOAD_EVENT, { detail: dbId }));
     return UNSURE;
   }

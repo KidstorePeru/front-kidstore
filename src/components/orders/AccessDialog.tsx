@@ -14,12 +14,16 @@ export default function AccessDialog({ open, onClose, EN, base, state }: { open:
   // Las que faltan; si ya llegaron todas, puede volver a mandar cualquiera.
   const choices = state.open.length ? state.open : state.accounts;
   const [picked, setPicked] = useState<Account["game"] | null>(null);
+  // Sube cuando la cuenta de la ventana deja de faltar: el formulario de la siguiente empieza vacío.
+  const [round, setRound] = useState(0);
   const account = choices.find((a) => a.game === picked) ?? choices[0];
+  // La cuenta se fija al abrir: aunque cambie la lista, lo que está escribiendo sigue siendo de la misma.
+  if (open && account && account.game !== picked) { setPicked(account.game); if (picked) setRound(round + 1); }
   const game = account && (state.accounts.length > 1 ? accountLogin(account) : accessGameName(accountKind(account)));
   return (
     <Dialog open={open} onClose={onClose} variant="sheet" width={440} keepOnOutside closeOnBack closeLabel={EN ? "Close" : "Cerrar"}
       title={game ? (EN ? `Access to your ${game} account` : `Acceso a tu cuenta de ${game}`) : (EN ? "Access to your account" : "Acceso a tu cuenta")}>
-      <AccessForm EN={EN} base={base} choices={choices} account={account} onPick={setPicked} onDone={onClose} />
+      <AccessForm key={round} EN={EN} base={base} choices={choices} account={account} onPick={setPicked} onDone={onClose} />
     </Dialog>
   );
 }

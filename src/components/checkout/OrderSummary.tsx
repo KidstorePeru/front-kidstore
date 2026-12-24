@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Lock } from "lucide-react";
 import { type CartItem, lineKey, useCart } from "@/context/CartContext";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -131,8 +131,15 @@ const MORE_BELOW: React.CSSProperties = {
 
 /** Computadora: columna fija a la derecha, con el botón de pagar siempre a la vista. */
 export function DesktopSummary({ method, problem, onRemove, children }: SummaryProps & { children: React.ReactNode }) {
-  const { totalItems } = useCart();
+  const { items, totalItems } = useCart();
   const t = useT();
+  const list = useRef<HTMLDivElement>(null);
+  const bad = items.find((i) => problem(i)), badKey = bad && lineKey(bad);
+  // Lo que impide pagar tiene que verse, con su basurero: la lista baja sola hasta el final de esa línea.
+  useEffect(() => {
+    const box = list.current, line = badKey && box?.querySelector("[data-problem]");
+    if (box && line) box.scrollTop += line.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom;
+  }, [badKey]);
   return (
     <section className="panel flex max-h-[max(440px,calc(100dvh-300px))] flex-col" aria-label={t.checkout.orderSummary}>
       <h2 className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-line-soft px-5 py-4 text-base font-bold text-ink">
@@ -141,7 +148,7 @@ export function DesktopSummary({ method, problem, onRemove, children }: SummaryP
           {totalItems} {totalItems === 1 ? t.checkout.product : t.checkout.productsPlural}
         </span>
       </h2>
-      <div className="min-h-[120px] flex-1 overflow-y-auto overscroll-contain px-5" style={MORE_BELOW}><Lines problem={problem} onRemove={onRemove} /></div>
+      <div ref={list} className="min-h-[120px] flex-1 overflow-y-auto overscroll-contain px-5" style={MORE_BELOW}><Lines problem={problem} onRemove={onRemove} /></div>
       <div className="flex-shrink-0 space-y-4 border-t border-line-soft p-5">
         <Totals method={method} />
         {children}

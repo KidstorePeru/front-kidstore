@@ -13,7 +13,7 @@ export function Fold({ icon: Icon, title, hint, children, startOpen = false }: {
       <h2 className="text-[15px] font-bold leading-snug text-ink lg:text-base">
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={id} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left lg:hidden">
           <Icon size={20} aria-hidden className="flex-shrink-0 text-primary" />
-          <span className="min-w-0 flex-1">{title}{hint && <span className="block truncate text-[13px] font-medium text-muted">{hint}</span>}</span>
+          <span className="min-w-0 flex-1">{title}{hint && <span className="block truncate text-[13px] font-semibold text-muted">{hint}</span>}</span>
           <ChevronDown size={19} aria-hidden className={`flex-shrink-0 text-subtle transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
         </button>
         <span className="hidden items-center gap-2 lg:flex"><Icon size={18} aria-hidden className="flex-shrink-0 text-primary" /> {title}</span>

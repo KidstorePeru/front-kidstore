@@ -5,7 +5,7 @@ import { ExternalLink, ImageOff, Maximize2, MessageCircle, RefreshCw, ShieldChec
 import { tone } from "@/lib/tones";
 import Dialog from "@/components/ui/Dialog";
 import { REJECT_REASONS } from "../AdminChat";
-import { pushStatus } from "./api";
+import { inDoubt, pushStatus } from "./api";
 import { snack } from "./ask";
 import { askPayment } from "./askStatus";
 import { formatDate, money1, relativeTime } from "./format";
@@ -22,6 +22,8 @@ export default function ProofPanel({ order, now, ctx, onOpenChat }: { order: Ord
   const [tries, setTries] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [error, setError] = useState("");
+  const [doubt, setDoubt] = useState<string | null>(null); // lo que se pidió, si no se sabe si se guardó
+  if (doubt && doubt === order.status) { setDoubt(null); setError(""); setRejecting(false); setReason(""); }
   const src = `/api/admin-orders/${order.dbId}/proof${tries ? `?r=${tries}` : ""}`;
   const money = money1(order.total, order.currency);
   const canConfirm = order.status === "verificar" || order.status === "rechazado";
@@ -30,10 +32,10 @@ export default function ProofPanel({ order, now, ctx, onOpenChat }: { order: Ord
 
   async function set(ui: string, note?: string) {
     if (ui === "procesando" && !(await askPayment(order, ctx))) return; // pregunta solo si algo no cuadra o si va a comprar una recarga
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setDoubt(null);
     const r = await pushStatus(order.dbId, ui, { note, from: order.status });
     setBusy(false);
-    if (r !== true) return setError(r);
+    if (r !== true) { setDoubt(inDoubt(r) && ui !== order.status ? ui : null); return setError(r); }
     setRejecting(false); setReason("");
     snack({ text: ui === "procesando" ? `Pago del pedido #${order.id} confirmado` : `Pago del pedido #${order.id} rechazado: el cliente ya ve el motivo`, ok: true });
   }

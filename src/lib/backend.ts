@@ -60,10 +60,10 @@ export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Pro
     }
     if (!res.ok) {
       console.error(tag, "error del backend:", res.status, text.slice(0, 300));
-      // `current` / `previous`: qué cambió mientras tanto (dos personas en el panel, reembolso repetido).
-      const { error, code, current, previous } = (data ?? {}) as { error?: unknown; code?: unknown; current?: unknown; previous?: unknown };
+      // `current` / `previous` / `total`: qué cambió mientras tanto (dos personas en el panel, reembolso repetido o de más).
+      const { error, code, current, previous, total } = (data ?? {}) as { error?: unknown; code?: unknown; current?: unknown; previous?: unknown; total?: unknown };
       return fail(res.status, typeof error === "string" ? error : undefined, typeof code === "string" ? code : undefined,
-        { ...(current !== undefined ? { current } : {}), ...(previous !== undefined ? { previous } : {}) });
+        { ...(current !== undefined ? { current } : {}), ...(previous !== undefined ? { previous } : {}), ...(typeof total === "number" ? { total } : {}) });
     }
     return NextResponse.json(data, { headers });
   } catch (err) {

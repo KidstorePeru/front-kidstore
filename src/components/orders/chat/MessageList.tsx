@@ -131,8 +131,8 @@ function StatusRow({ m, EN }: { m: ChatMessage; EN: boolean }) {
       <p className="rounded-2xl border border-line-soft bg-card text-center text-[13px] font-semibold leading-snug">
         <span className="flex flex-col items-center gap-0.5 rounded-2xl px-3.5 py-2" style={tone(t)}>
           <span className="flex items-center gap-1.5"><ChatStatusIcon status={m.status} size={15} /> {text}{m.amount != null ? ` · ${refundMoney({ amount: m.amount, currency: m.currency })}` : ""}</span>
-          {m.note && <span className="font-medium text-ink [overflow-wrap:anywhere]">{m.note}</span>}
-          <time dateTime={m.at} title={fullDate(m.at, EN)} className="text-xs font-medium text-muted">{chatTime(m.at, EN)}</time>
+          {m.note && <span className="font-normal text-ink [overflow-wrap:anywhere]">{m.note}</span>}
+          <time dateTime={m.at} title={fullDate(m.at, EN)} className="text-xs font-normal text-muted">{chatTime(m.at, EN)}</time>
         </span>
       </p>
     </div>

@@ -21,7 +21,7 @@ function Background({ bg }: { bg: SectionBackground }) {
   // Las oficiales dependen del tamaño de la pantalla, que el servidor no sabe: salen al cargar la página.
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
   if (typeof bg === "string" && !inBrowser) return null;
-  if (typeof bg === "string") return <img src={sized(bg)} alt="" decoding="async" />;
+  if (typeof bg === "string") return <img src={sized(bg)} alt="" decoding="async" onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />; // sin ella queda el color de la tienda
   return <Image src={bg} alt="" fill sizes="100vw" loading="eager" />;
 }
 

@@ -56,7 +56,7 @@ export default function CartLine({ item, problem = "", onQty, onRemove }: {
   const step = "flex h-10 w-10 items-center justify-center rounded-[10px] text-muted transition-colors hover:bg-card-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
   return (
-    <li className="flex gap-3 py-4">
+    <li data-problem={problem ? "" : undefined} className="flex gap-3 py-4">
       <ItemThumb item={item} />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold leading-snug text-ink [overflow-wrap:anywhere]">{item.name}</p>

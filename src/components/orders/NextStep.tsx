@@ -32,7 +32,7 @@ export interface Step {
 }
 
 /** En qué va el pedido y la única acción que toca ahora (el Club con código y lo entregado tienen su propia tarjeta). */
-export function buildStep({ EN, isNew, closed, status, note, kind, mode, access, accessSent, canSendAccess, refund, refundShot, newProof, clubCode }: {
+export function buildStep({ EN, isNew, closed, status, note, kind, mode, access, accessSent, canSendAccess, refund, refundShot, newProof, clubCode, clubSent }: {
   EN: boolean; isNew: boolean;
   /** Fuera del horario de atención: no se promete nada para «hoy». */
   closed: boolean; status: string; note: string | null; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; canSendAccess: boolean;
@@ -43,6 +43,8 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
   refundShot: boolean;
   /** Club de Fortnite Global: puede cambiar de opinión y activarlo él mismo con un código. */
   clubCode: boolean;
+  /** El Club ya fue con un código: canjearlo le toca a él. */
+  clubSent: boolean;
 }): Step | null {
   const why = note ? `${EN ? "Reason:" : "Motivo:"} ${note}${/[.!?]$/.test(note) ? "" : "."} ` : "";
 
@@ -114,7 +116,8 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
   if (status === "processing") {
     return { icon: Gamepad2, tone: "primary", turn: false, hours: true,
       title: closed ? (access.accounts.length > 1 ? (EN ? "We have the access to your accounts" : "Ya tenemos el acceso a tus cuentas") : (EN ? "We have your account access" : "Ya tenemos el acceso a tu cuenta")) : (EN ? "We're loading your order" : "Estamos cargando tu pedido"),
-      text: EN ? "Keep your email at hand: if you get a verification code, type it in the chat." : "Ten tu correo a mano: si te llega un código de verificación, escríbelo en el chat.",
+      text: (clubSent ? (EN ? "Your Crew code is in the chat: you can redeem it now. " : "Tu código del Club está en el chat: ya puedes canjearlo. ") : "")
+        + (EN ? "Keep your email at hand: if you get a verification code, type it in the chat." : "Ten tu correo a mano: si te llega un código de verificación, escríbelo en el chat."),
       link: canSendAccess ? { label: access.accounts.length > 1 ? (EN ? "Send an access again" : "Volver a enviar un acceso") : (EN ? "Send the access again" : "Volver a enviar el acceso"), do: "access" } : undefined };
   }
   if (status === "rejected") {

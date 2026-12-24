@@ -224,8 +224,9 @@
   dialog:focus-visible, [tabindex="-1"]:focus-visible { outline: none; }
   /* Al pasar con el teclado, lo enfocado no queda debajo de la cabecera fija y las pestañas, ni de la barra de compra. Va en
      cada elemento y no como scroll-padding de la página, que se sumaría a los scroll-mt-* de las secciones con enlace propio. */
-  main :focus-visible { scroll-margin-block: 126px 96px; }
-  @media (min-width: 1024px) { main :focus-visible { scroll-margin-block: 170px 96px; } }
+  :is(main, footer) :focus-visible { scroll-margin-block: 126px 96px; }
+  @media (min-width: 1024px) { :is(main, footer) :focus-visible { scroll-margin-block: 170px 96px; } }
+  main:has(:where(.sticky.bottom-0 [role="alert"])) :focus-visible { scroll-margin-bottom: 160px; } /* la barra de pagar crece con su aviso */
   @media (max-width: 1023px) { main .fns-section :focus-visible { scroll-margin-block: 176px 0; } } /* con su barra de secciones y sin la de compra */
   main .sticky:not(dialog *) :focus-visible { scroll-margin-block: 112px 0; } /* ya va fijo: solo cuidar la cabecera */
   main dialog :focus-visible { scroll-margin-block: 0; }

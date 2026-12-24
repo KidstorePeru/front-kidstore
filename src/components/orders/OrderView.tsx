@@ -51,6 +51,8 @@ export interface TrackedOrder {
 }
 
 const NONE: never[] = [];
+/** El error crece dentro del mensaje: en un celular bajo dejaba su botón a medias debajo de la caja de escribir. */
+const showRetry = (error: HTMLElement | null) => { error?.nextElementSibling?.scrollIntoView({ block: "nearest" }); };
 
 export default function OrderView({ order, chat, token, isNew, EN, full, onFull }: {
   order: TrackedOrder;
@@ -152,7 +154,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   // ── Qué sigue ─────────────────────────────────────────────
   const closed = useServiceHours()?.open === false;
   const step = chat ? buildStep({
-    EN, isNew, closed, status, note, kind, mode, access: accounts, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick,
+    EN, isNew, closed, status, note, kind, mode, access: accounts, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick, clubSent: !!club?.byCode,
   }) : null;
   const turn = clubByCode ? !!chat?.clubCode || !club?.choice : !!step?.turn;
   const waiting = !!step && !step.turn && ["payment_review", "processing", "rejected"].includes(status);
@@ -184,13 +186,13 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const lastAuto = (...kinds: string[]) => chat?.messages.findLast((m) => m.auto && kinds.includes(m.auto))?.id;
   const inChat = (id: number | undefined, node: React.ReactNode) => (id ? { id, node } : null);
   const bubble = needs
-    ? inChat(lastAuto("confirmed", "via_account", "club_access", "access"), <button type="button" onClick={() => setAccess(true)} className="btn btn-success w-full gap-1.5 whitespace-nowrap px-2 text-sm"><Lock size={15} aria-hidden /> {EN ? "Send access securely" : "Enviar acceso de forma segura"}</button>)
+    ? inChat(lastAuto("confirmed", "via_account", "club_access", "access"), <button type="button" onClick={() => setAccess(true)} className="btn btn-success w-full gap-1.5 px-2 text-sm min-[360px]:whitespace-nowrap"><Lock size={15} aria-hidden /> {EN ? "Send access securely" : "Enviar acceso de forma segura"}</button>)
     : clubByCode && !club?.choice && !chat?.clubCode
       ? inChat(lastAuto("confirmed"), <button type="button" onClick={toStep} className="btn btn-success w-full"><Ticket size={16} aria-hidden /> {EN ? "Choose my option" : "Elegir mi opción"}</button>)
       : status === "rejected" && !newProof && chat?.canWrite
         ? inChat(lastAuto("rejected"), <>
           {/* La que no salió ya se ve aquí abajo con «Reintentar»; esto es para el archivo que no sirve. */}
-          {proof.error && !proof.failed && <p role={full ? "alert" : undefined} className="mb-2 text-sm font-semibold leading-snug text-danger">{proof.error}</p>}
+          {proof.error && !proof.failed && <p ref={full ? showRetry : undefined} role={full ? "alert" : undefined} className="mb-2 text-sm font-semibold leading-snug text-danger">{proof.error}</p>}
           <button type="button" onClick={pickProof} disabled={proof.busy} className={`btn w-full disabled:opacity-100 ${proof.busy ? "btn-secondary" : "btn-primary"}`}>
             {proof.busy ? <><Loader2 size={16} aria-hidden className="animate-spin" /> {EN ? "Sending your screenshot…" : "Enviando tu captura…"}</> : <><ImagePlus size={16} aria-hidden /> {EN ? "Send another screenshot" : "Enviar otra captura"}</>}
           </button>

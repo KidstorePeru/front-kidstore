@@ -24,6 +24,7 @@ const robotoFlex = Roboto_Flex({
   axes: ["opsz", "wdth", "XTRA", "YTLC"],
   variable: "--fns-font-flex",
   display: "swap",
+  preload: false, // 205 KB que retrasaban la primera foto; el título ya ocupa lo mismo con la letra de reserva
 });
 
 /** Desde las 00:00 UTC hasta que llega la tienda nueva (unos minutos) se sigue viendo la de ayer: se avisa. */

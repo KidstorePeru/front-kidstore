@@ -12,7 +12,7 @@ import { orderWarnings, realItems } from "../priceCheck";
 import { ProductThumb } from "../ProductThumb";
 import { RegionTags } from "../RegionTag";
 import ProofPanel from "./ProofPanel";
-import { pushStatus } from "./api";
+import { inDoubt, pushStatus } from "./api";
 import { snack } from "./ask";
 import { askStatusChange } from "./askStatus";
 import { formatDate, itemsText, money1, relativeTime } from "./format";
@@ -45,6 +45,8 @@ interface CardProps { order: Order; open: boolean; now: number; known?: Known; o
 function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<CardProps, "open" | "onToggle">) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [doubt, setDoubt] = useState<string | null>(null); // lo que se pidió, si no se sabe si se guardó
+  if (doubt && doubt === o.status) { setDoubt(null); setError(""); }
   const [more, setMore] = useState(false);
   // Como en el chat: con la tienda de Fortnite y el tipo de cambio de hoy se ve si un regalo o un total en dólares no cuadran.
   const shop = useShopIndex(o.items, now), usdRate = useUsdRate(o.currency === "USD");
@@ -63,11 +65,11 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
   async function change(to: string) {
     const ok = await askStatusChange(o, to, ctx);
     if (!ok) return;
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setDoubt(null);
     const r = await pushStatus(o.dbId, to, { note: ok.note, from: o.status });
     setBusy(false); setMore(false);
     if (r === true) snack({ text: `Pedido #${o.id}: ahora está en «${statusOf(to).label}»`, ok: true });
-    else setError(r);
+    else { setError(r); setDoubt(inDoubt(r) && to !== o.status ? to : null); }
   }
 
   return (
