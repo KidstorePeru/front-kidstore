@@ -1096,7 +1096,7 @@ export default function CheckoutPageClient() {
     for (let attempt = 0; attempt < 3 && !savedToBackend; attempt++) {
       try {
         if (attempt > 0) await new Promise(r => setTimeout(r, 1000 * attempt));
-        const { data, error, status } = await api<{ token?: string }>("/orders", { method: "POST", body: JSON.stringify(orderPayload) });
+        const { data, error, status } = await api<{ token?: string }>("/orders", { method: "POST", body: JSON.stringify(orderPayload), timeoutMs: 90_000 });
         if (!error) {
           savedToBackend = true;
           token = data?.token ?? undefined;

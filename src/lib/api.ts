@@ -31,14 +31,26 @@ const serverDown = (status: number) => pageIsEN()
   ? `The server didn't respond (error ${status}). Try again in a moment.`
   : `El servidor no respondió (error ${status}). Inténtalo de nuevo en un momento.`;
 
+const tooSlow = () => pageIsEN()
+  ? "This is taking too long. Check your connection and try again."
+  : "Está tardando demasiado. Revisa tu conexión e inténtalo de nuevo.";
+
+/** Llamada al backend. Nunca espera para siempre: 20 s, o `timeoutMs` (el chat espera mensajes hasta 25 s: usa 35 s;
+ *  enviar un pedido con su captura por una señal lenta: 90 s). `timedOut` distingue ese corte de uno pedido por la página. */
 export async function api<T = unknown>(
   path: string,
-  options: RequestInit = {},
-): Promise<{ data: T | null; error: string | null; status: number }> {
+  { timeoutMs = 20_000, signal, ...options }: RequestInit & { timeoutMs?: number } = {},
+): Promise<{ data: T | null; error: string | null; status: number; code?: string; timedOut?: boolean }> {
   const token = getToken();
+  const cut = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; cut.abort(); }, timeoutMs);
+  const stop = () => cut.abort();
+  if (signal?.aborted) cut.abort(); else signal?.addEventListener("abort", stop, { once: true });
   try {
     const res = await fetch(`${API_URL}${path}`, {
       ...options,
+      signal: cut.signal,
       headers: {
         "Content-Type": "application/json",
         "x-api-key": API_KEY,
@@ -50,12 +62,15 @@ export async function api<T = unknown>(
     const json = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      return { data: null, error: json.error ?? json.message ?? serverDown(res.status), status: res.status };
+      return { data: null, error: json.error ?? json.message ?? serverDown(res.status), status: res.status, code: json.code };
     }
 
     return { data: json as T, error: null, status: res.status };
   } catch {
     // Sin conexión ("Failed to fetch", "Load failed"…): mensaje claro en el idioma de la página.
-    return { data: null, error: offline(), status: 0 };
+    return { data: null, error: timedOut ? tooSlow() : offline(), status: 0, timedOut };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
   }
 }

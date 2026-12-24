@@ -10,7 +10,7 @@ const API_KEY = process.env.NEXT_PUBLIC_API_KEY ?? "";
 const ADMIN_TOKEN = process.env.ADMIN_SESSION_TOKEN ?? "";
 
 interface ProxyOptions {
-  method?: "GET" | "POST" | "PUT" | "PATCH";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   /** Añade x-admin-key (solo tras validar la sesión de admin con assertAdmin). */
   admin?: boolean;
@@ -26,8 +26,8 @@ interface ProxyOptions {
 export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Promise<NextResponse> {
   const { method = "GET", body, admin = false, fallback = {}, fallbackStatus, headers = {}, timeoutMs = 15_000 } = opts;
   const tag = `[proxy ${method} ${path}]`;
-  const fail = (status: number, error?: string, code?: string) =>
-    NextResponse.json({ success: false, ...fallback, ...(error ? { error } : {}), ...(code ? { code } : {}) }, { status: fallbackStatus ?? status, headers });
+  const fail = (status: number, error?: string, code?: string, extra: Record<string, unknown> = {}) =>
+    NextResponse.json({ success: false, ...fallback, ...extra, ...(error ? { error } : {}), ...(code ? { code } : {}) }, { status: fallbackStatus ?? status, headers });
 
   if (!BACKEND_URL) {
     console.error(tag, "NEXT_PUBLIC_API_URL no está configurada");
@@ -60,8 +60,10 @@ export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Pro
     }
     if (!res.ok) {
       console.error(tag, "error del backend:", res.status, text.slice(0, 300));
-      const { error, code } = (data ?? {}) as { error?: unknown; code?: unknown };
-      return fail(res.status, typeof error === "string" ? error : undefined, typeof code === "string" ? code : undefined);
+      // `current` / `previous`: qué cambió mientras tanto (dos personas en el panel, reembolso repetido).
+      const { error, code, current, previous } = (data ?? {}) as { error?: unknown; code?: unknown; current?: unknown; previous?: unknown };
+      return fail(res.status, typeof error === "string" ? error : undefined, typeof code === "string" ? code : undefined,
+        { ...(current !== undefined ? { current } : {}), ...(previous !== undefined ? { previous } : {}) });
     }
     return NextResponse.json(data, { headers });
   } catch (err) {

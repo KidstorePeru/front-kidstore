@@ -62,26 +62,41 @@
 
 :root,
 [data-theme="light"] {
+  color-scheme: light;
   --brand:           #7C68D6;
   --accent:          #CE743A;
   --primary:         #6846C5;
+  --primary-hover:   #5836B0;
+  --primary-soft:    #EDE9FA;
   --on-primary:      #FFFFFF;
   --link:            #6846C5;
   --bg:              #F6F7FB;
   --surface:         #FFFFFF;
   --card:            #FFFFFF;
   --card-hover:      #F2F0FB;
+  --sunken:          #ECEEF5;
   --border:          #D9DDE8;
-  --border-glow:     rgba(124,104,214,0.35);
+  --border-soft:     #E6E9F1;
+  --border-strong:   #B9C0D0;
+  --border-glow:     rgba(124,104,214,0.45);
   --text:            #171B2A;
-  --text-muted:      #5E6578;
-  --text-subtle:     #767C90;
-  --error:           #C81E1E;
-  --navbar-bg:       rgba(255,255,255,0.96);
-  /* Superficie de marca para cabeceras destacadas (texto blanco en ambos temas). */
-  --brand-panel:     linear-gradient(135deg, #7C68D6 0%, #6846C5 100%);
-  --hero-bg:         #161020;
-  --hero-text:       #FFFFFF;
+  --text-muted:      #4F566A;
+  --text-subtle:     #5F667A;
+  --navbar-bg:       rgba(255,255,255,0.94);
+  --shadow-card:     0 1px 2px rgba(23,27,42,0.05), 0 6px 20px -12px rgba(23,27,42,0.14);
+  --shadow-pop:      0 12px 40px -8px rgba(23,27,42,0.24);
+  --scrim:           rgba(16,12,28,0.55);
+  /* Estados: el color sirve de texto y de icono; "-soft" es su fondo. Todos ≥ 4.5:1 sobre --bg, --card,
+     --card-hover, --sunken y sobre su propio fondo suave (en los dos temas). */
+  --ok:     #036549;  --ok-soft:     rgba(16,185,129,0.12);
+  --warn:   #8F4506;  --warn-soft:   rgba(245,158,11,0.13);
+  --info:   #1D4ED8;  --info-soft:   rgba(59,130,246,0.12);
+  --danger: #B91C1C;  --danger-soft: rgba(239,68,68,0.11);
+  --violet: #6D28D9;  --violet-soft: rgba(139,92,246,0.12);
+  --pink:   #B01350;  --pink-soft:   rgba(236,72,153,0.12);
+  --cyan:   #0B6278;  --cyan-soft:   rgba(6,182,212,0.12);
+  --gray:   #4F566A;  --gray-soft:   rgba(100,116,139,0.13);
+  --star:   #D97706;
   --trust-bg:        #FFFFFF;
   --trust-border:    #D9DDE8;
   --section-divider: #D9DDE8;
@@ -89,28 +104,60 @@
 
 /* Tema oscuro */
 [data-theme="dark"] {
+  color-scheme: dark;
   --brand:           #7C68D6;
-  --accent:          #CE743A;
+  --accent:          #E08A50;
   --primary:         #AA91FF;
+  --primary-hover:   #BBA7FF;
+  --primary-soft:    #262040;
   --on-primary:      #161020;
   --link:            #AA91FF;
   --bg:              #10121C;
   --surface:         #151826;
   --card:            #1B1E2C;
   --card-hover:      #232738;
-  --border:          #3B4256;
-  --border-glow:     rgba(170,145,255,0.40);
+  --sunken:          #0C0E16;
+  --border:          #333A4E;
+  --border-soft:     #262B3B;
+  --border-strong:   #4A536B;
+  --border-glow:     rgba(170,145,255,0.45);
   --text:            #F3F5FB;
   --text-muted:      #B4BDCF;
-  --text-subtle:     #7E879C;
-  --error:           #FCA5A5;
-  --navbar-bg:       rgba(16,18,28,0.94);
-  --brand-panel:     linear-gradient(135deg, #7C68D6 0%, #6846C5 100%);
-  --hero-bg:         #161020;
-  --hero-text:       #FFFFFF;
+  --text-subtle:     #949DB3;
+  --navbar-bg:       rgba(16,18,28,0.92);
+  --shadow-card:     0 1px 2px rgba(0,0,0,0.3);
+  --shadow-pop:      0 16px 48px -8px rgba(0,0,0,0.65);
+  --scrim:           rgba(4,3,10,0.7);
+  --ok:     #4ADE9E;  --ok-soft:     rgba(16,185,129,0.18);
+  --warn:   #FBBF5D;  --warn-soft:   rgba(245,158,11,0.18);
+  --info:   #8AB4FF;  --info-soft:   rgba(59,130,246,0.18);
+  --danger: #FF9B9B;  --danger-soft: rgba(239,68,68,0.18);
+  --violet: #C4B0FF;  --violet-soft: rgba(139,92,246,0.18);
+  --pink:   #F9A8D4;  --pink-soft:   rgba(236,72,153,0.18);
+  --cyan:   #67E8F9;  --cyan-soft:   rgba(6,182,212,0.18);
+  --gray:   #B4BDCF;  --gray-soft:   rgba(100,116,139,0.18);
+  --star:   #FBBF24;
   --trust-bg:        #151826;
   --trust-border:    #2A2F42;
   --section-divider: #2A2F42;
+}
+
+/* Iguales en los dos temas (y nombres de siempre que apuntan a los de arriba). */
+:root, [data-theme="light"], [data-theme="dark"] {
+  --error:        var(--danger);
+  --success:      var(--ok);
+  --warning:      var(--warn);
+  /* Superficie de marca para cabeceras destacadas (texto blanco en ambos temas). */
+  --brand-panel:  linear-gradient(135deg, #6F5AD0 0%, #5B3BB5 100%);
+  --hero-bg:      #161020;
+  --hero-text:    #FFFFFF;
+  /* Fondo de TODAS las imágenes de producto sueltas: varias llevan letras blancas y sobre blanco no se veían. */
+  --stage:        radial-gradient(circle at 50% 38%, #44357A 0%, #281F4A 48%, #1A1430 100%);
+  /* Botones de acción "hecho" y "peligro": texto blanco en los dos temas. */
+  --ok-solid:     #047857;
+  --danger-solid: #B91C1C;
+  --radius-card:  16px;
+  --radius-btn:   12px;
 }
 
 @theme {
@@ -118,20 +165,70 @@
   --font-readex:  'Readex Pro', sans-serif;
 }
 
+/* Clases de Tailwind con los colores del tema: bg-card, text-muted, border-line, bg-ok-soft, text-danger… */
+@theme inline {
+  --color-page:          var(--bg);
+  --color-surface:       var(--surface);
+  --color-card:          var(--card);
+  --color-card-hover:    var(--card-hover);
+  --color-sunken:        var(--sunken);
+  --color-line:          var(--border);
+  --color-line-soft:     var(--border-soft);
+  --color-line-strong:   var(--border-strong);
+  --color-ink:           var(--text);
+  --color-muted:         var(--text-muted);
+  --color-subtle:        var(--text-subtle);
+  --color-primary:       var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft:  var(--primary-soft);
+  --color-on-primary:    var(--on-primary);
+  --color-accent:        var(--accent);
+  --color-ok:            var(--ok);
+  --color-ok-soft:       var(--ok-soft);
+  --color-warn:          var(--warn);
+  --color-warn-soft:     var(--warn-soft);
+  --color-info:          var(--info);
+  --color-info-soft:     var(--info-soft);
+  --color-danger:        var(--danger);
+  --color-danger-soft:   var(--danger-soft);
+  --color-violet:        var(--violet);
+  --color-violet-soft:   var(--violet-soft);
+  --color-pink:          var(--pink);
+  --color-pink-soft:     var(--pink-soft);
+  --color-star:          var(--star);
+  --shadow-soft:         var(--shadow-card);
+  --shadow-float:        var(--shadow-pop);
+}
+
 /* ══════════════════════════════════════
    BASE
 ══════════════════════════════════════ */
 @layer base {
-  *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  /* Sin color propio, un borde toma el del tema (antes salía negro). */
+  *, *::before, *::after { box-sizing: border-box; border-color: var(--border); }
+  html { scroll-behavior: smooth; background: var(--bg); }
 
   body {
     background-color: var(--bg);
     color: var(--text);
     font-family: 'Manrope', sans-serif;
     -webkit-font-smoothing: antialiased;
-    transition: background-color 0.35s ease, color 0.35s ease;
+    -webkit-tap-highlight-color: transparent;
   }
+
+  /* Al pulsar el botón de tema (y solo entonces) los colores cambian suave; al cargar la página, de golpe. */
+  html.theme-switching, html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, fill 0.25s ease !important;
+  }
+
+  /* Un solo aro de foco en toda la web, solo con el teclado. */
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  dialog:focus-visible, [tabindex="-1"]:focus-visible { outline: none; }
+
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary { cursor: pointer; }
+
+  /* Con una ventana abierta, la página de atrás no se mueve. */
+  html:has(dialog[data-ks-dialog][open]) { overflow: hidden; scrollbar-gutter: stable; }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Readex Pro', sans-serif;
@@ -169,43 +266,113 @@
 /* ══════════════════════════════════════
    UTILITIES
 ══════════════════════════════════════ */
-@layer utilities {
+/* En "components": las clases de Tailwind que se pongan al lado ganan (btn w-full, field pl-10…). */
+@layer components {
 
   .game-card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--radius-card);
     overflow: hidden;
-    transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
   }
   .game-card:hover {
-    border-color: var(--border-glow);
-    transform: translateY(-4px);
-    box-shadow: 0 12px 40px rgba(124,104,214,0.18);
+    border-color: var(--primary);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-pop);
   }
 
-  .btn-primary {
-    background: var(--primary);
-    box-shadow: 0 4px 20px rgba(124,104,214,0.30);
-    transition: box-shadow 0.2s ease, transform 0.2s ease, filter 0.2s ease;
-    color: var(--on-primary);
-  }
-  .btn-primary:hover {
-    box-shadow: 0 6px 28px rgba(124,104,214,0.45);
-    transform: translateY(-1px);
-    filter: brightness(1.1);
+  /* Caja estándar: <section class="panel p-5"> */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
   }
 
-  .badge-popular { background: rgba(124,104,214,0.16); color: var(--primary); border: 1px solid rgba(124,104,214,0.3); }
-  .badge-oferta  { background: rgba(239,68,68,0.15);  color: #FCA5A5; border: 1px solid rgba(239,68,68,0.3); }
-  .badge-nuevo   { background: rgba(16,185,129,0.15); color: #6EE7B7; border: 1px solid rgba(16,185,129,0.3); }
-  .badge-valor   { background: rgba(245,158,11,0.15); color: #FCD34D; border: 1px solid rgba(245,158,11,0.3); }
-  /* En tema claro, los mismos tonos más oscuros para que el texto se lea sobre fondo blanco. */
-  [data-theme="light"] .badge-oferta { color: #B91C1C; background: linear-gradient(rgba(239,68,68,0.12), rgba(239,68,68,0.12)), rgba(255,255,255,0.92); }
-  [data-theme="light"] .badge-nuevo  { color: #047857; background: linear-gradient(rgba(16,185,129,0.12), rgba(16,185,129,0.12)), rgba(255,255,255,0.92); }
-  [data-theme="light"] .badge-valor  { color: #B45309; background: linear-gradient(rgba(245,158,11,0.12), rgba(245,158,11,0.12)), rgba(255,255,255,0.92); }
-  /* Sobre imágenes oscuras (tarjetas de producto) la base clara mantiene el texto legible. */
-  [data-theme="light"] .badge-popular { background: linear-gradient(rgba(124,104,214,0.14), rgba(124,104,214,0.14)), rgba(255,255,255,0.92); }
+  /* Botones: <button class="btn btn-primary">. Siempre planos. .btn da la forma; el color va aparte. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 0 18px;
+    border-radius: var(--radius-btn);
+    border: 1px solid transparent;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+    user-select: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+  .btn-sm { min-height: 38px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+  .btn-lg { min-height: 52px; padding: 0 24px; font-size: 16px; }
+  .btn-icon { width: 44px; min-height: 44px; padding: 0; flex-shrink: 0; }
+
+  .btn-primary { background: var(--primary); color: var(--on-primary); }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-secondary { background: var(--card); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--primary); background: var(--card-hover); }
+  .btn-soft { background: var(--primary-soft); color: var(--primary); }
+  .btn-soft:hover:not(:disabled) { border-color: var(--primary); }
+  .btn-ghost { background: transparent; color: var(--text-muted); }
+  .btn-ghost:hover:not(:disabled) { background: var(--card-hover); color: var(--text); }
+  .btn-success { background: var(--ok-solid); color: #fff; }
+  .btn-success:hover:not(:disabled) { background: #03634A; }
+  .btn-danger { background: var(--danger-solid); color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: #991B1B; }
+  .btn-danger-soft { background: var(--danger-soft); color: var(--danger); }
+  .btn-danger-soft:hover:not(:disabled) { border-color: var(--danger); }
+
+  /* Campo de texto: <input class="field">; con error, aria-invalid="true". */
+  .field {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 14px;
+    border-radius: var(--radius-btn);
+    border: 1px solid var(--border-strong);
+    background: var(--card);
+    color: var(--text);
+    font-size: 15px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .field::placeholder { color: var(--text-subtle); opacity: 1; }
+  .field:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+  .field[aria-invalid="true"] { border-color: var(--danger); }
+  .field-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--text); }
+  .field-help  { margin-top: 6px; font-size: 13px; color: var(--text-subtle); }
+  .field-error { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--danger); }
+
+  /* Pastilla de estado o dato: <span class="pill" style={tone("ok")}> (lib/tones.ts). */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  /* Etiquetas que van encima de una imagen: sólidas, iguales en los dos temas. */
+  .badge-popular { background: #6846C5; color: #fff; }
+  .badge-oferta  { background: #B91C1C; color: #fff; }
+  .badge-nuevo   { background: #047857; color: #fff; }
+  .badge-valor   { background: #9A4B06; color: #fff; }
+
+  /* Fondo de una imagen de producto suelta. */
+  .stage { background: var(--stage); }
+}
+
+@layer utilities {
 
   .gradient-text {
     background: linear-gradient(135deg, #AA91FF, #7C68D6);
@@ -216,7 +383,8 @@
 
   .section-title {
     font-family: 'Readex Pro', sans-serif;
-    font-size: 1.2rem;
+    font-size: 1.375rem;
+    line-height: 1.25;
     font-weight: 700;
     color: var(--text);
     display: flex;
@@ -227,8 +395,8 @@
     content: '';
     display: block;
     width: 4px;
-    height: 20px;
-    background: linear-gradient(180deg, var(--brand), var(--accent));
+    height: 22px;
+    background: var(--accent);
     border-radius: 2px;
     flex-shrink: 0;
   }
@@ -286,11 +454,88 @@
   }
   .lift:hover {
     transform: translateY(-4px);
-    box-shadow: 0 14px 40px rgba(124,104,214,0.18);
+    box-shadow: var(--shadow-pop);
   }
   .lift:active {
     transform: translateY(-1px) scale(0.99);
   }
+}
+
+/* ══════════════════════════════════════
+   VENTANAS (components/ui/Dialog.tsx)
+══════════════════════════════════════ */
+dialog[data-ks-dialog] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+}
+dialog[data-ks-dialog]:not([open]) { display: none; }
+dialog[data-ks-dialog]::backdrop { background: rgba(8,6,16,0.62); }
+dialog[data-ks-dialog] > .ks-panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+dialog[data-ks-dialog="center"] > .ks-panel {
+  left: 50%; top: 50%;
+  translate: -50% -50%;
+  width: min(var(--ks-width, 480px), calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  border-radius: 20px;
+}
+dialog[data-ks-dialog="drawer"] > .ks-panel {
+  right: 0; top: 0; bottom: 0;
+  width: min(var(--ks-width, 420px), 100vw);
+  border-width: 0 0 0 1px;
+}
+/* "sheet": en celular ocupa toda la pantalla; en computadora es una ventana normal. */
+dialog[data-ks-dialog="sheet"] > .ks-panel {
+  left: 50%; top: 50%;
+  translate: -50% -50%;
+  width: min(var(--ks-width, 560px), calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  border-radius: 20px;
+}
+@media (max-width: 639px) {
+  dialog[data-ks-dialog="sheet"] > .ks-panel {
+    inset: 0; translate: none; width: 100%; max-height: none; border: 0; border-radius: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[data-ks-dialog][open]::backdrop { animation: ks-fade 0.2s ease; }
+  dialog[data-ks-dialog="center"][open] > .ks-panel, dialog[data-ks-dialog="sheet"][open] > .ks-panel { animation: ks-rise 0.24s cubic-bezier(0.16,1,0.3,1); }
+  dialog[data-ks-dialog="drawer"][open] > .ks-panel { animation: ks-slide 0.28s cubic-bezier(0.32,0.72,0,1); }
+}
+@keyframes ks-fade  { from { opacity: 0; } }
+@keyframes ks-rise  { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
+@keyframes ks-slide { from { transform: translateX(100%); } }
+
+/* ══════════════════════════════════════
+   APARICIÓN AL BAJAR (components/ui/Reveal.tsx): sin JavaScript; donde no se puede, se ve sin animar
+══════════════════════════════════════ */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    [data-reveal] { animation: ks-reveal linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
+  }
+}
+@keyframes ks-reveal { from { opacity: 0.25; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* iPhone acerca la pantalla al tocar un campo con letra menor de 16 px. */
+@media (max-width: 1023px) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
 }
 
 /* ══════════════════════════════════════
@@ -302,11 +547,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
-  }
-  /* El contenido con reveal siempre visible, sin depender del observer */
-  [data-reveal] {
-    opacity: 1 !important;
-    transform: none !important;
   }
 }
 /* ─── Imprimir una hoja del Libro de Reclamaciones (components/complaints/ComplaintSheet.tsx) ─── */

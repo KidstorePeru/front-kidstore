@@ -95,7 +95,7 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
           qs.set("wait", "1");
           if (sinceRef.current) qs.set("since", sinceRef.current);
         }
-        const { data, status } = await api<ChatResponse>(`${base}?${qs}`, { signal: ctrl.signal, cache: "no-store" });
+        const { data, status } = await api<ChatResponse>(`${base}?${qs}`, { signal: ctrl.signal, cache: "no-store", timeoutMs: 35_000 }); // el servidor espera hasta 25 s
         if (!alive) return;
         if (data?.success) {
           fails = 0;
@@ -158,7 +158,7 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
   // ── Scroll al final cuando llegan mensajes ──────────────────
   const listRef = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<{ key: number; text: string; image?: string }[]>([]);
-  useChatScroll(listRef, [messages.length, pending.length, loaded]);
+  useChatScroll(listRef, { count: messages.length + pending.length, mine: pending.length > 0 || messages.at(-1)?.from === "customer", ready: loaded });
 
   // ── Envío ──────────────────────────────────────────────────
   const [text, setText] = useState("");
@@ -176,6 +176,7 @@ export default function OrderChat({ token, EN, invite = null, onState, onAccessS
     setError("");
     const { data, error: err } = await api<{ success: boolean; id: number }>(`${base}/messages`, {
       method: "POST",
+      timeoutMs: 90_000, // una captura con mala señal tarda
       body: JSON.stringify(body),
     });
     if (!data?.success) {

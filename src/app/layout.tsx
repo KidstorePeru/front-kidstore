@@ -12,6 +12,7 @@ import { CartProvider } from "@/context/CartContext";
 import { AuthModalProvider } from "@/components/auth/AuthModal";
 import { SeasonProvider } from "@/seasons/SeasonContext";
 import { seasonBootScript } from "@/seasons/bootScript";
+import { themeBootScript } from "@/lib/themeBoot";
 import { CONTACT_EMAIL, SITE_URL, SOCIAL } from "@/config/site";
 
 // Versión de las hojas de temporada (public/seasons/*.css) según su contenido, para que el
@@ -66,13 +67,9 @@ const SITE_JSON_LD = JSON.stringify([
   },
 ]).replace(/</g, "\\u003c");
 
-// Color de la barra del navegador en móviles (fondos del kit de marca).
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F6F7FB" },
-    { media: "(prefers-color-scheme: dark)", color: "#10121C" },
-  ],
-};
+// Color de la barra del navegador en móviles: el del tema elegido (lo ajusta lib/themeBoot.ts). Con el teclado abierto
+// la página se encoge en vez de quedar tapada (chat y compra).
+export const viewport: Viewport = { themeColor: "#F6F7FB", interactiveWidget: "resizes-content" };
 
 export default function RootLayout({
   children,
@@ -82,6 +79,12 @@ export default function RootLayout({
   return (
     <html lang="es" data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
+        {/* Tema e idioma guardados, antes de pintar (sin parpadeo); ver src/lib/themeBoot.ts */}
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {/* Las letras que se ven primero, sin esperar a leer el CSS. */}
+        {["Manrope-Regular", "Manrope-Bold", "ReadexPro-Bold"].map((f) => (
+          <link key={f} rel="preload" href={`/fonts/${f}.woff2`} as="font" type="font/woff2" crossOrigin="anonymous" />
+        ))}
         {/* Temporada (Halloween…) decidida antes de pintar; ver src/seasons/bootScript.ts */}
         <script dangerouslySetInnerHTML={{ __html: seasonBootScript(SEASON_CSS_VERSION) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_JSON_LD }} />

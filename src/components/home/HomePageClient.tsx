@@ -60,11 +60,7 @@ export default function HomePageClient() {
               ))}
             </div>
             <div className={GRID}>
-              {shown.map((game, i) => (
-                <Reveal key={game.id} delay={(i % 6) * 45}>
-                  <GameCard game={game} />
-                </Reveal>
-              ))}
+              {shown.map((game) => <GameCard key={game.id} game={game} />)}
             </div>
           </section>
 

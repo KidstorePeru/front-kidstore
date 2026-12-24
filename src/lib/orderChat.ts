@@ -102,7 +102,7 @@ export const CHAT_FINAL_STATUSES = ["delivered", "rejected", "cancelled", "refun
 
 export const lastId = (list: ChatMessage[]) => (list.length ? list[list.length - 1].id : 0);
 
-/** Aviso de cambio de estado dentro del chat. */
+/** Aviso de cambio de estado dentro del chat (el icono: components/orders/ChatStatusIcon.tsx). */
 export function statusLine(status: string | undefined, EN: boolean, rating?: number): { icon: string; text: string; tone: "info" | "ok" | "bad" } {
   switch (status) {
     case "problem":        return { icon: "⚠️", text: EN ? "Customer reported a problem" : "El cliente reportó un problema", tone: "bad" };
@@ -125,6 +125,30 @@ export function statusLine(status: string | undefined, EN: boolean, rating?: num
 
 export const chatTime = (iso: string, EN = false) =>
   new Date(iso).toLocaleTimeString(EN ? "en-US" : "es-PE", { hour: "numeric", minute: "2-digit" });
+
+const DAYS = { es: ["dom.", "lun.", "mar.", "mié.", "jue.", "vie.", "sáb."], en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] };
+const MONTHS = { es: ["ene.", "feb.", "mar.", "abr.", "may.", "jun.", "jul.", "ago.", "sep.", "oct.", "nov.", "dic."],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] };
+const limaDay = (ms: number) => Math.floor((ms - 5 * 3_600_000) / 86_400_000);
+
+/** Separador de día del chat, en hora de Lima: «Hoy», «Ayer», «lun. 21 dic.». */
+export function chatDay(iso: string, EN = false, now = Date.now()): string {
+  const day = limaDay(Date.parse(iso)), ago = limaDay(now) - day;
+  if (ago === 0) return EN ? "Today" : "Hoy";
+  if (ago === 1) return EN ? "Yesterday" : "Ayer";
+  const d = new Date(day * 86_400_000), k = EN ? "en" : "es";
+  const date = EN ? `${DAYS.en[d.getUTCDay()]}, ${MONTHS.en[d.getUTCMonth()]} ${d.getUTCDate()}` : `${DAYS.es[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS.es[d.getUTCMonth()]}`;
+  return ago > 300 ? `${date}${k === "en" ? "," : ""} ${d.getUTCFullYear()}` : date;
+}
+
+/** ¿Estos dos mensajes caen en días distintos (hora de Lima)? */
+export const isNewDay = (prev: string | undefined, iso: string) => !prev || limaDay(Date.parse(prev)) !== limaDay(Date.parse(iso));
+
+/** Identificador de un mensaje al enviarlo: si se corta la señal y se reintenta, el servidor no lo guarda dos veces. */
+export const newClientId = () => {
+  const b = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+};
 
 export const CHAT_MAX_TEXT = 1000;
 

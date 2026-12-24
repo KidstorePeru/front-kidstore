@@ -380,7 +380,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack }: {
   }, [base]);
 
   const listRef = useRef<HTMLDivElement>(null);
-  useChatScroll(listRef, [messages.length, loaded]);
+  useChatScroll(listRef, { count: messages.length, mine: messages.at(-1)?.from === "admin", ready: loaded });
 
   const status = live.status || order.status;
   const finished = status === "entregado" || status === "cancelado" || status === "reembolsado";

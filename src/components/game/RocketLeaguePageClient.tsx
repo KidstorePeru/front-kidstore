@@ -302,7 +302,7 @@ function TabCreditos({ products, bulkVisible }: { products: RocketLeagueProduct[
       {/* Fixed products grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
         {products.map((p, i) => (
-          <Reveal key={p.id} delay={i * 55}>
+          <Reveal key={p.id}>
             <ProductCard
               name={lang === "EN" ? p.nameEN || p.name : p.name}
               amount={lang === "EN" ? p.amountEN || p.amount : p.amount}

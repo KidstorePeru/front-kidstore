@@ -4,20 +4,23 @@ import {
   createContext, useContext, useState, useEffect,
   ReactNode, useCallback,
 } from "react";
+import { usePathname } from "next/navigation";
+import { applyTheme, useTheme, type Theme } from "@/lib/theme";
+import { USD_FALLBACK, validUsdRate } from "@/lib/rates";
 
 export type Lang     = "ES" | "EN";
 export type Currency = "PEN" | "USD";
-export type Theme    = "dark" | "light";
+export type { Theme };
 
 const SYMBOLS: Record<Currency, string> = {
   PEN: "S/",
   USD: "$",
 };
 
-// Fallback si la API falla (1 PEN en otras monedas)
+// Mientras llega el tipo de cambio del día (1 PEN en otras monedas)
 const FALLBACK: Record<Currency, number> = {
   PEN: 1,
-  USD: 0.269,
+  USD: USD_FALLBACK,
 };
 
 interface Preferences {
@@ -30,7 +33,7 @@ interface Preferences {
   /**
    * formatPrice(penPrice)
    * Recibe un precio en PEN (S/) y lo convierte a la moneda seleccionada.
-   * Usa el tipo de cambio diario de open.er-api.com
+   * Usa el tipo de cambio del día (/api/rates)
    * Ejemplo: formatPrice(14.99) → "S/ 14.99" | "$4.03"
    */
   formatPrice: (penPrice: number) => string;
@@ -51,13 +54,14 @@ const PreferencesContext = createContext<Preferences>({
   formatPrice:    (p) => `S/ ${p.toFixed(2)}`,
   currencySymbol: "S/",
   ratesReady:     false,
-  rates:          { PEN: 1, USD: 0.269 },
+  rates:          FALLBACK,
 });
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [lang,       setLangRaw]     = useState<Lang>("ES");
   const [currency,   setCurrencyRaw] = useState<Currency>("PEN");
-  const [theme,      setThemeRaw]    = useState<Theme>("light");
+  const { theme, setPref: setTheme } = useTheme(); // lo decide lib/theme.ts antes de pintar
+  const pathname = usePathname();
   const [rates,      setRates]       = useState<Record<Currency, number>>(FALLBACK);
   const [ratesReady, setRatesReady]  = useState(false);
 
@@ -67,22 +71,18 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const savedLang     = localStorage.getItem("kidstore_lang")     as Lang     | null;
     const savedCurrency = localStorage.getItem("kidstore_currency") as Currency | null;
-    const savedTheme    = localStorage.getItem("kidstore_theme")    as Theme    | null;
     if (savedLang     && ["ES","EN"].includes(savedLang))               setLangRaw(savedLang);
     if (savedCurrency && ["PEN","USD"].includes(savedCurrency))         setCurrencyRaw(savedCurrency);
-    if (savedTheme    && ["light","dark"].includes(savedTheme))         setThemeRaw(savedTheme);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Wrappers que persisten en localStorage
   const setLang     = (l: Lang)     => { setLangRaw(l);     localStorage.setItem("kidstore_lang",     l); };
   const setCurrency = (c: Currency) => { setCurrencyRaw(c); localStorage.setItem("kidstore_currency", c); };
-  const setTheme    = (t: Theme)    => { setThemeRaw(t);    localStorage.setItem("kidstore_theme",    t); };
 
-  // Aplica tema e idioma al <html>
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
+  // La tienda y el panel guardan cada uno su tema: al pasar de una a otro se aplica el que toca.
+  const admin = pathname?.startsWith("/admin") ?? false;
+  useEffect(() => { applyTheme(); }, [admin]);
 
   useEffect(() => {
     document.documentElement.lang = lang === "EN" ? "en" : "es";
@@ -91,12 +91,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   // Tipo de cambio diario — base PEN
   useEffect(() => {
     const controller = new AbortController();
-    fetch("https://open.er-api.com/v6/latest/PEN", { signal: controller.signal })
+    fetch("/api/rates", { signal: controller.signal })
       .then(r => r.json())
       .then(d => {
-        if (d?.rates) {
-          setRates({ PEN: 1, USD: d.rates.USD ?? FALLBACK.USD });
-        }
+        setRates({ PEN: 1, USD: validUsdRate(d?.USD) ?? FALLBACK.USD });
         setRatesReady(true);
       })
       .catch((err) => {
