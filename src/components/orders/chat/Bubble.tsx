@@ -10,8 +10,8 @@ import styles from "./chat.module.css";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 export const imageUrl = (token: string, id: number) => `${API_URL}/orders/track/${encodeURIComponent(token)}/messages/${id}/image`;
 
-/** Nuestros mensajes, con sus enlaces. En los celulares angostos el enlace va más pequeño para que entre en una línea. */
-const teamText = (text: string) => <TeamText text={text} track linkClass="text-primary max-[399px]:text-[13px]" />;
+/** Nuestros mensajes, con negrita, cursiva y enlaces. En los celulares angostos el enlace va más pequeño: entra en una línea. */
+const teamText = (m?: ChatMessage) => <TeamText text={m?.text ?? ""} auto={!!m?.auto} fmt={!!m?.fmt} track linkClass="text-primary max-[399px]:text-[13px]" />;
 
 /** Cómo se llama una imagen del chat: comprobante, entrega, reembolso o imagen suelta. */
 export function imageLabel(m: Pick<ChatMessage, "proof" | "newProof" | "delivery" | "refund">, EN: boolean) {
@@ -57,12 +57,12 @@ export default function Bubble({ m, out, mine, first, fresh, EN, token, onOpen, 
         {special && <span className="flex items-center gap-1.5 px-3 py-2 text-[13px] font-semibold"><Icon size={15} aria-hidden /> {imageLabel(m!, EN)}</span>}
         <Picture src={m ? imageUrl(token, m.id) : out?.preview ?? ""} dim={!!out && out.state !== "sent"} EN={EN}
           label={m ? imageLabel(m, EN) : (EN ? "Image" : "Imagen")} onOpen={m ? () => onOpen(m.id) : undefined} />
-        {m?.text && <span className="block whitespace-pre-wrap px-3 py-2 text-[15px] [overflow-wrap:anywhere]">{mine ? m.text : teamText(m.text)}</span>}
+        {m?.text && <span className="block whitespace-pre-wrap px-3 py-2 text-[15px] [overflow-wrap:anywhere]">{mine ? m.text : teamText(m)}</span>}
       </div>
     );
   } else {
     body = (
-      <div className={`rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed ${shape} ${color}`}>
+      <div className={`rounded-2xl px-3.5 py-2.5 text-[15px] leading-normal ${shape} ${color}`}>
         {m?.kind === "access" ? (
           <span className="flex items-start gap-2.5">
             <Lock size={17} aria-hidden className="mt-1 flex-shrink-0" />
@@ -78,7 +78,7 @@ export default function Bubble({ m, out, mine, first, fresh, EN, token, onOpen, 
           </span>
         ) : m?.activationLink && !mine ? <>{who}<NitroCard url={m.activationLink} at={m.at} EN={EN} /></>
           : m?.clubCode && !mine ? <>{who}<ClubCard code={m.clubCode} EN={EN} /></>
-          : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{who}{mine ? (m?.text ?? out?.text) : teamText(m?.text ?? "")}</span>}
+          : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{who}{mine ? (m?.text ?? out?.text) : teamText(m)}</span>}
         {/* En la computadora la misma acción ya está a la vista, en la columna de al lado. */}
         {action && <span className="mt-3 block lg:hidden">{action}</span>}
       </div>

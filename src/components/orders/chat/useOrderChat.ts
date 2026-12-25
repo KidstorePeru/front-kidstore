@@ -102,7 +102,7 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
           quick = true;
         }
         ctrl = new AbortController();
-        const qs = new URLSearchParams({ after: String(last.current), seen: hidden() ? "0" : "1" });
+        const qs = new URLSearchParams({ after: String(last.current), seen: hidden() ? "0" : "1", fmt: "1" });
         if (!quick) {
           qs.set("wait", "1");
           if (since) qs.set("since", since);

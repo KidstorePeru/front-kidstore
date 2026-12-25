@@ -83,7 +83,7 @@ function Bubble({ m, dbId, first, last, state, total, guard, onZoom }: {
   const linkClass = m.auto ? "text-primary" : "text-inherit";
   return (
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"} ${first ? "mt-3" : "mt-1"}`}>
-      <div className={`min-w-0 max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed @min-[560px]/msgs:max-w-[76%] ${look} ${mine ? (last ? "rounded-br-md" : "") : last ? "rounded-bl-md" : ""}`}>
+      <div className={`min-w-0 max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-normal @min-[560px]/msgs:max-w-[76%] ${look} ${mine ? (last ? "rounded-br-md" : "") : last ? "rounded-bl-md" : ""}`}>
         {m.kind === "access" ? <AccessCard m={m} dbId={dbId} guard={guard} />
           : m.kind === "image" ? (
             <>
@@ -93,14 +93,16 @@ function Bubble({ m, dbId, first, last, state, total, guard, onZoom }: {
               {m.refund && <Caption Icon={Undo2}>Captura del reembolso</Caption>}
               <ChatImage src={src} proof={!!m.proof || !!m.newProof} onOpen={() => onZoom(m)} />
               {(m.proof || m.newProof) && <span className="mt-2 block text-[13px]">Debe decir <b>{total}</b>. Mira también la fecha y el n.º de operación.</span>}
-              {m.text && <span className="mt-1.5 block whitespace-pre-wrap [overflow-wrap:anywhere]">{mine ? <TeamText text={m.text} linkClass={linkClass} /> : cleanText(m.text)}</span>}
+              {m.text && <span className="mt-1.5 block whitespace-pre-wrap [overflow-wrap:anywhere]">{mine ? <TeamText text={m.text} auto={!!m.auto} fmt={!!m.fmt} ownLinks linkClass={linkClass} /> : cleanText(m.text)}</span>}
               {!mine && <Caution text={m.text} />}
             </>
           ) : (
             <>
               {m.clubCode && <Caption Icon={Ticket}>Código del Club · lo ve con «Copiar» y «Canjear»</Caption>}
               {m.activationLink && <Caption Icon={Link2}>Link de activación · lo ve con «Activar mi Nitro» y los pasos</Caption>}
-              <LongText text={mine ? m.text ?? "" : cleanText(m.text)} fold={!!m.auto} links={mine && !m.clubCode && !m.activationLink ? linkClass : undefined} />
+              {mine && !m.clubCode && !m.activationLink ? <OurText text={m.text ?? ""} auto={!!m.auto} fmt={!!m.fmt} linkClass={linkClass} />
+                // Lo del cliente, tal cual. Y ni el código del Club ni el link del Nitro se tocan aquí: abrirlos por error los gastaría.
+                : <span className="block whitespace-pre-wrap [overflow-wrap:anywhere]">{mine ? m.text : cleanText(m.text)}</span>}
               {!mine && <Caution text={m.text} />}
             </>
           )}
@@ -129,22 +131,21 @@ function Caution({ text }: { text?: string }) {
   );
 }
 
-/** Los mensajes automáticos son largos y siempre dicen lo mismo: se pliegan para que se vea lo que escribió el cliente. */
-function LongText({ text, fold, links }: {
-  text: string; fold: boolean;
-  /** Color de los enlaces. Solo en lo que mandamos nosotros, y no en los códigos ni los links de activación: abrirlos aquí por error los gastaría. */
-  links?: string;
-}) {
+/** Lo que mandamos nosotros. Los automáticos que de verdad son largos (los pasos del Nitro, varias cuentas) se pliegan, para
+ *  que se vea lo que escribió el cliente. */
+function OurText({ text, auto, fmt, linkClass }: { text: string; auto: boolean; fmt: boolean; linkClass: string }) {
   const [open, setOpen] = useState(false);
-  const long = fold && (text.length > 170 || text.split("\n").length > 4);
-  const shown = long && !open ? text.replace(/\n{2,}/g, "\n") : text;
+  const long = auto && text.length > LONG_AUTO, shut = long && !open;
   return (
     <>
-      <span className={`whitespace-pre-wrap [overflow-wrap:anywhere] ${long && !open ? "line-clamp-3" : "block"}`}>{links && (!long || open) ? <TeamText text={shown} linkClass={links} /> : shown}</span>
+      <span className={`[overflow-wrap:anywhere] ${shut ? "line-clamp-4" : "block"}`}>
+        <TeamText text={text} auto={auto} fmt={fmt} linkClass={linkClass} ownLinks flat={shut} />
+      </span>
       {long && <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="-mb-2 flex min-h-10 items-center lg:-mb-1 lg:mt-0.5 lg:min-h-8 text-[13px] font-bold text-primary underline-offset-2 hover:underline">{open ? "Ver menos" : "Ver todo"}</button>}
     </>
   );
 }
+const LONG_AUTO = 520;
 
 function ChatImage({ src, proof, onOpen }: { src: string; proof: boolean; onOpen: () => void }) {
   const [state, setState] = useState<"loading" | "ok" | "fail">("loading");
@@ -193,11 +194,11 @@ function Outgoing({ m, onRetry, onDiscard }: { m: OutMessage; onRetry: (id: stri
   const failed = m.state === "failed";
   return (
     <div className="mt-3 flex flex-col items-end">
-      <div className={`min-w-0 max-w-[88%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-sm leading-relaxed @min-[560px]/msgs:max-w-[76%] ${failed ? "border border-danger bg-danger-soft text-ink" : "bg-primary text-on-primary"}`}>
+      <div className={`min-w-0 max-w-[88%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-sm leading-normal @min-[560px]/msgs:max-w-[76%] ${failed ? "border border-danger bg-danger-soft text-ink" : "bg-primary text-on-primary"}`}>
         {m.image
           // eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL)
           ? <img src={m.image.preview} alt="Imagen que estás enviando" className="max-h-60 max-w-full rounded-xl" />
-          : <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text ?? m.clubCode ?? m.activationLink}</span>}
+          : <span className="block whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text ? <TeamText text={m.text} ownLinks linkClass="text-inherit" /> : m.clubCode ?? m.activationLink}</span>}
       </div>
       {failed ? (
         <div role="alert" className="mt-1.5 flex flex-wrap items-center justify-end gap-2">

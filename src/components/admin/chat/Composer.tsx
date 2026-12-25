@@ -2,6 +2,7 @@
 // La caja de escribir del panel: respuestas listas («/»), imágenes pegadas o arrastradas y el texto, que se guarda por pedido.
 import { Fragment, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { ImagePlus, RotateCw, SendHorizontal, X, Zap } from "lucide-react";
+import { chatTokens, plainChat, toggleMark } from "@/lib/chatFormat";
 import { CHAT_MAX_TEXT } from "@/lib/orderChat";
 import { type QuickReply, type ReplyGroup, searchKey } from "../quickReplies";
 import { ErrorLine } from "./bits";
@@ -33,7 +34,7 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: 
   const found = useMemo(() => {
     if (!menu) return [];
     const k = searchKey(menu.q.trim());
-    return groups.flatMap((g) => g.replies.filter((r) => !k || searchKey(`${r.label} ${r.text} ${g.title}`).includes(k)).map((r) => ({ ...r, group: g })));
+    return groups.flatMap((g) => g.replies.filter((r) => !k || searchKey(`${r.label} ${plainChat(r.text)} ${g.title}`).includes(k)).map((r) => ({ ...r, group: g })));
   }, [menu, groups]);
   const at = menu ? Math.min(menu.i, found.length - 1) : -1;
   const focus = () => requestAnimationFrame(() => inputRef.current?.focus());
@@ -42,6 +43,28 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: 
     draft.setText(replace || !text.trim() ? r.text : `${text.trimEnd()} ${r.text}`);
     setMenu(null); focus();
   };
+  const mark = (m: "*" | "_") => {
+    const el = inputRef.current;
+    if (!el) return;
+    const next = toggleMark(text, el.selectionStart, el.selectionEnd, m);
+    if (next.text.length > CHAT_MAX_TEXT) return;
+    if (next.text !== text) {
+      // Se cambia solo lo distinto y como si se escribiera: así Ctrl+Z lo deshace.
+      const short = Math.min(text.length, next.text.length);
+      let a = 0, z = 0;
+      while (a < short && text[a] === next.text[a]) a += 1;
+      while (z < short - a && text[text.length - 1 - z] === next.text[next.text.length - 1 - z]) z += 1;
+      const put = next.text.slice(a, next.text.length - z);
+      el.setSelectionRange(a, text.length - z);
+      if (!document.execCommand(put ? "insertText" : "delete", false, put)) {
+        draft.setText(next.text);
+        requestAnimationFrame(() => el.setSelectionRange(next.from, next.to));
+        return;
+      }
+    }
+    el.setSelectionRange(next.from, next.to); // enseguida: lo que se teclee después ya cae en su sitio
+  };
+  const styled = useMemo(() => chatTokens(text).some((x) => x.b || x.i), [text]);
   const onText = (v: string) => {
     draft.setText(v);
     if (v.startsWith("/") && !v.includes("\n")) setMenu({ q: v.slice(1), i: 0, slash: true });
@@ -93,7 +116,7 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: 
                   ref={i === at ? (el) => { el?.scrollIntoView({ block: "nearest" }); } : undefined}
                   className={`flex w-full flex-col gap-0.5 px-3.5 py-2 text-left ${i === at ? "bg-primary-soft" : ""}`}>
                   <span className="text-[13px] font-bold text-ink">{plain(r.label)}</span>
-                  <span className="line-clamp-2 whitespace-pre-line text-[13px] leading-snug text-muted">{r.text}</span>
+                  <span className="line-clamp-2 whitespace-pre-line text-[13px] leading-snug text-muted">{plainChat(r.text)}</span>
                 </button>
               </Fragment>
             ))}
@@ -107,7 +130,7 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: 
           <Zap size={15} aria-hidden /> Atajos {wide && <kbd className="rounded border border-line bg-card px-1.5 font-mono text-xs text-muted">/</kbd>}
         </button>
         {chips.map((r) => (
-          <button key={r.id} type="button" onClick={() => apply(r, false)} title={r.text}
+          <button key={r.id} type="button" onClick={() => apply(r, false)} title={plainChat(r.text)}
             className="inline-flex min-h-10 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-line bg-card px-3.5 text-[13px] font-semibold text-muted transition-colors hover:border-primary hover:text-ink lg:min-h-8 lg:px-3">{plain(r.label)}</button>
         ))}
       </div>
@@ -152,6 +175,7 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: 
               if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") { e.preventDefault(); apply(found[at], menu.slash); return; }
             }
             if (menu && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setMenu(null); return; }
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && /^[bi]$/i.test(e.key)) { e.preventDefault(); if (!menu?.slash) mark(/b/i.test(e.key) ? "*" : "_"); return; }
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
           }}
           aria-label="Mensaje para el cliente" aria-controls={menu ? "ks-replies" : undefined} aria-activedescendant={menu && at >= 0 ? `ks-reply-${at}` : undefined}
@@ -160,6 +184,7 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: 
           className="field max-h-40 min-h-11 min-w-0 flex-1 resize-none py-2.5 text-base leading-snug lg:text-sm" style={{ fieldSizing: "content" } as React.CSSProperties} />
         <button type="button" onClick={() => void send()} disabled={empty} aria-label="Enviar" title="Enviar (Enter)" className="btn btn-primary btn-icon"><SendHorizontal size={19} aria-hidden /></button>
       </div>
+      {styled && <p className="text-xs text-subtle">Al cliente le llega así: *<b>negrita</b>* y _<i>cursiva</i>_, sin los signos.</p>}
       {text.length > CHAT_MAX_TEXT - 100 && <p className="text-right text-xs text-subtle">{text.length} de {CHAT_MAX_TEXT}</p>}
     </div>
   );

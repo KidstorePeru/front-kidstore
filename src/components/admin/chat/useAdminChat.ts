@@ -55,7 +55,7 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
     if (active) read();
     (async () => {
       while (alive) {
-        const qs = new URLSearchParams({ after: String(conn.current.last), seen: active ? "1" : "0" });
+        const qs = new URLSearchParams({ after: String(conn.current.last), seen: active ? "1" : "0", fmt: "1" });
         if (!quick) { qs.set("wait", "1"); if (conn.current.since) qs.set("since", conn.current.since); }
         let data: AdminChatResponse | null = null;
         // Un poco más de lo que puede tardar: con la red colgada el chat se quedaba mudo sin decir nada.

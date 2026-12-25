@@ -25,6 +25,8 @@ export interface ChatMessage {
   item?: string;
   /** Mensaje automático de KidStore (received, confirmed, access, delivered, rejected). */
   auto?: string;
+  /** Lleva *negrita* y _cursiva_ (lib/chatFormat.ts). Los de antes no: se muestran tal cual. */
+  fmt?: boolean;
   /** Captura de la entrega que subió el equipo al marcar el pedido como entregado. */
   delivery?: boolean;
   /** Captura del reembolso (al devolver el dinero). */

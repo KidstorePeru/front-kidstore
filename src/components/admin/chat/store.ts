@@ -2,6 +2,7 @@
 // Lo que está a medias en cada chat: el texto sin enviar (queda en esta pestaña del navegador), las imágenes listas y los
 // mensajes que se están enviando o que fallaron. Vive fuera del chat: al cambiar de pedido no se pierde ni va a otro cliente.
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { plainChat } from "@/lib/chatFormat";
 import { type ChatMessage, newClientId } from "@/lib/orderChat";
 import { prepareProof } from "@/lib/paymentProof";
 import { lostSession } from "../panel/api";
@@ -94,7 +95,7 @@ export function useDrafts() {
     of(id: string): { text: string; failed: boolean } | null {
       const e = get(id), failed = e.out.some((m) => m.state === "failed");
       if (failed) return { text: "No se envió un mensaje", failed };
-      const text = (e.text.startsWith("/") ? "" : e.text.trim()) || (e.shots.length ? (e.shots.length === 1 ? "1 imagen" : `${e.shots.length} imágenes`) : "");
+      const text = (e.text.startsWith("/") ? "" : plainChat(e.text.trim())) || (e.shots.length ? (e.shots.length === 1 ? "1 imagen" : `${e.shots.length} imágenes`) : "");
       return text ? { text, failed } : null;
     },
   }), [v]);
@@ -107,7 +108,7 @@ export async function postMessage(orderId: string, clientId: string, m: Outgoing
   const { text, image, clubCode, activationLink } = m;
   const { ok, status, json, late } = await call(`/api/admin-orders/${orderId}/messages`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ clientId, ...(clubCode ? { clubCode } : activationLink ? { activationLink } : image ? { image: { data: image.data } } : { text }) }),
+    body: JSON.stringify({ clientId, ...(clubCode ? { clubCode } : activationLink ? { activationLink } : image ? { image: { data: image.data } } : { text, fmt: true }) }), // fmt: lleva *negrita* y _cursiva_
   }, image ? PHOTOS_MS : undefined);
   if (late) return { error: "No hubo respuesta: no sabemos si llegó. Reintenta, no se repetirá." };
   if (!status) return { error: "Sin conexión: no se envió." };

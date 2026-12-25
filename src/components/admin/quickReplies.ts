@@ -4,18 +4,20 @@
 // servidor de Discord). Los textos ya llevan el nombre del cliente, el total y sus datos.
 // Lo que dicen de cada juego es lo mismo que los mensajes automáticos del servidor
 // (back: lib/chatAuto.js): si cambias cómo se entrega un juego, cambia ambos.
+// *negrita* y _cursiva_, como en WhatsApp (lib/chatFormat.ts): solo lo que hay que ver de un vistazo.
 import { CLUB_CODE_PRODUCT, GAMES, type GameKey, askedKind, codeLogin, deliveryKind, directMode, directModes, gameOf, idNameOf, isUkraineItem, needsAccess, netInviteKind, type NetInviteKind, usesZone } from "@/lib/paymentProof";
 import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
+import { plainChat } from "@/lib/chatFormat";
 import { hoursText } from "@/lib/serviceHours";
 import type { Tone } from "@/lib/tones";
 import { type InfoOrder, deliveryFields, money } from "./orderFields";
 
 /** Quiere comprar otra vez (datos en lib/netInvite.ts). Menos de 400 caracteres: el correo de «mensaje nuevo» corta ahí. */
 const NET_REPLY: Record<NetInviteKind, { label: string; text: string }> = {
-  gift: { label: "⚡ Otro regalo", text: "¡Claro! 🎁 Tu próximo regalo pídelo en nuestra web automática 👇\nhttps://www.kidstoreperu.net/store\n\nCrea tu cuenta gratis con tu mismo usuario de Epic, recarga saldo (1 KidCoin = 1 pavo, al mismo precio con Yape, Plin o banco peruano) y elige. Con saldo cargado, normalmente llega en 1 a 5 min. Si no borraste al bot que te envió el regalo, no esperas las 48 h otra vez." },
-  pavos: { label: "⚡ Más pavos", text: "¡Claro! Tus próximos pavos los puedes comprar en nuestra web automática 👇\nhttps://www.kidstoreperu.net/pavos\n\nCrea tu cuenta gratis, recarga saldo (KidCoins) y conecta tu cuenta de Epic con un código, sin darnos tu contraseña. Ojo: las cantidades y los precios pueden ser distintos a los de aquí." },
-  packs: { label: "⚡ Otro paquete", text: "¡Claro! Los paquetes también los puedes comprar en nuestra web automática 👇\nhttps://www.kidstoreperu.net/packs\n\nCrea tu cuenta gratis, recarga saldo (KidCoins) y conecta tu cuenta de Epic con un código, sin darnos tu contraseña. Cada paquete se puede tener una sola vez por cuenta, y los precios pueden ser distintos a los de aquí." },
-  club: { label: "⚡ Renovar el Club", text: "¡Claro! Cuando termine tu Club, renuévalo tú mismo en nuestra web automática 👇\nhttps://www.kidstoreperu.net/club\n\n⚠️ Espera a que termine el que tienes: si compras otro antes, pierdes el nuevo y no hay reembolso.\n\nCrea tu cuenta gratis, recarga saldo (KidCoins) y conecta tu cuenta de Epic con un código, sin darnos tu contraseña." },
+  gift: { label: "⚡ Otro regalo", text: "¡Claro! 🎁 *Tu próximo regalo* pídelo en nuestra web automática 👇\nhttps://www.kidstoreperu.net/store\n\nCrea tu cuenta gratis con *tu mismo usuario de Epic*, recarga saldo (1 KidCoin = 1 pavo, al mismo precio con Yape, Plin o banco peruano) y elige. Con saldo cargado, normalmente llega en *1 a 5 min*.\n\n_Si no borraste al bot que te envió el regalo, no esperas las 48 h otra vez._" },
+  pavos: { label: "⚡ Más pavos", text: "¡Claro! *Tus próximos pavos* los puedes comprar en nuestra web automática 👇\nhttps://www.kidstoreperu.net/pavos\n\nCrea tu cuenta gratis, recarga saldo (KidCoins) y conecta tu cuenta de Epic con un código, sin darnos tu contraseña.\n\n_Ojo: las cantidades y los precios pueden ser distintos a los de aquí._" },
+  packs: { label: "⚡ Otro paquete", text: "¡Claro! *Los paquetes* también los puedes comprar en nuestra web automática 👇\nhttps://www.kidstoreperu.net/packs\n\nCrea tu cuenta gratis, recarga saldo (KidCoins) y conecta tu cuenta de Epic con un código, sin darnos tu contraseña.\n\n_Cada paquete se puede tener una sola vez por cuenta, y los precios pueden ser distintos a los de aquí._" },
+  club: { label: "⚡ Renovar el Club", text: "¡Claro! *Cuando termine tu Club*, renuévalo tú mismo en nuestra web automática 👇\nhttps://www.kidstoreperu.net/club\n\n⚠️ *Espera a que termine el que tienes:* si compras otro antes, pierdes el nuevo y no hay reembolso.\n\nCrea tu cuenta gratis, recarga saldo (KidCoins) y conecta tu cuenta de Epic con un código, sin darnos tu contraseña." },
 };
 
 export interface QuickReply { id: string; label: string; text: string }
@@ -53,7 +55,10 @@ const LOGIN_WITH: Partial<Record<GameKey, string>> = {
   lol: "Riot, Google, Facebook, Xbox o PlayStation",
 };
 
-const firstName = (n: string) => (n || "").trim().split(/\s+/)[0]?.slice(0, 30) || "";
+// Sin * ni _: dentro de un atajo se leerían como formato.
+const firstName = (n: string) => (n || "").replace(/[*_]/g, "").trim().split(/\s+/)[0]?.slice(0, 30) || "";
+/** Un dato del cliente, tal cual aunque lleve * o _ (entre «» no se le da formato). */
+const exact = (v: string) => (plainChat(` ${v}`) === ` ${v}` ? v : `«${v}»`);
 const hi = (name: string) => (name ? `Hola ${name}, ` : "Hola, ");
 
 /** Nombre del juego (o juegos) del pedido para los textos: "Fortnite", "Wild Rift", "Fortnite y Roblox". */
@@ -82,10 +87,10 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   // ── Pago ──
   const pay: QuickReply[] = [
     { id: "pay-checking", label: "👀 Revisando", text: `${hi(name)}ya estamos revisando tu comprobante. Danos un momento por favor 🙏` },
-    { id: "pay-blurry", label: "🧾 Captura ilegible", text: "No se ve bien tu captura 😕 ¿Puedes enviarnos otra donde se vean el monto, la fecha y el n.º de operación?" },
-    { id: "pay-amount", label: "💰 Monto distinto", text: `El monto de tu captura no coincide con el total del pedido (${total}). ¿Nos envías la captura correcta o nos cuentas qué pasó?` },
-    { id: "pay-missing", label: "🔎 Aún no llega", text: "Todavía no vemos tu pago en nuestra cuenta. ¿Nos confirmas a qué número o cuenta lo enviaste y a qué hora?" },
-    { id: "pay-repeat", label: "♻️ Captura repetida", text: "Esa captura ya se usó en otro pedido 😕 ¿Nos envías la captura del pago de este pedido?" },
+    { id: "pay-blurry", label: "🧾 Captura ilegible", text: "No se ve bien tu captura 😕 ¿Puedes enviarnos otra donde se vean *el monto, la fecha y el n.º de operación*?" },
+    { id: "pay-amount", label: "💰 Monto distinto", text: `El monto de tu captura *no coincide con el total del pedido (${total})*. ¿Nos envías la captura correcta o nos cuentas qué pasó?` },
+    { id: "pay-missing", label: "🔎 Aún no llega", text: "Todavía *no vemos tu pago* en nuestra cuenta. ¿Nos confirmas *a qué número o cuenta* lo enviaste y *a qué hora*?" },
+    { id: "pay-repeat", label: "♻️ Captura repetida", text: "Esa captura *ya se usó en otro pedido* 😕 ¿Nos envías la captura del pago de este pedido?" },
   ];
 
   // ── Según el juego y cómo se entrega ──
@@ -93,17 +98,17 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   if (fields.length) {
     game.push({
       id: "data-confirm", label: "🆔 Confirmar datos",
-      text: `¿Nos confirmas que estos datos están bien? 👇\n${fields.map((f) => `${f.label}: ${f.value}`).join("\n")}`,
+      text: `¿Nos confirmas que *estos datos están bien*? 👇\n${fields.map((f) => `*${f.label}:* ${exact(f.value)}`).join("\n")}`,
     });
   }
   if (kind === "gift") {
     game.push(
-      { id: "gift-bot", label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 Agrega como amigo a uno de ellos (del KIDSTORE0001 al KIDSTORE0020) desde Fortnite o la app de Epic Games y avísanos aquí." },
-      { id: "gift-added", label: "🤝 Ya nos agregaste", text: "¡Ya te vemos en nuestra lista de amigos! 🤝 Apenas se cumplan las 48 h que exige Epic, te enviamos el regalo." },
-      { id: "gift-48h", label: "⏳ 48 h de Epic", text: "Epic Games exige 48 h de amistad antes de poder enviar regalos. Si nos agregaste hace más de 48 h, te lo enviamos hoy mismo." },
-      { id: "gift-receive", label: "🎁 «Recibir regalos»", text: "Para que te llegue el regalo, ten activada la opción «Recibir regalos» en Fortnite 🎁" },
-      { id: "gift-epicid", label: "🆔 Confirma tu Epic ID", text: "¿Nos confirmas tu Epic ID (tu nombre en Fortnite) tal como aparece? A ese nombre te enviamos el regalo." },
-      { id: "gift-sent", label: "📬 Acepta el regalo", text: "¡Te enviamos el regalo! 🎁 Acéptalo cuando te aparezca la notificación en Fortnite." },
+      { id: "gift-bot", label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 *Agrega como amigo a uno de ellos* (del KIDSTORE0001 al KIDSTORE0020) desde Fortnite o la app de Epic Games y avísanos aquí." },
+      { id: "gift-added", label: "🤝 Ya nos agregaste", text: "*¡Ya te vemos en nuestra lista de amigos!* 🤝 Apenas se cumplan *las 48 h* que exige Epic, te enviamos el regalo." },
+      { id: "gift-48h", label: "⏳ 48 h de Epic", text: "Epic Games exige *48 h de amistad* antes de poder enviar regalos. Si nos agregaste hace más de 48 h, te lo enviamos hoy mismo." },
+      { id: "gift-receive", label: "🎁 «Recibir regalos»", text: "Para que te llegue el regalo, *ten activada la opción «Recibir regalos»* en Fortnite 🎁" },
+      { id: "gift-epicid", label: "🆔 Confirma tu Epic ID", text: "¿Nos confirmas *tu Epic ID* (tu nombre en Fortnite) tal como aparece? A ese nombre te enviamos el regalo." },
+      { id: "gift-sent", label: "📬 Acepta el regalo", text: "*¡Te enviamos el regalo!* 🎁 Acéptalo cuando te aparezca la notificación en Fortnite." },
     );
   } else if (kind !== "uid") {
     // Entramos a su cuenta (Fortnite, Club de Xbox o el juego que sea)
@@ -116,24 +121,24 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     // Brawl Stars: se entra con el correo de su Supercell ID y un código; no hay contraseña.
     const aside = kind === "multi" && slugs.some((s) => codeLogin(gameOf(s))) ? " De Brawl Stars solo necesitamos el correo de tu Supercell ID, sin contraseña." : "";
     if (codeLogin(kind)) game.push(
-      { id: "acc-button", label: "🔐 Botón seguro", text: `Para cargar tu pedido necesitamos entrar a ${account}.\n\n👉 Toca el botón verde «Enviar acceso de forma segura» (arriba del chat) y escribe el correo de tu Supercell ID. No necesitamos ninguna contraseña.\n\n📩 Cuando entremos, te llegará un código a ese correo: escríbelo aquí apenas lo recibas.` },
-      { id: "acc-ready", label: "📱 ¿Estás atento?", text: `Vamos a entrar a ${account} ahora. ¿Estás atento a tu correo? Te llegará un código de Supercell: pásanoslo aquí apenas lo recibas.` },
-      { id: "acc-code", label: "🔢 Pedir código", text: "Te acaba de llegar un código de Supercell a tu correo. ¿Nos lo escribes aquí, por favor?" },
-      { id: "acc-code-again", label: "🔁 Código nuevo", text: "Ese código ya no funcionó 😕 Te acabamos de pedir otro: escríbenos aquí el último que te llegó." },
-      { id: "acc-wrong", label: "✉️ Correo incorrecto", text: `Con ese correo no nos aparece tu cuenta de ${own} 😕 Míralo en el juego (Ajustes → Supercell ID) y vuelve a enviarlo con «Volver a enviar el acceso» (arriba del chat).` },
-      { id: "acc-nologin", label: "⏳ No inicies sesión", text: `Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en ${own} hasta que te avisemos 🙏` },
+      { id: "acc-button", label: "🔐 Botón seguro", text: `Para cargar tu pedido necesitamos entrar a ${account}.\n\n👉 Toca el botón verde *«Enviar acceso de forma segura»* (arriba del chat) y escribe el correo de tu Supercell ID. No necesitamos ninguna contraseña.\n\n📩 Cuando entremos, te llegará *un código a ese correo*: escríbelo aquí apenas lo recibas.` },
+      { id: "acc-ready", label: "📱 ¿Estás atento?", text: `Vamos a entrar a ${account} *ahora*. ¿Estás atento a tu correo? Te llegará *un código de Supercell*: pásanoslo aquí apenas lo recibas.` },
+      { id: "acc-code", label: "🔢 Pedir código", text: "Te acaba de llegar *un código de Supercell* a tu correo. ¿Nos lo escribes aquí, por favor?" },
+      { id: "acc-code-again", label: "🔁 Código nuevo", text: "Ese código ya no funcionó 😕 Te acabamos de pedir otro: escríbenos aquí *el último que te llegó*." },
+      { id: "acc-wrong", label: "✉️ Correo incorrecto", text: `*Con ese correo no nos aparece tu cuenta* de ${own} 😕 Míralo en el juego (Ajustes → Supercell ID) y vuelve a enviarlo con «Volver a enviar el acceso» (arriba del chat).` },
+      { id: "acc-nologin", label: "⏳ No inicies sesión", text: `Estamos dentro de tu cuenta cargando tu pedido. Por favor *no inicies sesión* en ${own} hasta que te avisemos 🙏` },
     );
     else game.push(
-      { id: "acc-button", label: "🔐 Botón seguro", text: `Para cargar tu pedido necesitamos entrar a ${account}.${two}${aside}\n\n👉 Toca el botón verde «Enviar acceso de forma segura» (arriba del chat). Tu contraseña viaja cifrada y se borra sola al terminar.\n\n⚠️ Nunca escribas tu contraseña en un mensaje del chat.` },
-      ...(aside ? [{ id: "acc-ready", label: "📱 ¿Estás atento?", text: "Vamos a entrar a tu cuenta de Brawl Stars ahora. ¿Estás atento a tu correo? Te llegará un código de Supercell: pásanoslo aquí apenas lo recibas." }] : []),
-      { id: "acc-code", label: "🔢 Pedir código", text: `Te acaba de llegar un código de verificación de ${CODE_FROM[kind] ?? CODE_FROM.access} a tu correo o celular. ¿Nos lo escribes aquí, por favor?` },
-      { id: "acc-wrong", label: "🔑 Acceso incorrecto", text: "El correo o la contraseña no funcionaron 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
-      { id: "acc-nologin", label: "⏳ No inicies sesión", text: `Estamos dentro de tu cuenta cargando tu pedido. Por favor no inicies sesión en ${own} ni cambies tu contraseña hasta que te avisemos 🙏` },
+      { id: "acc-button", label: "🔐 Botón seguro", text: `Para cargar tu pedido necesitamos entrar a ${account}.${two}${aside}\n\n👉 Toca el botón verde *«Enviar acceso de forma segura»* (arriba del chat). Tu contraseña viaja cifrada y se borra sola al terminar.\n\n⚠️ *Nunca escribas tu contraseña en un mensaje del chat.*` },
+      ...(aside ? [{ id: "acc-ready", label: "📱 ¿Estás atento?", text: "Vamos a entrar a tu cuenta de Brawl Stars *ahora*. ¿Estás atento a tu correo? Te llegará *un código de Supercell*: pásanoslo aquí apenas lo recibas." }] : []),
+      { id: "acc-code", label: "🔢 Pedir código", text: `Te acaba de llegar *un código de verificación* de ${CODE_FROM[kind] ?? CODE_FROM.access} a tu correo o celular. ¿Nos lo escribes aquí, por favor?` },
+      { id: "acc-wrong", label: "🔑 Acceso incorrecto", text: "*El correo o la contraseña no funcionaron* 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
+      { id: "acc-nologin", label: "⏳ No inicies sesión", text: `Estamos dentro de tu cuenta cargando tu pedido. Por favor *no inicies sesión* en ${own} ni cambies tu contraseña hasta que te avisemos 🙏` },
     );
     const login = kind in LOGIN_WITH ? LOGIN_WITH[kind as GameKey] : undefined;
     if (login) game.push({ id: "acc-loginwith", label: "❓ ¿Con qué inicias sesión?", text: `¿Con qué inicias sesión en ${own}: ${login}?` });
-    if (kind === "wildrift" || kind === "lol") game.push({ id: "wr-region", label: "🌎 Región LAN/LAS", text: `Tu cuenta de ${own} debe ser de LAN o LAS. ¿Nos confirmas que es de una de esas regiones?` });
-    if (slugs.some(isUkraineItem)) game.push({ id: "ua-region", label: "🇺🇦 Región Ucrania", text: "Tu pedido es para una cuenta de Epic Games con región Ucrania. ¿Nos confirmas que tu cuenta tiene esa región?" });
+    if (kind === "wildrift" || kind === "lol") game.push({ id: "wr-region", label: "🌎 Región LAN/LAS", text: `Tu cuenta de ${own} debe ser de *LAN o LAS*. ¿Nos confirmas que es de una de esas regiones?` });
+    if (slugs.some(isUkraineItem)) game.push({ id: "ua-region", label: "🇺🇦 Región Ucrania", text: "Tu pedido es para una cuenta de Epic Games con *región Ucrania*. ¿Nos confirmas que tu cuenta tiene esa región?" });
   }
 
   // ── Lo que va sin contraseña: un pedido puede llevar varias de estas entregas (o junto a algo que sí pide su cuenta) ──
@@ -143,8 +148,8 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   const noPass = kind === "uid"; // «no necesitamos tu contraseña» solo si es verdad para todo el pedido
   if (modes.includes("group")) {
     game.push(
-      { id: "rbx-14", label: "👥 14 días en el grupo", text: "Para enviarte Robux desde nuestro grupo de Roblox debes llevar al menos 14 días en el grupo." },
-      { id: "rbx-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas tu usuario de Roblox tal como aparece? A ese usuario te enviamos los Robux." },
+      { id: "rbx-14", label: "👥 14 días en el grupo", text: "Para enviarte Robux desde nuestro grupo de Roblox debes llevar *al menos 14 días en el grupo*." },
+      { id: "rbx-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas *tu usuario de Roblox* tal como aparece? A ese usuario te enviamos los Robux." },
       ...(noPass ? [{ id: "rbx-nopass", label: "🔒 Sin contraseña", text: "Para esta entrega no necesitamos tu contraseña: te enviamos los Robux desde el grupo. No tienes que hacer nada más 🙌" }] : []),
     );
   }
@@ -153,49 +158,49 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     const byAccount = slugs.filter((s) => /^usuario-\d+-robux$/.test(s)).every((s) => VIA_CUENTA.some((p) => s === `usuario-${p.robux}-robux`));
     const secure = "te activamos aquí un botón seguro para enviarnos el acceso (nunca escribas tu contraseña en el chat)";
     game.push(
-      { id: "rbxu-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas tu usuario de Roblox? Es el que empieza con @ en tu perfil, no tu nombre para mostrar. A ese usuario te enviamos los Robux." },
-      { id: "rbxu-reqs", label: "📋 Requisitos", text: "Para recibir los Robux, tu cuenta de Roblox debe ser de 18 años o más y tener activada la verificación en dos pasos. ¿Nos confirmas que la tuya cumple?" },
+      { id: "rbxu-user", label: "🆔 Confirma tu usuario", text: "¿Nos confirmas *tu usuario de Roblox*? Es *el que empieza con @* en tu perfil, no tu nombre para mostrar. A ese usuario te enviamos los Robux." },
+      { id: "rbxu-reqs", label: "📋 Requisitos", text: "Para recibir los Robux, tu cuenta de Roblox debe ser de *18 años o más* y tener activada *la verificación en dos pasos*. ¿Nos confirmas que la tuya cumple?" },
       { id: "rbxu-other", label: "🔁 Ofrecer Vía Cuenta", text: byAccount
-        ? `Roblox no nos dejó enviar los Robux a tu usuario 😕 ¿Quieres que te los carguemos entrando a tu cuenta, al mismo precio? Si nos dices que sí, ${secure}. Si prefieres, te devolvemos tu dinero.`
+        ? `Roblox no nos dejó enviar los Robux a tu usuario 😕 ¿Quieres que te los carguemos entrando a tu cuenta, *al mismo precio*? Si nos dices que sí, ${secure}. Si prefieres, te devolvemos tu dinero.`
         : `Roblox no nos dejó enviar los Robux a tu usuario 😕 Podemos cargarlos entrando a tu cuenta, pero así solo hay ${VIA_CUENTA.map((p) => robuxNumber(p.robux, false)).join(", ")} Robux. ¿Cuál te sirve? Si aceptas, ${secure}. Si prefieres, te devolvemos tu dinero.` },
       ...(noPass ? [{ id: "rbxu-nopass", label: "🔒 Sin contraseña", text: "Para esta entrega no necesitamos tu contraseña, solo tu usuario de Roblox. No tienes que hacer nada más 🙌" }] : []),
     );
   }
   if (modes.includes("pass")) {
     game.push(
-      { id: "rbxp-price", label: "💲 Precio del Gamepass", text: "Tu Gamepass no tiene el precio exacto. ¿Se lo cambias en Roblox y nos avisas aquí? El precio que debe tener está en la página donde lo compraste." },
-      { id: "rbxp-sale", label: "🏷️ Ponlo en venta", text: "Tu Gamepass no está a la venta o tu juego está privado 😕 ¿Lo pones en venta, con el juego público, y nos avisas aquí?" },
-      { id: "rbxp-wait", label: "⏳ 5 días", text: "Ya compramos tu Gamepass 🙌 Roblox deja los Robux como pendientes y te los acredita en unos 5 días." },
+      { id: "rbxp-price", label: "💲 Precio del Gamepass", text: "Tu Gamepass *no tiene el precio exacto*. ¿Se lo cambias en Roblox y nos avisas aquí? El precio que debe tener está en la página donde lo compraste." },
+      { id: "rbxp-sale", label: "🏷️ Ponlo en venta", text: "Tu Gamepass *no está a la venta* o tu juego *está privado* 😕 ¿Lo pones en venta, con el juego público, y nos avisas aquí?" },
+      { id: "rbxp-wait", label: "⏳ 5 días", text: "*Ya compramos tu Gamepass* 🙌 Roblox deja los Robux como pendientes y te los acredita en *unos 5 días*." },
     );
   }
   if (modes.includes("key")) {
     // Prueba de Discord Nitro (3 meses): se envía un link de activación.
     game.push(
-      { id: "key-here", label: "🔗 Aquí tu link", text: "Aquí tienes el link para activar tu Nitro de 3 meses 👇 Vale 24 horas: actívalo ahora mismo. Ábrelo, inicia sesión con tu cuenta de Discord y agrega un método de pago activo (Discord te cobra 0.99 US$ y te los reembolsa de inmediato)." },
-      { id: "key-24h", label: "⏰ Vale 24 h", text: "Recuerda activar tu link hoy mismo: vale 24 horas." },
-      { id: "key-reqs", label: "📋 Requisitos", text: "Recuerda: para activar la prueba, tu cuenta de Discord debe tener al menos 1 mes de creada y nunca haber tenido una suscripción activa de Nitro." },
-      { id: "key-charge", label: "💳 Cobro de 0.99 US$", text: "Para activar la prueba se necesita un método de pago activo: Discord te cobra 0.99 US$ y te los reembolsa de inmediato." },
-      { id: "key-ip", label: "🌐 1 vez por IP", text: "La prueba solo se puede activar una vez por dirección IP o método de pago. Si ya activaste una antes con esa conexión o ese método de pago, prueba con otros." },
+      { id: "key-here", label: "🔗 Aquí tu link", text: "Aquí tienes el link para activar tu Nitro de 3 meses 👇 *Vale 24 horas: actívalo ahora mismo.* Ábrelo, inicia sesión con tu cuenta de Discord y agrega un método de pago activo (Discord te cobra 0.99 US$ y te los reembolsa de inmediato)." },
+      { id: "key-24h", label: "⏰ Vale 24 h", text: "Recuerda activar tu link *hoy mismo*: vale 24 horas." },
+      { id: "key-reqs", label: "📋 Requisitos", text: "Recuerda: para activar la prueba, tu cuenta de Discord debe tener *al menos 1 mes* de creada y *nunca* haber tenido una suscripción activa de Nitro." },
+      { id: "key-charge", label: "💳 Cobro de 0.99 US$", text: "Para activar la prueba se necesita *un método de pago activo*: Discord te cobra 0.99 US$ y te los reembolsa de inmediato." },
+      { id: "key-ip", label: "🌐 1 vez por IP", text: "La prueba solo se puede activar *una vez por dirección IP o método de pago*. Si ya activaste una antes con esa conexión o ese método de pago, prueba con otros." },
     );
   }
   if (modes.includes("server")) {
     game.push(
-      { id: "srv-link", label: "🔗 Enlace activo", text: "Mantén el enlace de invitación activo (sin caducidad ni límite de usos) y el filtro anti-raid desactivado hasta que te avisemos." },
-      { id: "srv-expired", label: "⛓️ Enlace vencido", text: "El enlace de invitación de tu servidor no funciona o venció 😕 ¿Nos envías uno nuevo, sin caducidad ni límite de usos?" },
+      { id: "srv-link", label: "🔗 Enlace activo", text: "*Mantén el enlace de invitación activo* (sin caducidad ni límite de usos) y *el filtro anti-raid desactivado* hasta que te avisemos." },
+      { id: "srv-expired", label: "⛓️ Enlace vencido", text: "El enlace de invitación de tu servidor *no funciona o venció* 😕 ¿Nos envías uno nuevo, sin caducidad ni límite de usos?" },
     );
   }
   if (modes.includes("uid")) {
     game.push(
-      { id: "uid-confirm", label: `🆔 Confirma tu ${idName}`, text: `¿Nos confirmas tu ${idName} de ${gamesOf(byId).join(" y ")}? Con ese dato hacemos la recarga, revisa que esté bien escrito 🙏` },
+      { id: "uid-confirm", label: `🆔 Confirma tu ${idName}`, text: `¿Nos confirmas *tu ${idName}* de ${gamesOf(byId).join(" y ")}? Con ese dato hacemos la recarga, revisa que esté bien escrito 🙏` },
       ...(noPass ? [{ id: "uid-nopass", label: "🔒 Sin contraseña", text: `Para esta recarga no necesitamos tu contraseña ni ningún acceso, solo tu ${idName}. No tienes que hacer nada más 🙌` }] : []),
     );
   }
 
   // ── Club de Fortnite Global: lo activa él con un código (kidstoreperu.net) o lo activamos con su cuenta ──
   const club: QuickReply[] = slugs.includes(CLUB_CODE_PRODUCT) ? [
-    { id: "club-choose", label: "🎟️ Elige una opción", text: `${hi(name)}para activar tu Club de Fortnite elige una opción arriba del chat:\n\n🎟️ «Lo activo yo mismo»: te enviamos un código y lo canjeas en kidstoreperu.net (no nos das tu cuenta).\n🔐 «Actívenlo ustedes»: nos envías el acceso a tu cuenta de Epic Games con el botón seguro.` },
+    { id: "club-choose", label: "🎟️ Elige una opción", text: `${hi(name)}para activar tu Club de Fortnite elige una opción arriba del chat:\n\n🎟️ *«Lo activo yo mismo»:* te enviamos un código y lo canjeas en kidstoreperu.net (no nos das tu cuenta).\n🔐 *«Actívenlo ustedes»:* nos envías el acceso a tu cuenta de Epic Games con el botón seguro.` },
     { id: "club-soon", label: "⏱️ Código en camino", text: "¡Perfecto! En unos minutos te dejamos aquí tu código del Club 🎟️" },
-    { id: "club-how", label: "🔗 Cómo canjear", text: "Toca «Canjear mi código» (arriba del chat o en el mensaje del código) y sigue los pasos en kidstoreperu.net. El código vale hasta que se active: no lo compartas." },
+    { id: "club-how", label: "🔗 Cómo canjear", text: "Toca *«Canjear mi código»* (arriba del chat o en el mensaje del código) y sigue los pasos en kidstoreperu.net. El código vale hasta que se active: *no lo compartas*." },
     { id: "club-done", label: "✅ ¿Lo canjeaste?", text: "¿Pudiste canjear tu código del Club? Si te sale algún error, mándanos una captura por aquí y lo revisamos 🙌" },
   ] : [];
 
@@ -204,17 +209,17 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   // El Club con código no pide su cuenta: no hay ningún acceso que «ya borramos».
   const byCode = order.clubChoice === "code" && slugs.every((s) => s === CLUB_CODE_PRODUCT);
   const after: QuickReply[] = [
-    { id: "done-check", label: "👀 Revisa tu cuenta", text: `¡Listo${name ? `, ${name}` : ""}! Revisa tu cuenta y cuéntanos si te llegó todo bien 🙌` },
+    { id: "done-check", label: "👀 Revisa tu cuenta", text: `*¡Listo${name ? `, ${name}` : ""}!* Revisa tu cuenta y cuéntanos si te llegó todo bien 🙌` },
     ...(kind !== "gift" && kind !== "uid" && !byCode && !codeLogin(kind)
-      ? [{ id: "done-pass", label: "🔑 Cambia tu contraseña", text: "Por seguridad ya borramos el acceso que nos enviaste. Si quieres, puedes cambiar tu contraseña cuando gustes." }]
+      ? [{ id: "done-pass", label: "🔑 Cambia tu contraseña", text: "Por seguridad *ya borramos el acceso* que nos enviaste. _Si quieres, puedes cambiar tu contraseña cuando gustes._" }]
       : []),
-    { id: "done-review", label: "⭐ Pide reseña", text: "Si te gustó, déjanos tu reseña en la página de tu pedido ⭐ ¡Nos ayuda muchísimo!" },
+    { id: "done-review", label: "⭐ Pide reseña", text: "Si te gustó, *déjanos tu reseña* en la página de tu pedido ⭐ ¡Nos ayuda muchísimo!" },
     // Quiere comprar otra vez: se le invita a la web automática.
     ...(netKind ? [{ id: "done-net", ...NET_REPLY[netKind] }] : []),
     { id: "done-thanks", label: "💜 Gracias", text: `¡Gracias por comprar en KidStore${name ? `, ${name}` : ""}! 💜` },
   ];
   const refund: QuickReply[] = [
-    { id: "ref-time", label: "💸 Puede tardar", text: "Según tu banco o app, el reembolso puede tardar unos minutos en verse en tu cuenta." },
+    { id: "ref-time", label: "💸 Puede tardar", text: "Según tu banco o app, el reembolso puede tardar *unos minutos* en verse en tu cuenta." },
     { id: "ref-shot", label: "🧾 Mira la captura", text: "Arriba te dejamos la captura del reembolso 📸 Si no lo ves en tu cuenta, escríbenos aquí." },
   ];
 

@@ -12,7 +12,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const url = new URL(request.url);
   const q = new URLSearchParams();
-  for (const k of ["after", "wait", "seen", "since"]) {
+  for (const k of ["after", "wait", "seen", "since", "fmt"]) {
     const v = url.searchParams.get(k);
     if (v) q.set(k, v.slice(0, 64));
   }
@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const body = await readJson(request, IMAGES_BODY);
   if (!body) return badRequest();
-  const { text, image, clubCode, activationLink, clientId } = body;
+  const { text, image, clubCode, activationLink, clientId, fmt } = body;
   // clientId: identifica el mensaje; si se corta la señal y se reintenta, el servidor no lo guarda dos veces.
   const once = typeof clientId === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(clientId) ? { clientId } : {};
   return proxyToBackend(`/admin/orders/${id}/messages`, {
@@ -45,6 +45,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       ? { clubCode: clubCode.slice(0, 600), ...once }
       : typeof activationLink === "string"
       ? { activationLink: activationLink.slice(0, 600), ...once }
-      : { text: typeof text === "string" ? text : undefined, image, ...once },
+      : { text: typeof text === "string" ? text : undefined, image, fmt: fmt === true || undefined, ...once },
   });
 }

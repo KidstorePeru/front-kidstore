@@ -131,6 +131,7 @@ const REST: { Icon: LucideIcon; t: Tone; body: ReactNode }[] = [
 ];
 const KEYS = [
   ["Enter", "Enviar el mensaje"], ["Shift + Enter", "Nueva línea"], ["/", "Abrir los atajos (en la caja de escribir)"], ["Ctrl + V", "Pegar una imagen o captura (también se pueden arrastrar)"],
+  ["Ctrl + B / Ctrl + I", "Negrita o cursiva en lo que seleccionaste (también escribiendo *así* o _así_, como en WhatsApp)"],
   ["Alt + N", "Abrir el siguiente chat por atender"], ["Alt + ↓ / Alt + ↑", "Siguiente o anterior chat de la lista"], ["Esc", "Cerrar una ventana o los atajos"],
 ];
 const TEXT = "text-sm leading-relaxed text-muted [&_b]:text-ink";
