@@ -136,7 +136,7 @@ function OpenNow({ EN, className }: { EN: boolean; className: string }) {
 function Hours({ EN }: { EN: boolean }) {
   const now = useServiceHours();
   const [today] = useState(() => Date.now());
-  const weekend = now ? [0, 6].includes(limaClock(today).day) : null;
+  const weekend = now && !now.rest ? [0, 6].includes(limaClock(today).day) : null;
   const rows = [
     { days: EN ? "Monday to Friday" : "Lunes a viernes", h: HOURS[1], today: weekend === false },
     { days: EN ? "Saturday and Sunday" : "Sábado y domingo", h: HOURS[6], today: weekend === true },

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
 import { onClockChange, realNow } from "./clock";
-import { closedMoment, isOpenAt, nextOpening } from "./serviceHours";
+import { breakAt, closedMoment, isOpenAt, nextOpening } from "./serviceHours";
 
 // Reloj por minutos: se revisa cada 30 s y solo cambia (y vuelve a pintar) al pasar el minuto.
 const subscribe = (cb: () => void) => { const id = setInterval(cb, 30_000), off = onClockChange(cb); return () => { clearInterval(id); off(); }; };
@@ -19,7 +19,7 @@ export function useServiceHours() {
   const ms = useMinute();
   if (ms == null) return null;
   const open = isOpenAt(ms);
-  return { open, next: nextOpening(ms), moment: closedMoment(ms) };
+  return { open, next: nextOpening(ms), moment: closedMoment(ms), rest: breakAt(ms) };
 }
 
 // Cada aviso que aparece toma la siguiente frase de la lista (desde un punto al azar por

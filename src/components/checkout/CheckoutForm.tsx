@@ -10,6 +10,8 @@ import { useCart } from "@/context/CartContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useT } from "@/i18n";
 import type { Contact } from "@/lib/checkoutDraft";
+import { dateLabel } from "@/lib/serviceHours";
+import { useServiceHours } from "@/lib/useServiceHours";
 import { emailHint, validEmail } from "./emailHint";
 import { hasDetails } from "./itemDetails";
 import { methodHint, methodsFor, PAYMENT_INFO, paysInUsd, type PaymentId } from "./payment";
@@ -179,13 +181,14 @@ export default function CheckoutForm({ contact, onContact, bad, method, onMethod
 export function LegalNote({ className = "" }: { className?: string }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
+  const rest = useServiceHours()?.rest;
   const link = "font-semibold text-primary underline underline-offset-2";
   return (
     <p className={`text-[13px] leading-relaxed text-muted ${className}`}>
       {EN ? "By placing your order you accept our " : "Al hacer tu pedido aceptas nuestros "}
       <Link href="/terms" target="_blank" className={link}>{EN ? "Terms and Conditions" : "Términos y Condiciones"}</Link>
       {EN ? " and our " : " y nuestra "}
-      <Link href="/refunds" target="_blank" className={link}>{EN ? "Refund Policy" : "Política de Reembolsos"}</Link>.
+      <Link href="/refunds" target="_blank" className={link}>{EN ? "Refund Policy" : "Política de Reembolsos"}</Link>{rest ? (EN ? `, and that we'll handle it from ${dateLabel(rest.to, true)}` : `, y que lo atenderemos desde el ${dateLabel(rest.to, false)}`) : ""}{rest && !EN ? "" : "."}
     </p>
   );
 }

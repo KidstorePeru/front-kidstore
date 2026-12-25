@@ -568,3 +568,5 @@ dialog[data-ks-dialog="sheet"] > .ks-panel {
   .print-sheet { display: block; }
   .print-sheet article { border: 0 !important; border-radius: 0 !important; }
 }
+/* ─── Anuncio de descanso (components/layout/BreakBar.tsx): hasta saber la hora, lo decide lib/breakBoot.ts ─── */
+html:not([data-break]) .break-bar { display: none; }

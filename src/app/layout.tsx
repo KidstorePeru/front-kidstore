@@ -13,6 +13,8 @@ import { AuthModalProvider } from "@/components/auth/AuthModal";
 import { SeasonProvider } from "@/seasons/SeasonContext";
 import { seasonBootScript } from "@/seasons/bootScript";
 import { themeBootScript } from "@/lib/themeBoot";
+import { breakBootScript, nextBreak } from "@/lib/breakBoot";
+import BreakBar from "@/components/layout/BreakBar";
 import { CONTACT_EMAIL, SITE_URL, SOCIAL } from "@/config/site";
 
 // Versión de las hojas de temporada (public/seasons/*.css) según su contenido, para que el
@@ -24,6 +26,9 @@ const SEASON_CSS_VERSION = (() => {
     return "1";
   }
 })();
+
+// Descanso anunciado: cuando ya pasó, ni el script ni el anuncio van en la página.
+const BREAK = nextBreak();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -81,6 +86,7 @@ export default function RootLayout({
       <head>
         {/* Tema e idioma guardados, antes de pintar (sin parpadeo); ver src/lib/themeBoot.ts */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {BREAK && <script dangerouslySetInnerHTML={{ __html: breakBootScript(BREAK) }} />}
         {/* Solo la letra del texto: pedir más antes que el CSS retrasa lo primero que se ve (medido el 24 dic 2026). */}
         <link rel="preload" href="/fonts/Manrope-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         {/* Temporada (Halloween…) decidida antes de pintar; ver src/seasons/bootScript.ts */}
@@ -94,7 +100,7 @@ export default function RootLayout({
             <AuthProvider>
               <WishlistProvider>
                 <CartProvider>
-                  <AuthModalProvider>{children}</AuthModalProvider>
+                  <AuthModalProvider>{BREAK && <BreakBar />}{children}</AuthModalProvider>
                 </CartProvider>
               </WishlistProvider>
             </AuthProvider>

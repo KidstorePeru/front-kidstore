@@ -25,7 +25,8 @@ export default function OffHoursNotice({ variant = "checkout", className = "" }:
       <div role="note" className={`rounded-xl px-3.5 py-3 text-[13px] leading-snug ${className}`} style={toneBox("violet")}>
         <p className="flex items-start gap-2 font-semibold text-ink">
           <Moon size={15} aria-hidden className="mt-px flex-shrink-0 text-violet" />
-          {EN ? `Closed now · we'll handle your order ${when}` : `Fuera de horario · atendemos tu pedido ${when}`}
+          {hours.rest ? (EN ? `We're taking a break · we'll handle your order ${when}` : `Estamos de descanso · atendemos tu pedido ${when}`)
+            : EN ? `Closed now · we'll handle your order ${when}` : `Fuera de horario · atendemos tu pedido ${when}`}
         </p>
         <p className="mt-1 pl-[23px] text-muted">{joke}</p>
       </div>

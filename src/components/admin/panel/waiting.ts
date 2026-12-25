@@ -1,7 +1,7 @@
 // Quién espera algo de nosotros y desde cuándo (Inicio, menú y avisos del panel).
 import { autoIsGift, autoStage, isStuck, needsHands, noTimeLeft } from "@/lib/autoOrders";
 import { deliveryKind } from "@/lib/paymentProof";
-import { HOURS, isOpenAt } from "@/lib/serviceHours";
+import { BREAKS, HOURS, isOpenAt } from "@/lib/serviceHours";
 import type { Order } from "./types";
 
 /** "Esperando pago" (WhatsApp) con más de 48 h: casi siempre quedó abandonado. Sigue en Pedidos, pero ya no es una tarea. */
@@ -21,7 +21,8 @@ export function openMinutes(from: number, to: number): number {
   let ms = 0;
   for (let d = first; d <= last; d++) {
     const start = d * DAY + LIMA, [open, close] = HOURS[(((d + 4) % 7) + 7) % 7]; // el día 0 (1 ene 1970) fue jueves
-    ms += Math.max(0, Math.min(to, start + close * HOUR) - Math.max(from, start + open * HOUR));
+    const a = Math.max(from, start + open * HOUR), b = Math.min(to, start + close * HOUR);
+    ms += Math.max(0, b - a) - BREAKS.reduce((sum, r) => sum + Math.max(0, Math.min(b, r.to) - Math.max(a, r.from)), 0); // sin los días de descanso
   }
   return ms / 60_000;
 }
