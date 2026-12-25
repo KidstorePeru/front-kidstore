@@ -5,7 +5,7 @@ import { CircleCheck, Clock, Gift, Loader2, Send, TriangleAlert, Users } from "l
 import { GiftBoxed, type GiftFacts, GiftNotice } from "@/components/purchase/GiftNotice";
 import { api } from "@/lib/api";
 import { realNow } from "@/lib/clock";
-import { giftPlatformLabel, type GiftForCustomer, giftTitle, lostTrack, mustAdd, tooLate } from "@/lib/giftCheck";
+import { giftPlatformLabel, type GiftForCustomer, giftTitle, lostTrack, mustAdd, needsAdd, tooLate } from "@/lib/giftCheck";
 import { limaWhen } from "@/lib/limaWhen";
 import StepCard, { TAGS } from "./StepCard";
 import type { OrderChatData } from "./chat/useOrderChat";
@@ -62,8 +62,8 @@ export function GiftPlayers({ gift, EN, paid }: { gift: OrderGift; EN: boolean; 
               : <GiftNotice answer={g as GiftFacts} EN={EN} busy={gift.busy} onRefresh={gift.refresh} paid
                   late={!late ? undefined : EN ? "The item leaves the shop before Fortnite's 48 hours of friendship are up. Message us in the chat: we'll choose another one or give you your money back."
                     : "El objeto sale de la tienda antes de que se cumplan las 48 horas de amistad. Escríbenos por el chat: elegimos otro o te devolvemos tu dinero."}
-                  extra={!late && g.status === "not_added" && addBy(g.addBefore, EN) && (
-                    <p className="mt-1.5 font-semibold">{EN ? `Add it before ${addBy(g.addBefore, true)} (Peru time): after that, the item leaves the shop before we can send it.`
+                  extra={!late && needsAdd(g as GiftFacts) && addBy(g.addBefore, EN) && (
+                    <p className="mt-1.5 font-semibold">{EN ? `Add it before ${addBy(g.addBefore, true).replace(/^on /, "")} (Peru time): after that, the item leaves the shop before we can send it.`
                       : `Agrégala antes de: ${addBy(g.addBefore, false)} (hora de Perú). Después, el objeto saldría de la tienda antes de poder enviártelo.`}</p>)} />)}
             {list && (
               <ul className="space-y-1.5">

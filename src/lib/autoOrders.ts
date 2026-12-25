@@ -8,7 +8,7 @@ export interface AutoRow {
   pack: string | null; charged: number | null; simulated: boolean; at: string; game: string; uid: string | null; server: string | null;
   since: string; // cuándo se pidió
   item: number;  // línea del pedido (order_items.id)
-  reference?: string; // regalo: su número en el panel de regalos
+  reference?: string; // regalo: su número en el panel de regalos (los que van juntos comparten el mismo)
   gift?: GiftInfo | null;
 }
 
@@ -18,8 +18,18 @@ export interface GiftInfo {
   friend?: string | null; accounts?: string[]; message?: string | null;
   /** Cuándo se podrá enviar · cuándo lo intenta · cuándo sale de la tienda · cuándo se envió, y desde qué cuenta. */
   readyAt?: string | null; next?: string | null; leaves?: string | null; sentAt?: string | null; from?: string | null;
+  /** Va con otros y este sale ya: la fecha de amistad es la de los demás. */
+  goes?: boolean;
   /** Puede que sí haya llegado · se está cancelando · lo detuvo el equipo · lo pagado no cubre el precio de hoy. */
   check?: boolean; cancelling?: boolean; stop?: boolean | null; low?: boolean;
+  /** Fortnite no encontró ese usuario (o hay varios con ese nombre). */
+  who?: boolean;
+  /** Desde cuándo se está pidiendo otra vez (iba junto con otro que se cambió). */
+  since?: string | null;
+  /** Lo que le toca hacer al dueño para que salga («recargar 800 pavos en Tienda1»), y desde cuándo se sabe. */
+  owner?: string | null; ownerAt?: string | null;
+  /** Lo envió el equipo a mano desde el panel de regalos. */
+  byHand?: boolean;
   /** Desde cuándo el panel de regalos no contesta. */
   lostAt?: string | null;
 }
@@ -52,10 +62,13 @@ export const giftWaits = (r: AutoRow) => isGiftRow(r) && r.status === "processin
  *  fecha del panel; si todavía falta, contarían desde ahora. (back: lib/giftRules.js → tooLate) */
 export function noTimeLeft(r: AutoRow, now: number): boolean {
   const g = r.gift ?? {}, from = g.friend === "waiting_friendship" ? Date.parse(g.readyAt ?? "") : g.friend === "not_added" || g.friend === "pending_acceptance" ? now + 48 * 3_600_000 : NaN;
-  return giftWaits(r) && from >= Date.parse(g.leaves ?? "");
+  return giftWaits(r) && !g.goes && from >= Date.parse(g.leaves ?? "");
 }
+/** Ya tendría que salir, pero le falta algo que solo hace el dueño (pavos, volver a vincular la cuenta). Mientras corren las
+ *  48 h no es una tarea urgente: solo se dice en el pedido. */
+export const ownerTurn = (r: AutoRow) => giftWaits(r) && !!r.gift?.owner && !["waiting_friendship", "pending_acceptance", "not_added"].includes(r.gift.friend ?? "");
 /** Para un regalo no cuenta cuándo se pidió (pudo esperar dos días), sino que no se pueda pedir o que nadie conteste. */
-const late = (r: AutoRow, now: number) => now - Date.parse((!isGiftRow(r) || r.status === "queued" ? r.since : r.gift?.lostAt) ?? "") > SLOW_MS;
+const late = (r: AutoRow, now: number) => now - Date.parse((!isGiftRow(r) ? r.since : r.status === "queued" ? r.gift?.since ?? r.since : r.gift?.lostAt) ?? "") > SLOW_MS;
 
 /** En qué punto están las recargas y los regalos de un pedido pagado:
  *  "stuck" alguno no salió (o quedó enviado y, sin la clave, nadie lo consulta) · "slow" lleva más de 10 minutos ·
@@ -65,13 +78,13 @@ export function autoStage(o: WithAuto, now: number): AutoStage | null {
   if (autoStuck(o.auto)) return "stuck";
   const running = (o.auto ?? []).filter(isRunning);
   if (!running.length) return null;
-  if (running.some((r) => (isGiftRow(r) ? o.giftOff : o.autoOff) || noTimeLeft(r, now))) return "stuck";
+  if (running.some((r) => (isGiftRow(r) ? o.giftOff : o.autoOff) || noTimeLeft(r, now) || ownerTurn(r))) return "stuck";
   if (running.some((r) => late(r, now))) return "slow";
   return running.every(giftWaits) ? "waiting" : "running";
 }
 /** Eso de lo que habla `autoStage`, ¿son solo regalos? (para decir «regalo» y no «recarga») */
 export function autoIsGift(o: WithAuto, now = Date.now()): boolean {
-  const all = o.auto ?? [], bad = all.filter((r) => isStuck(r) || noTimeLeft(r, now)), rows = bad.length ? bad : all.filter(isRunning);
+  const all = o.auto ?? [], bad = all.filter((r) => isStuck(r) || noTimeLeft(r, now) || ownerTurn(r)), rows = bad.length ? bad : all.filter(isRunning);
   return rows.length > 0 && rows.every(isGiftRow);
 }
 
@@ -122,7 +135,7 @@ export function giftLabel(r: AutoRow): { text: string; tone: Tone } {
   switch (r.status) {
     case "queued": return { text: "Pidiéndolo…", tone: "info" };
     case "sending": return { text: g.cancelling ? "Cancelándolo…" : "Enviando…", tone: "info" };
-    case "processing": return { text: g.cancelling ? "Cancelándolo…" : FRIEND_LABEL[g.friend ?? ""] ?? "En la cola: sale solo", tone: "info" };
+    case "processing": return ownerTurn(r) ? { text: "Te toca a ti", tone: "warn" } : { text: g.cancelling ? "Cancelándolo…" : FRIEND_LABEL[g.friend ?? ""] ?? "En la cola: sale solo", tone: "info" };
     case "completed": return { text: "Enviado", tone: "ok" };
     case "manual": return { text: "Enviado a mano", tone: "ok" };
     case "failed": return { text: "No salió", tone: "danger" };
@@ -224,8 +237,8 @@ async function post(dbId: string, action: "retry" | "target" | "manual" | "via-a
 
 /** Vuelve a intentar lo que no se compró o falló. `row`: solo esa recarga; con `uid`, corrigiendo antes el ID. Sin nada:
  *  lo que el pedido tenga por comprar solo (`only`: solo las recargas o solo los regalos), y únicamente si aún no se pidió.
- *  En un regalo: `force` = enviarlo aunque lo pagado no cubra el precio · `accept` = lo que ya se aceptó (`ask`). */
-export const retryAuto = (dbId: string, o: { row?: number; uid?: string; server?: string; only?: "gifts" | "buys"; force?: boolean; accept?: string[] } = {}) => post(dbId, "retry", o);
+ *  En un regalo: `all` = los demás del pedido que se corrigen con él · `force` = enviarlo aunque lo pagado no cubra el precio · `accept` = lo que ya se aceptó (`ask`). */
+export const retryAuto = (dbId: string, o: { row?: number; uid?: string; server?: string; only?: "gifts" | "buys"; force?: boolean; accept?: string[]; all?: number[] } = {}) => post(dbId, "retry", o);
 /** Corrige el ID de un producto que aún no se compró (y de los demás del pedido que iban a esa misma cuenta). No compra nada. */
 export async function correctTarget(dbId: string, item: number, uid: string, server?: string): Promise<AutoReply> {
   const r = await post(dbId, "target", { item, uid, ...(server ? { server } : {}) });

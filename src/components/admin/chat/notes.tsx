@@ -1,6 +1,6 @@
 // Qué hay que saber para entregar este pedido, según lo que lleva y el paso en que va.
 import { CheckCheck, Hourglass, KeyRound, Link2, MonitorCheck, PackageCheck, Star, Ticket, Undo2, Users, Zap } from "lucide-react";
-import { autoIsGift, autoReadyText, autoStage, autoValid, isGiftRow } from "@/lib/autoOrders";
+import { autoIsGift, autoReadyText, autoStage, autoValid, isGiftRow, isStuck, noTimeLeft, ownerTurn } from "@/lib/autoOrders";
 import { refundMoney } from "@/lib/orderChat";
 import { CLUB_CODE_PRODUCT, directModes, fnRegion } from "@/lib/paymentProof";
 import { differentAccounts, limaDateTime, twoAccounts } from "../orderFields";
@@ -69,6 +69,8 @@ export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSe
 export function autoNote(o: ChatOrder, status: string, now: number): NoteInfo | null {
   const stage = autoStage({ ...o, status }, now);
   if (stage && autoIsGift(o, now)) {
+    const mine = o.auto?.find(ownerTurn);
+    if (stage === "stuck" && mine && !o.giftOff && !o.auto?.some((r) => isStuck(r) || noTimeLeft(r, now))) return { id: "auto", act: true, Icon: Zap, tone: "warn", text: `Te toca ${mine.gift!.owner}: el regalo sale solo, no lo envíes a mano.` };
     return { id: "auto", act: true, Icon: Zap, tone: stage === "stuck" || stage === "slow" ? "warn" : "info",
       text: stage === "stuck" ? "Un regalo no salió solo: toca para ver por qué." : stage === "waiting" ? "El regalo espera las 48 h de Fortnite y sale solo: no lo envíes a mano."
         : `${stage === "slow" ? "Tu panel de regalos no responde" : "El regalo se está enviando solo"}: no lo envíes a mano.` };

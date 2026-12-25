@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, CircleHelp, Clock, Loader2, RefreshCw, TriangleAlert, UserPlus } from "lucide-react";
 import { CopyBox } from "@/components/orders/chat/CodeCards";
-import { giftSays, noAnswer, type GiftAnswer } from "@/lib/giftCheck";
+import { giftSays, needsAdd, noAnswer, type GiftAnswer } from "@/lib/giftCheck";
 import { toneBox, type Tone } from "@/lib/tones";
 
 const LOOK: Partial<Record<GiftAnswer["status"], { tone: Tone; Icon: typeof Clock }>> = {
@@ -36,6 +36,18 @@ function useWait(answer: GiftFacts): number {
   return state.left;
 }
 
+/** Vuelve a preguntarle a Fortnite, con la pausa que pide el servidor entre una vez y otra. */
+export function CheckAgain({ answer, EN, busy, onRefresh, label }: { answer: GiftFacts; EN: boolean; busy: boolean; onRefresh: () => void; label: string }) {
+  const left = useWait(answer);
+  return (
+    <button type="button" onClick={onRefresh} disabled={busy || left > 0} className="btn btn-secondary btn-sm mt-2.5 min-h-11">
+      {busy ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <RefreshCw size={15} aria-hidden />}
+      {/* La cuenta atrás se ve, pero no se lee en voz alta cada segundo. */}
+      <span>{busy ? (EN ? "Checking…" : "Comprobando…") : left > 0 ? <><span aria-hidden>{EN ? `Check again in ${left} s` : `Vuelve a comprobar en ${left} s`}</span><span className="sr-only">{EN ? "You can check again in a few seconds" : "Puedes volver a comprobar en unos segundos"}</span></> : label}</span>
+    </button>
+  );
+}
+
 /** En qué va la amistad de Fortnite y qué le toca hacer. */
 export function GiftNotice({ answer, EN, busy, onRefresh, paid = false, extra, late }: {
   answer: GiftFacts; EN: boolean; busy: boolean;
@@ -46,10 +58,10 @@ export function GiftNotice({ answer, EN, busy, onRefresh, paid = false, extra, l
   /** Ya no da tiempo: esto va en vez de las cuentas que agregar. */
   late?: string;
 }) {
-  const left = useWait(answer), look = late ? { tone: "danger" as Tone, Icon: TriangleAlert } : LOOK[answer.status] ?? { tone: "gray" as Tone, Icon: CircleHelp };
+  const add = needsAdd(answer), look = late ? { tone: "danger" as Tone, Icon: TriangleAlert } : add ? LOOK.not_added! : LOOK[answer.status] ?? { tone: "gray" as Tone, Icon: CircleHelp };
   const { text, more } = late ? { text: late, more: undefined } : giftSays(answer, EN, paid);
-  const accounts = !late && answer.status === "not_added" ? answer.accounts ?? [] : [];
-  const asks = onRefresh && !late && (answer.status === "not_added" || noAnswer(answer));
+  const accounts = !late && add ? answer.accounts ?? [] : [];
+  const asks = onRefresh && !late && (add || noAnswer(answer));
   return (
     <GiftBoxed tone={look.tone} Icon={look.Icon}>
       <p className="font-semibold">{text}</p>
@@ -61,14 +73,7 @@ export function GiftNotice({ answer, EN, busy, onRefresh, paid = false, extra, l
       {accounts.length > 1 && <p className="mt-1.5 text-[13px] text-muted">{EN ? "One is enough." : "Con una es suficiente."}</p>}
       {more && <p className="mt-1.5">{more}</p>}
       {extra}
-      {asks && (
-        <button type="button" onClick={onRefresh} disabled={busy || left > 0} className="btn btn-secondary btn-sm mt-2.5 min-h-11">
-          {busy ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <RefreshCw size={15} aria-hidden />}
-          {/* La cuenta atrás se ve, pero no se lee en voz alta cada segundo. */}
-          <span>{busy ? (EN ? "Checking…" : "Comprobando…") : left > 0 ? <><span aria-hidden>{EN ? `Check again in ${left} s` : `Vuelve a comprobar en ${left} s`}</span><span className="sr-only">{EN ? "You can check again in a few seconds" : "Puedes volver a comprobar en unos segundos"}</span></>
-            : answer.status === "not_added" ? (EN ? "I've added it, check now" : "Ya la agregué, comprobar") : EN ? "Check again" : "Comprobar otra vez"}</span>
-        </button>
-      )}
+      {asks && <CheckAgain answer={answer} EN={EN} busy={busy} onRefresh={onRefresh} label={add ? (EN ? "I've added it, check now" : "Ya la agregué, comprobar") : EN ? "Check again" : "Comprobar otra vez"} />}
     </GiftBoxed>
   );
 }

@@ -194,7 +194,7 @@ function Checkout() {
       void gifts.checks.ensure(16_000).finally(() => { setChecking(false); setGoOn({ seen, cart }); });
       return;
     }
-    if (gifts.blocked) { setWarning({ text: gifts.blocked, items }); showGifts(); return; }
+    if (gifts.blocked) { showGifts(); return; } // el aviso sale de gifts.blocked: se va solo cuando lo arregla
     if (gifts.notices.some((n) => !shown?.includes(n))) { // apareció ahora: que lo lea antes de poner su dinero
       setWarning({ text: EN ? "Read how you'll get your gift first, then press the button again." : "Lee primero cómo recibirás tu regalo y vuelve a pulsar el botón.", items });
       showGifts();

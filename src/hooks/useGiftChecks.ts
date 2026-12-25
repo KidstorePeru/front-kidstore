@@ -1,7 +1,7 @@
 "use client";
 // Comprobación de los regalos de la tienda de Fortnite (lib/giftCheck.ts) para la ficha del objeto y la página de compra.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { checkGift, giftsPower, groupKey, learnPower, MIN_NAME, noAnswer, type GiftAnswer, type GiftGroup } from "@/lib/giftCheck";
+import { checkGift, giftsPower, groupKey, keepKnown, learnPower, MIN_NAME, noAnswer, type GiftAnswer, type GiftGroup } from "@/lib/giftCheck";
 
 /** Lo que ya se sabe vale este rato: la amistad y la tienda cambian. */
 const FRESH_MS = 3 * 60_000;
@@ -34,7 +34,7 @@ export function useGiftChecks(groups: GiftGroup[], delay = 0): GiftChecks {
     setAsking((p) => ({ ...p, [key]: true }));
     const run = checkGift(g, refresh).then((answer) => {
       // Preguntó otra vez y no hubo respuesta: vale más lo que ya sabía que «no pudimos comprobar».
-      setKnown((p) => { const had = p[key]?.answer; return { ...p, [key]: { at: Date.now(), tries: noAnswer(answer) ? (p[key]?.tries ?? 0) + 1 : 0, answer: had && answer && noAnswer(answer) && !noAnswer(had) ? { ...had, wait: answer.wait } : answer } }; });
+      setKnown((p) => { const had = p[key]?.answer; return { ...p, [key]: { at: Date.now(), tries: noAnswer(answer) ? (p[key]?.tries ?? 0) + 1 : 0, answer: had && answer && noAnswer(answer) && !noAnswer(had) ? keepKnown(had, answer, refresh) : answer } }; });
       return answer;
     }).finally(() => {
       flights.current.delete(flight);

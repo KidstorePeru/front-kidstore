@@ -6,8 +6,8 @@ import { adminFetch, OFFLINE, UNSURE } from "./panel/api";
 
 export const askGift = async (q: GiftAsk) => !!(await ask({ title: q.title, body: q.error, confirm: q.confirm, tone: "danger" }));
 
-/** Vuelve a pedir un regalo, o lo pide con otro usuario. */
-export async function sendGift(dbId: string, o: { row: number; uid?: string; server?: string; force?: boolean }): Promise<AutoReply> {
+/** Vuelve a pedir un regalo, o lo pide con otro usuario. `all`: también los demás del pedido con ese mismo usuario equivocado. */
+export async function sendGift(dbId: string, o: { row: number; uid?: string; server?: string; force?: boolean; all?: number[] }): Promise<AutoReply> {
   const accept: string[] = [];
   for (;;) {
     const r = await retryAuto(dbId, { ...o, ...(accept.length ? { accept } : {}) });

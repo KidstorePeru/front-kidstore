@@ -1,5 +1,5 @@
 // Quién espera algo de nosotros y desde cuándo (Inicio, menú y avisos del panel).
-import { autoIsGift, autoStage, isStuck, needsHands, noTimeLeft } from "@/lib/autoOrders";
+import { autoIsGift, autoStage, isStuck, needsHands, noTimeLeft, ownerTurn } from "@/lib/autoOrders";
 import { deliveryKind } from "@/lib/paymentProof";
 import { BREAKS, HOURS, isOpenAt } from "@/lib/serviceHours";
 import type { Order } from "./types";
@@ -60,7 +60,7 @@ export function waitingList(orders: Order[], now: number): Waiting[] {
     const work = o.status === "verificar" || o.status === "procesando";
     // Un regalo automático pudo esperar dos días su amistad: lo que cuenta es desde cuándo nos toca a nosotros.
     const failed = stage === "stuck" && autoIsGift(o, now)
-      ? Math.min(...o.auto.flatMap((r) => (isStuck(r) ? [Date.parse(r.at) || created] : noTimeLeft(r, now) ? [Date.parse(r.gift!.leaves!) - GIFT_MS] : []))) : 0;
+      ? Math.min(...o.auto.flatMap((r) => (isStuck(r) ? [Date.parse(r.at) || created] : noTimeLeft(r, now) ? [Date.parse(r.gift!.leaves!) - GIFT_MS] : ownerTurn(r) ? [Date.parse(r.gift!.ownerAt ?? "") || created] : []))) : 0;
     const since = reasons[0] === "recarga" && Number.isFinite(failed) ? Math.max(created, failed) : work ? created : chat;
     const gift = reasons.every((r) => r === "entregar") && now - created < GIFT_MS && onlyGifts(o);
     out.push({ order: o, reason: reasons[0], reasons, since, level: gift ? "calm" : waitLevel(since, now), gift });

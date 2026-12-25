@@ -22,7 +22,7 @@ export interface GiftsData {
 const HOOK: Record<string, string> = {
   "order.item.sent": "regalo enviado", "order.item.failed": "regalo que falló", "order.item.cancelled": "regalo cancelado", ping: "aviso de prueba", test: "aviso de prueba",
 };
-const n = (v: number) => v.toLocaleString("de-DE");
+const n = (v: number) => v.toLocaleString("en-US"); // miles con coma, como en Perú
 
 /** Un paso de la conexión: hecho o por hacer. */
 const Step = ({ done, title, children }: { done: boolean; title: string; children?: ReactNode }) => (
@@ -132,9 +132,9 @@ export default function GiftsCard() {
                 : <>En tu panel de regalos: <b className="text-ink">Gestión → API para tu web</b> → crea una clave (empieza con la de prueba, <code>ks_test_…</code>). En Railway, en el servicio del servidor, guárdala en <b className="text-ink">Variables</b> con el nombre <code>KIDSTORE_API_KEY</code>. No la pegues aquí ni en un chat.</>}
             </Step>
             <Step done={hook.secret && !!hook.last && !hook.bad} title="Avisos de tu panel">
-              <>En la misma pantalla de tu panel, pega esta dirección:</>
+              <>En la misma pantalla de tu panel, en el botón «Avisos» de la clave que estés usando (cada una tiene los suyos), pega esta dirección:</>
               <span className="mt-1.5 flex items-center gap-2 rounded-xl border border-line bg-page py-1 pl-3 pr-1"><span className="min-w-0 flex-1 break-all font-mono text-xs text-ink">{hook.url}</span><CopyBtn text={hook.url} label="Copiar" what="la dirección" /></span>
-              <span className="mt-1.5 block">{hook.secret ? "El secreto ya está en el servidor. " : <>Guarda el secreto que te muestra (<code>whsec_…</code>) en Railway como <code>KIDSTORE_WEBHOOK_SECRET</code>. </>}{!hook.last && "Después pulsa «Probar» en tu panel: aquí se verá que llegó."}</span>
+              <span className="mt-1.5 block">{hook.secret ? "El secreto ya está en el servidor. " : <>Guarda el secreto que te muestra (<code>whsec_…</code>) en Railway como <code>KIDSTORE_WEBHOOK_SECRET</code>. </>}{!hook.last && "Después pulsa «Enviar aviso de prueba» en tu panel: aquí se verá que llegó."}</span>
             </Step>
             <Step done={test?.state === "done" && !failed} title="La prueba">
               {mode === "test" ? "Recorre todos los casos con tu clave de prueba. Tarda unos 5 minutos y no envía nada de verdad ni toca pedidos." : live ? "Se hace con una clave de prueba." : "Se activa al poner la clave de prueba."}

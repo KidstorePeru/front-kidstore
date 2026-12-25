@@ -36,6 +36,70 @@ test("solo frenan la compra el usuario que no sirve y el objeto que no llega; lo
   assert.match(G.lateReason({ ...a.items[0], reason: "gone" }, false), /Ya salió/);
 });
 
+test("ya lo tiene, ya va en camino o no acepta regalos: se dice eso, y no «no alcanza a llegarte»", () => {
+  const v = (reason) => ({ id: "a", name: "Pico", ok: false, reason, leavesAt: iso(90), from: null });
+  for (const EN of [false, true]) {
+    for (const reason of ["owned", "coming", "off"]) {
+      const all = [G.lateTitle(v(reason), EN, "Pico"), G.lateReason(v(reason), EN), G.lateShort(v(reason), EN), G.lateBlock(v(reason), "Pico", EN)].join(" ");
+      assert.doesNotMatch(all, /no alcanza|in time|48/, reason); assert.doesNotMatch(all, EN ? /cuenta|regalo/ : /account|gift/, reason);
+    }
+    assert.match(G.lateTitle(v("leaves"), EN), EN ? /^This item can't reach/ : /^Este objeto no alcanza/);
+  }
+  assert.equal(G.lateBlock(v("owned"), "Pico", false), "«Pico» ya está en esa cuenta. Quítalo del carrito para continuar.");
+  assert.equal(G.lateBlock(v("off"), "Pico", false), "Esa cuenta no acepta regalos. Actívalos y vuelve a comprobar, o cambia el usuario.");
+});
+
+test("la cuenta que agregó está llena: ve a cuáles agregar, y no «la aceptamos en unos minutos»", () => {
+  const open = { status: "pending_acceptance" }, full = { ...open, accounts: ["K1", "K2"] };
+  assert.ok(!G.needsAdd(open) && G.needsAdd(full) && G.needsAdd({ status: "not_added" }) && !G.needsAdd({ status: "unknown", accounts: ["K1"] }));
+  assert.match(G.giftSays(full, true).text, /full friend list/); assert.match(G.giftSays(open, true).text, /accept it in a few minutes/);
+  const g = { player: "Ana", platform: "epic", message: "", readyAt: null, addBefore: null, items: [{ name: "Pico", state: "waiting" }], ...full };
+  assert.ok(G.mustAdd([g])); assert.match(G.giftTitle([g], false), /Agrega a una/);
+});
+
+test("volver a comprobar sin respuesta no borra lo que se sabía, pero sí cuenta que ya acepta regalos", () => {
+  const v = (id, reason) => ({ id, name: id, ok: !reason, reason, leavesAt: null, from: null }), had = { status: "ready", items: [v("a", "off"), v("b", "owned")] };
+  const lost = G.keepKnown(had, { status: "unavailable_api" }, true);
+  assert.deepEqual([lost.status, lost.wait, lost.items.map((i) => i.reason)], ["ready", 15, ["off", "owned"]], "el botón pide un momento en vez de no decir nada");
+  assert.deepEqual(G.keepKnown(had, { status: "unknown", items: [v("a"), v("b")] }, true).items.map((i) => i.reason), [undefined, "owned"]);
+  assert.equal(G.keepKnown(had, { status: "unknown" }, false).wait, undefined);
+});
+
+test("ya lo tiene, con más regalos para el mismo jugador: no se le dice que cambie el usuario de todos", () => {
+  const v = { id: "a", name: "Pico", ok: false, reason: "owned", leavesAt: null, from: null };
+  assert.match(G.lateReason(v, false), /cambia el usuario/); assert.match(G.lateReason(v, false, true), /Quítalo y, si es para otra persona, agrégalo otra vez/); assert.match(G.lateReason(v, true, true), /add it again/);
+});
+
+test("antes de pagar se lee el aviso que toca: uno tapado o distinto del que ya vio no cuenta como leído", () => {
+  const v = (id, reason) => ({ id, name: id, ok: !reason, reason, leavesAt: null, from: null }), add = { status: "not_added", accounts: ["K1"] };
+  assert.equal(G.noticeKey({ ...add, items: [v("a", "off")] }, ["a"]), "", "«no acepta regalos» tapa a quién agregar");
+  assert.ok(G.noticeKey({ ...add, items: [v("a")] }, ["a"]));
+  assert.equal(G.noticeKey({ ...add, items: [v("a", "leaves")] }, ["a"]), ""); assert.ok(G.noticeKey({ ...add, items: [v("a", "leaves"), v("b")] }, ["a", "b"]));
+  assert.notEqual(G.noticeKey({ status: "pending_acceptance" }, ["a"]), G.noticeKey({ status: "pending_acceptance", accounts: ["K1"] }, ["a"]), "«la aceptamos» y «agrega otra» no son el mismo aviso");
+  for (const a of [null, undefined, { status: "ready" }, { status: "unknown" }]) assert.equal(G.noticeKey(a, ["a"]), "");
+});
+
+test("va con otro que espera la amistad, pero este sale ya: no es «ya no da tiempo»", () => {
+  const gift = { friend: "waiting_friendship", leaves: iso(12), readyAt: iso(15) }, o = (g) => ({ status: "procesando", auto: [row({ gift: g })], items: [{ itemId: 1 }] });
+  assert.equal(A.autoStage(o(gift), NOW), "stuck"); assert.equal(A.autoStage(o({ ...gift, goes: true }), NOW), "waiting");
+});
+
+test("amigos, pero sin poder enviar: solo se habla del límite del día cuando es eso", () => {
+  for (const EN of [false, true]) {
+    assert.match(G.giftSays({ status: "unavailable", readyAt: iso(9) }, EN).text, EN ? /today's gift limit/ : /límite de regalos/);
+    assert.doesNotMatch(Object.values(G.giftSays({ status: "unavailable", readyAt: null }, EN)).join(" "), EN ? /limit|Fortnite allows/ : /límite|Fortnite lo permita/);
+  }
+});
+
+test("al regalo le falta algo del dueño: es una tarea cuando ya tendría que salir, no mientras corren las 48 h", () => {
+  const o = (gift) => ({ status: "procesando", items: [{ itemId: 1 }], auto: [row({ gift })] }), owner = "recargar 800 pavos en Tienda1";
+  assert.equal(A.autoStage(o({ friend: "unavailable", owner }), NOW), "stuck");
+  assert.ok(A.needsHands(o({ friend: "unavailable", owner }), NOW) && A.autoIsGift(o({ friend: "unavailable", owner }), NOW));
+  assert.equal(A.giftLabel(row({ gift: { friend: "unavailable", owner } })).text, "Te toca a ti");
+  for (const friend of ["waiting_friendship", "pending_acceptance", "not_added"]) assert.equal(A.autoStage(o({ friend, owner, readyAt: iso(30) }), NOW), "waiting", friend);
+  assert.equal(A.autoStage(o({ friend: "unavailable", owner: null }), NOW), "waiting", "sin cupo hoy: sale solo");
+});
+
 test("el mensaje de la API se muestra tal cual en español; en inglés, el nuestro", () => {
   for (const status of ["ready", "waiting_friendship", "pending_acceptance", "not_added", "unavailable"]) {
     const a = { status, message: "Texto de la API.", readyAt: iso(30) };

@@ -7,7 +7,7 @@ import type { ChatOrder } from "@/components/admin/AdminChat";
 import { dot, limaWhen } from "@/lib/limaWhen";
 import { tone, toneBox, type Tone } from "@/lib/tones";
 import {
-  autoReadyText, autoTargetLines, autoValid, correctTarget, GIFT_PLATFORMS, giftLabel, giftWaits, isGiftRow, isRunning, isStuck, markAutoManual, noTimeLeft, retryAuto,
+  autoReadyText, autoTargetLines, autoValid, correctTarget, GIFT_PLATFORMS, giftLabel, giftWaits, isGiftRow, isRunning, isStuck, markAutoManual, noTimeLeft, ownerTurn, retryAuto,
   type AutoReply, type AutoRow, type AutoTarget,
 } from "@/lib/autoOrders";
 import { itemName } from "./chat/catalog";
@@ -26,8 +26,8 @@ const who = (uid: string, server: string | null) => <><b className="inline-block
 export default function GiftBox({ order, status, now }: { order: ChatOrder; status: string; now: number }) {
   const rows = (order.auto ?? []).filter(isGiftRow), targets = (order.autoTargets ?? []).filter(isGiftRow);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [fix, setFix] = useState<{ key: string; uid: string; server: string } | null>(null); // «r12» = de ese regalo · «i34» = de ese producto, aún sin pedir
+  const [error, setError] = useState<string | null>(null), [note, setNote] = useState<string | null>(null); // note: se hizo, pero hay algo que saber
+  const [fix, setFix] = useState<{ key: string; uid: string; server: string; all: boolean } | null>(null); // «r12» = de ese regalo · «i34» = de ese producto, aún sin pedir · all = también los demás con ese usuario
   // El nombre sale del catálogo, no del que mandó el cliente.
   const items = order.items.map((i) => ({ ...i, name: itemName(i, order.createdAt) }));
 
@@ -49,25 +49,29 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
   }
   const bad = targets.some((t) => !t.uid) && (awaiting || missing);
   const cancelled = paid && rows.some((r) => r.status === "cancelled");
-  const main: Tone = stuck.length || cancelled || missing || orphan || bad ? "warn" : running.length || awaiting ? "info" : "ok";
+  const main: Tone = stuck.length || rows.some(ownerTurn) || cancelled || missing || orphan || bad ? "warn" : running.length || awaiting ? "info" : "ok";
   const closed = (r: AutoRow) => [order.deliveredAt, order.refundedAt].some((t) => !!t && Date.parse(t) > Date.parse(r.since));
 
-  async function act(what: () => Promise<AutoReply>) {
-    setBusy(true); setError(null);
+  async function act(what: () => Promise<AutoReply>, tell = false) {
+    setBusy(true); setError(null); setNote(null);
     const r = await inTime(what(), WAIT_MS);
     if (!r) recheck(order.dbId); // el botón queda libre, pero la pantalla vuelve a leer cómo quedó
     setBusy(false);
-    if ((r ?? LATE).error) setError((r ?? LATE).error!); else setFix(null);
+    if ((r ?? LATE).error) setError((r ?? LATE).error!); else { setFix(null); if (tell && r?.note) setNote(r.note); }
   }
   const btn = "btn btn-sm min-h-10 px-3 lg:min-h-9", input = "field h-10 min-h-0 px-3 py-0 lg:h-9", actions = "mt-1.5 flex flex-wrap items-center gap-2";
-  const openFix = (key: string, uid: string, server: string | null) => { setError(null); setFix({ key, uid, server: server ?? "epic" }); };
+  const openFix = (key: string, uid: string, server: string | null) => { setError(null); setFix({ key, uid, server: server ?? "epic", all: true }); };
+  /** Los que van en el mismo pedido de tu panel (salen juntos), y los que tienen ese mismo usuario por corregir (back: lib/gifts.js → wrongToo). */
+  const together = (r: AutoRow) => rows.filter((x) => x !== r && isRunning(x) && r.status === "processing" && !!r.reference && x.reference === r.reference);
+  const sameUser = (r: AutoRow) => rows.filter((x) => x !== r && x.uid?.toLowerCase() === r.uid?.toLowerCase() && x.server === r.server && (["queued", "processing"].includes(x.status) || (x.status === "held" && !!x.gift?.who)));
+  const list = (rs: AutoRow[]) => { const all = rs.map((x) => `«${nameOf(x.item)}»`), last = all.pop() ?? ""; return all.length ? `${all.join(", ")} y ${last}` : last; };
 
-  const send = async (r: AutoRow, o: { uid?: string; server?: string; force?: boolean } = {}) => {
-    const name = nameOf(r.item), to = o.uid ?? r.uid ?? "", plat = platformOf(o.server ?? r.server ?? "epic")?.label;
-    const live = isRunning(r);
-    if (!(await ask({ title: live ? `¿Cambiar el usuario de «${name}»?` : o.force ? `¿Enviar «${name}» igual?` : `¿Enviar «${name}»?`, confirm: live ? "Sí, cambiarlo" : "Sí, enviarlo",
-      body: [`Irá a ${to} (${plat}).`, live && "El envío de antes se cancela y se pide otra vez con ese usuario.", o.force && "Lo pagado no cubre lo que cuesta hoy ese objeto: envíalo solo si ya lo arreglaste con el cliente.", closed(r) && CLOSED, !live && TWICE].filter(Boolean).join("\n\n") }))) return;
-    void act(() => sendGift(order.dbId, { row: r.id, ...o }));
+  const send = async (r: AutoRow, o: { uid?: string; server?: string; force?: boolean; all?: boolean } = {}) => {
+    const more = o.all ? sameUser(r) : [], name = nameOf(r.item), what = list([r, ...more]), to = o.uid ?? r.uid ?? "", plat = platformOf(o.server ?? r.server ?? "epic")?.label;
+    const live = isRunning(r), rest = live ? together(r).filter((x) => !more.includes(x)) : [];
+    if (!(await ask({ title: live ? `¿Cambiar el usuario de ${what}?` : o.force ? `¿Enviar «${name}» igual?` : `¿Enviar ${what}?`, confirm: live ? "Sí, cambiarlo" : more.length ? "Sí, enviarlos" : "Sí, enviarlo",
+      body: [`${more.length ? "Irán" : "Irá"} a ${to} (${plat}).`, live && "El envío de antes se cancela y se pide otra vez con ese usuario.", rest.length > 0 && `${list(rest)} ${rest.length > 1 ? "siguen" : "sigue"} con el usuario de antes.`, o.force && "Lo pagado no cubre lo que cuesta hoy ese objeto: envíalo solo si ya lo arreglaste con el cliente.", closed(r) && CLOSED, !live && TWICE].filter(Boolean).join("\n\n") }))) return;
+    void act(() => sendGift(order.dbId, { row: r.id, ...o, all: more.length ? more.map((x) => x.id) : undefined }), true);
   };
   const manual = (r: AutoRow) => several && (
     <button type="button" disabled={busy} className={`${btn} btn-secondary`} onClick={async () => {
@@ -76,16 +80,23 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
   );
   const stop = (r: AutoRow) => (
     <button type="button" disabled={busy} className={`${btn} btn-secondary`} onClick={async () => {
-      if (await ask({ title: `¿Detener «${nameOf(r.item)}»?`, confirm: "Detener el regalo", body: "Se cancela en tu panel de regalos y ya no saldrá solo. El pedido sigue igual y al cliente no se le avisa: después puedes volver a enviarlo, hacerlo a mano o devolverle su dinero." })) void act(() => stopGifts(order.dbId, r.id));
+      if (await ask({ title: `¿Detener «${nameOf(r.item)}»?`, confirm: "Detener el regalo", body: ["Se cancela en tu panel de regalos y ya no saldrá solo. El pedido sigue igual y al cliente no se le avisa: después puedes volver a enviarlo, hacerlo a mano o devolverle su dinero.",
+        together(r).length > 0 && `Iba junto con ${list(together(r))}: ${together(r).length > 1 ? "esos siguen en la cola y salen solos" : "ese sigue en la cola y sale solo"}.`].filter(Boolean).join("\n\n") })) void act(() => stopGifts(order.dbId, r.id));
     }}>Detener</button>
   );
-  const fixForm = (label: string, save: (uid: string, server: string) => void, hint?: string) => fix && (
+  const fixForm = (label: string, save: (uid: string, server: string) => void, hint?: string, more: AutoRow[] = []) => fix && (
     <form className={actions} onSubmit={(e) => { e.preventDefault(); save(fix.uid.trim(), fix.server); }}>
       <input autoFocus aria-label="Usuario de Fortnite correcto" placeholder="Usuario correcto" value={fix.uid} maxLength={40} autoComplete="off" spellCheck={false}
         onChange={(e) => setFix({ ...fix, uid: e.target.value })} className={`${input} w-44`} />
       <select aria-label="¿De qué plataforma es ese usuario?" value={fix.server} onChange={(e) => setFix({ ...fix, server: e.target.value })} className={`${input} w-auto`}>
         {GIFT_PLATFORMS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
       </select>
+      {more.length > 0 && (
+        <label className="order-first flex min-h-10 basis-full cursor-pointer items-center gap-2 text-ink lg:min-h-0">
+          <input type="checkbox" checked={fix.all} onChange={(e) => setFix({ ...fix, all: e.target.checked })} className="h-4 w-4 flex-shrink-0 accent-[var(--primary)]" />
+          <span className="min-w-0 break-words">También {list(more)}, {more.length > 1 ? "que tienen" : "que tiene"} el mismo usuario</span>
+        </label>
+      )}
       <button type="submit" disabled={busy || fix.uid.trim().length < 2} className={`${btn} btn-primary`}>{label}</button>
       <button type="button" onClick={() => setFix(null)} className={`${btn} btn-ghost`}>Cancelar</button>
       {hint && <span className="basis-full">{hint}</span>}
@@ -94,14 +105,17 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
 
   /** Lo que hay que saber de ese regalo, en una o dos frases. */
   const detail = (r: AutoRow) => {
-    const g = r.gift ?? {}, when = [g.readyAt, g.next].find((t) => t && Date.parse(t) > now), soon = g.leaves && isRunning(r) && Date.parse(g.leaves) - now < 48 * 3600_000;
-    if (r.status === "completed") return g.sentAt || g.from ? `${g.from ? `Desde ${g.from}` : "Enviado"}${g.sentAt ? ` · ${limaWhen(g.sentAt)}` : ""}` : null;
+    const g = r.gift ?? {}, when = [g.goes ? null : g.readyAt, g.next].find((t) => t && Date.parse(t) > now), soon = g.leaves && isRunning(r) && Date.parse(g.leaves) - now < 48 * 3600_000;
+    if (r.status === "completed") return g.sentAt || g.from ? `${g.byHand ? "A mano desde tu panel de regalos" : g.from ? `Desde ${g.from}` : "Enviado"}${g.sentAt ? ` · ${limaWhen(g.sentAt)}` : ""}` : null;
     if (r.status === "sending") return g.lostAt ? `${r.reason ?? "Tu panel de regalos no responde."} No lo envíes a mano todavía: podría llegar dos veces.` : "Está saliendo ahora: espera un minuto. No lo envíes a mano.";
     if (noTimeLeft(r, now)) return "No nos agregó a tiempo: el objeto sale de la tienda antes de cumplir las 48 h de amistad. Ofrécele otro o devuélvele su dinero.";
     if (!giftWaits(r)) return r.reason;
+    if (ownerTurn(r)) return [`Te toca ${dot(g.owner!)} Sale solo apenas lo hagas: no lo envíes a mano.`, soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`)].filter(Boolean).join(" ");
     return [
-      g.friend === "not_added" ? `Tiene que agregar a ${g.accounts?.length ? g.accounts.slice(0, 3).join(", ") : "una de tus cuentas"}: ya se lo dijimos en el chat.` : r.reason,
+      g.friend === "pending_acceptance" && g.accounts?.length ? `La cuenta que agregó tiene la lista de amigos llena: tiene que agregar a ${g.accounts.slice(0, 3).join(", ")}. Ya se lo dijimos en el chat.`
+      : g.friend === "not_added" ? `Tiene que agregar a ${g.accounts?.length ? g.accounts.slice(0, 3).join(", ") : "una de tus cuentas"}: ya se lo dijimos en el chat.` : r.reason,
       when && dot(`Sale solo ${limaWhen(when)}`),
+      g.owner && `Antes te toca ${dot(g.owner)}`,
       soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`),
     ].filter(Boolean).join(" ") || null;
   };
@@ -125,7 +139,7 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
                 {orphan && isRunning(r) && <span className="block font-semibold text-warn">El servidor no tiene la clave de tu panel de regalos: puede salir igual. Míralo allá{r.reference ? ` (pedido ${r.reference})` : ""}.</span>}
                 {open && r.reference && g.check && <span className="block break-all text-xs text-subtle">En tu panel de regalos: pedido {r.reference}</span>}
                 {(open || waits) && (fix?.key === key
-                  ? fixForm(open ? "Corregir y enviar" : "Cambiar el usuario", (uid, server) => void send(r, { uid, server }))
+                  ? fixForm(open ? "Corregir y enviar" : "Cambiar el usuario", (uid, server) => void send(r, { uid, server, all: fix.all }), undefined, sameUser(r))
                   : (
                     <span className={actions}>
                       {open && <button type="button" disabled={busy} onClick={() => void send(r, g.low ? { force: true } : {})} className={`${btn} ${g.check ? "btn-secondary" : "btn-primary"}`}>{g.low ? "Enviar igual" : g.check ? "Enviarlo otra vez" : r.status === "cancelled" || g.stop ? "Enviar ahora" : "Reintentar"}</button>}
@@ -165,6 +179,7 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
       {paid && stuck.some(closed) && <p className="font-semibold text-warn">Este pedido ya se había entregado o reembolsado antes: revisa si el regalo ya se envió a mano.</p>}
       {paid && stuck.length > 0 && !several && !stuck[0].gift?.check && <p>También puedes enviarlo a mano y marcar el pedido como Entregado.</p>}
       {byHand.length > 0 && <p>No sale solo, va a mano: <b className="text-ink">{byHand.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}</b>.</p>}
+      {note && <p role="status" className="font-semibold text-warn">{note}</p>}
       {error && <p role="alert" className="flex items-start gap-1.5 font-semibold text-danger"><TriangleAlert size={15} className="mt-0.5 flex-shrink-0" aria-hidden /> {error}</p>}
     </div>
   );
