@@ -27,9 +27,10 @@ export interface ChatOrder {
   clubChoice?: "code" | "access" | null; // Club de Fortnite Global: cómo eligió activarlo
   clubCodeSent?: boolean;                 // ya le enviamos el código del Club
   auto?: AutoRow[];          // recargas automáticas de este pedido
-  autoReady?: number;        // productos que se comprarán solos al confirmar el pago
+  autoReady?: number;        // productos que se comprarán (o enviarán) solos al confirmar el pago
   autoTargets?: AutoTarget[]; // …y a qué ID iría cada uno
   autoOff?: boolean;         // el servidor no tiene la clave: nadie consulta lo que quedó en curso
+  giftOff?: boolean;         // lo mismo, para los regalos de la tienda de Fortnite
   deliveredAt?: string | null; // última vez que se marcó Entregado (también si luego se reabrió)
   refundedAt?: string | null;
   refundAmount?: number | null; // el último
@@ -43,7 +44,9 @@ export interface ChatOrder {
 /** Opciones del cambio de estado: motivo, capturas (de la entrega o del reembolso, hasta 6), monto devuelto, el link de
  *  activación (prueba de Discord Nitro, al entregar) y `from`: el estado que se veía al pulsar el botón (si otra persona
  *  ya lo cambió, el servidor no lo pisa). */
-export interface StatusOpts { note?: string; images?: { data: string }[]; amount?: number; link?: string; from?: string }
+export interface StatusOpts { note?: string; images?: { data: string }[]; amount?: number; link?: string; from?: string;
+  /** Avisos del servidor ya aceptados en la propia ventana (un regalo que ya llegó, etc.). */
+  accept?: string[] }
 export type SetStatus = (dbId: string, ui: string, opts?: StatusOpts) => Promise<true | string>;
 
 /** Lo último que dijo el servidor de esta conversación. */

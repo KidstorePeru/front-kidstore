@@ -1,12 +1,13 @@
 "use client";
 import type { ReactNode } from "react";
 import {
-  Ban, CircleCheck, CircleX, Clock, Gamepad2, ImagePlus, KeyRound, Loader2, Lock, MessageCircle, ReceiptText, RotateCw, Undo2, UserPlus, type LucideIcon,
+  Ban, CircleCheck, CircleX, Clock, Gamepad2, Gift, ImagePlus, KeyRound, Loader2, Lock, MessageCircle, ReceiptText, RotateCw, Undo2, UserPlus, type LucideIcon,
 } from "lucide-react";
 import { whatsappLink } from "@/config/site";
 import { type OrderRefund, refundMoney } from "@/lib/orderChat";
 import { type DeliveryKind, type DirectMode, accessGameName, codeLogin } from "@/lib/paymentProof";
 import type { Tone } from "@/lib/tones";
+import { type GiftForCustomer, giftTitle, mustAdd, tooLate } from "@/lib/giftCheck";
 import { type AccessState, accountGame, accountLogin, accountProducts } from "./access";
 import { CopyBox } from "./chat/CodeCards";
 import StepCard, { OffHoursLine, TAGS, TextLink } from "./StepCard";
@@ -34,7 +35,7 @@ export interface Step {
 }
 
 /** En qué va el pedido y la única acción que toca ahora (el Club con código y lo entregado tienen su propia tarjeta). */
-export function buildStep({ EN, isNew, closed, status, note, kind, mode, access, accessSent, canSendAccess, refund, refundShot, newProof, clubCode, clubSent }: {
+export function buildStep({ EN, isNew, closed, status, note, kind, mode, access, accessSent, canSendAccess, refund, refundShot, newProof, clubCode, clubSent, gifts, giftNode }: {
   EN: boolean; isNew: boolean;
   /** Fuera del horario de atención: no se promete nada para «hoy». */
   closed: boolean; status: string; note: string | null; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; canSendAccess: boolean;
@@ -47,6 +48,8 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
   clubCode: boolean;
   /** El Club ya fue con un código: canjearlo le toca a él. */
   clubSent: boolean;
+  /** Regalos de la tienda que salen solos (null = van a mano, como los pases) y cómo va cada uno (GiftCard). */
+  gifts: GiftForCustomer[] | null; giftNode: ReactNode;
 }): Step | null {
   const why = note ? `${EN ? "Reason:" : "Motivo:"} ${note}${/[.!?]$/.test(note) ? "" : "."} ` : "";
 
@@ -56,6 +59,13 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
       text: (EN ? "It usually takes a few minutes during business hours. We'll let you know here and by email. You can close this page"
                   : "Suele tomar unos minutos en horario de atención. Te avisamos aquí y por correo. Puedes cerrar esta página")
         + (isNew ? (EN ? ": we emailed you its link." : ": te enviamos su enlace al correo.") : ".") };
+  }
+  if (status === "processing" && kind === "gift" && gifts?.length) {
+    const add = mustAdd(gifts), late = gifts.some(tooLate), turn = add || late, hands = late || gifts.some((g) => g.items.some((i) => i.state === "team"));
+    return { icon: add ? UserPlus : Gift, tone: turn ? "warn" : "info", turn, hours: hands, extra: giftNode, title: giftTitle(gifts, EN),
+      text: late ? (EN ? "Message us in the chat and we'll sort it out right there." : "Escríbenos por el chat y lo resolvemos ahí mismo.")
+        : turn ? (EN ? "It's the only thing left. We'll let you know here and by email when your gift goes out." : "Es lo único que falta. Te avisamos aquí y por correo cuando salga tu regalo.")
+        : (EN ? "We'll let you know here and by email when it goes out. You can close this page." : "Te avisamos aquí y por correo cuando salga. Puedes cerrar esta página.") };
   }
   if (status === "processing" && kind === "gift") {
     // Pases: regalo dentro del juego. Sin contraseña; el cliente agrega a un bot y Epic exige 48 h.

@@ -16,6 +16,10 @@ import { holdBackStep } from "@/lib/backStep";
 import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { netUrl } from "@/components/purchase/NetPromo";
 import { isBlank, typed } from "@/components/purchase/typed";
+import { GiftBoxed, GiftNotice } from "@/components/purchase/GiftNotice";
+import { useGiftChecks } from "@/hooks/useGiftChecks";
+import { badName, GIFT_NAMES, lateItem, lateReason, nameProblem, type GiftAnswer, type GiftGroup, type GiftPlatform } from "@/lib/giftCheck";
+import { Loader2, TriangleAlert } from "lucide-react";
 import { shopImage } from "./shopImage";
 
 /** Si el optimizador falla con una foto, se pide la original (la dirección va en ?url=). */
@@ -39,6 +43,8 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
   const [variant, setVariant] = useState<{ name: string; image: string } | null>(null);
   const [epicUser, setEpicUser] = useState("");
   const [epicErr, setEpicErr] = useState(false);
+  const [platform, setPlatform] = useState<GiftPlatform>("epic"); // de qué plataforma es ese nombre
+  const [checking, setChecking] = useState(false); // pulsó comprar y falta saber si le podemos enviar el regalo
   const [added, setAdded] = useState(false);
   const now = useNow();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -97,6 +103,14 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
   const mainImage = offer.images[imageIndex];
   const isTrack = offer.kind === "jamtrack";
   const inCart = isInCart(offer.id);
+  // Regalos automáticos: antes de cobrar se mira si ese jugador existe y si el objeto le llega a tiempo. Apagados, esto no
+  // muestra nada y se compra como siempre.
+  const EN = t.apiLang === "en";
+  const group: GiftGroup = { player: epicUser, platform, offers: [offer.id] };
+  const checks = useGiftChecks(inCart || gone || isBlank(epicUser) ? [] : [group], 900);
+  const answer = checks.of(group), late = lateItem(answer, offer.id), wrong = badName(answer);
+  const latest = useRef(""); // lo que hay escrito ahora: si lo cambia mientras se comprueba, no se agrega el de antes
+  useEffect(() => { latest.current = `${epicUser}|${platform}`; return () => { latest.current = ""; }; }, [epicUser, platform]);
   const meta = [offer.typeLabel, offer.rarityLabel].filter(Boolean).join(" · ");
   const sym = currencySymbol();
   const discounted = offer.price.regular > offer.price.final;
@@ -105,7 +119,7 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
 
   // Misma forma de ítem que usaba la tienda anterior: el checkout, los pedidos y los correos
   // reconocen tabLabel "Tienda" y orderData.user como usuario de Epic Games.
-  function putInCart() {
+  function putInCart(known: GiftAnswer | null | undefined) {
     addItem({
       slug: offer.id,
       name: offer.title,
@@ -115,7 +129,7 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
       region: "Global",
       format: `${offer.price.formattedFinal} V-Bucks`,
       tabLabel: "Tienda",
-      orderData: { user: epicUser.trim() },
+      orderData: { user: epicUser.trim(), ...((known && !known.offline) || platform !== "epic" ? { platform } : {}) },
       ...(offer.outDate && Number.isFinite(Date.parse(offer.outDate)) ? { expiresAt: Date.parse(offer.outDate) } : {}),
     });
   }
@@ -129,22 +143,29 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
     return true;
   }
 
+  /** Termina la comprobación y lo agrega. false = no se puede: el motivo queda a la vista. */
+  async function tryToAdd(): Promise<boolean> {
+    if (checking || !validate()) return false;
+    const was = `${epicUser}|${platform}`;
+    setChecking(true);
+    const [a] = await checks.ensure(7_000); // en la compra se vuelve a mirar antes de pagar
+    setChecking(false);
+    if (latest.current !== was) return false; // cambió el usuario o cerró la ventana
+    if (badName(a)) document.getElementById("fns-epic-user")?.focus();
+    if (badName(a) || lateItem(a, offer.id)) return false;
+    putInCart(a);
+    return true;
+  }
+
   // Un objeto de la tienda solo puede estar una vez en el carrito (se regala de uno en uno).
-  function handleAddCart() {
-    if (inCart || !validate()) return;
-    putInCart();
+  async function handleAddCart() {
+    if (inCart || !(await tryToAdd())) return;
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
   }
 
-  function handleBuyNow() {
-    if (inCart) {
-      router.push("/checkout");
-      return;
-    }
-    if (!validate()) return;
-    putInCart();
-    router.push("/checkout");
+  async function handleBuyNow() {
+    if (inCart || (await tryToAdd())) router.push("/checkout");
   }
 
   // La web automática entrega este regalo sola, 24/7 y sin contraseña. En el celular va bajo los botones; en computadora,
@@ -357,23 +378,37 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
                 </label>
                 <input
                   id="fns-epic-user"
-                  className={`fns-buy__input${epicErr ? " is-error" : ""}`}
+                  className={`fns-buy__input${epicErr || wrong ? " is-error" : ""}`}
                   type="text"
                   value={epicUser}
                   placeholder={t.epicPlaceholder}
                   autoComplete="off"
                   maxLength={40}
-                  aria-invalid={epicErr}
+                  aria-invalid={epicErr || wrong}
                   aria-describedby="fns-epic-help"
                   onChange={(e) => {
                     setEpicUser(typed(e.target.value));
                     setEpicErr(false);
                   }}
-                  onKeyDown={(e) => e.key === "Enter" && handleBuyNow()}
+                  onKeyDown={(e) => e.key === "Enter" && void handleBuyNow()}
                 />
                 <p id="fns-epic-help" role={epicErr ? "alert" : undefined} className={`fns-buy__help${epicErr ? " is-error" : ""}`}>
                   {epicErr ? t.epicRequired : t.epicHelp}
                 </p>
+                {(wrong || platform !== "epic") && (
+                  <div className="fns-buy__chips" role="group" aria-label={t.platformOf}>
+                    {GIFT_NAMES.map((p) => (
+                      <button key={p.id} type="button" aria-pressed={platform === p.id} onClick={() => setPlatform(p.id)}>{p.label}</button>
+                    ))}
+                  </div>
+                )}
+                <div className="fns-buy__check @container" data-theme="dark" aria-live="polite">
+                  {!answer ? (checking && <GiftBoxed tone="gray" Icon={Loader2} spin>{t.checkingPlayer}</GiftBoxed>)
+                    : answer.offline ? null
+                    : wrong ? <GiftBoxed tone="danger" Icon={TriangleAlert}>{nameProblem(answer, epicUser, platform, EN)}</GiftBoxed>
+                    : late ? <GiftBoxed tone="danger" Icon={TriangleAlert}><strong>{t.cantArrive}</strong> {lateReason(late, EN)}</GiftBoxed>
+                    : <GiftNotice answer={answer} EN={EN} busy={checks.busy(group)} onRefresh={() => checks.refresh(group)} />}
+                </div>
               </div>
             )}
 
@@ -383,14 +418,14 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
               <button
                 type="button"
                 className={`fns-buy__btn fns-buy__btn--cart${added || inCart ? " is-added" : ""}`}
-                onClick={handleAddCart}
-                disabled={inCart && !added}
+                onClick={() => void handleAddCart()}
+                disabled={(inCart && !added) || checking}
               >
                 {added || inCart ? <CheckIcon /> : <CartIcon />}
-                {added ? t.added : inCart ? t.inCart : t.addToCart}
+                {checking ? t.checkingPlayer : added ? t.added : inCart ? t.inCart : t.addToCart}
               </button>
               <div className="fns-buy__row">
-                <button type="button" className="fns-buy__btn fns-buy__btn--now" onClick={handleBuyNow}>
+                <button type="button" className="fns-buy__btn fns-buy__btn--now" onClick={() => void handleBuyNow()} disabled={checking}>
                   <BoltIcon />
                   {t.buyNow}
                 </button>
@@ -409,7 +444,7 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
         {!buyInView && !gone && (
           <div className="fns-buybar">
             <span className="fns-buybar__price">{localOld && <s>{localOld}</s>}<strong>{localPrice}</strong></span>
-            <button type="button" className="fns-buy__btn fns-buy__btn--now" onClick={inCart ? handleBuyNow : goToBuy}>
+            <button type="button" className="fns-buy__btn fns-buy__btn--now" onClick={inCart ? () => void handleBuyNow() : goToBuy}>
               <BoltIcon />
               {t.buyNow}
             </button>

@@ -2,7 +2,7 @@
 // La lista de conversaciones: quién espera, por qué producto y qué quedó a medio escribir.
 import { useMemo, useState } from "react";
 import { ArrowRight, Globe, MessageCircle, MessageCircleWarning, Pencil, Search, SearchX, Ticket, TriangleAlert, X, Zap, type LucideIcon } from "lucide-react";
-import { autoStage } from "@/lib/autoOrders";
+import { autoTag } from "@/lib/autoOrders";
 import { fnRegion } from "@/lib/paymentProof";
 import { tone, type Tone } from "@/lib/tones";
 import { statusOf } from "../panel/status";
@@ -27,18 +27,13 @@ export const productNames = (o: ChatOrder) => look(o).real.map((r) => r.name);
 function Tag({ t, Icon, title, children }: { t: Tone; Icon: LucideIcon; title: string; children: string }) {
   return <span title={title} className="pill px-2" style={tone(t)}><Icon size={13} aria-hidden /> {children}</span>;
 }
-const AUTO = {
-  running: { t: "info", text: "Recargando", title: "Se está comprando sola: no la hagas a mano" },
-  slow: { t: "warn", text: "Está tardando", title: "No la hagas a mano todavía: podría llegar dos veces" },
-  stuck: { t: "warn", text: "Ver recarga", title: "Una recarga no salió sola: abre el pedido para ver por qué" },
-} as const;
 
 /** Aquí los estados van cortos: cada fila tiene que caber en una línea de etiquetas. */
 const SHORT: Record<string, string> = { verificar: "Por verificar", procesando: "Por entregar", rechazado: "Rechazado" };
 /** En qué anda el pedido. Pagado y con algo más concreto que decir (se compra solo, espera su código), eso es lo que se ve. */
 function State({ o, now }: { o: ChatOrder; now: number }) {
-  const auto = autoStage(o, now), s = statusOf(o.status);
-  if (auto) return <Tag t={AUTO[auto].t} Icon={Zap} title={AUTO[auto].title}>{AUTO[auto].text}</Tag>;
+  const auto = autoTag(o, now), s = statusOf(o.status);
+  if (auto) return <Tag t={auto.tone} Icon={Zap} title={auto.title}>{auto.short ?? auto.text}</Tag>;
   if (o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent) return <Tag t="warn" Icon={Ticket} title="Pagado: eligió activar el Club con un código, envíaselo">Enviar código</Tag>;
   return <Tag t={s.tone} Icon={s.Icon} title={`${s.label}. ${s.help}`}>{SHORT[o.status] ?? s.label}</Tag>;
 }

@@ -1,7 +1,7 @@
 // Lo que el panel pide y cambia en el servidor (siempre por /api/admin-…: la cookie del administrador autoriza).
 import type { StatusOpts } from "../AdminChat";
 import { cleanText } from "../orderFields";
-import type { AutoRow, AutoTarget } from "@/lib/autoOrders";
+import { giftAskOf, type AutoRow, type AutoTarget } from "@/lib/autoOrders";
 import { ask } from "./ask";
 import { formatDate, money1 } from "./format";
 import type { OrderRow, OrdersAnswer } from "./orderSync";
@@ -48,7 +48,7 @@ interface ApiOrder extends OrderRow {
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
   chatState?: string | null; chatProblem?: boolean; refundAmount?: number | null; refundedAt?: string | null; refunds?: Refund[]; newProof?: boolean;
   clubChoice?: "code" | "access" | null; clubCodeSent?: boolean;
-  auto?: AutoRow[]; autoReady?: number; autoTargets?: AutoTarget[]; autoOff?: boolean; deliveredAt?: string | null;
+  auto?: AutoRow[]; autoReady?: number; autoTargets?: AutoTarget[]; autoOff?: boolean; giftOff?: boolean; deliveredAt?: string | null;
   proofSeenIn?: { id?: string | number; orderId?: string | number }[]; sameNumber?: boolean; guest?: boolean;
 }
 export interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
@@ -93,7 +93,7 @@ export function toOrder(row: OrderRow, twin = false): Order {
     refunds: Array.isArray(o.refunds) && o.refunds.length ? o.refunds.map((f) => ({ amount: Number(f.amount) || 0, currency: String(f.currency || o.currency || "PEN").toUpperCase(), at: String(f.at) })) : undefined,
     clubChoice: o.clubChoice ?? null, clubCodeSent: !!o.clubCodeSent,
     auto: Array.isArray(o.auto) ? o.auto : [], autoReady: o.autoReady ?? 0,
-    autoTargets: Array.isArray(o.autoTargets) ? o.autoTargets : [], autoOff: !!o.autoOff,
+    autoTargets: Array.isArray(o.autoTargets) ? o.autoTargets : [], autoOff: !!o.autoOff, giftOff: !!o.giftOff,
     deliveredAt: o.deliveredAt ?? null,
     proofSeenIn: (o.proofSeenIn ?? []).map((p) => ({ id: String(p.id ?? ""), orderId: String(p.orderId ?? "") })).filter((p) => p.id),
     sameNumber: !!o.sameNumber || twin,
@@ -130,7 +130,7 @@ interface Extra { accept?: string[]; again?: boolean }
 export async function pushStatus(dbId: string, uiStatus: string, opts: PushOpts = {}, extra: Extra = {}): Promise<true | string> {
   const api = STATUS[uiStatus]?.api ?? uiStatus;
   const { note, images, amount, link, from, quiet } = opts;
-  const { accept = [], again } = extra;
+  const { again } = extra, accept = extra.accept ?? opts.accept ?? [];
   try {
     const res = await adminFetch("/api/admin-orders/status", {
       method: "PATCH", headers: { "Content-Type": "application/json" }, ...(images?.length ? { timeoutMs: 120_000 } : {}),
@@ -175,6 +175,14 @@ export async function pushStatus(dbId: string, uiStatus: string, opts: PushOpts 
     if (json?.code === "AUTO_QUEUED" && !accept.includes("queued")) {
       const ok = await ask({ title: "Falta una recarga de este pedido", body: `${error}\n\n¿Ya la hiciste a mano y quieres marcarlo Entregado?`, tone: "danger", confirm: "Sí, ya la hice" });
       return ok ? pushStatus(dbId, uiStatus, opts, { accept: [...accept, "queued"], again }) : "No se cambió: todavía falta una recarga automática.";
+    }
+    // Un regalo que ya llegó, puede haber llegado o todavía puede salir: el servidor explica qué pasa y se acepta aparte.
+    const gift = giftAskOf(json);
+    if (gift && !accept.includes(gift.ask)) {
+      const ok = await ask({ title: gift.title, body: gift.error, tone: "danger", confirm: gift.confirm });
+      if (ok) return pushStatus(dbId, uiStatus, opts, { accept: [...accept, gift.ask], again });
+      window.dispatchEvent(new CustomEvent<string>(RELOAD_EVENT, { detail: dbId }));
+      return "No se cambió el pedido: revisa primero su regalo.";
     }
     // Rechazar también la captura nueva de un pago ya rechazado va en un solo paso. Si el servidor no lo acepta así, el pedido
     // vuelve antes a «Pago por verificar»: sin eso, al cliente no le llegaría el motivo nuevo.

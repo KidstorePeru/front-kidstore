@@ -2026,6 +2026,60 @@
 .fns-buy__help.is-error {
   color: #f87171;
 }
+/* El aviso del regalo es el mismo de la compra y de «Mi pedido»: aquí el reseteo de la tienda (sin capa) le gana a sus
+   márgenes y botones, y --text-sm vale otra cosa. */
+.fns-buy__check {
+  --text-sm: 13px;
+  line-height: 1.4;
+}
+.fns-buy__check:empty {
+  display: none;
+}
+.fns-buy__check p + p,
+.fns-buy__check ul + p {
+  margin-top: 6px;
+}
+.fns-buy__check p + ul {
+  margin-top: 8px;
+}
+.fns-buy__check .btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 13px;
+  font-weight: 600;
+}
+.fns-buy__check > div > div > .btn {
+  margin-top: 10px;
+}
+.fns-buy__check .btn-ghost {
+  min-height: 36px;
+  padding: 0 10px;
+  border-color: transparent;
+  background: none;
+}
+.fns-buy__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fns-buy__chips button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+}
+.fns-buy__chips button[aria-pressed="true"] {
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.2);
+}
 .fns-buy__note {
   display: flex;
   align-items: flex-start;
@@ -2153,6 +2207,10 @@
     scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
   }
   .fns-buy {
+    /* con el aviso del regalo puede no caber entera: se desplaza, y los botones nunca quedan cortados */
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     padding: 14px 28px 18px;
     box-shadow: 0 -20px 32px -16px rgba(0, 0, 0, 0.7);
   }
@@ -2207,6 +2265,7 @@
   .fns-buy__label { grid-area: label; }
   .fns-buy__help { grid-area: help; text-align: right; }
   .fns-buy__input { grid-area: input; }
+  .fns-buy__chips, .fns-buy__check { grid-column: 1 / -1; }
 }
 /* portátiles (con la barra del navegador quedan unos 650 px de alto) y tabletas */
 @media (min-width: 64rem) and (max-height: 45rem), (min-width: 48rem) and (max-width: 74.99rem) {

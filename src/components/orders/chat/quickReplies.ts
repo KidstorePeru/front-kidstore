@@ -8,10 +8,12 @@ const q = (label: string, text: string): QuickReply => ({ label, text });
 export const needsMore = (r: QuickReply) => r.text.endsWith(": ");
 
 /** Preguntas de cada paso, para no tener que escribirlas. */
-export function customerReplies({ EN, status, kind, mode, accessSent, club, problem, newProof, reason, slugs }: {
+export function customerReplies({ EN, status, kind, mode, accessSent, club, problem, newProof, reason, slugs, auto = false }: {
   EN: boolean; status: string; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; club: ClubState | null; problem: boolean; newProof: boolean;
   /** Rechazado: ya se le dijo el motivo. */
   reason: boolean; slugs: string[];
+  /** Su regalo de Fortnite sale solo: «ya agregué la cuenta» se comprueba con el botón de su tarjeta. */
+  auto?: boolean;
 }): QuickReply[] {
   // Con varios productos no se sabe de cuál habla: pregunta general.
   const id = idNameOf(slugs[0]), one = slugs.length === 1;
@@ -34,6 +36,7 @@ export function customerReplies({ EN, status, kind, mode, accessSent, club, prob
              EN ? q("I already redeemed it", "I already redeemed my code, thanks!") : q("Ya lo canjeé", "Ya canjeé mi código, ¡gracias!")]
           : [EN ? q("When do I get my code?", "When will I get my code?") : q("¿Cuándo llega mi código?", "¿Cuándo me llega mi código?")];
       }
+      if (kind === "gift" && auto) return [soon, wrong];
       if (kind === "gift") {
         return [EN ? q("I already added the bot", "I already added the bot. My Epic username is: ") : q("Ya agregué al bot", "Ya agregué al bot. Mi usuario de Epic es: "), soon, wrong];
       }

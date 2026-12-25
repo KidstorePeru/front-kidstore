@@ -2,6 +2,7 @@
 // WhatsApp y lo que se guarda en el servidor.
 import type { CartItem } from "@/context/CartContext";
 import { gameNameOf } from "@/lib/cartVisibility";
+import { giftPlatformLabel } from "@/lib/giftCheck";
 import { directModes, fnRegion, idNameOf, productGroup, usesZone } from "@/lib/paymentProof";
 
 export const PLATFORM_LABELS: Record<string, string> = {
@@ -38,12 +39,12 @@ export function itemDetails(item: CartItem, EN: boolean): Detail[] {
   const out: Detail[] = [];
   if (od.gameName) out.push({ label: EN ? "User" : "Usuario", value: od.gameName });
   if (od.user) out.push({
-    label: isShopGift(item) ? (EN ? "Epic Games user" : "Usuario de Epic Games") : isMarvel(item) ? "UID" : EN ? "Account" : "Cuenta",
+    label: isShopGift(item) ? (EN ? `${giftPlatformLabel(od.platform)} user` : `Usuario de ${giftPlatformLabel(od.platform)}`) : isMarvel(item) ? "UID" : EN ? "Account" : "Cuenta",
     value: od.user,
   });
   if (od.uid)      out.push({ label: "ID", value: od.uid });
   if (od.server)   out.push({ label: usesZone(item.slug) ? "Zone ID" : EN ? "Server" : "Servidor", value: serverLabel(od.server, EN) });
-  if (od.platform) out.push({ label: EN ? "Platform" : "Plataforma", value: platformLabel(od.platform, EN) });
+  if (od.platform && !isShopGift(item)) out.push({ label: EN ? "Platform" : "Plataforma", value: platformLabel(od.platform, EN) });
   if (od.months)   out.push({ label: EN ? "Duration" : "Duración", value: `${od.months} ${od.months === 1 ? (EN ? "month" : "mes") : (EN ? "months" : "meses")}` });
   if (od.link)     out.push({ label: item.slug.startsWith("gamepass-") ? "Gamepass" : "Discord", value: od.link });
   return out;

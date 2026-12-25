@@ -7,6 +7,7 @@ import {
 import { isOpenAt, nextOpening, openingLabel } from "@/lib/serviceHours";
 import { tone, type Tone } from "@/lib/tones";
 import { RegionTags } from "../RegionTag";
+import { autoIsGift } from "@/lib/autoOrders";
 import AbandonedDialog from "./Abandoned";
 import SalesCard from "./SalesCard";
 import { itemsText, limaDay, money1, relativeTime } from "./format";
@@ -24,6 +25,7 @@ const REASON: Record<Reason, { label: string; tone: Tone; Icon: LucideIcon; go: 
   entregar:  { label: "Pagado, por entregar",     tone: "info",   Icon: Truck,    go: "Entregar" },
   mensaje:   { label: "Te escribió",              tone: "ok",     Icon: MessageCircle, go: "Responder" },
 };
+const GIFT: Partial<Record<Reason, string>> = { recarga: "El regalo no salió solo", tarda: "El regalo está tardando: no lo envíes a mano" };
 const AGAIN = { ...REASON.verificar, label: "Mandó otra captura", go: "Revisar captura" }; // tras el rechazo volvió a mandar su pago
 type Group = "todos" | "problema" | "verificar" | "entregar" | "mensaje";
 const DELIVER: Reason[] = ["recarga", "tarda", "codigo", "entregar"];
@@ -36,7 +38,7 @@ const WAIT: Record<Waiting["level"], { tone: Tone; tip: string }> = {
 function WaitingRow({ w, now, onOpen }: { w: Waiting; now: number; onOpen: () => void }) {
   const o = w.order, r = w.reason === "verificar" && o.newProof ? AGAIN : REASON[w.reason], wait = WAIT[w.level];
   const unread = w.reason !== "mensaje" && o.chatUnread > 0 && <span className="pill flex-shrink-0" style={tone("ok")} title="Mensajes sin leer"><MessageCircle size={13} aria-hidden /> {o.chatUnread}</span>;
-  const why = <span className="pill" style={tone(r.tone)}><r.Icon size={13} aria-hidden /> {w.gift ? "Regalo · 48 h de amistad" : r.label}</span>;
+  const why = <span className="pill" style={tone(r.tone)}><r.Icon size={13} aria-hidden /> {w.gift ? "Regalo · 48 h de amistad" : (autoIsGift(o) && GIFT[w.reason]) || r.label}</span>;
   // El ancho manda el de la lista, no el de la pantalla: al lado puede ir «Además».
   return (
     <li className="relative">

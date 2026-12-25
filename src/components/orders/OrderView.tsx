@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
 import { showNetInvite } from "@/lib/netInvite";
 import { lastId, type OrderRefund } from "@/lib/orderChat";
-import { deliveryKind, directMode, needsAccess, netInviteKind } from "@/lib/paymentProof";
+import { deliveryKind, directMode, needsAccess, netInviteKind, productGroup } from "@/lib/paymentProof";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { customerReplies } from "./chat/quickReplies";
 import type { OrderChatData } from "./chat/useOrderChat";
@@ -20,6 +20,7 @@ import AccessDialog from "./AccessDialog";
 import ClubStep from "./ClubStep";
 import DeliveredStep from "./DeliveredStep";
 import NetInvite from "./NetInvite";
+import GiftCard, { GiftPlayers, useOrderGift } from "./GiftCard";
 import NextStep, { buildStep, NoChatStep, type StepDo } from "./NextStep";
 import OrderChat, { type ChatHandle } from "./OrderChat";
 import { CopyLink, Fold, SaveLink } from "./OrderExtras";
@@ -154,9 +155,15 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   });
 
   // ── Qué sigue ─────────────────────────────────────────────
+  const gift = useOrderGift(token, chat), giftPaid = status === "processing";
+  // Con un pase en el mismo pedido (también es un regalo, pero va a mano), lo que toca es agregar al bot: los objetos de la
+  // tienda van en su propia tarjeta.
+  const giftsAlone = !ids.some((id) => productGroup(id) === "pases");
+  const giftApart = (status === "payment_review" || (giftPaid && (kind !== "gift" || !giftsAlone))) && !!gift.gifts?.length;
   const closed = useServiceHours()?.open === false;
   const step = chat ? buildStep({
     EN, isNew, closed, status, note, kind, mode, access: accounts, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick, clubSent: !!club?.byCode,
+    gifts: giftsAlone ? gift.gifts : null, giftNode: <GiftPlayers gift={gift} EN={EN} paid />,
   }) : null;
   const turn = clubByCode ? !!chat?.clubCode || !club?.choice : !!step?.turn;
   const waiting = !!step && !step.turn && ["payment_review", "processing", "rejected"].includes(status);
@@ -239,12 +246,12 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
       </section>
 
       {/* Qué toca hacer */}
-      <div ref={stepRef} inert={full} className={chat ? "lg:col-start-2 lg:row-start-2" : "lg:col-start-1"}>{card}</div>
+      <div ref={stepRef} inert={full} className={`space-y-3 ${chat ? "lg:col-start-2 lg:row-start-2" : "lg:col-start-1"}`}>{card}{giftApart && <GiftCard gift={gift} EN={EN} paid={giftPaid} />}</div>
 
       {chat && (
         <div className="min-w-0 lg:sticky lg:top-[calc(var(--nav)+20px)] lg:col-start-1 lg:row-span-3 lg:row-start-1">
           <OrderChat ref={chatRef} token={token} orderNo={order.orderId} EN={EN} chat={chat} out={out} full={full} onFull={onFull} action={bubble} pin={pin} onReopen={reportProblem} reopening={problemBusy}
-            replies={loaded ? customerReplies({ EN, status, kind, mode, accessSent: accessSent || accounts.left < accounts.accounts.length, club, problem: chat.info.problem, newProof, reason: !!note, slugs: ids }) : []} />
+            replies={loaded ? customerReplies({ EN, auto: giftsAlone && !!gift.gifts?.length, status, kind, mode, accessSent: accessSent || accounts.left < accounts.accounts.length, club, problem: chat.info.problem, newProof, reason: !!note, slugs: ids }) : []} />
         </div>
       )}
 

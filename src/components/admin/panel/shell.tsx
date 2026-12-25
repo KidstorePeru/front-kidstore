@@ -22,7 +22,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { id: "reclamos",    Icon: BookMarked,      label: "Reclamos", desc: "Libro de Reclamaciones: 15 días hábiles para responder" },
   ] },
   { title: "Tienda", items: [
-    { id: "auto",        Icon: Zap,             label: "Entregas automáticas", desc: "Recargas que se compran y entregan solas" },
+    { id: "auto",        Icon: Zap,             label: "Entregas automáticas", desc: "Recargas y regalos que se entregan solos" },
     { id: "flujo",       Icon: ToggleRight,     label: "Cobro con captura", desc: "Qué juegos piden captura y usan chat" },
     { id: "visibilidad", Icon: EyeOff,          label: "Qué se muestra", desc: "Ocultar juegos, pestañas o productos" },
     { id: "temporada",   Icon: Sparkles,        label: "Temporada", desc: "Decoración de fechas especiales" },

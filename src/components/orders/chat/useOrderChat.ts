@@ -6,6 +6,7 @@ import {
 } from "@/lib/orderChat";
 import type { DeliveryKind, DirectMode, DirectWay } from "@/lib/paymentProof";
 import type { ClubState } from "@/lib/club";
+import type { GiftForCustomer } from "@/lib/giftCheck";
 import { accessState, accountKind } from "../access";
 
 /** Lo que devuelve el servidor al leer el chat. */
@@ -30,6 +31,10 @@ interface ChatResponse extends ChatDeliveryState {
   newProof?: boolean;
   /** Club de Fortnite Global: elige activarlo con un código o con su cuenta (null si no lo lleva). */
   club?: ClubState | null;
+  /** Regalos de la tienda de Fortnite que salen solos (null = ese pedido va a mano). */
+  gift?: GiftForCustomer[] | null;
+  /** Pago en revisión: puede haber algo que decirle del regalo, pero hay que preguntarlo aparte (GiftCard). */
+  giftAsk?: boolean;
 }
 
 export interface ChatSnapshot extends ChatDeliveryState {
@@ -46,6 +51,8 @@ export interface ChatSnapshot extends ChatDeliveryState {
   mode: DirectMode | null;
   modes: DirectWay[];
   club: ClubState | null;
+  gift: GiftForCustomer[] | null;
+  giftAsk: boolean;
   seenByAdmin: number;
   canWrite: boolean;
   canSendAccess: boolean;
@@ -55,7 +62,7 @@ export interface ChatSnapshot extends ChatDeliveryState {
 
 const START: ChatSnapshot = {
   messages: [], loaded: false, gone: false, offline: false, openedAt: 0, order: null, info: CHAT_OPEN, kind: "access", mode: null, modes: [],
-  club: null, seenByAdmin: 0, canWrite: false, canSendAccess: false, canReopen: false, received: false, review: null, deliveryShot: null,
+  club: null, gift: null, giftAsk: false, seenByAdmin: 0, canWrite: false, canSendAccess: false, canReopen: false, received: false, review: null, deliveryShot: null,
 };
 
 // Con la pestaña oculta no se mantiene la espera abierta (datos, batería). En la computadora se mira cada minuto para el
@@ -124,7 +131,7 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
             order: data.order,
             info: data.chat ?? CHAT_OPEN,
             kind: data.kind ?? "access", mode: data.mode ?? null, modes: data.modes ?? [],
-            club: data.club ?? null,
+            club: data.club ?? null, gift: data.gift ?? null, giftAsk: data.giftAsk === true,
             seenByAdmin: data.seenByAdmin,
             canWrite: data.canWrite, canSendAccess: data.canSendAccess, canReopen: data.canReopen === true, proofAgain: data.newProof,
             received: data.received, review: data.review, deliveryShot: data.deliveryShot,

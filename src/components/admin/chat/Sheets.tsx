@@ -1,12 +1,14 @@
 "use client";
 // Ventanas para lo que cambia el pedido: confirmar el pago, entregar, reembolsar, rechazar y enviar el código del Club.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Loader2, PackageCheck, ShieldCheck, Ticket, TriangleAlert, Undo2, XCircle } from "lucide-react";
+import { Gift, Loader2, PackageCheck, ShieldCheck, Ticket, TriangleAlert, Undo2, XCircle } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { parseActivationLink } from "@/lib/activationLink";
+import { isGiftRow } from "@/lib/autoOrders";
 import { type ClubState, clubCodeText, parseClubCode } from "@/lib/club";
 import { parseAmount } from "@/lib/complaints";
 import { newClientId } from "@/lib/orderChat";
+import { lookGifts, stopGifts } from "../giftActions";
 import { isKnownMethod, limaDateTime, money, paymentLabel } from "../orderFields";
 import { hasDanger, type OrderWarning } from "../priceCheck";
 import { ErrorLine, Note } from "./bits";
@@ -177,6 +179,52 @@ const Reasons = ({ list, value, onPick, disabled }: { list: string[]; value: str
   </div>
 );
 
+type GiftLook = Awaited<ReturnType<typeof lookGifts>>;
+/** Regalos automáticos, antes de devolver el dinero: ¿ya llegaron?, ¿todavía pueden salir? Se pregunta al abrir la ventana,
+ *  porque el dinero se devuelve ANTES de guardar el reembolso y un regalo en cola saldría igual. */
+function useGiftGuard(order: ChatOrder) {
+  const [has] = useState(() => !!order.auto?.some((r) => isGiftRow(r) && !["cancelled", "manual"].includes(r.status)));
+  const [look, setLook] = useState<GiftLook | null>(null), [busy, setBusy] = useState(has), [stopError, setStopError] = useState("");
+  const [taken, setTaken] = useState<string[]>([]);
+  const read = async () => { setBusy(true); setTaken([]); setLook(await lookGifts(order.dbId, "refunded")); setBusy(false); };
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- una sola vez, al abrir la ventana
+  useEffect(() => { if (has) void read(); }, []);
+  const stop = async () => {
+    setBusy(true); setStopError("");
+    const r = await stopGifts(order.dbId);
+    if (r.error) setStopError(r.error);
+    await read();
+  };
+  // Todo a la vez: uno ya le llegó, de otro no se sabe y otro todavía puede salir.
+  const asks = look?.asks ?? [], live = !!look?.waiting, left = asks.some((q) => !taken.includes(q.ask));
+  return {
+    /** Todavía no se puede devolver el dinero sin riesgo. */
+    hold: has && (!look || live || left), busy: busy && has, accept: asks.length && !left ? asks.map((q) => q.ask) : undefined,
+    label: !has ? "" : busy ? "Mirando el regalo…" : live ? "Detén primero el regalo" : left ? (asks.length > 1 ? "Falta marcar las casillas" : "Falta marcar la casilla") : "",
+    node: !has ? null : busy && !look ? (
+      <p role="status" className="flex items-center gap-2 rounded-xl bg-info-soft px-3.5 py-3 text-[13px] font-semibold text-ink"><Loader2 size={16} className="animate-spin text-info" aria-hidden /> Preguntando a tu panel de regalos si ya salió…</p>
+    ) : asks.length || live ? (<>
+      {asks.map((q) => <section key={q.ask} className="space-y-3 rounded-xl bg-danger-soft p-3.5">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-ink"><TriangleAlert size={17} aria-hidden className="text-danger" /> {q.title}</h3>
+        <p>{q.error}</p>
+        <MustCheck checked={taken.includes(q.ask)} onChange={(on) => setTaken((t) => [...t.filter((x) => x !== q.ask), ...(on ? [q.ask] : [])])}>Lo entiendo y quiero devolverle el dinero igual.</MustCheck>
+        {q.ask !== "gift_sent" && <button type="button" disabled={busy} onClick={() => void read()} className="btn btn-secondary btn-sm"><Busy on={busy} Icon={Gift} /> Volver a mirar</button>}
+      </section>)}
+      {live && <section className="space-y-3 rounded-xl bg-warn-soft p-3.5">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-ink"><Gift size={17} aria-hidden className="text-warn" /> {look!.waiting > 1 ? "Los regalos todavía pueden salir solos" : asks.length ? "Otro regalo todavía puede salir solo" : "El regalo todavía puede salir solo"}</h3>
+        <p>Está en la cola de tu panel. <b>Detenlo antes de devolver el dinero</b>: si no, el cliente podría quedarse con las dos cosas.</p>
+        <button type="button" disabled={busy} onClick={() => void stop()} className="btn btn-primary btn-sm min-h-11"><Busy on={busy} Icon={Gift} /> {busy ? "Deteniendo…" : look!.waiting > 1 ? "Detener los regalos" : "Detener el regalo"}</button>
+        {stopError && <ErrorLine>{stopError}</ErrorLine>}
+      </section>}
+    </>) : look?.error ? (
+      <section className="space-y-3 rounded-xl bg-warn-soft p-3.5">
+        <p>No pudimos saber si el regalo ya salió: {look.error} <b>No devuelvas el dinero hasta comprobarlo</b> aquí o en tu panel de regalos.</p>
+        <button type="button" disabled={busy} onClick={() => void read()} className="btn btn-secondary btn-sm"><Busy on={busy} Icon={Gift} /> Volver a mirar</button>
+      </section>
+    ) : <p className="flex items-center gap-2 rounded-xl bg-ok-soft px-3.5 py-3 text-[13px] font-semibold text-ink"><PackageCheck size={16} className="flex-shrink-0 text-ok" aria-hidden /> El regalo automático no salió ni va a salir: puedes devolver el dinero.</p>,
+  };
+}
+
 export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, codes, linkSent }: Base & {
   shots: ShotsState; wide: boolean; dragging: boolean;
   /** Códigos del Club que ya se le enviaron: seguirían sirviendo después del reembolso. */
@@ -191,15 +239,17 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
   const must = codes.length > 0 || linkSent;
   // El aviso cuenta TODO lo devuelto: con dos reembolsos, el último solo dice una parte.
   const back = refunded(order), over = !!back && ok && back.amount + num > order.total + 0.005;
+  const gift = useGiftGuard(order);
   return (
     <Shell title={`Reembolsar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!reason}
       main={(
-        <button type="button" disabled={busy || !n || !ok || (must && !checked)} className="btn btn-danger"
-          onClick={() => onStatus("reembolsado", { note: reason.trim() || undefined, images: shots.shots.map((s) => ({ data: s.data })), amount: num })}>
-          <Busy on={busy} Icon={Undo2} /> {busy ? "Guardando el reembolso…" : !ok ? "Confirmar reembolso" : !n ? "Falta la captura" : must && !checked ? "Falta marcar la casilla" : `Confirmar reembolso de ${money(num, order.currency)}`}
+        <button type="button" disabled={busy || gift.hold || gift.busy || !n || !ok || (must && !checked)} className="btn btn-danger"
+          onClick={() => onStatus("reembolsado", { note: reason.trim() || undefined, images: shots.shots.map((s) => ({ data: s.data })), amount: num, ...(gift.accept ? { accept: gift.accept } : {}) })}>
+          <Busy on={busy} Icon={Undo2} /> {busy ? "Guardando el reembolso…" : gift.label ? gift.label : !ok ? "Confirmar reembolso" : !n ? "Falta la captura" : must && !checked ? "Falta marcar la casilla" : `Confirmar reembolso de ${money(num, order.currency)}`}
         </button>
       )}>
-      <p>Primero devuélvele el dinero{isKnownMethod(order.paymentMethod) ? ` (pagó por ${paymentLabel(order.paymentMethod)})` : " desde tu app"} y luego sube aquí la captura. El cliente verá en el chat el monto y la captura, y le llega un correo. El pedido queda como <b>Reembolsado</b>.</p>
+      {gift.node}
+      <p>{gift.hold ? "Después devuélvele" : "Primero devuélvele"} el dinero{isKnownMethod(order.paymentMethod) ? ` (pagó por ${paymentLabel(order.paymentMethod)})` : " desde tu app"} y luego sube aquí la captura. El cliente verá en el chat el monto y la captura, y le llega un correo. El pedido queda como <b>Reembolsado</b>.</p>
       {order.refundedAt && (
         <Note note={{ id: "again", tone: "danger", Icon: TriangleAlert, text: `Ya le devolviste ${back ? money(back.amount, order.currency) : "dinero"}${back && back.times > 1 ? ` en ${back.times} veces, la última` : ""} el ${limaDateTime(order.refundedAt)}: sigue solo si es otro reembolso.${over ? ` Con este serían ${money(back.amount + num, order.currency)}, más que el pedido (${money(order.total, order.currency)}).` : ""}` }} />
       )}

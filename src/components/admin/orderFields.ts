@@ -125,6 +125,9 @@ function nameLabel(slug?: string): string {
   return "Nombre en el juego";
 }
 
+/** En un regalo de la tienda de Fortnite, «Epic Games» es lo normal: solo se dice si el usuario es de PlayStation o Xbox. */
+const epicGift = (key: string, value: string, slug?: string) => key === "platform" && value === "Epic Games" && !!slug && productGroup(slug) === "fntienda";
+
 /** Nombre de un dato de cuenta de un producto (order_items.details). */
 export function detailLabel(key: string, slug?: string): string {
   const game = slug ? gameOf(slug) : undefined;
@@ -133,7 +136,7 @@ export function detailLabel(key: string, slug?: string): string {
     case "uid":      return idNameOf(slug);
     case "server":   return usesZone(slug) ? "Zone ID" : "Servidor";
     case "link":     return game === "discord" ? "Invitación de Discord" : isGamePass(slug) ? "Enlace del Gamepass" : "Enlace";
-    case "platform": return "Inicia sesión con";
+    case "platform": return slug && productGroup(slug) === "fntienda" ? "Usuario de" : "Inicia sesión con";
     case "user":     return isGamePass(slug) ? "Enlace del Game Pass" : "Cuenta del juego";
     default:         return key.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
   }
@@ -187,7 +190,7 @@ export function deliveryFields(o: Pick<InfoOrder, "formData" | "items">): { key:
   if (!differentAccounts(o.items)) {
     const known = new Set(Object.keys(o.formData || {}).map((k) => FORM_TO_DETAIL[k] ?? k));
     for (const i of o.items) for (const [dk, v] of Object.entries(i.details ?? {})) {
-      if (known.has(dk) || typeof v !== "string" || !cleanText(v)) continue;
+      if (known.has(dk) || typeof v !== "string" || !cleanText(v) || epicGift(dk, v, i.slug)) continue;
       known.add(dk);
       list.push({ key: dk, label: detailLabel(dk, i.slug), value: cleanText(v) });
     }
@@ -199,7 +202,7 @@ export function deliveryFields(o: Pick<InfoOrder, "formData" | "items">): { key:
 /** Datos de cuenta de un producto en una línea ("Epic ID: Juan · Inicia sesión con: Xbox"). */
 export function itemDetailsLine(item: InfoItem): string {
   return Object.entries(item.details ?? {})
-    .filter(([, v]) => typeof v === "string" && cleanText(v))
+    .filter(([k, v]) => typeof v === "string" && cleanText(v) && !epicGift(k, v, item.slug))
     .map(([k, v]) => `${detailLabel(k, item.slug)}: ${cleanText(v)}`)
     .join(" · ");
 }

@@ -42,6 +42,7 @@ export interface Order {
   autoReady: number;                      // productos que se comprarán solos al confirmar el pago
   autoTargets: AutoTarget[];              // …y a qué ID iría cada uno
   autoOff: boolean;                       // el servidor no tiene la clave: nadie consulta lo que quedó en curso
+  giftOff?: boolean;                      // lo mismo, para los regalos de la tienda de Fortnite
   deliveredAt?: string | null;            // última vez que se marcó Entregado (también si luego se reabrió)
   proofSeenIn: { id: string; orderId: string }[]; // la misma captura ya se usó en estos pedidos
   sameNumber: boolean;                    // otro pedido lleva el mismo número visible

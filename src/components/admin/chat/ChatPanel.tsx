@@ -8,7 +8,7 @@ import {
 import AutoBox from "@/components/admin/AutoBox";
 import Dialog from "@/components/ui/Dialog";
 import { parseActivationLink } from "@/lib/activationLink";
-import { autoConfirmNote, autoValid, needsHands } from "@/lib/autoOrders";
+import { autoConfirmNote, autoValid, isGiftRow, needsHands } from "@/lib/autoOrders";
 import { clubMessageCode } from "@/lib/club";
 import type { ChatMessage } from "@/lib/orderChat";
 import { CLUB_CODE_PRODUCT } from "@/lib/paymentProof";
@@ -126,7 +126,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     if (saving.has(order.dbId)) return;
     setBusy(true); setError(""); setDoubt(null);
     const seen = new Promise<true>((ok) => { saving.set(order.dbId, { ui, reached: () => ok(true) }); });
-    const r = await inTime(Promise.race([onSetStatus(order.dbId, ui, { ...opts, from: status }), seen]), opts?.images?.length ? PHOTOS_MS : SHORT_MS)
+    const r = await inTime(Promise.race([onSetStatus(order.dbId, ui, { ...opts, from: status }), seen]), opts?.images?.length || order.auto?.some(isGiftRow) ? PHOTOS_MS : SHORT_MS) // con un regalo automático, el servidor le pregunta antes a tu panel
       .finally(() => { saving.delete(order.dbId); setBusy(false); });
     if (r === null) recheck(order.dbId); // repetirlo no lo hace dos veces: va con el estado que se veía (`from`)
     if (r !== true) {

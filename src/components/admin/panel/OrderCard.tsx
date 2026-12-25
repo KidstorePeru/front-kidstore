@@ -2,7 +2,7 @@
 // Un pedido en la lista: lo justo para reconocerlo y, al abrirlo, todo para revisarlo y moverlo de estado.
 import { memo, useMemo, useState } from "react";
 import { Ban, ChevronDown, ExternalLink, Info, MessageCircle, MessageCircleWarning, Receipt, TriangleAlert, Undo2, Zap } from "lucide-react";
-import { AUTO_TAG, autoStage } from "@/lib/autoOrders";
+import { autoTag } from "@/lib/autoOrders";
 import { tone, toneBox } from "@/lib/tones";
 import AutoBox from "../AutoBox";
 import { useShopIndex, useUsdRate } from "../chat/shop";
@@ -187,7 +187,7 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
 function OrderCard({ order: o, open, now, known, onToggle, onOpenChat, onFind, onSearch }: CardProps) {
   // Los avisos dependen del pedido, no del reloj: se calculan una vez por cambio.
   const warnings = useMemo(() => orderWarnings(o), [o]);
-  const auto = autoStage(o, now), tags = warningTags(warnings);
+  const auto = autoTag(o, now), tags = warningTags(warnings);
   const strong = customerSignals(o, known).filter((s) => s.tone === "warn");
   return (
     <article id={`pedido-${o.dbId}`} className={`panel scroll-mt-4 overflow-hidden ${open ? "border-line-strong" : ""}`}>
@@ -208,7 +208,7 @@ function OrderCard({ order: o, open, now, known, onToggle, onOpenChat, onFind, o
             {tags.map((t) => <Tag key={t.key} t={t.tone} title={t.tip}><TriangleAlert size={13} aria-hidden /> {t.text}</Tag>)}
             {o.chatProblem && <Tag t="danger" title="El cliente avisó de un problema"><MessageCircleWarning size={13} aria-hidden /> Problema</Tag>}
             {o.chatUnread > 0 && <Tag t="ok" title="Mensajes sin leer"><MessageCircle size={13} aria-hidden /> {o.chatUnread}</Tag>}
-            {auto && <Tag t={AUTO_TAG[auto].tone} title={AUTO_TAG[auto].title}><Zap size={13} aria-hidden /> {AUTO_TAG[auto].text}</Tag>}
+            {auto && <Tag t={auto.tone} title={auto.title}><Zap size={13} aria-hidden /> {auto.text}</Tag>}
             {strong.map((s) => <Tag key={s.key} t="warn" title={s.tip}>{s.text}</Tag>)}
             {isStalePending(o, now) && <Tag title="Ya no cuenta como pendiente en Inicio">Más de 48 h sin pagar</Tag>}
             <RegionTags items={o.items} />

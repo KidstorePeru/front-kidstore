@@ -51,6 +51,13 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
     case "auto.target":       return { kind: "auto", ...inOrder("Se corrigió el ID de una recarga") };
     case "auto.retry":        return { kind: "auto", ...inOrder("Se reintentó una recarga automática") };
     case "auto.manual":       return { kind: "auto", ...inOrder("Se marcó una recarga como hecha a mano") };
+    case "gifts.settings":    return { kind: "settings", text: `Regalos automáticos de Fortnite: ${d.on === true ? "encendidos" : "apagados"}` };
+    case "gifts.test":        return { kind: "auto", text: "Se hizo la prueba de los regalos automáticos" };
+    case "gifts.stop": {
+      const st = Array.isArray(d.status) ? d.status : [], done = !st.length || st.some((x) => ["held", "cancelled", "failed"].includes(String(x)));
+      return { kind: "auto", ...inOrder(done ? "Se detuvo un regalo automático" : st.includes("completed") ? "Se intentó detener un regalo automático, pero ya se había enviado" : "Se pidió detener un regalo automático, sin confirmar todavía") };
+    }
+    case "gifts.retry":       return { kind: "auto", ...inOrder(d.fix ? "Se corrigió el usuario de un regalo y se envió otra vez" : "Se volvió a enviar un regalo automático") };
     case "backup.run":        return { kind: "backup", text: "Se pidió un respaldo a mano" }; // se anota al empezar: cómo salió se ve en Respaldos
     case "backup.download":   return { kind: "access", text: `Se descargó el respaldo${/^\d{4}-\d\d-\d\d$/.test(s("day")) ? ` del ${s("day").split("-").reverse().join("/")}` : ""}`, note: "El archivo va cifrado: sin el código de recuperación no se abre" };
     case "backup.key":        return { kind: "access", text: "Se vio el código de recuperación de los respaldos" };

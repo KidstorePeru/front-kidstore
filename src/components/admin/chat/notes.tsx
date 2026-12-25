@@ -1,6 +1,6 @@
 // Qué hay que saber para entregar este pedido, según lo que lleva y el paso en que va.
 import { CheckCheck, Hourglass, KeyRound, Link2, MonitorCheck, PackageCheck, Star, Ticket, Undo2, Users, Zap } from "lucide-react";
-import { autoReadyText, autoStage, autoValid } from "@/lib/autoOrders";
+import { autoIsGift, autoReadyText, autoStage, autoValid, isGiftRow } from "@/lib/autoOrders";
 import { refundMoney } from "@/lib/orderChat";
 import { CLUB_CODE_PRODUCT, directModes, fnRegion } from "@/lib/paymentProof";
 import { differentAccounts, limaDateTime, twoAccounts } from "../orderFields";
@@ -65,14 +65,19 @@ export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSe
   return out;
 }
 
-/** Las recargas automáticas en una línea (celular; en pantallas anchas se ve la caja completa). */
+/** Las recargas y los regalos automáticos en una línea (celular; en pantallas anchas se ve la caja completa). */
 export function autoNote(o: ChatOrder, status: string, now: number): NoteInfo | null {
   const stage = autoStage({ ...o, status }, now);
+  if (stage && autoIsGift(o, now)) {
+    return { id: "auto", act: true, Icon: Zap, tone: stage === "stuck" || stage === "slow" ? "warn" : "info",
+      text: stage === "stuck" ? "Un regalo no salió solo: toca para ver por qué." : stage === "waiting" ? "El regalo espera las 48 h de Fortnite y sale solo: no lo envíes a mano."
+        : `${stage === "slow" ? "Tu panel de regalos no responde" : "El regalo se está enviando solo"}: no lo envíes a mano.` };
+  }
   if (stage) {
     return { id: "auto", act: true, Icon: Zap, tone: stage === "running" ? "info" : "warn", text: stage === "stuck" ? "Una recarga no salió sola: toca para ver por qué." : `${stage === "slow" ? "La recarga está tardando" : "Se está recargando sola"}: no la hagas a mano.` };
   }
   if (!UNPAID.includes(status) || !o.autoReady || o.deliveredAt || o.refundedAt) return null;
-  const n = autoValid(o);
-  return n ? { id: "auto", act: true, Icon: Zap, tone: "info", text: `Al confirmar el pago, ${autoReadyText(n, o.items.length)}.` }
-    : { id: "auto", act: true, Icon: Zap, tone: "warn", text: "No se comprará sola: toca para revisar el dato del cliente." };
+  const n = autoValid(o), gift = !!o.autoTargets?.length && o.autoTargets.every(isGiftRow);
+  return n ? { id: "auto", act: true, Icon: Zap, tone: "info", text: `Al confirmar el pago, ${autoReadyText(n, o.items.length, gift)}.` }
+    : { id: "auto", act: true, Icon: Zap, tone: "warn", text: gift ? "No se enviará solo: toca para revisar el usuario del cliente." : "No se comprará sola: toca para revisar el dato del cliente." };
 }

@@ -10,5 +10,5 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const body = await readJson(request);
   if (!isId(id) || !body) return badRequest();
-  return proxyToBackend(`/admin/auto/orders/${id}/manual`, { method: "POST", body, admin: true });
+  return proxyToBackend(`/admin/auto/orders/${id}/manual`, { method: "POST", body, admin: true, timeoutMs: 45_000 });
 }

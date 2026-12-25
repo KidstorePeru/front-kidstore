@@ -22,6 +22,7 @@ import { EmptyCart, RemovedNotice, useCartUndo, useLineProblem } from "./CartNot
 import CheckoutForm, { contactErrors, errorSummary, fieldId, FORM_ID, LegalNote, type Field } from "./CheckoutForm";
 import CheckoutSteps from "./CheckoutSteps";
 import { cleanEmail } from "./emailHint";
+import GiftStatus, { GIFT_STATUS_ID, useGiftLines } from "./GiftStatus";
 import HoursNote from "./HoursNote";
 import OrderSuccess from "./OrderSuccess";
 import { DesktopSummary, MobileSummary, SslNote } from "./OrderSummary";
@@ -70,7 +71,10 @@ function Checkout() {
   const t = useT();
   const EN = lang === "EN";
   const router = useRouter();
-  const problem = useLineProblem();
+  const lineProblem = useLineProblem();
+  // Regalos de la tienda de Fortnite: ¿se los podemos enviar? Se mira antes de cobrar.
+  const gifts = useGiftLines(items, EN);
+  const problem = (i: CartItem) => lineProblem(i) || gifts.problem(i);
   const { remove, bar: undoBar } = useCartUndo();
 
   // ── Datos de contacto ──
@@ -160,7 +164,16 @@ function Checkout() {
     return "";
   }, [overrides, EN]);
 
-  function openPay() {
+  // Al pulsar pagar puede faltar esa respuesta (o ser vieja): se espera y se sigue con lo que haya en pantalla en ese momento.
+  const [checking, setChecking] = useState(false);
+  const [goOn, setGoOn] = useState<{ seen: string[]; cart: string } | null>(null);
+  // Con el usuario: si lo cambia mientras se comprueba, hay que volver a pulsar (y se comprueba el nuevo).
+  const cartNow = items.map((i) => `${lineKey(i)}x${i.quantity}@${i.orderData?.user ?? ""}|${i.orderData?.platform ?? ""}`).join("~");
+  const showGifts = () => { const el = document.getElementById(GIFT_STATUS_ID); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: "center", behavior: "smooth" }); };
+
+  /** `shown`: avisos de los regalos que ya tenía a la vista al pulsar (undefined = acaba de pulsar). */
+  function openPay(shown?: string[]) {
+    if ((checking && !shown) || !items.length) return;
     const clean: Contact = { name: contact.name.trim(), email: cleanEmail(contact.email), phone: contact.phone.trim() };
     const errors = contactErrors(clean);
     setBad(errors);
@@ -175,6 +188,18 @@ function Checkout() {
     const blocked = blockedText(items);
     setWarning({ text: blocked, items });
     if (blocked) return;
+    if (!shown && gifts.lines.some((l) => gifts.checks.of(l) !== null)) {
+      setChecking(true);
+      const seen = gifts.notices, cart = cartNow;
+      void gifts.checks.ensure(16_000).finally(() => { setChecking(false); setGoOn({ seen, cart }); });
+      return;
+    }
+    if (gifts.blocked) { setWarning({ text: gifts.blocked, items }); showGifts(); return; }
+    if (gifts.notices.some((n) => !shown?.includes(n))) { // apareció ahora: que lo lea antes de poner su dinero
+      setWarning({ text: EN ? "Read how you'll get your gift first, then press the button again." : "Lee primero cómo recibirás tu regalo y vuelve a pulsar el botón.", items });
+      showGifts();
+      return;
+    }
 
     // El número no cambia al cerrar y abrir la ventana: si un envío anterior sí llegó, no se crea otro pedido.
     const sig = [method, total.toFixed(2), clean.email.toLowerCase(), ...items.map((i) => `${lineKey(i)}x${i.quantity}@${i.price}`).sort()].join("~");
@@ -258,16 +283,24 @@ function Checkout() {
     }
   }
 
+  useEffect(() => {
+    if (!goOn) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- ya se dibujó lo que contestó el servidor: ahora sí se decide
+    setGoOn(null);
+    if (goOn.cart === cartNow) openPay(goOn.seen); // si cambió el carrito mientras tanto, lo nuevo no se comprobó: que vuelva a pulsar
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando termina la comprobación
+  }, [goOn]);
+
   if (done) return <OrderSuccess order={done.order} token={done.token} />;
 
   // Se dice en cuanto pasa (un regalo que vence con la página abierta), sin esperar a que toque pagar.
-  const blockedNow = (list: CartItem[], paid: boolean) => (list.some((i) => problem(i)) ? blockedText(list, paid) : "");
-  const alertText = notice || blockedNow(items, false);
+  const blockedNow = (list: CartItem[], paid: boolean) => (list.some((i) => lineProblem(i)) ? blockedText(list, paid) : "");
+  const alertText = notice || blockedNow(items, false) || gifts.blocked;
 
   const waitRates = paysInUsd(method) && !ratesReady;
   const payButton = (
-    <button type="submit" form={FORM_ID} disabled={waitRates} className="btn btn-primary btn-lg w-full px-4">
-      {waitRates ? <><Loader2 size={18} className="animate-spin" aria-hidden /> {EN ? "Checking the exchange rate…" : "Consultando el tipo de cambio…"}</> : label}
+    <button type="submit" form={FORM_ID} disabled={waitRates || checking} className="btn btn-primary btn-lg w-full px-4">
+      {checking ? <><Loader2 size={18} className="animate-spin" aria-hidden /> {EN ? "Checking your gift…" : "Comprobando tu regalo…"}</> : waitRates ? <><Loader2 size={18} className="animate-spin" aria-hidden /> {EN ? "Checking the exchange rate…" : "Consultando el tipo de cambio…"}</> : label}
     </button>
   );
   const alert = alertText && (
@@ -312,7 +345,8 @@ function Checkout() {
             <MobileSummary method={method} problem={problem} onRemove={remove} className="mb-5 lg:hidden" />
             <div className="grid items-start gap-6 pb-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-7 lg:pb-14">
               <div>
-                <CheckoutForm contact={contact} onContact={onContact} bad={bad} method={method} onMethod={onMethod} proofRequired={proofRequired} onSubmit={openPay} />
+                <GiftStatus gifts={gifts} EN={EN} onRemove={remove} className="mb-5" />
+                <CheckoutForm contact={contact} onContact={onContact} bad={bad} method={method} onMethod={onMethod} proofRequired={proofRequired} onSubmit={() => openPay()} />
                 <div className="mt-5 space-y-3 lg:hidden"><LegalNote className="text-center" /><SslNote /></div>
               </div>
               <div className="sticky top-[124px] hidden lg:block">

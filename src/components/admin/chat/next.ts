@@ -1,5 +1,5 @@
 // Qué chat atender después: los que esperan, en el orden de «Inicio» (panel/waiting.ts) y sin repetir ninguno hasta verlos todos.
-import { autoStage } from "@/lib/autoOrders";
+import { autoIsGift, autoStage } from "@/lib/autoOrders";
 import { waitingList } from "../panel/waiting";
 import type { Order } from "../panel/types";
 import type { ChatOrder } from "./types";
@@ -10,6 +10,7 @@ const WHY = {
   problema: "avisó de un problema", verificar: "pago por verificar", recarga: "una recarga no salió sola", tarda: "su recarga está tardando",
   codigo: "espera su código del Club", entregar: "pagado, falta entregar", mensaje: "te escribió",
 } as const;
+const GIFT_WHY: Partial<Record<keyof typeof WHY, string>> = { recarga: "un regalo no salió solo", tarda: "su regalo está tardando" };
 
 const chatAt = (o: ChatOrder) => Date.parse(o.chatLastAt ?? "") || 0;
 const stateOf = (o: ChatOrder, now: number) => `${o.status} ${autoStage(o, now) ?? ""}`;
@@ -37,7 +38,7 @@ export function createRound() {
     },
     next(orders: ChatOrder[], now: number, except?: string | null): NextChat | null {
       const list = pending(orders, now).filter((w) => w.order.dbId !== except), w = list.find((x) => !done(x.order, now)) ?? list[0];
-      return w ? { order: w.order, why: WHY[w.reason], since: w.since } : null;
+      return w ? { order: w.order, why: (autoIsGift(w.order) && GIFT_WHY[w.reason]) || WHY[w.reason], since: w.since } : null;
     },
   };
 }

@@ -1,6 +1,7 @@
 "use client";
-// Recargas automáticas dentro de un pedido (chat y pestaña Pedidos): cómo va cada una, por qué no salió y qué se puede
-// hacer con ella. Cada botón actúa solo sobre SU recarga: las demás pueden haberse hecho ya a mano.
+// Entregas automáticas dentro de un pedido (chat y pestaña Pedidos). Los regalos de la tienda de Fortnite tienen su propia
+// caja (GiftBox); aquí, las recargas: cómo va cada una, por qué no salió y qué se puede hacer con ella. Cada botón actúa
+// solo sobre SU recarga: las demás pueden haberse hecho ya a mano.
 import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
 import { useState } from "react";
 import { Loader2, TriangleAlert, Zap } from "lucide-react";
@@ -8,8 +9,9 @@ import type { ChatOrder } from "@/components/admin/AdminChat";
 import { tone, toneBox, type Tone } from "@/lib/tones";
 import { itemName } from "./chat/catalog";
 import { inTime, recheck, SHORT_MS } from "./chat/net";
+import GiftBox from "./GiftBox";
 import { ask } from "./panel/ask";
-import { AUTO_LABEL, AUTO_SERVERS, AUTO_ZONES, autoIdName, autoReadyText, autoTargetLines, autoValid, correctTarget, isRunning, isStuck, markAutoManual, moveToAccount, retryAuto, type AutoReply, type AutoRow, type AutoStatus, type AutoTarget } from "@/lib/autoOrders";
+import { AUTO_LABEL, AUTO_SERVERS, AUTO_ZONES, autoIdName, autoReadyText, autoTargetLines, autoValid, correctTarget, isGiftRow, isRunning, isStuck, markAutoManual, moveToAccount, retryAuto, type AutoReply, type AutoRow, type AutoStatus, type AutoTarget } from "@/lib/autoOrders";
 
 const ROW_TONE: Record<AutoStatus, Tone> = {
   queued: "info", sending: "info", processing: "info", completed: "ok", manual: "ok", failed: "danger", held: "warn", cancelled: "gray",
@@ -19,11 +21,17 @@ const LATE: AutoReply = { error: "No hubo respuesta a tiempo: no sabemos si se h
 const CLOSED = "Este pedido ya se había entregado o reembolsado antes: cómprala solo si de verdad falta.";
 const CLOSED_ROBUX = "Este pedido ya se había entregado o reembolsado antes: revisa primero si los Robux de verdad faltan.";
 
-export default function AutoBox({ order, status, now }: { order: ChatOrder; status: string; now: number }) {
-  const rows = order.auto ?? [];
+interface Props { order: ChatOrder; status: string; now: number }
+export default function AutoBox(props: Props) {
+  return <><GiftBox {...props} /><RechargeBox {...props} /></>;
+}
+
+function RechargeBox({ order, status, now }: Props) {
+  const rows = (order.auto ?? []).filter((r) => !isGiftRow(r)), gifts = (order.auto ?? []).filter(isGiftRow);
+  const targets = (order.autoTargets ?? []).filter((t) => !isGiftRow(t)), mine = { autoTargets: targets };
   // El nombre sale del catálogo, no del que mandó el cliente: aquí se decide qué se compra.
   const items = order.items.map((i) => ({ ...i, name: itemName(i, order.createdAt) }));
-  const ready = order.autoReady ?? 0;
+  const ready = targets.length;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -44,7 +52,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
   const missing = paid && order.status === "procesando" && ready > 0 && !rows.length
     && now - Date.parse(order.updatedAt ?? order.createdAt) > 10_000;
   // El resto del pedido, que no se compra solo.
-  const byHand = paid && rows.length ? items.filter((i) => i.itemId != null && !rows.some((r) => r.item === i.itemId && !moved(r))) : [];
+  const byHand = paid && rows.length ? items.filter((i) => i.itemId != null && !gifts.some((r) => r.item === i.itemId) && !rows.some((r) => r.item === i.itemId && !moved(r))) : [];
   // Robux con solo el usuario que faltan y no se están comprando: se puede ofrecer cargarlos entrando a su cuenta.
   // (Recién confirmado, sin ninguna pedida todavía, no: la compra está por salir.)
   const movable = paid && order.status === "procesando" && (rows.length > 0 || !ready) ? items.filter((i) => {
@@ -60,7 +68,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
   if (!rows.length && !missing && !toAccount && !awaiting) return null;
   // Los productos que van a la misma cuenta se ven (y se corrigen) juntos.
   const groups = new Map<string, AutoTarget[]>();
-  for (const t of awaiting || missing ? order.autoTargets ?? [] : []) {
+  for (const t of awaiting || missing ? targets : []) {
     const k = `${t.game}|${t.uid ?? `?${t.raw}`}|${t.server ?? ""}`;
     groups.set(k, [...(groups.get(k) ?? []), t]);
   }
@@ -100,6 +108,7 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
     return `${it?.name ?? r.product}${units}`;
   };
   const several = rows.length > 1 || items.length > 1;
+  const alone = items.length - Math.max(gifts.length, autoValid({ autoTargets: (order.autoTargets ?? []).filter(isGiftRow) })); // los regalos también salen solos
   const act1 = "btn btn-sm min-h-10 px-3 lg:min-h-9";
   const input = "field h-10 min-h-0 px-3 py-0 lg:h-9";
   const strong = "text-ink", dim = "text-muted";
@@ -172,12 +181,12 @@ export default function AutoBox({ order, status, now }: { order: ChatOrder; stat
           })}
         </ul>
       )}
-      {awaiting && autoValid(order) > 0 && <p className="font-semibold text-info">{status === "cancelado" ? "Si lo vuelves a poner como pagado" : "Al confirmar el pago"}, {autoReadyText(autoValid(order), items.length)}.</p>}
+      {awaiting && autoValid(mine) > 0 && <p className="font-semibold text-info">{status === "cancelado" ? "Si lo vuelves a poner como pagado" : "Al confirmar el pago"}, {autoReadyText(autoValid(mine), alone)}.</p>}
       {missing && (
         <div className="flex flex-wrap items-center gap-2">
-          <span>{reopened ? CLOSED : `Pagado y aún sin comprar: ${autoReadyText(ready, items.length).replace("se compra y se entrega", "se puede comprar y entregar")}.`}</span>
+          <span>{reopened ? CLOSED : `Pagado y aún sin comprar: ${autoReadyText(ready, alone).replace("se compra y se entrega", "se puede comprar y entregar")}.`}</span>
           <button type="button" disabled={busy} className={`${act1} btn-primary`}
-            onClick={async () => { if (await buy(`¿Comprar ahora ${ready > 1 ? "las recargas" : "la recarga"} de este pedido?`, `${order.autoTargets?.length ? `${autoTargetLines(order.autoTargets, items)}\n\n` : ""}${reopened ? `${CLOSED} ` : ""}${TWICE}`)) void act(() => limit(retryAuto(order.dbId))); }}>Comprar ahora</button>
+            onClick={async () => { if (await buy(`¿Comprar ahora ${ready > 1 ? "las recargas" : "la recarga"} de este pedido?`, `${targets.length ? `${autoTargetLines(targets, items)}\n\n` : ""}${reopened ? `${CLOSED} ` : ""}${TWICE}`)) void act(() => limit(retryAuto(order.dbId, { only: "buys" }))); }}>Comprar ahora</button>
         </div>
       )}
       {[...groups].map(([k, list]) => {

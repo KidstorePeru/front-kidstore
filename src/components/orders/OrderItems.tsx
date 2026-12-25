@@ -34,6 +34,8 @@ function account(item: Item, EN: boolean): string {
   const user = gameOf(item.id) === "roblox" ? (EN ? "Roblox username" : "Usuario de Roblox") : !gameOf(item.id) && productGroup(item.id) ? (EN ? "Epic username" : "Usuario de Epic")
     : gameOf(item.id) === "pokemongo" ? (EN ? "Trainer name" : "Nombre de entrenador") : (EN ? "Username" : "Usuario");
   const id = idNameOf(item.id);
+  // Regalo de la tienda de Fortnite: la plataforma dice de dónde es ese nombre.
+  if (productGroup(item.id) === "fntienda" && d.platform) return d.gameName && `${EN ? `${d.platform} username` : `Usuario de ${d.platform}`}: ${d.gameName}`;
   return [
     d.gameName && `${user}: ${d.gameName}`,
     d.uid && `${EN ? (id === "UID" ? "UID" : id === "ID de jugador" ? "Player ID" : "User ID") : id}: ${d.uid}`,

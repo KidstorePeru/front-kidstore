@@ -1,13 +1,16 @@
 "use client";
 // Panel → Entregas automáticas (dic 2026): recargas que se compran solas al proveedor (EyadStore) cuando confirmas el
-// pago. Aquí se enciende cada juego, se ve el saldo, lo que cuesta cada recarga y lo que queda de ganancia.
+// pago. Aquí se enciende cada juego, se ve el saldo, lo que cuesta cada recarga y lo que queda de ganancia. Los regalos de
+// la tienda de Fortnite los envía otro sistema (tu panel de regalos): GiftsCard.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, CircleCheck, ExternalLink, Info, Loader2, MessageCircle, OctagonPause, Play, RefreshCw, RotateCcw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { catalogPrice } from "@/components/admin/priceCheck";
-import { AUTO_LABEL, autoIdName, retryAuto, type AutoStatus } from "@/lib/autoOrders";
+import { autoIdName, autoLabel, GIFT_PLATFORMS, type GiftInfo, isGiftRow, retryAuto, type AutoStatus } from "@/lib/autoOrders";
 import { tone, toneBox, type Tone } from "@/lib/tones";
 import { adminFetch, RELOAD_EVENT } from "./panel/api";
 import { ask, snack } from "./panel/ask";
+import GiftsCard from "./GiftsCard";
+import { sendGift } from "./giftActions";
 import { Tag } from "./panel/status";
 import { LoadError, Loading, Switch } from "./panel/ui";
 
@@ -19,6 +22,7 @@ interface Recent {
   id: string; game: string; dbId: string; orderId: string; orderStatus: string; customer: string | null; product: string; unit: number; quantity: number;
   uid: string | null; server: string | null; player: string | null; pack: string | null; status: AutoStatus; reason: string | null;
   charged: number | null; max: number; reference: string; supplierId: string | null; simulated: boolean; createdAt: string; last: boolean;
+  gift?: GiftInfo | null; // regalo de la tienda de Fortnite
   closed?: boolean; // el pedido se entregó o reembolsó después de pedirla: se decide en su chat
 }
 interface Data {
@@ -116,9 +120,11 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
     setTesting(false); setTested(out);
   }
   async function retry(r: Recent) {
-    if (!(await ask({ title: `¿Comprar ahora «${r.product}» del pedido #${r.orderId}?`, body: "Si ya la hiciste a mano, cancela: el cliente la recibiría dos veces.", confirm: "Comprar ahora" }))) return;
+    const gift = isGiftRow(r);
+    if (!(await ask(gift ? { title: `¿Enviar ahora «${r.product}» del pedido #${r.orderId}?`, body: "Si ya se lo enviaste a mano, cancela: le llegaría dos veces.", confirm: "Enviar ahora" }
+      : { title: `¿Comprar ahora «${r.product}» del pedido #${r.orderId}?`, body: "Si ya la hiciste a mano, cancela: el cliente la recibiría dos veces.", confirm: "Comprar ahora" }))) return;
     setBusy(r.id);
-    const x = await retryAuto(r.dbId, { row: Number(r.id) }); // solo esta recarga
+    const x = await (gift ? sendGift : retryAuto)(r.dbId, { row: Number(r.id) }); // solo esta
     setBusy(null);
     snack(x.error ? { text: `Pedido #${r.orderId}: ${x.error}`, ok: false } : { text: `Pedido #${r.orderId}: se está intentando otra vez.`, ok: true });
     void load();
@@ -139,7 +145,7 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
               {mode === "sim" && <Tag t="info">PRUEBA: no se compra nada de verdad</Tag>}</div>
             <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted">
               {mode === "off"
-                ? "Mientras tanto todo se entrega a mano, como siempre. Se activan al poner la clave de EyadStore (EYAD_STORE_KEY) en las variables de Railway."
+                ? "Mientras tanto las recargas se entregan a mano, como siempre. Se activan al poner la clave de EyadStore (EYAD_STORE_KEY) en las variables de Railway."
                 : "Cuando confirmas el pago, la recarga se compra sola con tu saldo de EyadStore y, al llegar, el pedido pasa a Entregado y se le avisa al cliente. Si algo no cuadra, no se compra y te avisa para hacerlo a mano."}
             </p>
           </div>
@@ -182,6 +188,8 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
         {(tested || error) && <div className="mt-4 space-y-2"><Note msg={tested} />{error && <Note msg={{ text: error, ok: false }} />}</div>}
       </section>
 
+      <GiftsCard />
+
       {mode !== "off" && (
         <section aria-labelledby="juegos-auto">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2"><h2 id="juegos-auto" className="text-lg font-bold text-ink">Juegos</h2><p className="text-[13px] text-muted">{on} de {data.games.length} encendidos</p></div>
@@ -198,19 +206,20 @@ export default function TabEntregas({ onOpenChat }: { onOpenChat: (dbId: string)
         onSave={(body) => saveSettings("settings", body, "Ajustes guardados.")} />}
 
       <section className="panel overflow-hidden">
-        <h2 className="border-b border-line-soft px-4 py-4 text-base font-bold text-ink lg:px-5">Últimas recargas automáticas</h2>
-        {!data.recent.length ? <p className="px-5 py-8 text-center text-sm text-muted">Aún no hay ninguna. Saldrán aquí en cuanto confirmes un pago de un juego encendido.</p> : (
+        <h2 className="border-b border-line-soft px-4 py-4 text-base font-bold text-ink lg:px-5">Últimas entregas automáticas</h2>
+        {!data.recent.length ? <p className="px-5 py-8 text-center text-sm text-muted">Aún no hay ninguna. Saldrán aquí en cuanto confirmes el pago de algo que se entregue solo.</p> : (
           <ul className="divide-y divide-line-soft">
             {data.recent.map((r) => {
-              const canRetry = r.last && r.orderStatus === "processing" && (r.status === "held" || r.status === "failed") && !r.closed;
+              const canRetry = r.last && r.orderStatus === "processing" && (r.status === "held" || r.status === "failed") && !r.closed && !r.gift?.low; // «Enviar igual» se decide en su chat
+              const label = autoLabel({ ...r, id: Number(r.id), at: r.createdAt, since: r.createdAt, item: 0 }), gift = isGiftRow(r);
               return (
                 <li key={r.id} className="flex flex-wrap items-start gap-x-5 gap-y-3 px-4 py-3.5 text-[13px] text-muted lg:px-5">
                   <div className="min-w-0 flex-1 basis-60">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5"><b className="text-sm text-ink">{r.product}{r.quantity > 1 ? ` (${r.unit} de ${r.quantity})` : ""}</b><Tag t={AUTO_LABEL[r.status].tone}>{AUTO_LABEL[r.status].text}</Tag>{r.simulated && <Tag t="info">Prueba</Tag>}</p>
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1.5"><b className="text-sm text-ink">{r.product}{r.quantity > 1 ? ` (${r.unit} de ${r.quantity})` : ""}</b><Tag t={label.tone}>{label.text}</Tag>{r.simulated && <Tag t="info">Prueba</Tag>}</p>
                     <p className="mt-1">#{r.orderId} · {r.customer ?? "Cliente"} · {time(r.createdAt)}{r.charged != null && r.status !== "failed" ? <> · <b className="text-ink">{usd(r.charged)}</b></> : null}</p>
-                    {(r.uid || (r.player && r.player !== r.uid)) && <p className="mt-0.5 break-words">{r.uid ? <>{autoIdName(r.game).short} <b className="text-ink">{r.uid}</b>{r.server ? ` (${r.server})` : ""}</> : null}{r.player && r.player !== r.uid ? ` · ${r.player}` : null}</p>}
+                    {(r.uid || (r.player && r.player !== r.uid)) && <p className="mt-0.5 break-words">{r.uid ? <>{autoIdName(r.game).short} <b className="text-ink">{r.uid}</b>{r.server ? ` (${gift ? GIFT_PLATFORMS.find((p) => p.id === r.server)?.label ?? r.server : r.server})` : ""}</> : null}{r.player && r.player !== r.uid ? ` · ${r.player}` : null}</p>}
                     {r.reason && <p className="mt-1 text-ink">{r.reason}</p>}
-                    {(r.status === "processing" || r.status === "sending" || r.status === "failed") && (
+                    {gift ? r.status !== "queued" && <p className="mt-1 break-all text-xs text-subtle">En tu panel de regalos: pedido {r.reference}</p> : (r.status === "processing" || r.status === "sending" || r.status === "failed") && (
                       <p className="mt-1 break-all text-xs text-subtle">Para soporte de EyadStore: {r.supplierId ? `${r.supplierId} · ` : ""}{r.reference}</p>
                     )}
                   </div>

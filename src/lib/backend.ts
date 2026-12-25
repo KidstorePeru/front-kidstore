@@ -61,9 +61,11 @@ export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Pro
     if (!res.ok) {
       console.error(tag, "error del backend:", res.status, text.slice(0, 300));
       // `current` / `previous` / `total`: qué cambió mientras tanto (dos personas en el panel, reembolso repetido o de más).
-      const { error, code, current, previous, total } = (data ?? {}) as { error?: unknown; code?: unknown; current?: unknown; previous?: unknown; total?: unknown };
+      // `ask` / `title` / `confirm`: algo que hay que aceptar antes de seguir (un regalo que puede salir igual).
+      const { error, code, current, previous, total, ...rest } = (data ?? {}) as Record<string, unknown>;
+      const asks = Object.fromEntries(["ask", "title", "confirm"].filter((k) => typeof rest[k] === "string").map((k) => [k, rest[k]]));
       return fail(res.status, typeof error === "string" ? error : undefined, typeof code === "string" ? code : undefined,
-        { ...(current !== undefined ? { current } : {}), ...(previous !== undefined ? { previous } : {}), ...(typeof total === "number" ? { total } : {}) });
+        { ...(current !== undefined ? { current } : {}), ...(previous !== undefined ? { previous } : {}), ...(typeof total === "number" ? { total } : {}), ...asks });
     }
     return NextResponse.json(data, { headers });
   } catch (err) {

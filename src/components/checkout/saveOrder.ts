@@ -51,7 +51,8 @@ export function buildOrder(paying: Paying, proof: PreparedProof | null, lang: st
     if (od?.server && !formData.server)      formData.server = od.server;
     if (od?.link && !formData.link)          formData.link = od.link;
     // Se guarda el nombre ("Central de Entrenadores Pokémon", "Epic Games"…), no el código interno: así se lee en el panel y los correos.
-    if (od?.platform && !formData.platform)  formData.platform = platform(od.platform);
+    // La de un regalo de Fortnite va solo en su línea: la del pedido puede ser de otro juego.
+    if (od?.platform && !isShop && !formData.platform)  formData.platform = platform(od.platform);
   }
 
   return {
