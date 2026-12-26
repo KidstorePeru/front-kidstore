@@ -5,7 +5,7 @@ import {
   type ImagePreset, type Offer, type ShopModel,
 } from "./model";
 import type { OfferKind, ShopText } from "./i18n";
-import { sectionBackground, shopDay } from "./sectionMeta";
+import { inTakeover, sectionBackground, shopDay } from "./sectionMeta";
 
 interface SlimOffer {
   id: string; title: string; subtitle?: string; kind: OfferKind; preset: ImagePreset; cols: Offer["cols"];
@@ -45,12 +45,12 @@ export function slimShop(shop: ShopModel, date: string, stale: boolean): SlimSho
 /** Vuelve a la forma que usan las tarjetas. Los detalles quedan vacíos hasta que llega el catálogo completo. */
 export function expandShop(slim: SlimShop, t: ShopText): ShopModel {
   const nf = new Intl.NumberFormat(t.locale);
-  const day = shopDay(slim.date);
+  const day = shopDay(slim.date), dressed = inTakeover(slim.sections.map((s) => s.id));
   let order = 0;
   const sections = slim.sections.map((s) => ({
     ...s,
     domId: sectionDomId(s.id),
-    background: sectionBackground(s.id, [s.name], day),
+    background: sectionBackground(s.id, [s.name], day, dressed),
     groups: s.groups.map((g) => ({
       ...g,
       offers: g.offers.map((o): Offer => {

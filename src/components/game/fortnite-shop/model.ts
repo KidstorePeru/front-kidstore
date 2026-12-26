@@ -3,7 +3,7 @@
 //   → grupos (número final de layoutId DESC; cada grupo es una fila propia)
 //   → ofertas (sortPriority DESC; empate: orden de la API)
 import type { OfferKind, ShopText } from "./i18n";
-import { sectionBackground, sectionSubtitle, shopDay, type SectionBackground } from "./sectionMeta";
+import { inTakeover, sectionBackground, sectionSubtitle, shopDay, type SectionBackground } from "./sectionMeta";
 
 /* ── Tipos de la API (solo los campos que se usan) ─────────────────── */
 
@@ -114,7 +114,7 @@ export function buildShop(
   { date, namesEs }: { date?: string | null; namesEs?: Record<string, string> | null } = {},
 ): ShopModel {
   const nf = new Intl.NumberFormat(t.locale);
-  const day = shopDay(date);
+  const day = shopDay(date), dressed = inTakeover(entries.map((e) => e.layout?.id ?? ""));
   const sections = new Map<string, Omit<ShopSection, "groups"> & { groups: Map<number, ShopGroup> }>();
 
   entries.forEach((entry, order) => {
@@ -134,7 +134,7 @@ export function buildShop(
         rank: layout.rank ?? 0,
         index: layout.index ?? 0,
         category: layout.category?.trim() || null,
-        background: sectionBackground(layout.id, [name, namesEs?.[layout.id]], day),
+        background: sectionBackground(layout.id, [name, namesEs?.[layout.id]], day, dressed),
         subtitle: sectionSubtitle(layout.id, t.apiLang),
         groups: new Map(),
       };

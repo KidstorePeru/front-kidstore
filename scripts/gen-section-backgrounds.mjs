@@ -2,7 +2,9 @@
 // imagen de src/assets/secciones. Así, para añadir o cambiar el fondo de una sección basta con
 // dejar la imagen en esa carpeta con el nombre de la sección ("Look del día.jpg"); las variantes
 // "Look del día 2.jpg", "Look del día 3.png"… rotan cada día con la tienda.
+// La misma imagen copiada con varios nombres se importa una sola vez: la página la descarga una vez.
 // Se ejecuta solo antes de `npm run dev` y `npm run build` (predev / prebuild) o con `npm run fondos`.
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -60,13 +62,21 @@ const files = readdirSync(dir)
   .filter((f) => /\.(jpe?g|png|webp|avif)$/i.test(f))
   .sort((a, b) => a.localeCompare(b, "es"));
 
+// Copias idénticas: todas apuntan al import de la primera.
+const first = new Map();
+const importOf = files.map((f, i) => {
+  const hash = createHash("sha1").update(readFileSync(join(dir, f))).digest("hex");
+  if (!first.has(hash)) first.set(hash, i);
+  return first.get(hash);
+});
+
 const lines = [
   "// Generado por scripts/gen-section-backgrounds.mjs a partir de src/assets/secciones. No editar a mano.",
   'import type { StaticImageData } from "next/image";',
-  ...files.map((f, i) => `import bg${i} from ${JSON.stringify(`@/assets/secciones/${f}`)};`),
+  ...files.flatMap((f, i) => (importOf[i] === i ? [`import bg${i} from ${JSON.stringify(`@/assets/secciones/${f}`)};`] : [])),
   "",
   "export const LOCAL_BACKGROUNDS: { file: string; image: StaticImageData }[] = [",
-  ...files.map((f, i) => `  { file: ${JSON.stringify(f)}, image: bg${i} },`),
+  ...files.map((f, i) => `  { file: ${JSON.stringify(f)}, image: bg${importOf[i]} },`),
   "];",
   "",
 ];

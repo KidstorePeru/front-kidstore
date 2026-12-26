@@ -1,10 +1,10 @@
 // Datos de sección que la tienda oficial muestra pero fortnite-api.com no trae:
 // el fondo de cada sección y algunos subtítulos.
 // Fondo: imagen propia en src/assets/secciones (por nombre de sección, con rotación diaria de las
-// variantes "Nombre 2", "Nombre 3"…) → textura oficial conocida (por id) → textura por defecto.
+// variantes "Nombre 2", "Nombre 3"…; las excepciones, en sectionPins.ts) → textura oficial conocida (por id) → textura por defecto.
 import type { StaticImageData } from "next/image";
 import { LOCAL_BACKGROUNDS } from "./sectionBackgrounds.generated";
-import { SECTION_PINS } from "./sectionPins";
+import { SECTION_PINS, TAKEOVER } from "./sectionPins";
 
 const CDN = "https://cdn2.unrealengine.com/";
 
@@ -62,15 +62,24 @@ for (const { file, image } of LOCAL_BACKGROUNDS) {
 }
 for (const list of LOCAL.values()) list.sort((a, b) => a.n - b.n);
 
+/** El fondo con el que Fortnite viste toda la tienda, si tenemos la imagen. */
+const DRESS = LOCAL_BACKGROUNDS.find((x) => x.file === TAKEOVER.file)?.image;
+const ofTakeover = (x: { file: string; image: StaticImageData }) => x.image === DRESS || x.file === TAKEOVER.best;
+/** ¿La tienda de ese día está vestida así? */
+export const inTakeover = (ids: Iterable<string>) => [...ids].some((id) => TAKEOVER.id.test(id));
+
 // names: nombre de la sección en el idioma actual y en español (las imágenes van con el nombre
 // en español). day: número de día de la tienda (rota a las 00:00 UTC), elige la variante del día; si
-// hay un fondo fijado para ese día (sectionPins.ts), va ese.
-export function sectionBackground(id: string, names: (string | null | undefined)[], day: number): SectionBackground {
+// hay un fondo fijado para ese día (sectionPins.ts), va ese. dressed: inTakeover() de la tienda de ese día.
+export function sectionBackground(id: string, names: (string | null | undefined)[], day: number, dressed = false): SectionBackground {
   const date = new Date(day * 86_400_000).toISOString().slice(0, 10);
   for (const name of names) {
-    const list = name ? LOCAL.get(keyOf(name)) : undefined;
-    if (list?.length) return (list.find((x) => SECTION_PINS[x.file] === date) ?? list[day % list.length]).image;
+    const all = (name ? LOCAL.get(keyOf(name)) : undefined) ?? [], list = all.filter((x) => !ofTakeover(x));
+    const fixed = all.find((x) => SECTION_PINS[x.file] === date) ?? (dressed ? all.find((x) => x.file === TAKEOVER.best) : undefined);
+    if (fixed) return fixed.image;
+    if (list.length && !(DRESS && TAKEOVER.id.test(id))) return list[day % list.length].image;
   }
+  if (DRESS && TAKEOVER.id.test(id)) return DRESS;
   const official = OFFICIAL[id.toLowerCase()];
   if (official) return CDN + official;
   return DEFAULT_BACKGROUND;
