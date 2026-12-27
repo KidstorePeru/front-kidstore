@@ -1,7 +1,7 @@
 // Invitación a la web automática (kidstoreperu.net) después de entregar regalos de la tienda, pavos, paquetes o Club de
 // Fortnite. Datos en los que se basan los textos (comprobados el 22 dic 2026; si algo cambia, corrígelos también en
 // admin/quickReplies.ts «done-net» y en el back: emails/templates.js → netInvite):
-//  - regalos: las dos webs usan los MISMOS bots (KidStore0001 al 0030; del 0021 en adelante, desde el 27 dic 2026), así que quien recibió uno aquí no espera otra
+//  - regalos: las dos webs comparten los bots del 0001 al 0020, así que quien es amigo de uno de ellos no espera otra
 //    vez las 48 h; mismo precio (S/ 1.30 por cada 100 pavos = 100 KidCoins) pagando con Yape, Plin o banco; con saldo
 //    cargado llegan normalmente en 1 a 5 minutos, a cualquier hora;
 //  - pavos y packs: van directo a su cuenta de Epic, que conecta con un código de un solo uso (sin contraseña ni 48 h).
@@ -46,7 +46,7 @@ export const NET_INVITE: Record<"ES" | "EN", Record<NetInviteKind, NetInviteText
     gift: {
       title: "Tu próximo regalo, en nuestra web automática",
       text: "En KidStorePeru.net eliges y un bot te lo envía solo, a cualquier hora: con saldo cargado, normalmente en 1 a 5 minutos. Pagando con Yape, Plin o banco peruano cuesta lo mismo que aquí.",
-      point: "Si sigues siendo amigo del bot que te envió este regalo, no esperas las 48 h otra vez.",
+      point: "Si sigues siendo amigo de uno de nuestros bots del 0001 al 0020, no esperas las 48 h otra vez.",
       cta: "Ver la tienda de hoy",
       note: "Creas una cuenta gratis con tu mismo usuario de Epic y recargas KidCoins (1 KidCoin = 1 pavo). Ahí tampoco te pedimos la contraseña de Epic.",
     },
@@ -76,7 +76,7 @@ export const NET_INVITE: Record<"ES" | "EN", Record<NetInviteKind, NetInviteText
     gift: {
       title: "Your next gift, on our automatic store",
       text: "On KidStorePeru.net you pick it and a bot sends it on its own, at any hour: with your balance loaded, usually in 1 to 5 minutes. Paying with Yape, Plin or a Peruvian bank, it costs the same as here.",
-      point: "If you're still friends with the bot that sent this gift, you won't have to wait 48 h again.",
+      point: "If you're still friends with one of our bots from 0001 to 0020, you won't have to wait 48 h again.",
       cta: "See today's shop",
       note: "Create a free account with the same Epic username and top up KidCoins (1 KidCoin = 1 V-Buck). We don't ask for your Epic password there either.",
     },

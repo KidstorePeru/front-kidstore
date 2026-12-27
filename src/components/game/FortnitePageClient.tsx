@@ -56,15 +56,15 @@ function TabBots({ EN, shopHref }: { EN: boolean; shopHref: string | null }) {
 
         <section className="panel p-4 sm:p-6">
           <h2 className="mb-1 text-[17px] font-bold text-ink">{EN ? "Our Epic IDs" : "Nuestros Epic ID"}</h2>
-          <p className="mb-4 text-sm text-muted">{EN ? "Tap one to copy it." : "Toca uno para copiarlo."}</p>
+          <p className="mb-4 text-sm text-muted">{EN ? "Tap one to copy it. The newest go first." : "Toca uno para copiarlo. Los más nuevos van primero."}</p>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {FORTNITE_BOTS.map((id, i) => {
+            {FORTNITE_BOTS.map((id) => {
               const ok = copied === id;
               return (
                 <li key={id}>
                   <button type="button" onClick={() => copy(id)} aria-label={EN ? `Copy ${id}` : `Copiar ${id}`}
                     className={`flex h-16 w-full items-center gap-3 rounded-xl px-3 text-left transition-colors ${ok ? "bg-ok-soft ring-2 ring-ok" : "bg-card ring-1 ring-line hover:bg-card-hover hover:ring-primary"}`}>
-                    <span aria-hidden className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-sunken text-[13px] font-bold tabular-nums text-muted">{i + 1}</span>
+                    <span aria-hidden className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-sunken text-[13px] font-bold tabular-nums text-muted">{Number(id.slice(-4))}</span>
                     <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-ink">{id}</span>
                     <span aria-hidden className={`flex flex-shrink-0 items-center gap-1.5 text-[13px] font-bold ${ok ? "text-ok" : "text-primary"}`}>
                       {ok ? <Check size={16} strokeWidth={3} /> : <Copy size={15} />}

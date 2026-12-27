@@ -35,7 +35,7 @@ export interface Step {
 }
 
 /** En qué va el pedido y la única acción que toca ahora (el Club con código y lo entregado tienen su propia tarjeta). */
-export function buildStep({ EN, isNew, closed, status, note, kind, mode, access, accessSent, canSendAccess, refund, refundShot, newProof, clubCode, clubSent, gifts, giftNode }: {
+export function buildStep({ EN, isNew, closed, status, note, kind, mode, access, accessSent, canSendAccess, refund, refundShot, newProof, clubCode, clubSent, gifts, giftNode, bot }: {
   EN: boolean; isNew: boolean;
   /** Fuera del horario de atención: no se promete nada para «hoy». */
   closed: boolean; status: string; note: string | null; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; canSendAccess: boolean;
@@ -50,6 +50,8 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
   clubSent: boolean;
   /** Regalos de la tienda que salen solos (null = van a mano, como los pases) y cómo va cada uno (GiftCard). */
   gifts: GiftForCustomer[] | null; giftNode: ReactNode;
+  /** Bot de Fortnite que se le propone agregar (data/fortniteBots.ts). */
+  bot: string;
 }): Step | null {
   const why = note ? `${EN ? "Reason:" : "Motivo:"} ${note}${/[.!?]$/.test(note) ? "" : "."} ` : "";
 
@@ -71,9 +73,9 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
     // Pases: regalo dentro del juego. Sin contraseña; el cliente agrega a un bot y Epic exige 48 h.
     return { icon: UserPlus, tone: "ok", turn: true, hours: true,
       title: EN ? "Add one of our bots as a friend" : "Agrega a uno de nuestros bots",
-      text: EN ? "If you haven't yet, add KIDSTORE0001 (or any bot from the \"Add Bots\" tab) as a friend in Fortnite. After 48 h of friendship (Epic's rule) we send you the gift. " + (closed ? "If you added us earlier, we'll send it as soon as we open." : "If you added us earlier, it's today.")
-               : "Si aún no lo hiciste, agrega como amigo a KIDSTORE0001 (o a cualquier bot de la pestaña «Agregar Bots») en Fortnite. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. " + (closed ? "Si ya nos tenías agregados, te lo enviamos apenas abramos." : "Si ya nos tenías agregados, te llega hoy."),
-      extra: <CopyBox value="KIDSTORE0001" EN={EN} label={EN ? "Copy the bot's name" : "Copiar el nombre del bot"} /> };
+      text: EN ? `If you haven't yet, add ${bot}` + " (or any bot from the \"Add Bots\" tab) as a friend in Fortnite. After 48 h of friendship (Epic's rule) we send you the gift. " + (closed ? "If you added us earlier, we'll send it as soon as we open." : "If you added us earlier, it's today.")
+               : `Si aún no lo hiciste, agrega como amigo a ${bot}` + " (o a cualquier bot de la pestaña «Agregar Bots») en Fortnite. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. " + (closed ? "Si ya nos tenías agregados, te lo enviamos apenas abramos." : "Si ya nos tenías agregados, te llega hoy."),
+      extra: <CopyBox value={bot} EN={EN} label={EN ? "Copy the bot's name" : "Copiar el nombre del bot"} /> };
   }
   if (status === "processing" && kind === "uid") {
     // Sin contraseña ni acceso (UID, ID de jugador, usuario, Gamepass o grupo de Roblox, código o servidor de Discord):

@@ -7,6 +7,7 @@ import { BellRing, Bookmark, CircleHelp, ImagePlus, Loader2, Lock, MessageCircle
 import { whatsappLink } from "@/config/site";
 import { BuyAgainButton, useBuyAgain } from "@/components/purchase/BuyAgain";
 import { useAuth } from "@/context/AuthContext";
+import { suggestedBot } from "@/data/fortniteBots";
 import { api } from "@/lib/api";
 import { showNetInvite } from "@/lib/netInvite";
 import { lastId, type OrderRefund } from "@/lib/orderChat";
@@ -163,7 +164,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const closed = useServiceHours()?.open === false;
   const step = chat ? buildStep({
     EN, isNew, closed, status, note, kind, mode, access: accounts, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick, clubSent: !!club?.byCode,
-    gifts: giftsAlone ? gift.gifts : null, giftNode: <GiftPlayers gift={gift} EN={EN} paid />,
+    gifts: giftsAlone ? gift.gifts : null, giftNode: <GiftPlayers gift={gift} EN={EN} paid />, bot: suggestedBot(order.orderId),
   }) : null;
   const turn = clubByCode ? !!chat?.clubCode || !club?.choice : !!step?.turn;
   const waiting = !!step && !step.turn && ["payment_review", "processing", "rejected"].includes(status);

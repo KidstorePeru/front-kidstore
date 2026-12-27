@@ -1,6 +1,6 @@
 "use client";
 // Aviso de la web automática de Fortnite (kidstoreperu.net), antes de comprar. `strip`: regalos de la tienda, en una
-// tira corta (inmediatos solo si ya tiene a uno de nuestros bots hace 48 h; son los mismos en las dos webs). `card`: pavos y
+// tira corta (inmediatos solo si ya tiene a uno de nuestros bots hace 48 h; las dos webs comparten del 0001 al 0020). `card`: pavos y
 // paquetes, que van directo a su cuenta sin bot (no se muestra con Región Ucrania: esa web no dice si la atiende).
 // Los enlaces llevan utm_* para ver en las estadísticas de .net cuántos llegan desde aquí.
 import { ArrowUpRight, Zap } from "lucide-react";
@@ -49,7 +49,7 @@ export default function NetPromo({ variant = "strip", path = "/", campaign }: {
       className="group flex items-center gap-3 rounded-2xl bg-card px-4 py-3 text-left ring-1 ring-line transition-colors hover:bg-card-hover hover:ring-primary">
       <Zap size={20} aria-hidden className="flex-shrink-0 text-primary" />
       <span className="min-w-0 flex-1 text-[13px] leading-snug text-muted sm:text-sm">
-        <strong className="font-bold text-ink">{EN ? "Added one of our bots at least 48 h ago?" : "¿Ya tienes a uno de nuestros bots hace 48 h o más?"}</strong>{" "}
+        <strong className="font-bold text-ink">{EN ? "Added one of our bots (0001 to 0020) at least 48 h ago?" : "¿Ya tienes a uno de nuestros bots (del 0001 al 0020) hace 48 h o más?"}</strong>{" "}
         {EN ? "On KidStorePeru.net, with your balance loaded, you get your gift right away, at any hour and with no password."
             : "En KidStorePeru.net, con saldo cargado, recibes tu regalo al instante, a cualquier hora y sin contraseña."}
       </span>

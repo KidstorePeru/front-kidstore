@@ -36,8 +36,8 @@ export default function HoursNote({ className = "" }: { className?: string }) {
           )}
           {nets.length > 0 && (
             <div className="pt-1.5">
-              <p>{EN ? <><b className="font-bold">Don&apos;t want to wait?</b> Buy your Fortnite items yourself at any hour on our automatic store.{nets.includes("gift") && " Gifts also need 48 h of friendship with one of our bots there."}</>
-                     : <><b className="font-bold">¿No quieres esperar?</b> Lo de Fortnite lo compras tú mismo, a cualquier hora, en nuestra web automática.{nets.includes("gift") && " Los regalos también piden allí 48 h de amistad con uno de nuestros bots."}</>}</p>
+              <p>{EN ? <><b className="font-bold">Don&apos;t want to wait?</b> Buy your Fortnite items yourself at any hour on our automatic store.{nets.includes("gift") && " Gifts also need 48 h of friendship with one of our bots (0001 to 0020) there."}</>
+                     : <><b className="font-bold">¿No quieres esperar?</b> Lo de Fortnite lo compras tú mismo, a cualquier hora, en nuestra web automática.{nets.includes("gift") && " Los regalos también piden allí 48 h de amistad con uno de nuestros bots (del 0001 al 0020)."}</>}</p>
               <a href={netUrl(nets.length === 1 ? NET_INVITE_LINK[nets[0]].path : "/", "descanso-caja")} target="_blank" rel="noopener" className="btn btn-primary mt-2.5">
                 {EN ? "Go to KidStorePeru.net" : "Ir a KidStorePeru.net"} <ArrowUpRight size={17} aria-hidden />
               </a>
