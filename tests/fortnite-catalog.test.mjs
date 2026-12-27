@@ -32,6 +32,11 @@ test("dic 2026: Vibras tranquilas reemplaza a Ruptura con el mismo precio, sin P
   assert.equal(bySlug("club-turquia").price, 19.9);
 });
 
+test("Pase de LEGO a S/ 24.90 y sin tachado: no sabemos cuánto cobra Epic por regalarlo", () => {
+  const lego = bySlug("pase-lego");
+  assert.deepEqual([lego.price, lego.priceOld], [24.9, 24.9]);
+});
+
 test("lo retirado redirige a su página y el producto nuevo no", async () => {
   const { default: config } = await import("../next.config.ts");
   const to = Object.fromEntries((await config.redirects()).filter((r) => !r.has).map((r) => [r.source, r.destination]));
