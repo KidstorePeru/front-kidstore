@@ -1,7 +1,7 @@
 // Invitación a la web automática (kidstoreperu.net) después de entregar regalos de la tienda, pavos, paquetes o Club de
 // Fortnite. Datos en los que se basan los textos (comprobados el 22 dic 2026; si algo cambia, corrígelos también en
 // admin/quickReplies.ts «done-net» y en el back: emails/templates.js → netInvite):
-//  - regalos: las dos webs usan los MISMOS bots (KidStore0001 al 0020), así que quien recibió uno aquí no espera otra
+//  - regalos: las dos webs usan los MISMOS bots (KidStore0001 al 0030; del 0021 en adelante, desde el 27 dic 2026), así que quien recibió uno aquí no espera otra
 //    vez las 48 h; mismo precio (S/ 1.30 por cada 100 pavos = 100 KidCoins) pagando con Yape, Plin o banco; con saldo
 //    cargado llegan normalmente en 1 a 5 minutos, a cualquier hora;
 //  - pavos y packs: van directo a su cuenta de Epic, que conecta con un código de un solo uso (sin contraseña ni 48 h).

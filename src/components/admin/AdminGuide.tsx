@@ -71,7 +71,7 @@ const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   },
   {
     Icon: Gift, t: "pink", title: "Regalos de Fortnite (pases y «Regalos de la tienda»)",
-    body: <>No se necesita contraseña. El cliente agrega como amigo a uno de nuestros bots (<b>KIDSTORE0001</b> al <b>KIDSTORE0020</b>) y Epic exige <b>48 h de amistad</b> antes de poder regalar. Si aún no te agregó, usa <b>«Agrega un bot»</b>; si ya lo hizo, <b>«Ya nos agregaste»</b>. Cuando se cumplan las 48 h envía el regalo y marca Entregado.</>,
+    body: <>No se necesita contraseña. El cliente agrega como amigo a uno de nuestros bots (<b>KIDSTORE0001</b> al <b>KIDSTORE0030</b>) y Epic exige <b>48 h de amistad</b> antes de poder regalar. Si aún no te agregó, usa <b>«Agrega un bot»</b>; si ya lo hizo, <b>«Ya nos agregaste»</b>. Cuando se cumplan las 48 h envía el regalo y marca Entregado.</>,
   },
   {
     Icon: Zap, t: "primary", title: "Invitación a kidstoreperu.net (regalos de la tienda, pavos, paquetes y Club)",

@@ -103,7 +103,7 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   }
   if (kind === "gift") {
     game.push(
-      { id: "gift-bot", label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 *Agrega como amigo a uno de ellos* (del KIDSTORE0001 al KIDSTORE0020) desde Fortnite o la app de Epic Games y avísanos aquí." },
+      { id: "gift-bot", label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 *Agrega como amigo a uno de ellos* (del KIDSTORE0001 al KIDSTORE0030) desde Fortnite o la app de Epic Games y avísanos aquí." },
       { id: "gift-added", label: "🤝 Ya nos agregaste", text: "*¡Ya te vemos en nuestra lista de amigos!* 🤝 Apenas se cumplan *las 48 h* que exige Epic, te enviamos el regalo." },
       { id: "gift-48h", label: "⏳ 48 h de Epic", text: "Epic Games exige *48 h de amistad* antes de poder enviar regalos. Si nos agregaste hace más de 48 h, te lo enviamos hoy mismo." },
       { id: "gift-receive", label: "🎁 «Recibir regalos»", text: "Para que te llegue el regalo, *ten activada la opción «Recibir regalos»* en Fortnite 🎁" },
