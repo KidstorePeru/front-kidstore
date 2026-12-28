@@ -5,6 +5,7 @@ import {
   Bot, Camera, Check, CheckCheck, ExternalLink, Eye, EyeOff, Link2, Loader2, Lock, Maximize2, ReceiptText, RotateCw, Ticket, Trash2, TriangleAlert, Undo2,
 } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
+import { ClubCard } from "@/components/orders/chat/CodeCards";
 import ChatStatusIcon from "@/components/orders/ChatStatusIcon";
 import TeamText from "@/components/orders/chat/TeamText";
 import { chatDay, type ChatMessage, chatTime, isNewDay, refundMoney, statusLine } from "@/lib/orderChat";
@@ -79,7 +80,8 @@ function Bubble({ m, dbId, first, last, state, total, guard, onZoom }: {
 }) {
   const mine = m.from === "admin", src = `/api/admin-orders/${dbId}/messages/${m.id}/image`;
   // Lo que escribiste tú, en color de marca; lo que mandó el sistema solo, en suave: de un vistazo se ve qué fue a mano.
-  const look = !mine ? "border border-line bg-card text-ink" : m.auto ? "border border-line-soft bg-primary-soft text-ink" : "bg-primary text-on-primary";
+  // El código del Club se ve igual que en el chat del cliente: una tarjeta.
+  const look = !mine || m.clubCode ? "border border-line bg-card text-ink" : m.auto ? "border border-line-soft bg-primary-soft text-ink" : "bg-primary text-on-primary";
   const linkClass = m.auto ? "text-primary" : "text-inherit";
   return (
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"} ${first ? "mt-3" : "mt-1"}`}>
@@ -98,10 +100,10 @@ function Bubble({ m, dbId, first, last, state, total, guard, onZoom }: {
             </>
           ) : (
             <>
-              {m.clubCode && <Caption Icon={Ticket}>Código del Club · lo ve con «Copiar» y «Canjear»</Caption>}
               {m.activationLink && <Caption Icon={Link2}>Link de activación · lo ve con «Activar mi Nitro» y los pasos</Caption>}
-              {mine && !m.clubCode && !m.activationLink ? <OurText text={m.text ?? ""} auto={!!m.auto} fmt={!!m.fmt} linkClass={linkClass} />
-                // Lo del cliente, tal cual. Y ni el código del Club ni el link del Nitro se tocan aquí: abrirlos por error los gastaría.
+              {mine && m.clubCode ? <ClubCard code={m.clubCode} EN={/^Your /.test(m.text ?? "")} />
+                : mine && !m.activationLink ? <OurText text={m.text ?? ""} auto={!!m.auto} fmt={!!m.fmt} linkClass={linkClass} />
+                // Lo del cliente, tal cual. Y el link del Nitro no se toca aquí: abrirlo por error lo gastaría.
                 : <span className="block whitespace-pre-wrap [overflow-wrap:anywhere]">{mine ? m.text : cleanText(m.text)}</span>}
               {!mine && <Caution text={m.text} />}
             </>
@@ -194,10 +196,11 @@ function Outgoing({ m, onRetry, onDiscard }: { m: OutMessage; onRetry: (id: stri
   const failed = m.state === "failed";
   return (
     <div className="mt-3 flex flex-col items-end">
-      <div className={`min-w-0 max-w-[88%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-sm leading-normal @min-[560px]/msgs:max-w-[76%] ${failed ? "border border-danger bg-danger-soft text-ink" : "bg-primary text-on-primary"}`}>
+      <div className={`min-w-0 max-w-[88%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-sm leading-normal @min-[560px]/msgs:max-w-[76%] ${failed ? "border border-danger bg-danger-soft text-ink" : m.clubCode ? "border border-line bg-card text-ink" : "bg-primary text-on-primary"}`}>
         {m.image
           // eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL)
           ? <img src={m.image.preview} alt="Imagen que estás enviando" className="max-h-60 max-w-full rounded-xl" />
+          : m.clubCode && !failed ? <ClubCard code={m.clubCode} EN={false} />
           : <span className="block whitespace-pre-wrap [overflow-wrap:anywhere]">{m.text ? <TeamText text={m.text} ownLinks linkClass="text-inherit" /> : m.clubCode ?? m.activationLink}</span>}
       </div>
       {failed ? (

@@ -1,5 +1,5 @@
 import type { ClubState } from "@/lib/club";
-import { type DeliveryKind, type DirectMode, idNameOf, needsAccess } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, type DeliveryKind, type DirectMode, idNameOf, needsAccess } from "@/lib/paymentProof";
 
 /** Respuesta rápida del cliente. Si termina en «: », le falta un dato: se pone en la caja para completarla. */
 export interface QuickReply { label: string; text: string }
@@ -26,13 +26,15 @@ export function customerReplies({ EN, status, kind, mode, accessSent, club, prob
 
   const other = EN ? q("Someone else paid", "The payment was made by another person. Their name is: ") : q("Pagó otra persona", "El pago lo hizo otra persona. Su nombre es: ");
 
+  const badCode = EN ? q("My code doesn't work", "I can't redeem my code. This is what I see: ") : q("Mi código no funciona", "No puedo canjear mi código. Me sale esto: ");
+
   switch (status) {
     case "payment_review":
       return [soon, wrong, other];
     case "processing":
       if (club?.option && club.choice !== "access" && !accessSent) {
         return club.codeSent
-          ? [EN ? q("My code doesn't work", "I can't redeem my code. This is what I see: ") : q("Mi código no funciona", "No puedo canjear mi código. Me sale esto: "),
+          ? [badCode,
              EN ? q("I already redeemed it", "I already redeemed my code, thanks!") : q("Ya lo canjeé", "Ya canjeé mi código, ¡gracias!")]
           : [EN ? q("When do I get my code?", "When will I get my code?") : q("¿Cuándo llega mi código?", "¿Cuándo me llega mi código?")];
       }
@@ -51,6 +53,8 @@ export function customerReplies({ EN, status, kind, mode, accessSent, club, prob
         ...(reason ? [] : [EN ? q("Why wasn't it confirmed?", "Why couldn't you confirm my payment?") : q("¿Por qué no se confirmó?", "¿Por qué no pudieron confirmar mi pago?")]),
         EN ? q("Give the transaction number", "The transaction number is: ") : q("Dar el n.º de operación", "El número de operación es: "), other];
     case "delivered":
+      // Club con código: el pedido ya está entregado, pero lo canjea él.
+      if (club?.byCode && slugs.every((s) => s === CLUB_CODE_PRODUCT)) return [badCode];
       return problem
         ? [EN ? q("I didn't get it", "I haven't received my order. My username is: ") : q("No me llegó", "No me llegó mi pedido. Mi usuario es: "),
            EN ? q("Something is missing", "Part of my order is missing: ") : q("Me falta algo", "Me falta una parte del pedido: ")]

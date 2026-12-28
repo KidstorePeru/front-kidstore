@@ -1,12 +1,13 @@
 "use client";
 import { useId, useRef, useState } from "react";
-import { CircleCheck, ExternalLink, Link2, Loader2, MessageCircleWarning, PartyPopper, Star } from "lucide-react";
+import { CircleCheck, ExternalLink, Link2, Loader2, MessageCircleWarning, PartyPopper, Star, Ticket } from "lucide-react";
 import Stars from "@/components/reviews/Stars";
 import { linkExpired } from "@/lib/activationLink";
 import { api } from "@/lib/api";
 import { type OrderReview, REVIEW_MAX_COMMENT } from "@/lib/orderChat";
 import { useMinute } from "@/lib/useServiceHours";
 import { imageUrl } from "./chat/Bubble";
+import { ClubCodes, clubReady } from "./chat/CodeCards";
 import type { OrderChatData } from "./chat/useOrderChat";
 import StepCard, { TAGS, TextLink } from "./StepCard";
 
@@ -14,17 +15,19 @@ import StepCard, { TAGS, TextLink } from "./StepCard";
  * Pedido entregado: 1) el cliente confirma que lo recibió (o avisa de un problema), 2) deja una reseña con estrellas,
  * comentario opcional y la captura de la entrega, 3) gracias.
  */
-export default function DeliveredStep({ EN, pass, base, token, chat, later, onLater, onProblem, problemBusy, problemError }: {
+export default function DeliveredStep({ EN, pass, club, base, token, chat, later, onLater, onProblem, problemBusy, problemError }: {
   EN: boolean;
   /** Robux por Gamepass (solos o con otros productos): al entregar quedan pendientes; llegan en unos 5 días. */
   pass: "only" | "some" | null;
+  /** Club con código: lo canjea él, así que el código va antes que confirmar. «some»: el pedido lleva también otras cosas. */
+  club: "only" | "some" | null;
   base: string; token: string; chat: OrderChatData;
   /** Dijo «Ahora no» a la reseña. */
   later: boolean; onLater: (later: boolean) => void;
   /** Avisar de un problema (también después de decir «lo recibí», durante unas horas). */
   onProblem: () => void; problemBusy: boolean; problemError: string;
 }) {
-  const { info, received, review, canReopen, deliveryShot, activationLink, activationAt, patch } = chat;
+  const { info, received, review, canReopen, deliveryShot, activationLink, activationAt, clubCodes, patch } = chat;
   const now = useMinute() ?? 0;
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState("");
@@ -86,6 +89,27 @@ export default function DeliveredStep({ EN, pass, base, token, chat, later, onLa
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
           <button type="button" onClick={markReceived} disabled={busy} className="btn btn-secondary">
             {saving ? <Loader2 size={17} aria-hidden className="animate-spin" /> : <CircleCheck size={17} aria-hidden className="text-ok" />} {EN ? "Done, it's active" : "Listo, ya lo activé"}
+          </button>
+          <button type="button" onClick={onProblem} disabled={busy} className="btn btn-secondary">
+            {problemBusy ? <Loader2 size={17} aria-hidden className="animate-spin" /> : <MessageCircleWarning size={17} aria-hidden />} {EN ? "I have a problem" : "Tengo un problema"}
+          </button>
+        </div>
+        {err}
+      </StepCard>
+    );
+  }
+
+  // 1) Club con código: el pedido ya está entregado, pero falta que lo canjee.
+  if (!received && !info.closed && club && clubCodes.length) {
+    return (
+      <StepCard icon={Ticket} tone="ok" tag={EN ? TAGS.turn.en : TAGS.turn.es} title={clubReady(EN, clubCodes.length)}
+        text={(EN ? "Tap the button and follow the steps on kidstoreperu.net. It's valid until it's activated. Don't share it." : "Toca el botón y sigue los pasos en kidstoreperu.net. Vale hasta que se active. No lo compartas.")
+          + (club === "only" ? "" : pass ? (EN ? " The Robux from your Gamepass are credited in about 5 days." : " Los Robux de tu Gamepass se acreditan en unos 5 días.") : EN ? " The rest of your order is already delivered." : " Lo demás de tu pedido ya está entregado.")}>
+        <ClubCodes codes={clubCodes} EN={EN} />
+        <p className="border-t border-line pt-3 text-[13px] text-muted">{EN ? "Once it's active, let us know. When you confirm, this chat closes." : "Cuando ya esté activo, avísanos. Al confirmar, este chat se cierra."}</p>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
+          <button type="button" onClick={markReceived} disabled={busy} className="btn btn-secondary">
+            {saving ? <Loader2 size={17} aria-hidden className="animate-spin" /> : <CircleCheck size={17} aria-hidden className="text-ok" />} {club === "only" ? (EN ? "Done, it's active" : "Listo, ya está activo") : EN ? "Yes, I got everything" : "Sí, ya recibí todo"}
           </button>
           <button type="button" onClick={onProblem} disabled={busy} className="btn btn-secondary">
             {problemBusy ? <Loader2 size={17} aria-hidden className="animate-spin" /> : <MessageCircleWarning size={17} aria-hidden />} {EN ? "I have a problem" : "Tengo un problema"}

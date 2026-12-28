@@ -31,7 +31,7 @@ test("otros enlaces van tal cual, y lo que solo se parece a nuestra web no se ca
 
 test("lo que escribe el cliente nunca se convierte en enlace", () => {
   const panel = readFileSync(new URL("../src/components/admin/chat/Bubbles.tsx", import.meta.url), "utf8");
-  assert.match(panel, /\{mine && !m\.clubCode && !m\.activationLink \? <OurText /);
+  assert.match(panel, /\{mine && m\.clubCode \? <ClubCard [^]{0,90}: mine && !m\.activationLink \? <OurText /); // el código del Club, solo si es nuestro
   assert.match(panel, /\{mine \? m\.text : cleanText\(m\.text\)\}/);
   assert.match(panel, /mine \? <TeamText text=\{m\.text\} auto=\{!!m\.auto\} fmt=\{!!m\.fmt\} ownLinks /);
   assert.equal(panel.split("<TeamText").length, panel.split(/<TeamText[^>]* ownLinks /).length); // en el panel, solo enlaces nuestros

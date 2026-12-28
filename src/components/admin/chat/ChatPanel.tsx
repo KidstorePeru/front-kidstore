@@ -9,7 +9,7 @@ import AutoBox from "@/components/admin/AutoBox";
 import Dialog from "@/components/ui/Dialog";
 import { parseActivationLink } from "@/lib/activationLink";
 import { autoConfirmNote, autoValid, isGiftRow, needsHands } from "@/lib/autoOrders";
-import { clubMessageCode } from "@/lib/club";
+import { clubMessageCode, clubPlan } from "@/lib/club";
 import type { ChatMessage } from "@/lib/orderChat";
 import { CLUB_CODE_PRODUCT } from "@/lib/paymentProof";
 import { useChatScroll } from "@/lib/useChatScroll";
@@ -33,7 +33,7 @@ import { OrderInfo } from "./OrderInfo";
 import { Products, Units, WHOLE } from "./Products";
 import { ClubSheet, ConfirmSheet, DeliverSheet, RefundSheet, RejectSheet, type SheetKind, useShots } from "./Sheets";
 import { useShopIndex, useUsdRate } from "./shop";
-import { imageFiles, type Outgoing, useDraft } from "./store";
+import { imageFiles, type Outgoing, type Sent, useDraft } from "./store";
 import { type ChatOrder, type SetStatus, type StatusOpts, UNPAID } from "./types";
 import { useAdminChat } from "./useAdminChat";
 import { WarningBar } from "./Warnings";
@@ -64,7 +64,13 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   useEffect(() => { visitChat(order, orders ?? [order], now); }, [order, orders, now]);
 
   // ── Envío ──
-  const onSent = useCallback((m: Outgoing) => { if (m.clubCode) patch((l) => (l.club ? { ...l, club: { ...l.club, codeSent: true } } : l)); }, [patch]);
+  const [done, setDone] = useState<{ what: string; at: number } | null>(null); // lo que se acaba de resolver: ofrece el siguiente
+  // Le llegó un código del Club. Si con él el servidor pasó el pedido a Entregado, se ve al instante.
+  const onCode = useCallback((r: Sent) => {
+    patch((l) => ({ ...l, ...(r.delivered ? { status: "entregado", newProof: false } : {}), club: l.club && { ...l.club, codeSent: true } }));
+    if (r.delivered) setDone({ what: DONE.entregado, at: r.id ?? 0 });
+  }, [patch]);
+  const onSent = useCallback((m: Outgoing, r: Sent) => { if (m.clubCode) onCode(r); }, [onCode]);
   const draft = useDraft(order.dbId, onSent);
   const composer = useRef<ComposerHandle>(null);
   const out = draft.out.filter((m) => !messages.some((x) => x.clientId === m.clientId || (m.id != null && x.id === m.id)));
@@ -100,7 +106,6 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [doubt, setDoubt] = useState<string | null>(null); // el estado que se pidió, si no se sabe si se guardó
-  const [done, setDone] = useState<{ what: string; at: number } | null>(null); // lo que se acaba de resolver: ofrece el siguiente
   const resolved = (what: string) => setDone({ what: DONE[what] ?? "Problema resuelto", at: messages.at(-1)?.id ?? 0 });
   const [info, setInfo] = useState(false); // «Datos del pedido» en pantallas angostas
   const shots = useShots();
@@ -228,7 +233,8 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   }, []);
 
   // ── Un solo botón principal según el paso; el resto, en «Más» ──
-  const sendCode = withClub && status === "procesando" && club?.choice === "code" && !club.codeSent;
+  const plan = clubPlan(order.items, codes);
+  const sendCode = withClub && status === "procesando" && club?.choice === "code" && (plan.units > 1 && loaded ? plan.left > 0 : !club.codeSent);
   const main: { label: string; short: string; Icon: LucideIcon; run: () => void; soft?: boolean } | null =
     unpaid ? { label: "Confirmar pago", short: "Confirmar pago", Icon: ShieldCheck, run: confirmPayment, soft: status === "rechazado" && !seenShot }
     : sendCode ? { label: "Enviar código del Club", short: "Enviar código", Icon: Ticket, run: () => openSheet("club") }
@@ -356,7 +362,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
         clubWarning={withClub && club?.choice === "access" && (club.codeSent || codes.length) ? `Le enviaste ${codes.length ? `el código ${codes.join(", ")}` : "un código"} y pidió que lo actives con su cuenta. Si lo activaste tú, anula ese código en kidstoreperu.net: todavía sirve.` : null} />}
       {sheet === "refund" && <RefundSheet {...base} shots={shots} wide={wide} dragging={dragging} codes={codes} linkSent={linkSent} />}
       {sheet === "reject" && <RejectSheet {...base} initial={order.proofSeenIn?.length ? "Comprobante repetido o de otro pedido" : ""} />}
-      {sheet === "club" && <ClubSheet order={order} club={club} warnings={toDeliver.filter((w) => w.tone === "danger")} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })} onClose={() => setSheet(null)} onSent={() => { setSheet(null); patch((l) => (l.club ? { ...l, club: { ...l.club, codeSent: true } } : l)); }} />}
+      {sheet === "club" && <ClubSheet order={order} status={status} club={club} codes={codes} warnings={toDeliver.filter((w) => w.tone === "danger")} busy={busy} setBusy={setBusy} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })} onClose={closeSheet} onSent={(r) => { if (!r.left) setSheet(null); onCode(r); }} onLost={() => setDoubt("entregado")} />}
     </div>
   );
 }

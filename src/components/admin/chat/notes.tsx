@@ -35,8 +35,8 @@ export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSe
     else if (status === "procesando") {
       const note: Omit<NoteInfo, "id"> = (
         club?.codeSent && club.choice === "access" ? { tone: "danger" as const, Icon: Ticket, text: "Le enviaste un código y ahora pide que lo actives tú con su cuenta. Anula primero el código en kidstoreperu.net: si no, el Club se cobra dos veces." }
-        : club?.codeSent ? { tone: "ok" as const, Icon: CheckCheck, text: "Código del Club enviado: el cliente lo canjea en kidstoreperu.net. Cuando termines, márcalo Entregado." }
-        : club?.choice === "code" ? { tone: "warn" as const, Icon: Ticket, text: "Eligió activarlo él mismo: envíale el código (o pega el mensaje en la caja del chat)." }
+        : club?.codeSent ? { tone: "ok" as const, Icon: CheckCheck, text: "Código del Club enviado: el cliente lo canjea en kidstoreperu.net. Cuando no le falte nada más, márcalo Entregado." }
+        : club?.choice === "code" ? { tone: "warn" as const, Icon: Ticket, text: `Eligió activarlo él mismo: envíale el código (o pega el mensaje en la caja del chat)${o.items.every((i) => i.slug === CLUB_CODE_PRODUCT) ? " y el pedido queda Entregado" : ""}.` }
         : access ? { tone: "warn" as const, Icon: KeyRound, text: "Ya mandó su acceso: ábrelo en el chat y actívalo." }
         : club?.choice === "access" ? { tone: "info" as const, Icon: KeyRound, text: "Eligió que lo actives tú con su cuenta: espera su acceso (botón seguro)." }
         : club?.option ? { tone: "gray" as const, Icon: Hourglass, text: "Club Global: el cliente aún no elige (código o su cuenta). Si te lo pide, envíale el código igual." }

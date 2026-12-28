@@ -1,11 +1,12 @@
 "use client";
 // Ventanas para lo que cambia el pedido: confirmar el pago, entregar, reembolsar, rechazar y enviar el código del Club.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Gift, Loader2, PackageCheck, ShieldCheck, Ticket, TriangleAlert, Undo2, XCircle } from "lucide-react";
+import { ClipboardPaste, Gift, Loader2, PackageCheck, ShieldCheck, Ticket, TriangleAlert, Undo2, XCircle } from "lucide-react";
+import { ClubCard } from "@/components/orders/chat/CodeCards";
 import Dialog from "@/components/ui/Dialog";
 import { parseActivationLink } from "@/lib/activationLink";
 import { isGiftRow } from "@/lib/autoOrders";
-import { type ClubState, clubCodeText, parseClubCode } from "@/lib/club";
+import { clubPlan, type ClubState, parseClubCode } from "@/lib/club";
 import { parseAmount } from "@/lib/complaints";
 import { newClientId } from "@/lib/orderChat";
 import { lookGifts, stopGifts } from "../giftActions";
@@ -14,7 +15,7 @@ import { hasDanger, type OrderWarning } from "../priceCheck";
 import { ErrorLine, Note } from "./bits";
 import { What } from "./Products";
 import { ShotPicker } from "./shots";
-import { MAX_SHOTS, postMessage, readShots, type Shot } from "./store";
+import { CODE_USED, MAX_SHOTS, postMessage, readShots, type Sent, type Shot } from "./store";
 import { REFUND_REASONS, refunded, REJECT_REASONS, type ChatOrder, type StatusOpts } from "./types";
 import { WarningList } from "./Warnings";
 import type { Delivery } from "./what";
@@ -299,42 +300,90 @@ export function RejectSheet({ order, busy, error, onClose, onStatus, initial = "
   );
 }
 
-export function ClubSheet({ order, club, warnings, onOpen, onClose, onSent }: { order: ChatOrder; club: ClubState | null; warnings: OrderWarning[]; onOpen?: (dbId: string) => void; onClose: () => void; onSent: () => void }) {
+/** El código del Club: se pega (solo el código, el enlace o el mensaje completo) y se ve la misma tarjeta que recibe el
+ *  cliente. Con el código ya no queda nada por entregar: el servidor pasa el pedido a Entregado. */
+export function ClubSheet({ order, status, club, codes, warnings, busy, setBusy, onOpen, onClose, onSent, onLost }: {
+  order: ChatOrder; status: string; club: ClubState | null; warnings: OrderWarning[]; onOpen?: (dbId: string) => void; onClose: () => void;
+  /** Códigos que ya se le enviaron. */
+  codes: string[];
+  busy: boolean; setBusy: (v: boolean) => void;
+  /** Lo que respondió el servidor. La ventana sigue abierta si al pedido le faltan más códigos. */
+  onSent: (r: Sent) => void;
+  /** No hubo respuesta y ese código entregaba el pedido: puede que sí haya entrado. */
+  onLost: () => void;
+}) {
   const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [clientId] = useState(newClientId);
+  const [error, setError] = useState(""), [tip, setTip] = useState("");
+  // Un envío por código: reintentar el mismo no lo duplica, y otro código nunca se toma por repetido.
+  const ids = useRef(new Map<string, string>()), [round, setRound] = useState(0);
+  const [used, setUsed] = useState(""), [reuse, setReuse] = useState(false); // el servidor dice que ese código ya se envió antes
   const field = useRef<HTMLInputElement>(null), id = useId();
   const code = parseClubCode(input), bad = !!input.trim() && !code;
-  const [checked, setChecked] = useState(false), hold = hasDanger(warnings) && !checked;
+  const [checked, setChecked] = useState(false), hold = (hasDanger(warnings) && !checked) || (!!used && !reuse);
+  const { units, only, left } = clubPlan(order.items, codes), open = status === "procesando";
+  const closes = open && only && left <= 1;
+  const write = (v: string) => { setInput(v); setError(""); setTip(""); setUsed(""); setReuse(false); };
+  useEffect(() => { if (round) field.current?.focus(); }, [round]); // listo para pegar el siguiente
+  async function paste() {
+    let text: string;
+    try { text = await navigator.clipboard.readText(); } catch {
+      setTip("El navegador no dejó leer lo que copiaste: pégalo tú en la casilla (Ctrl+V)."); field.current?.focus(); return;
+    }
+    // Lo copiado puede ser cualquier cosa: solo se usa si trae un código.
+    const found = parseClubCode(text);
+    if (found) write(found); else setTip("Lo último que copiaste no tiene un código del Club. Cópialo en kidstoreperu.net y vuelve a pulsar «Pegar».");
+  }
   async function send() {
     if (!code || busy || hold) return;
     setBusy(true); setError("");
-    const r = await postMessage(order.dbId, clientId, { clubCode: code });
+    if (!ids.current.has(code)) ids.current.set(code, newClientId());
+    const r = await postMessage(order.dbId, ids.current.get(code)!, { clubCode: code, reuse: reuse || undefined });
     setBusy(false);
-    if (r.error !== undefined) setError(r.error); else onSent();
+    if (r.code === CODE_USED) setUsed(r.error ?? "Ese código ya se envió antes.");
+    else if (r.error !== undefined) { setError(r.error); if (r.unsure && closes) onLost(); }
+    else {
+      if (r.left) { write(""); setRound(round + 1); }
+      onSent(r);
+    }
   }
   return (
     <Shell title={`Código del Club · #${order.id}`} small busy={busy} onClose={onClose} dirty={!!input.trim()} focus={field}
-      main={<button type="button" disabled={busy || !code || hold} onClick={() => void send()} className="btn btn-success"><Busy on={busy} Icon={Ticket} /> {busy ? "Enviando…" : code && hold ? "Marca la casilla para enviar" : "Enviar el código al cliente"}</button>}>
+      main={<button type="button" disabled={busy || !code || hold} onClick={() => void send()} className="btn btn-success"><Busy on={busy} Icon={closes ? PackageCheck : Ticket} /> {busy ? "Enviando…" : code && hold ? "Marca la casilla para enviar" : closes ? "Enviar y marcar Entregado" : "Enviar el código"}</button>}>
       <Doubts list={warnings} checked={checked} onCheck={setChecked} onOpen={onOpen} />
-      <p>Pega el código de kidstoreperu.net: <b>solo el código, el enlace o el mensaje completo</b>. Al cliente le llega en el chat con botones para copiarlo y canjearlo, y un aviso al celular o al correo.</p>
-      {club?.codeSent && <Note note={{ id: "sent", tone: "warn", Icon: TriangleAlert, text: "Ya le enviaste un código en este pedido: manda otro solo si el anterior no funcionó, y anula el anterior." }} />}
+      {open && units > 1 && left > 0
+        ? <Note note={{ id: "units", tone: "info", Icon: Ticket, text: `Este pedido lleva ${units} Clubs: un código por cada uno. ${left === 1 ? "Falta 1." : `Faltan ${left}.`}` }} />
+        : club?.codeSent && <Note note={{ id: "sent", tone: "warn", Icon: TriangleAlert, text: "Ya le enviaste un código en este pedido: manda otro solo si el anterior no funcionó, y anula el anterior." }} />}
       {club?.choice === "access" && <Note note={{ id: "access", tone: "warn", Icon: TriangleAlert, text: "Pidió que lo actives tú con su cuenta: envíale un código solo si ya no vas a hacerlo así." }} />}
       <div>
-        <label htmlFor={id} className="field-label">Código</label>
-        <input id={id} ref={field} value={input} onChange={(e) => { setInput(e.target.value); setError(""); }} disabled={busy} aria-invalid={bad}
-          onKeyDown={(e) => { if (e.key === "Enter" && code) { e.preventDefault(); void send(); } }}
-          placeholder="KS-XXXX-XXXX-XXXX" spellCheck={false} autoComplete="off" className="field font-mono font-bold tracking-wider" />
-        {bad && <p className="field-error">No encuentro un código ahí. Debe verse así: KS-XXXX-XXXX-XXXX.</p>}
+        <label htmlFor={id} className="field-label">Pega el mensaje de kidstoreperu.net</label>
+        <div className="flex gap-2">
+          <input id={id} ref={field} value={input} onChange={(e) => write(e.target.value)} disabled={busy} aria-invalid={bad} aria-describedby={`${id}-h`}
+            onPaste={(e) => { const found = parseClubCode(e.clipboardData.getData("text")); if (found) { e.preventDefault(); write(found); } }}
+            onKeyDown={(e) => { if (e.key === "Enter" && code) { e.preventDefault(); void send(); } }}
+            placeholder="KS-XXXX-XXXX-XXXX" spellCheck={false} autoComplete="off" className="field min-w-0 flex-1 font-mono font-bold tracking-wider" />
+          <button type="button" onClick={() => void paste()} disabled={busy} className="btn btn-secondary flex-shrink-0 px-3.5"><ClipboardPaste size={17} aria-hidden /> Pegar</button>
+        </div>
+        <p id={`${id}-h`} aria-live="polite" className={bad || tip ? "field-error" : "field-help"}>
+          {bad ? "No encuentro un código ahí. Debe verse así: KS-XXXX-XXXX-XXXX." : tip || (code ? "" : "Sirve el mensaje completo, el enlace o solo el código.")}
+        </p>
       </div>
+      {used && (
+        <section className="space-y-3 rounded-xl bg-danger-soft p-3.5">
+          <p role="alert" className="flex items-start gap-2 font-bold text-ink"><TriangleAlert size={17} aria-hidden className="mt-0.5 flex-shrink-0 text-danger" /> {used}</p>
+          <p>¿Copiaste el del pedido anterior? Si ya se canjeó, a este cliente no le va a servir.</p>
+          <MustCheck checked={reuse} onChange={setReuse}>Ya lo comprobé: ese código sigue libre y quiero enviarlo.</MustCheck>
+        </section>
+      )}
       {code && (
         <div>
-          <p className="field-label">El cliente recibe</p>
-          <p className="whitespace-pre-wrap rounded-xl bg-sunken px-3.5 py-3 text-[13px] text-ink [overflow-wrap:anywhere]">{clubCodeText(code)}</p>
+          <p className="field-label">Así le llega al cliente</p>
+          <div inert className="rounded-2xl bg-page p-3"><div className="w-fit max-w-full rounded-2xl rounded-bl-md border border-line bg-card px-3.5 py-2.5 text-ink"><ClubCard code={code} EN={false} /></div></div>
         </div>
       )}
-      <p className="text-[13px]">Después márcalo <b>Entregado</b> (la captura es opcional): el cliente recibe el aviso para canjearlo.</p>
+      <p className="text-[13px]">{closes ? <>Al enviarlo, el pedido queda <b>Entregado</b> y le avisamos al cliente para que lo canjee.</>
+        : !open ? "Le llega en el chat, con un aviso."
+        : only ? <>Con el último código, el pedido queda <b>Entregado</b>.</>
+        : <>El pedido lleva algo más: cuando entregues todo, márcalo <b>Entregado</b>.</>}</p>
       {error && <ErrorLine>{error}</ErrorLine>}
     </Shell>
   );

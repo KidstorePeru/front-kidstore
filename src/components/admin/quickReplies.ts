@@ -202,7 +202,7 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   // ── Club de Fortnite Global: lo activa él con un código (kidstoreperu.net) o lo activamos con su cuenta ──
   const club: QuickReply[] = slugs.includes(CLUB_CODE_PRODUCT) ? [
     { id: "club-choose", label: "🎟️ Elige una opción", text: `${hi(name)}para activar tu Club de Fortnite elige una opción arriba del chat:\n\n🎟️ *«Lo activo yo mismo»:* te enviamos un código y lo canjeas en kidstoreperu.net (no nos das tu cuenta).\n🔐 *«Actívenlo ustedes»:* nos envías el acceso a tu cuenta de Epic Games con el botón seguro.` },
-    { id: "club-soon", label: "⏱️ Código en camino", text: "¡Perfecto! En unos minutos te dejamos aquí tu código del Club 🎟️" },
+    { id: "club-soon", label: "⏱️ Código en camino", text: "Estamos preparando tu código del Club 🎟️ Te llega por este chat en unos minutos." },
     { id: "club-how", label: "🔗 Cómo canjear", text: "Toca *«Canjear mi código»* (arriba del chat o en el mensaje del código) y sigue los pasos en kidstoreperu.net. El código vale hasta que se active: *no lo compartas*." },
     { id: "club-done", label: "✅ ¿Lo canjeaste?", text: "¿Pudiste canjear tu código del Club? Si te sale algún error, mándanos una captura por aquí y lo revisamos 🙌" },
   ] : [];
@@ -212,7 +212,8 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   // El Club con código no pide su cuenta: no hay ningún acceso que «ya borramos».
   const byCode = order.clubChoice === "code" && slugs.every((s) => s === CLUB_CODE_PRODUCT);
   const after: QuickReply[] = [
-    { id: "done-check", label: "👀 Revisa tu cuenta", text: `*¡Listo${name ? `, ${name}` : ""}!* Revisa tu cuenta y cuéntanos si te llegó todo bien 🙌` },
+    // Con código, «entregado» es que ya lo tiene: falta que lo canjee (sus atajos van primero).
+    ...(byCode ? [] : [{ id: "done-check", label: "👀 Revisa tu cuenta", text: `*¡Listo${name ? `, ${name}` : ""}!* Revisa tu cuenta y cuéntanos si te llegó todo bien 🙌` }]),
     ...(kind !== "gift" && kind !== "uid" && !byCode && !codeLogin(kind)
       ? [{ id: "done-pass", label: "🔑 Cambia tu contraseña", text: "Por seguridad *ya borramos el acceso* que nos enviaste. _Si quieres, puedes cambiar tu contraseña cuando gustes._" }]
       : []),
@@ -249,10 +250,10 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   const afterGroup: ReplyGroup = { id: "after", title: "Después de la entrega", tone: "ok", replies: after };
   const refundGroup: ReplyGroup = { id: "refund", title: "Reembolso", tone: "pink", replies: refund };
   const generalGroup: ReplyGroup = { id: "general", title: "Generales", tone: "gray", replies: general };
-  const clubGroup: ReplyGroup = { id: "club", title: "Club de Fortnite Global", tone: "cyan", replies: club };
+  const clubGroup: ReplyGroup = { id: "club", title: "Club de Fortnite Global", tone: "cyan", replies: byCode && status === "entregado" ? club.filter((r) => r.id !== "club-choose" && r.id !== "club-soon") : club };
 
   if (status === "verificar" || status === "pendiente" || status === "rechazado") groups.push(payGroup, gameGroup, generalGroup, clubGroup);
-  else if (status === "entregado") groups.push(afterGroup, clubGroup, gameGroup, generalGroup);
+  else if (status === "entregado") groups.push(...(byCode ? [clubGroup, afterGroup] : [afterGroup, clubGroup]), gameGroup, generalGroup);
   else if (status === "reembolsado") groups.push(refundGroup, generalGroup);
   else groups.push(clubGroup, gameGroup, generalGroup, payGroup);
   return groups.filter((g) => g.replies.length > 0);

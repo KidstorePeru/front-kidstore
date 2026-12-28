@@ -11,7 +11,7 @@ import { suggestedBot } from "@/data/fortniteBots";
 import { api } from "@/lib/api";
 import { showNetInvite } from "@/lib/netInvite";
 import { lastId, type OrderRefund } from "@/lib/orderChat";
-import { deliveryKind, directMode, needsAccess, netInviteKind, productGroup } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, deliveryKind, directMode, needsAccess, netInviteKind, productGroup } from "@/lib/paymentProof";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { customerReplies } from "./chat/quickReplies";
 import type { OrderChatData } from "./chat/useOrderChat";
@@ -139,6 +139,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const clubByCode = clubPick && club?.choice !== "access";
   const middle = !chat ? null
     : clubByCode ? (club?.choice === "code" || club?.codeSent ? (EN ? "Your Crew code" : "Tu código del Club") : (EN ? "Choose how to activate it" : "Elige cómo activarlo"))
+    : status === "delivered" && club?.byCode && ids.every((id) => id === CLUB_CODE_PRODUCT) ? (EN ? "Your Crew code" : "Tu código del Club")
     : kind === "gift" ? (EN ? "Epic friendship" : "Amistad en Epic")
     : kind === "uid" ? (mode === "group" ? (EN ? "Sent from the group" : "Envío desde el grupo")
       : mode === "user" ? (EN ? "Sent to your username" : "Envío a tu usuario")
@@ -166,7 +167,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
     EN, isNew, closed, status, note, kind, mode, access: accounts, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick, clubSent: !!club?.byCode,
     gifts: giftsAlone ? gift.gifts : null, giftNode: <GiftPlayers gift={gift} EN={EN} paid />, bot: suggestedBot(order.orderId),
   }) : null;
-  const turn = clubByCode ? !!chat?.clubCode || !club?.choice : !!step?.turn;
+  const turn = clubByCode ? !!chat?.clubCodes.length || !club?.choice : !!step?.turn;
   const waiting = !!step && !step.turn && ["payment_review", "processing", "rejected"].includes(status);
   const saveNow = isNew && guest;
   const askPush = waiting && canAskPush(push) && !push.later;
@@ -175,9 +176,10 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
     : !loaded ? <StepBones />
     : status === "delivered" ? (
       <DeliveredStep EN={EN} base={base} token={token} chat={chat} later={later} onLater={onLater} onProblem={reportProblem} problemBusy={problemBusy} problemError={problemError}
-        pass={!chat.modes.includes("pass") ? null : chat.kind === "uid" && chat.mode === "pass" ? "only" : "some"} />
+        pass={!chat.modes.includes("pass") ? null : chat.kind === "uid" && chat.mode === "pass" ? "only" : "some"}
+        club={!club?.byCode ? null : ids.every((id) => id === CLUB_CODE_PRODUCT) ? "only" : "some"} />
     ) : clubByCode ? (
-      <ClubStep EN={EN} choice={club?.choice ?? null} code={chat.clubCode} busy={clubBusy} error={clubError} canSendAccess={chat.canSendAccess} onChoose={chooseClub} />
+      <ClubStep EN={EN} choice={club?.choice ?? null} codes={chat.clubCodes} units={chat.clubUnits} busy={clubBusy} error={clubError} canSendAccess={chat.canSendAccess} onChoose={chooseClub} />
     ) : step ? (
       <NextStep step={step} EN={EN} proof={proof} onDo={onDo}>
         {askPush && <PushAsk push={push} EN={EN} />}
@@ -197,7 +199,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const inChat = (id: number | undefined, node: React.ReactNode) => (id ? { id, node } : null);
   const bubble = needs
     ? inChat(lastAuto("confirmed", "via_account", "club_access", "access"), <button type="button" onClick={() => setAccess(true)} className="btn btn-success w-full gap-1.5 px-2 text-sm min-[360px]:whitespace-nowrap"><Lock size={15} aria-hidden /> {EN ? "Send access securely" : "Enviar acceso de forma segura"}</button>)
-    : clubByCode && !club?.choice && !chat?.clubCode
+    : clubByCode && !club?.choice && !chat?.clubCodes.length
       ? inChat(lastAuto("confirmed"), <button type="button" onClick={toStep} className="btn btn-success w-full"><Ticket size={16} aria-hidden /> {EN ? "Choose my option" : "Elegir mi opción"}</button>)
       : status === "rejected" && !newProof && chat?.canWrite
         ? inChat(lastAuto("rejected"), <>
@@ -209,8 +211,10 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
         </>)
         : null;
   const pin = needs && step ? { title: step.title, label: EN ? "Send access" : "Enviar acceso", onClick: () => setAccess(true) }
-    : clubByCode && !club?.choice && !chat?.clubCode ? { title: EN ? "Choose how to activate your Crew" : "Elige cómo activar tu Club", label: EN ? "Choose" : "Elegir", onClick: toStep }
-    : status === "delivered" && loaded && !chat?.received && !chat?.info.closed && !chat?.info.problem ? { title: EN ? "Did you get your order?" : "¿Ya recibiste tu pedido?", label: EN ? "Answer" : "Responder", onClick: toStep }
+    : clubByCode && !club?.choice && !chat?.clubCodes.length ? { title: EN ? "Choose how to activate your Crew" : "Elige cómo activar tu Club", label: EN ? "Choose" : "Elegir", onClick: toStep }
+    : status === "delivered" && loaded && !chat?.received && !chat?.info.closed && !chat?.info.problem ? (club?.byCode
+      ? { title: EN ? "Is your Crew active yet?" : "¿Ya activaste tu Club?", label: EN ? "Answer" : "Responder", onClick: toStep }
+      : { title: EN ? "Did you get your order?" : "¿Ya recibiste tu pedido?", label: EN ? "Answer" : "Responder", onClick: toStep })
     : null;
 
   const invite = netInviteKind(ids);

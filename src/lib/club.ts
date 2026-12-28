@@ -4,6 +4,8 @@
 //   - "access" nosotros, con el acceso a su cuenta (botón seguro).
 // El código lo pega el equipo en el panel y el servidor arma el mensaje (back: lib/club.js, mismo formato).
 
+import { CLUB_CODE_PRODUCT } from "./paymentProof";
+
 export const CLUB_REDEEM_URL = "https://www.kidstoreperu.net/club";
 
 /** Estado del Club en un pedido (lo manda el chat; null si el pedido no lleva el Club Global). */
@@ -40,10 +42,15 @@ export function clubMessageCode(text: string): string | null {
 
 export const clubRedeemUrl = (code: string) => `${CLUB_REDEEM_URL}#codigo=${encodeURIComponent(code)}`;
 
-/** Vista previa del mensaje que recibe el cliente (el servidor lo arma igual). */
-export function clubCodeText(code: string, EN = false) {
-  const url = clubRedeemUrl(code);
-  return EN
-    ? `Your Fortnite Crew code: ${code}\nRedeem it here: ${url}\nIt's valid until it's activated. Don't share it.`
-    : `Tu código del Club de Fortnite: ${code}\nCanjéalo aquí: ${url}\nVale hasta que se active. No lo compartas.`;
+/** Los Clubs de un pedido y los códigos que faltan (el servidor cuenta igual: back lib/club.js → clubCodesLeft).
+ *  `only`: no lleva nada más, así que con el último código el pedido queda entregado. */
+export function clubPlan(items: { slug?: string; quantity: number }[], codes: string[]) {
+  const units = items.reduce((n, i) => n + (i.slug === CLUB_CODE_PRODUCT ? i.quantity : 0), 0);
+  return { units, only: items.length > 0 && items.every((i) => i.slug === CLUB_CODE_PRODUCT), left: Math.max(0, units - new Set(codes).size) };
+}
+
+/** Los últimos `units` códigos distintos, en el orden en que llegaron (si uno se cambió por otro, cuenta el nuevo). */
+export function lastCodes(all: (string | undefined)[], units: number): string[] {
+  const codes = all.filter((c): c is string => !!c);
+  return codes.filter((c, i) => codes.lastIndexOf(c) === i).slice(-Math.max(1, units));
 }

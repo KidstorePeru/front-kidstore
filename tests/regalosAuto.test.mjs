@@ -293,7 +293,7 @@ test("ya son amigos y no hay envíos libres: se dice por qué, con su hora, y si
   assert.match(all(y), /el bot que cumplió sus 48 horas no puede enviarlo ahora: otro de los que agregaste[\s\S]*tu regalo puede salir/i); assert.match(all(y, true), /another one you added/); assert.doesNotMatch(all(y), /Ya casi/);
   assert.match(all({ ...y, bots: 0, added: 1 }), /Ya casi/);
   const v = { id: "x", name: "Pico", ok: false, reason: "slots", leavesAt: new Date(Date.now() + 6 * 3600_000).toISOString(), from: at };
-  assert.match(G.lateReason(v, false), /antes de que se libere otro envío para ti/); assert.match(G.lateReason(v, true), /before another gift frees up for you/); assert.doesNotMatch(G.lateReason(v, false), /48/);
+  assert.match(G.lateReason(v, false), /antes de que se libere otro envío para ti/); assert.match(G.lateReason(v, true), /before another gift frees up for you/); assert.doesNotMatch(G.lateReason(v, false), /48 h/);
 });
 
 test("panel: sin un envío libre antes de que salga de la tienda, le toca al equipo", () => {

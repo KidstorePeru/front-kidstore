@@ -33,7 +33,11 @@ export async function readShots(files: File[], room: number): Promise<{ shots: S
 }
 
 /** Lo que se envía: texto, imagen, código del Club o link de activación (el servidor arma esos dos mensajes). */
-export interface Outgoing { text?: string; image?: Shot; clubCode?: string; activationLink?: string }
+export interface Outgoing { text?: string; image?: Shot; clubCode?: string; activationLink?: string;
+  /** Ese código ya se había enviado antes: mandarlo igual. */
+  reuse?: boolean }
+/** `unsure`: no hubo respuesta, puede que sí haya entrado. `delivered`: con ese código el pedido pasó a Entregado. `left`: códigos que faltan si lleva varios Clubs. */
+export interface Sent { id?: number; delivered?: boolean; left?: number; error?: string; code?: string; lost?: boolean; unsure?: boolean }
 /** sent: el servidor ya lo tiene; se ve hasta que llega el mensaje definitivo (`id`). */
 export interface OutMessage extends Outgoing { clientId: string; at: string; state: "sending" | "failed" | "sent"; id?: number; error?: string }
 
@@ -101,23 +105,25 @@ export function useDrafts() {
   }), [v]);
 }
 
+/** El servidor avisa: ese código del Club ya se envió antes (en este pedido o en otro). */
+export const CODE_USED = "CLUB_CODE_USED";
 const chains = new Map<string, Promise<void>>(); // los mensajes de un chat salen de uno en uno y en orden
 
 /** Envía un mensaje. `clientId` lo identifica: si se corta la señal y se reintenta, el servidor no lo guarda dos veces. */
-export async function postMessage(orderId: string, clientId: string, m: Outgoing): Promise<{ id?: number; error?: string; lost?: boolean }> {
-  const { text, image, clubCode, activationLink } = m;
+export async function postMessage(orderId: string, clientId: string, m: Outgoing): Promise<Sent> {
+  const { text, image, clubCode, activationLink, reuse } = m;
   const { ok, status, json, late } = await call(`/api/admin-orders/${orderId}/messages`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ clientId, ...(clubCode ? { clubCode } : activationLink ? { activationLink } : image ? { image: { data: image.data } } : { text, fmt: true }) }), // fmt: lleva *negrita* y _cursiva_
+    body: JSON.stringify({ clientId, ...(clubCode ? { clubCode, reuse } : activationLink ? { activationLink } : image ? { image: { data: image.data } } : { text, fmt: true }) }), // fmt: lleva *negrita* y _cursiva_
   }, image ? PHOTOS_MS : undefined);
-  if (late) return { error: "No hubo respuesta: no sabemos si llegó. Reintenta, no se repetirá." };
-  if (!status) return { error: "Sin conexión: no se envió." };
+  if (late) return { error: "No hubo respuesta: no sabemos si llegó. Reintenta, no se repetirá.", unsure: true };
+  if (!status) return { error: "Sin conexión: no se envió.", unsure: true };
   if (status === 401) return { error: "Tu sesión se cerró: vuelve a entrar al panel.", lost: true };
-  if (!ok || !json.success) return { error: typeof json.error === "string" ? json.error : `No se envió (error ${status}).` };
-  return { id: Number(json.id) || undefined };
+  if (!ok || !json.success) return { error: typeof json.error === "string" ? json.error : `No se envió (error ${status}).`, code: typeof json.code === "string" ? json.code : undefined };
+  return { id: Number(json.id) || undefined, delivered: json.delivered === true, left: Number(json.left) || undefined };
 }
 
-async function deliver(id: string, clientId: string, onSent: (m: Outgoing) => void) {
+async function deliver(id: string, clientId: string, onSent: (m: Outgoing, r: Sent) => void) {
   const m = get(id).out.find((x) => x.clientId === clientId);
   if (!m || m.state !== "sending") return;
   const r = await postMessage(id, clientId, m);
@@ -128,9 +134,9 @@ async function deliver(id: string, clientId: string, onSent: (m: Outgoing) => vo
     lostSession();
     return;
   }
-  const change = r.error !== undefined ? { state: "failed" as const, error: r.error } : { state: "sent" as const, id: r.id, error: undefined };
+  const change = r.error !== undefined ? { state: "failed" as const, error: r.code === CODE_USED ? `${r.error} Para mandarlo igual, usa «Enviar un código del Club».` : r.error } : { state: "sent" as const, id: r.id, error: undefined };
   set(id, { out: get(id).out.map((x) => (x.clientId === clientId ? { ...x, ...change } : x)) });
-  if (r.error === undefined) onSent(m);
+  if (r.error === undefined) onSent(m, r);
 }
 
 /** Llegaron mensajes definitivos: se quitan los que estaban en camino. */
@@ -142,7 +148,7 @@ export function settle(id: string, messages: ChatMessage[]) {
 }
 
 /** El borrador de un chat y sus envíos. `onSent`: el servidor lo recibió (el chat pide el mensaje definitivo). */
-export function useDraft(id: string, onSent: (m: Outgoing) => void) {
+export function useDraft(id: string, onSent: (m: Outgoing, r: Sent) => void) {
   const e = useSyncExternalStore(subscribe, () => get(id), () => EMPTY);
   const queue = useCallback((clientId: string) => {
     const next = (chains.get(id) ?? Promise.resolve()).then(() => deliver(id, clientId, onSent));

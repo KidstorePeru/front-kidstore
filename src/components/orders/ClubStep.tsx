@@ -1,36 +1,37 @@
 "use client";
 import { Clock, Loader2, Lock, Ticket, type LucideIcon } from "lucide-react";
-import { ClubCodeBox } from "./chat/CodeCards";
+import { ClubCodes, clubReady } from "./chat/CodeCards";
 import StepCard, { OffHoursLine, TAGS, TextLink } from "./StepCard";
 
 /**
  * Club de Fortnite Global, tras verificar el pago: el cliente elige cómo activarlo. Con el código, espera a que se lo
  * enviemos en el chat y luego lo canjea en kidstoreperu.net (nuestra otra web).
  */
-export default function ClubStep({ EN, choice, code, busy, error, canSendAccess, onChoose }: {
-  EN: boolean; choice: "code" | "access" | null; code: string | null; busy: boolean; error: string; canSendAccess: boolean;
+export default function ClubStep({ EN, choice, codes, units, busy, error, canSendAccess, onChoose }: {
+  EN: boolean; choice: "code" | "access" | null; /** Los que ya le enviamos. */ codes: string[]; /** Clubs del pedido: un código por cada uno. */ units: number; busy: boolean; error: string; canSendAccess: boolean;
   onChoose: (c: "code" | "access") => void;
 }) {
   const err = error && <p role="alert" className="text-[13px] font-semibold text-danger">{error}</p>;
 
   // Ya tiene su código: lo canjea en la otra web (a cualquier hora: aquí no se habla del horario).
-  if (code) {
+  if (codes.length) {
     return (
-      <StepCard icon={Ticket} tone="ok" tag={EN ? TAGS.turn.en : TAGS.turn.es} title={EN ? "Your Crew code is ready: redeem it" : "Tu código del Club está listo: canjéalo"}
+      <StepCard icon={Ticket} tone="ok" tag={EN ? TAGS.turn.en : TAGS.turn.es} title={clubReady(EN, codes.length)}
         text={EN ? "Tap the button and follow the steps on kidstoreperu.net. It's valid until it's activated. Don't share it."
                  : "Toca el botón y sigue los pasos en kidstoreperu.net. Vale hasta que se active. No lo compartas."}>
-        <ClubCodeBox code={code} EN={EN} />
+        <ClubCodes codes={codes} EN={EN} />
+        {codes.length < units && <p className="text-[13px] text-muted">{EN ? `You bought ${units} Crews: the rest of your codes will arrive in this chat.` : `Compraste ${units} Clubs: lo que falta te llega por este chat.`}</p>}
         <p className="text-[13px] text-muted">{EN ? "Any problem redeeming it? Write to us in the chat." : "¿Algún problema al canjearlo? Escríbenos en el chat."}</p>
       </StepCard>
     );
   }
 
-  // Eligió el código: se lo enviamos en el chat.
+  // Eligió el código: todavía no lo tiene (que no parezca que ya está aquí).
   if (choice === "code") {
     return (
-      <StepCard icon={Clock} tone="primary" tag={EN ? TAGS.wait.en : TAGS.wait.es} title={EN ? "We'll send your code right here" : "Te enviamos tu código aquí mismo"}
-        text={EN ? "You don't need to give us your account. As soon as it arrives, you redeem it at kidstoreperu.net."
-                 : "No necesitas darnos tu cuenta. Apenas te llegue, lo canjeas en kidstoreperu.net."}>
+      <StepCard icon={Clock} tone="primary" tag={EN ? TAGS.wait.en : TAGS.wait.es} title={EN ? "We're getting your code ready" : "Estamos preparando tu código"}
+        text={EN ? "It will arrive in this chat, with a button to redeem it, and we'll let you know by email. You don't need to give us your account."
+                 : "Te llegará por este chat, con un botón para canjearlo, y te avisaremos por correo. No necesitas darnos tu cuenta."}>
         <OffHoursLine EN={EN} />
         {canSendAccess && <TextLink onClick={() => onChoose("access")} disabled={busy}>{EN ? "I'd rather you activate it with my account" : "Mejor actívenlo ustedes con mi cuenta"}</TextLink>}
         {err}

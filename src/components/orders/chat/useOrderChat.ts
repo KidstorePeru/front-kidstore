@@ -4,8 +4,8 @@ import { api } from "@/lib/api";
 import {
   type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, CHAT_OPEN, lastId, mergeMessages,
 } from "@/lib/orderChat";
-import type { DeliveryKind, DirectMode, DirectWay } from "@/lib/paymentProof";
-import type { ClubState } from "@/lib/club";
+import { CLUB_CODE_PRODUCT, type DeliveryKind, type DirectMode, type DirectWay } from "@/lib/paymentProof";
+import { type ClubState, lastCodes } from "@/lib/club";
 import type { GiftForCustomer } from "@/lib/giftCheck";
 import { accessState, accountKind } from "../access";
 
@@ -74,7 +74,7 @@ const AWAY_FOR = 10 * 60_000;
  * Lee el chat del pedido. Los mensajes llegan al instante: la consulta espera en el servidor hasta que haya novedades
  * (máx. 25 s) y se repite. Trae también el estado del pedido, así que la página no necesita consultarlo aparte.
  */
-export function useOrderChat(token: string, enabled: boolean, items: { id: string; name: string; details?: Record<string, string> | null }[] | undefined) {
+export function useOrderChat(token: string, enabled: boolean, items: { id: string; name: string; quantity: number; details?: Record<string, string> | null }[] | undefined) {
   const [snap, setSnap] = useState<ChatSnapshot>(START);
   const last = useRef(0);
 
@@ -174,13 +174,16 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
     const rejected = statusAt("rejected");
     // Con una sola por enviar (o una sola en todo el pedido) se habla de esa cuenta, aunque el pedido sea de varios juegos.
     const only = open.length === 1 ? open[0] : accounts.length === 1 ? accounts[0] : null;
+    const clubUnits = (items ?? []).reduce((n, i) => n + (i.id === CLUB_CODE_PRODUCT ? i.quantity : 0), 0);
     return {
       /** Cuentas que pide el pedido y cuáles faltan. */
       access,
       accessSent: accounts.length ? left === 0 : accesses.length > 0,
       accessAt: (accounts.length > 1 ? accesses.at(-1) : accesses[0])?.at,
       accessKind: (only ? accountKind(only) : snap.kind) as DeliveryKind,
-      clubCode: last((m) => m.clubCode)?.clubCode ?? null,
+      /** Clubs del pedido y los códigos que le enviamos (uno por cada uno). */
+      clubUnits,
+      clubCodes: lastCodes(list.map((m) => m.clubCode), clubUnits),
       activationLink: last((m) => m.activationLink)?.activationLink ?? null,
       activationAt: last((m) => m.activationLink)?.at ?? "",
       /** Tras el rechazo ya mandó otra captura: se le dice que llegó, no que envíe otra. */

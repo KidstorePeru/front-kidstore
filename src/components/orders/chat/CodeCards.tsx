@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
-import { Check, Clock, Copy, ExternalLink, Link2, Ticket } from "lucide-react";
+import { Check, Clock, Copy, ExternalLink, Link2, Lock, Ticket } from "lucide-react";
 import { linkExpired, NITRO_RULES, NITRO_STEPS } from "@/lib/activationLink";
-import { clubRedeemUrl } from "@/lib/club";
+import { CLUB_REDEEM_URL, clubRedeemUrl } from "@/lib/club";
 import { useMinute } from "@/lib/useServiceHours";
 
 export async function copyText(text: string): Promise<boolean> {
@@ -15,41 +15,58 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** Dato para copiar (código, enlace, nombre del bot) con su botón. */
-export function CopyBox({ value, EN, label, small = false, iconOnly = false }: { value: string; EN: boolean; label: string; small?: boolean; /** Dentro de una burbuja: el código manda y el botón va solo con el icono. */ iconOnly?: boolean }) {
+function useCopy(value: string) {
   const [copied, setCopied] = useState(false);
-  async function copy() {
-    if (await copyText(value)) { setCopied(true); setTimeout(() => setCopied(false), 1800); }
-  }
+  return { copied, copy: async () => { if (await copyText(value)) { setCopied(true); setTimeout(() => setCopied(false), 1800); } } };
+}
+
+/** Dato para copiar (enlace, nombre del bot) con su botón. */
+export function CopyBox({ value, EN, label, small = false }: { value: string; EN: boolean; label: string; small?: boolean }) {
+  const { copied, copy } = useCopy(value);
   return (
     <span className="flex min-w-0 items-center gap-2 rounded-xl border border-dashed border-line-strong bg-page py-1 pl-3 pr-1 text-ink">
       <span className={`min-w-0 flex-1 break-all font-mono ${small ? "line-clamp-2 text-xs text-muted" : "text-[15px] font-bold tracking-wide"}`} translate="no">{value}</span>
-      <button type="button" onClick={copy} aria-label={label} className={`btn btn-ghost flex-shrink-0 ${iconOnly ? "btn-icon" : "btn-sm px-2.5"}`}>
+      <button type="button" onClick={copy} aria-label={label} className="btn btn-ghost btn-sm flex-shrink-0 px-2.5">
         {copied ? <Check size={15} aria-hidden className="text-ok" /> : <Copy size={15} aria-hidden />}
-        <span aria-live="polite" className={iconOnly ? "sr-only" : undefined}>{copied ? (EN ? "Copied" : "Copiado") : (EN ? "Copy" : "Copiar")}</span>
+        <span aria-live="polite">{copied ? (EN ? "Copied" : "Copiado") : (EN ? "Copy" : "Copiar")}</span>
       </button>
     </span>
   );
 }
 
-/** El código del Club con botones para copiarlo y canjearlo en kidstoreperu.net. */
-export function ClubCodeBox({ code, EN, iconOnly }: { code: string; EN: boolean; iconOnly?: boolean }) {
+/** El código del Club, grande, con botones para copiarlo y canjearlo en kidstoreperu.net. El enlace lo lleva puesto: abrirlo
+ *  no lo gasta (allá todavía hay que aceptar las condiciones y pulsar «Canjear»). */
+export function ClubCodeBox({ code, EN }: { code: string; EN: boolean }) {
+  const { copied, copy } = useCopy(code), url = clubRedeemUrl(code);
   return (
     <span className="flex flex-col gap-2">
-      <CopyBox value={code} EN={EN} iconOnly={iconOnly} label={EN ? "Copy code" : "Copiar código"} />
-      <a href={clubRedeemUrl(code)} target="_blank" rel="noopener noreferrer" className="btn btn-success">
+      <span className="rounded-xl border border-dashed border-line-strong bg-page px-2 py-3.5 text-center font-mono text-[17px] font-bold tracking-wide text-ink [overflow-wrap:anywhere]" translate="no">{code}</span>
+      <button type="button" onClick={copy} className="btn btn-secondary w-full">
+        {copied ? <Check size={16} aria-hidden className="text-ok" /> : <Copy size={16} aria-hidden />}
+        <span aria-live="polite">{copied ? (EN ? "Copied" : "Copiado") : (EN ? "Copy code" : "Copiar código")}</span>
+      </button>
+      <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-success w-full">
         <Ticket size={16} aria-hidden /> {EN ? "Redeem my code" : "Canjear mi código"} <ExternalLink size={14} aria-hidden />
       </a>
+      <a href={url} target="_blank" rel="noopener noreferrer" className="mx-auto py-1 text-[13px] font-semibold text-primary underline underline-offset-2">{CLUB_REDEEM_URL}</a>
     </span>
   );
 }
 
+/** El título y los códigos de la tarjeta de su pedido (uno por cada Club que compró). */
+export const clubReady = (EN: boolean, n: number) => n > 1 ? (EN ? "Your Crew codes are ready: redeem them" : "Tus códigos del Club están listos: canjéalos")
+  : EN ? "Your Crew code is ready: redeem it" : "Tu código del Club está listo: canjéalo";
+export const ClubCodes = ({ codes, EN }: { codes: string[]; EN: boolean }) => (
+  <div className="flex flex-col gap-5">{codes.map((c) => <ClubCodeBox key={c} code={c} EN={EN} />)}</div>
+);
+
+/** El mensaje con el código, igual en el chat del cliente y en el del panel. */
 export function ClubCard({ code, EN }: { code: string; EN: boolean }) {
   return (
-    <span className="flex w-full flex-col gap-2 sm:w-[300px]">
-      <span className="flex items-center gap-1.5 text-sm font-bold"><Ticket size={16} aria-hidden className="text-primary" /> {EN ? "Your Fortnite Crew code" : "Tu código del Club de Fortnite"}</span>
-      <ClubCodeBox code={code} EN={EN} iconOnly />
-      <span className="text-[13px] text-muted">{EN ? "It's valid until it's activated. Don't share it." : "Vale hasta que se active. No lo compartas."}</span>
+    <span className="flex w-full flex-col gap-2.5 sm:w-[300px]">
+      <span className="flex items-center gap-1.5 text-sm font-bold"><Ticket size={17} aria-hidden className="flex-shrink-0 text-primary" /> {EN ? "Your Fortnite Crew code" : "Tu código del Club de Fortnite"}</span>
+      <ClubCodeBox code={code} EN={EN} />
+      <span className="flex items-start gap-1.5 border-t border-line pt-2.5 text-[13px] leading-snug text-muted"><Lock size={14} aria-hidden className="mt-0.5 flex-shrink-0" /> {EN ? "It's valid until it's activated. Don't share it." : "Vale hasta que se active. No lo compartas."}</span>
     </span>
   );
 }

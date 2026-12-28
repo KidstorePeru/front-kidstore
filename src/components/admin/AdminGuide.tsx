@@ -44,7 +44,7 @@ const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
     Icon: Ticket, t: "cyan", title: "Club de Fortnite Global: con código o con su cuenta",
     body: <>Al comprarlo el cliente <b>no da datos</b>. Cuando confirmas el pago, elige en su chat: <b>«Lo activo yo mismo»</b> o <b>«Actívenlo ustedes»</b> (te llega un aviso y el chat lo dice arriba).
       Si eligió el código, el botón principal del chat es <b>«Enviar código del Club»</b>: púlsalo y pega el código de kidstoreperu.net (solo el código, el enlace o el mensaje completo; también puedes pegarlo directo en la caja del chat).
-      Le llega con botones para <b>copiarlo y canjearlo</b>. Luego <b>Marcar entregado</b> (la captura es opcional). Si necesitas mandarle otro, está en <b>Más → Enviar un código del Club</b>. Si eligió que lo actives tú, es como «Entrando a su cuenta».
+      Le llega con botones para <b>copiarlo y canjearlo</b>, y el pedido pasa <b>solo a Entregado</b> (si lleva algo más, márcalo tú al terminar). Si necesitas mandarle otro, está en <b>Más → Enviar un código del Club</b>. Si eligió que lo actives tú, es como «Entrando a su cuenta».
       En <b>Inicio</b> también dice «Enviar código del Club» y, en la lista de chats, lleva la etiqueta del código.</>,
   },
   {
