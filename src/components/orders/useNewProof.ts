@@ -5,8 +5,9 @@ import type { Outbox } from "./chat/useOutbox";
 
 function why(p: ProofProblem, EN: boolean): string {
   if (p === "pdf") return EN ? "That file is a PDF. Open it, take a screenshot of it and send that image." : "Ese archivo es un PDF. Ábrelo, hazle una captura de pantalla y envía esa imagen.";
-  if (p === "too-big") return EN ? "The image is too heavy (max 15 MB). Take a screenshot of it and send that one." : "La imagen pesa demasiado (máximo 15 MB). Hazle una captura de pantalla y envía esa.";
+  if (p === "too-big") return EN ? "The image is too heavy. Take a screenshot of it and send that one." : "La imagen pesa demasiado. Hazle una captura de pantalla y envía esa.";
   if (p === "too-small") return EN ? "That image is too small to read. Send the full screenshot of your payment." : "Esa imagen es muy pequeña y no se podrá leer. Envía la captura completa de tu pago.";
+  if (p === "blank") return EN ? "Your screenshot came out blank or cut off and can't be read. Take a new one of your payment, wait a few seconds and send it." : "Tu captura salió en blanco o cortada y no se lee. Haz otra captura de tu pago, espera unos segundos y envíala.";
   return EN ? "We couldn't open that file. Send a screenshot of your payment (JPG or PNG)." : "No pudimos abrir ese archivo. Envía una captura de pantalla de tu pago (JPG o PNG).";
 }
 

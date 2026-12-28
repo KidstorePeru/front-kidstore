@@ -26,7 +26,7 @@ export async function readShots(files: File[], room: number): Promise<{ shots: S
       const p = await prepareProof(f);
       shots.push({ id: ++shotSeq, data: p.data, preview: p.preview });
     } catch (e) {
-      error = e instanceof Error && e.message === "too-big" ? "Una imagen es demasiado grande (máximo 15 MB)." : "No se pudo leer una de las imágenes.";
+      error = e instanceof Error && e.message === "too-big" ? "Una imagen es demasiado grande." : e instanceof Error && e.message === "blank" ? "Una de las imágenes salió en blanco o cortada: haz otra captura." : "No se pudo leer una de las imágenes.";
     }
   }
   return { shots, error };

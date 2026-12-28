@@ -69,6 +69,8 @@ export default function PaymentSheet(p: PaymentSheetProps) {
   const pick = () => input.current?.click();
   const missing = p.proofRequired && !p.proof;
   const busy = p.sending || p.preparing;
+  // Abajo, junto al botón: en el celular la zona de la captura queda fuera de la vista. Con WhatsApp, porque quizá ya pagó.
+  const problem = p.error || p.proofError;
 
   // Si el envío demora, se avisa: con mala señal la captura puede tardar y cerrar la página haría dudar al cliente.
   const [slow, setSlow] = useState(false);
@@ -106,11 +108,11 @@ export default function PaymentSheet(p: PaymentSheetProps) {
 
   const footer = p.sentTo ? null : (
     <div className="flex flex-col gap-3">
-      {p.error && (
+      {problem && (
         <div role="alert" className="flex gap-2.5 rounded-xl bg-danger-soft px-3.5 py-3 text-sm leading-relaxed text-ink">
           <CircleAlert size={18} className="mt-0.5 flex-shrink-0 text-danger" aria-hidden />
           <div className="min-w-0">
-            <p>{p.error}</p>
+            <p>{problem}</p>
             <a href={whatsappLink(EN ? `Hi, I couldn't finish my order ${p.orderNumber} on the website (${amount}, ${methodLabel(p.method, EN)}). Can you help me?`
               : `Hola, no pude terminar mi pedido ${p.orderNumber} en la web (${amount}, ${methodLabel(p.method, EN)}). ¿Me ayudan?`)}
               target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-8 items-center gap-1.5 font-semibold text-primary underline underline-offset-2">
@@ -212,7 +214,7 @@ export default function PaymentSheet(p: PaymentSheetProps) {
           {p.proofRequired ? (
             <section ref={proofBox} className="scroll-m-4">
               <StepTitle n={3} done={!missing}>{EN ? "Upload your payment screenshot" : "Sube la captura de tu pago"}</StepTitle>
-              <ProofUpload proof={p.proof} onOpen={pick} onPick={p.onPick} preparing={p.preparing} error={p.proofError} disabled={p.sending} />
+              <ProofUpload proof={p.proof} onOpen={pick} onPick={p.onPick} preparing={p.preparing} failed={!!p.proofError} disabled={p.sending} />
             </section>
           ) : (
             <section>

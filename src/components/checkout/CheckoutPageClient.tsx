@@ -402,8 +402,9 @@ function SentNote({ EN }: { EN: boolean }) {
 function proofText(why: ProofProblem, EN: boolean): string {
   if (why === "pdf") return EN ? "That file is a PDF. Open it, take a screenshot of it and upload that image." : "Ese archivo es un PDF. Ábrelo, hazle una captura de pantalla y sube esa imagen.";
   if (why === "heic") return EN ? "This browser can't open that kind of photo (HEIC). Take a screenshot of it and upload that image." : "Aquí no se puede abrir ese tipo de foto (HEIC). Hazle una captura de pantalla y sube esa imagen.";
-  if (why === "too-big") return EN ? "The image is too heavy (max 15 MB). Take a screenshot of it and upload that one." : "La imagen pesa demasiado (máximo 15 MB). Hazle una captura de pantalla y sube esa.";
+  if (why === "too-big") return EN ? "The image is too heavy. Take a screenshot of it and upload that one." : "La imagen pesa demasiado. Hazle una captura de pantalla y sube esa.";
   if (why === "too-small") return EN ? "That image is too small to read. Upload the full screenshot of your payment." : "Esa imagen es muy pequeña y no se podrá leer. Sube la captura completa de tu pago.";
+  if (why === "blank") return EN ? "Your screenshot came out blank or cut off and can't be read. Take a new one of your payment, wait a few seconds and upload it." : "Tu captura salió en blanco o cortada y no se lee. Haz otra captura de tu pago, espera unos segundos y súbela.";
   return EN ? "We couldn't open that file. Upload a screenshot of your payment (JPG or PNG)." : "No pudimos abrir ese archivo. Sube una captura de pantalla de tu pago (JPG o PNG).";
 }
 

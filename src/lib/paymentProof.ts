@@ -272,11 +272,12 @@ const MIN_WIDTH = 720;           // …y en una captura muy larga manda el lado 
 const MAX_PIXELS = 6_000_000;
 const MAX_INPUT = 15 * 1024 * 1024;
 const MAX_OUTPUT = 2.5 * 1024 * 1024; // el servidor admite 3 MB
+const MAX_AS_IS = 3 * 1024 * 1024; // …y la original puede llegar justo hasta ahí
 /** Medidas mínimas de la captura del pago (lado largo y corto). Igual en el back: lib/paymentProof.js. */
 const MIN_SIDES = [200, 100];
 
 /** Por qué no sirve el archivo que eligió. */
-export type ProofProblem = "pdf" | "heic" | "not-image" | "too-big" | "too-small" | "unreadable";
+export type ProofProblem = "pdf" | "heic" | "not-image" | "too-big" | "too-small" | "blank" | "unreadable";
 export const proofProblem = (e: unknown): ProofProblem => (e instanceof Error ? e.message : "") as ProofProblem || "unreadable";
 
 /** Medidas con las que se envía una imagen de `w` × `h`. */
@@ -286,8 +287,92 @@ export function proofSize(w: number, h: number): { width: number; height: number
   return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
 }
 
+/** Filas de puntos (RGBA) de arriba abajo, una cada 8 como mucho: así no se salta ninguna línea de texto. */
+function sampleRows(data: Uint8ClampedArray, w: number, h: number): Uint8ClampedArray[] {
+  const step = Math.max(1, Math.min(8, Math.floor(h / 200)));
+  return Array.from({ length: Math.ceil(h / step) }, (_, i) => data.subarray(i * step * w * 4, (i * step + 1) * w * 4));
+}
+
+/** ¿Todo de un solo color? Lo transparente cuenta como blanco, que es como se verá. */
+export function isBlankImage(rows: ArrayLike<number>[]): boolean {
+  const over = (d: ArrayLike<number>, i: number, channel: number) => 255 - ((255 - d[i + channel]) * d[i + 3]) / 255;
+  const seen = new Uint32Array(1 << 15); // cuántos puntos hay de cada color (5 bits por canal)
+  let most = 0, r = 0, g = 0, b = 0;
+  for (const d of rows) for (let i = 0; i < d.length; i += 4) {
+    const x = over(d, i, 0), y = over(d, i, 1), z = over(d, i, 2), n = ++seen[((x >> 3) << 10) | ((y >> 3) << 5) | (z >> 3)];
+    if (n > most) { most = n; r = x; g = y; b = z; }
+  }
+  let written = 0; // filas con algo escrito
+  for (const d of rows) {
+    let other = 0;
+    for (let i = 0; i < d.length && other < 3; i += 4) if (Math.max(Math.abs(over(d, i, 0) - r), Math.abs(over(d, i, 1) - g), Math.abs(over(d, i, 2) - b)) > 40) other++;
+    if (other >= 3 && ++written >= 3) return false;
+  }
+  return true;
+}
+
+/** Qué parte de abajo quedó sin dibujar, de 0 a 1: una captura a medio guardar se abre solo hasta donde llega el archivo. */
+export function undrawnShare(rows: ArrayLike<number>[]): number {
+  let n = 0;
+  for (let k = rows.length - 1; k >= 0; k--, n++) {
+    const d = rows[k];
+    let i = 3;
+    while (i < d.length && !d[i]) i += 4;
+    if (i < d.length) break;
+  }
+  return n / rows.length;
+}
+const MAX_UNDRAWN = 0.15; // un poco menos abajo no quita nada: ahí van los botones del celular
+
+/** Tipo de la imagen si el servidor lo acepta, y si el archivo está entero (llega hasta su marca de final). */
+export function imageFile(b: Uint8Array): { type: string; whole: boolean } | null {
+  const has = (at: number, text: string) => at >= 0 && [...text].every((ch, i) => b[at + i] === ch.charCodeAt(0));
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    // Se saltan sus datos (ahí puede ir una miniatura, con su propio final) hasta donde empieza la imagen.
+    let i = 2;
+    while (i + 3 < b.length && b[i] === 0xff && b[i + 1] !== 0xda) i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+    while (i + 1 < b.length && !(b[i] === 0xff && b[i + 1] === 0xd9)) i++;
+    return { type: "image/jpeg", whole: i + 1 < b.length };
+  }
+  if (b[0] === 0x89 && has(1, "PNG")) {
+    let i = b.length - 4;
+    while (i > 8 && !has(i, "IEND")) i--;
+    return { type: "image/png", whole: i > 8 };
+  }
+  if (has(0, "RIFF") && has(8, "WEBP")) return { type: "image/webp", whole: (b[4] | (b[5] << 8) | (b[6] << 16)) + b[7] * 0x1000000 + 8 <= b.length };
+  return null;
+}
+
+/** La imagen tal como la eligió, sin reducirla: para cuando el celular no puede dibujarla. */
+async function asIs(file: File): Promise<PreparedProof> {
+  if (file.size > MAX_AS_IS) throw new Error("too-big");
+  const b = new Uint8Array(await file.arrayBuffer()), kind = imageFile(b);
+  if (!kind) throw new Error(notOpened(file));
+  if (!kind.whole) throw new Error("blank");
+  const preview = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("unreadable"));
+    reader.readAsDataURL(new Blob([b], { type: kind.type }));
+  });
+  return { data: preview.slice(preview.indexOf(",") + 1), preview, bytes: b.length };
+}
+
+/** Algunos navegadores con protección contra el rastreo devuelven el lienzo en blanco o revuelto, se dibuje lo que se dibuje. */
+function canvasWorks(): boolean {
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return false;
+  ctx.fillStyle = "#c81e1e"; ctx.fillRect(0, 0, 1, 1);
+  ctx.fillStyle = "#1e1ec8"; ctx.fillRect(1, 0, 1, 1);
+  const d = ctx.getImageData(0, 0, 2, 1).data;
+  return [200, 30, 30, 255, 30, 30, 200, 255].every((v, i) => Math.abs(d[i] - v) <= 24);
+}
+
+const notOpened = (file: File): ProofProblem => (/hei[cf]/i.test(`${file.type} ${file.name}`) ? "heic" : "unreadable");
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 export interface PreparedProof {
-  /** JPEG en base64 (sin "data:…") listo para enviar. */
+  /** Imagen en base64 (sin "data:…") lista para enviar: JPEG, o la original si no se pudo reducir. */
   data: string;
   /** Vista previa (data URL). */
   preview: string;
@@ -297,8 +382,12 @@ export interface PreparedProof {
 /**
  * Reduce la foto del comprobante (máx. 1600 px) y la convierte a JPEG en el navegador:
  * capturas de 3–8 MB quedan en ~150–400 KB y el pedido se envía rápido con datos móviles.
- * `payment`: es la captura del pago; una muy pequeña no se acepta (el servidor tampoco). Si no sirve, lanza un Error cuyo
+ * `payment`: es la captura del pago; una muy pequeña o de un solo color no se acepta. Si no sirve, lanza un Error cuyo
  * mensaje es un ProofProblem.
+ *
+ * Con una captura a medio guardar, o en un celular sin memoria, el navegador no falla: dibuja una imagen vacía o cortada.
+ * Por eso se mira lo dibujado. Si no está entera se intenta de otras formas; si el archivo está bien y el que no puede es el
+ * celular, va la imagen original; y si el archivo está incompleto, no se acepta («blank»).
  */
 export async function prepareProof(file: File, { payment = false } = {}): Promise<PreparedProof> {
   const fail = (why: ProofProblem) => new Error(why);
@@ -311,28 +400,62 @@ export async function prepareProof(file: File, { payment = false } = {}): Promis
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(fail(/hei[cf]/i.test(`${file.type} ${file.name}`) ? "heic" : "unreadable"));
+      el.onerror = () => reject(fail(notOpened(file)));
       el.src = url;
     });
     let { width: w, height: h } = proofSize(img.naturalWidth, img.naturalHeight);
     if (payment && (Math.max(w, h) < MIN_SIDES[0] || Math.min(w, h) < MIN_SIDES[1])) throw fail("too-small");
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw fail("unreadable");
-    for (let quality = 0.85; ; quality -= 0.15) {
+    if (!ctx || !canvasWorks()) return await asIs(file);
+
+    let source: CanvasImageSource = img;
+    /** Dibuja la imagen. Con `look`, dice además si se ve y si llegó hasta abajo. */
+    const draw = (look = false) => {
       canvas.width = w;
       canvas.height = h;
-      ctx.fillStyle = "#fff"; // capturas PNG con transparencia: fondo blanco
+      ctx.drawImage(source, 0, 0, w, h);
+      let blank = false, cut = false;
+      if (look) {
+        try {
+          const rows = sampleRows(ctx.getImageData(0, 0, w, h).data, w, h);
+          blank = isBlankImage(rows);
+          cut = undrawnShare(rows) > MAX_UNDRAWN;
+        } catch { blank = cut = true; } // sin memoria para el lienzo
+      }
+      ctx.globalCompositeOperation = "destination-over"; // el blanco va detrás: capturas PNG con transparencia
+      ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
+      return { blank, cut };
+    };
+    let seen = draw(true);
+    if (seen.blank || seen.cut) {
+      await Promise.race([img.decode().catch(() => {}), pause(1500)]); // quizá aún no terminaba de abrirse
+      await pause(200);
+      seen = draw(true);
+    }
+    if (seen.blank || seen.cut) {
+      // createImageBitmap sí falla con un archivo incompleto. Safari antiguo no lo tiene.
+      const bitmap = typeof createImageBitmap === "function" ? await createImageBitmap(file).catch(() => null) : null;
+      if (!bitmap) return await asIs(file);
+      source = bitmap;
+      if (draw(true).blank) {
+        let painted = false; // tras pintar el fondo, un lienzo que funciona ya no tiene nada transparente
+        try { painted = ctx.getImageData(0, 0, 1, 1).data[3] === 255; } catch { /* sin memoria para el lienzo */ }
+        if (!painted) return await asIs(file);
+        if (payment) throw fail("blank"); // la imagen es así. En el chat sí vale: «me sale la pantalla negra»
+      }
+    }
+    for (let quality = 0.85; ; quality -= 0.15) {
       const preview = canvas.toDataURL("image/jpeg", quality);
       // Sin memoria para el lienzo, algunos celulares devuelven una imagen vacía («data:,») en vez de un error.
-      if (!preview.startsWith("data:image/jpeg;base64,")) throw fail("unreadable");
+      if (!preview.startsWith("data:image/jpeg;base64,")) return await asIs(file);
       const data = preview.slice(preview.indexOf(",") + 1), bytes = Math.round(data.length * 0.75);
       if (bytes <= MAX_OUTPUT) return { data, preview, bytes };
       if (quality < 0.5) throw fail("too-big");
       w = Math.round(w * 0.85); // una foto con mucho detalle: un poco más pequeña y con menos calidad
       h = Math.round(h * 0.85);
+      draw();
     }
   } finally {
     URL.revokeObjectURL(url);

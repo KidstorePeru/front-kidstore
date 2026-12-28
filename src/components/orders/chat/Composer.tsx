@@ -64,6 +64,7 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
       } catch (e) {
         setTray((l) => l.filter((d) => d.id !== id));
         setError(e instanceof Error && e.message === "too-big" ? (EN ? `“${f.name}” is too big.` : `«${f.name}» es demasiado grande.`)
+          : e instanceof Error && e.message === "blank" ? (EN ? `“${f.name}” came out blank or cut off. Take another screenshot and send that one.` : `«${f.name}» salió en blanco o cortada. Haz otra captura y envía esa.`)
           : (EN ? `We couldn't read “${f.name}”.` : `No pudimos leer «${f.name}».`));
       }
     }

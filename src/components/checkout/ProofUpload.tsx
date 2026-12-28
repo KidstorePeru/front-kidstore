@@ -6,13 +6,14 @@ import { usePreferences } from "@/context/PreferencesContext";
 import type { PreparedProof } from "@/lib/paymentProof";
 
 /** Paso «Sube la captura de tu pago»: zona para tocar o soltar la imagen y, con ella puesta, verla antes de enviar. */
-export default function ProofUpload({ proof, onOpen, onPick, preparing, error, disabled }: {
+export default function ProofUpload({ proof, onOpen, onPick, preparing, failed, disabled }: {
   proof: PreparedProof | null;
   /** Abre el selector de imágenes. */
   onOpen: () => void;
   onPick: (file: File) => void;
   preparing: boolean;
-  error: string;
+  /** La última que eligió no sirvió (por qué: junto al botón de la ventana de pago). */
+  failed: boolean;
   disabled: boolean;
 }) {
   const { lang } = usePreferences();
@@ -51,7 +52,7 @@ export default function ProofUpload({ proof, onOpen, onPick, preparing, error, d
         <button type="button" onClick={onOpen} disabled={preparing}
           aria-describedby="captura-detalle"
           className={`flex w-full flex-col items-center gap-1 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
-            error ? "border-danger" : over ? "border-primary bg-primary-soft" : "border-line-strong hover:border-primary hover:bg-card-hover"}`}>
+            failed ? "border-danger" : over ? "border-primary bg-primary-soft" : "border-line-strong hover:border-primary hover:bg-card-hover"}`}>
           {preparing ? <Loader2 size={26} className="animate-spin text-primary" aria-hidden /> : <CloudUpload size={26} className="text-primary" aria-hidden />}
           <span className="mt-1 text-[15px] font-bold text-ink">
             {preparing ? (EN ? "Preparing…" : "Preparando…") : (EN ? "Choose the screenshot" : "Elige la captura")}
@@ -61,7 +62,6 @@ export default function ProofUpload({ proof, onOpen, onPick, preparing, error, d
           </span>
         </button>
       )}
-      {error && <p role="alert" className="field-error">{error}</p>}
       <p id="captura-detalle" className="mt-3 text-[13px] leading-relaxed text-subtle">
         {!proof && (EN ? "It must show the amount, date and operation number. " : "Debe verse el monto, la fecha y el número de operación. ")}
         {EN ? "We verify your payment and you follow the delivery in your order's chat." : "Verificamos tu pago y sigues la entrega en el chat de tu pedido."}
