@@ -10,7 +10,7 @@ export default function PrivacyPage() {
   const isEN = usePreferences().lang === "EN";
   return (
     <LegalPage EN={isEN} title={isEN ? "Privacy Policy" : "Política de Privacidad"} lead={isEN ? "Your privacy is important to us" : "Tu privacidad es importante para nosotros"}
-      updated={isEN ? "Last updated: December 24, 2026" : "Última actualización: 24 de diciembre de 2026"}
+      updated={isEN ? "Last updated: December 28, 2026" : "Última actualización: 28 de diciembre de 2026"}
       related={{
         title: isEN ? "See also:" : "Ver también:",
         links: [{ href: "/terms", label: isEN ? "Terms" : "Términos" }, { href: "/refunds", label: isEN ? "Refunds" : "Reembolsos" }],
@@ -62,8 +62,8 @@ export default function PrivacyPage() {
 
       <Section icon={<Eye size={18}/>} title={isEN ? "How we use your information" : "Cómo usamos tu información"}>
         <Bullets items={isEN
-          ? ["Verify your payment, and process and complete your orders", "Answer you in your order chat", "Maintain a transaction record", <>Send <strong>email notifications</strong> about payment approvals and deliveries and, if you turn them on, <strong>browser notifications</strong> about your order</>, "Publish your review on the website, if you choose to publish it", "Improve our products and services"]
-          : ["Verificar tu pago, y procesar y completar tus pedidos", "Atenderte por el chat de tu pedido", "Mantener un registro de transacciones", <>Enviar <strong>notificaciones por correo</strong> sobre aprobaci&oacute;n de pagos y entregas y, si las activas, <strong>notificaciones del navegador</strong> sobre tu pedido</>, "Publicar tu reseña en la web, si eliges publicarla", "Mejorar nuestros productos y servicios"]
+          ? ["Verify your payment, and process and complete your orders", "Answer you in your order chat", "Maintain a transaction record", <>Send <strong>email notifications</strong> about payment approvals and deliveries, a single reminder to leave your review and, if you turn them on, <strong>browser notifications</strong> about your order</>, "Publish your review on the website, if you choose to publish it", "Improve our products and services"]
+          : ["Verificar tu pago, y procesar y completar tus pedidos", "Atenderte por el chat de tu pedido", "Mantener un registro de transacciones", <>Enviar <strong>notificaciones por correo</strong> sobre aprobaci&oacute;n de pagos y entregas, un &uacute;nico recordatorio para dejar tu rese&ntilde;a y, si las activas, <strong>notificaciones del navegador</strong> sobre tu pedido</>, "Publicar tu reseña en la web, si eliges publicarla", "Mejorar nuestros productos y servicios"]
         }/>
       </Section>
 

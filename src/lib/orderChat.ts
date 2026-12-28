@@ -58,6 +58,10 @@ export interface ChatDeliveryState {
   received: boolean;
   review: OrderReview | null;
   deliveryShot: number | null;
+  /** Con qué nombre saldría su reseña en la web («Ana P.»). */
+  reviewName?: string;
+  /** Dijo que no quiere dejar reseña de este pedido: no se le vuelve a pedir. */
+  noReview?: boolean;
 }
 
 export const REVIEW_MAX_COMMENT = 500;

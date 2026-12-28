@@ -217,7 +217,7 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     ...(kind !== "gift" && kind !== "uid" && !byCode && !codeLogin(kind)
       ? [{ id: "done-pass", label: "🔑 Cambia tu contraseña", text: "Por seguridad *ya borramos el acceso* que nos enviaste. _Si quieres, puedes cambiar tu contraseña cuando gustes._" }]
       : []),
-    { id: "done-review", label: "⭐ Pide reseña", text: "Si te gustó, *déjanos tu reseña* en la página de tu pedido ⭐ ¡Nos ayuda muchísimo!" },
+    { id: "done-review", label: "⭐ Pide reseña", text: "¿Qué tal te fue? *Toca las estrellas* en la página de tu pedido y deja tu reseña ⭐ ¡Nos ayuda muchísimo!" },
     // Quiere comprar otra vez: se le invita a la web automática.
     ...(netKind ? [{ id: "done-net", ...NET_REPLY[netKind] }] : []),
     { id: "done-thanks", label: "💜 Gracias", text: `¡Gracias por comprar en KidStore${name ? `, ${name}` : ""}! 💜` },

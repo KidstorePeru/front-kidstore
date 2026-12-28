@@ -27,6 +27,8 @@ function OrderPage({ token }: { token: string }) {
   // Se lee una sola vez: al limpiar la URL (replaceState) Next actualiza los params y el aviso
   // desaparecería al instante.
   const [isNew] = useState(() => params.get("nuevo") === "1");
+  // Estrellas que tocó en el correo de la entrega: llegan puestas y aquí las confirma.
+  const [stars] = useState(() => (/^[1-5]$/.test(params.get("estrellas") ?? "") ? Number(params.get("estrellas")) : 0));
   const { lang } = usePreferences();
   const EN = lang === "EN";
 
@@ -63,13 +65,13 @@ function OrderPage({ token }: { token: string }) {
 
   // Quien llega recién de comprar ve "¡Listo!" una vez; la dirección queda limpia para guardarla.
   useEffect(() => {
-    if (isNew) window.history.replaceState(null, "", `/mi-pedido?c=${encodeURIComponent(token)}`);
-  }, [isNew, token]);
+    if (isNew || stars) window.history.replaceState(null, "", `/mi-pedido?c=${encodeURIComponent(token)}`);
+  }, [isNew, stars, token]);
 
   if (state === "loading") return <OrderSkeleton EN={EN} />;
   if (state === "notfound") return <div className="pb-6 pt-3 sm:pt-6 lg:pb-12 lg:pt-5"><FindOrder EN={EN} notFound={!!token} /></div>;
   if (state === "error" || !order) return <LoadError EN={EN} onRetry={load} />;
-  return <OrderView order={order} chat={hasChat ? chat : null} token={token} isNew={isNew} EN={EN} full={full} onFull={setFull} />;
+  return <OrderView order={order} chat={hasChat ? chat : null} token={token} isNew={isNew} fromMail={stars} EN={EN} full={full} onFull={setFull} />;
 }
 
 function LoadError({ EN, onRetry }: { EN: boolean; onRetry: () => Promise<void> }) {

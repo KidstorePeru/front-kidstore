@@ -18,6 +18,9 @@ type ReviewStatus = "pending" | "approved" | "hidden" | "private";
 type Dist = Record<1 | 2 | 3 | 4 | 5, number>;
 /** Cuentas de TODAS las reseñas (la lista puede traer solo las más recientes). Un servidor anterior no las manda. */
 interface Stats { total: number; byStatus: Record<ReviewStatus, number>; dist: Dist; avg: number }
+/** De los pedidos entregados, cuántos dejaron reseña (últimos 30 días, esta semana y la anterior) y qué trajo el recordatorio. */
+type Part = { delivered: number; reviewed: number };
+interface Asks extends Part { week: Part; before: Part; asked: number; askedReviewed: number }
 interface AdminReview {
   id: number; rating: number; comment: string; displayName: string; product: string | null;
   consent: boolean; status: ReviewStatus; createdAt: string; moderatedAt: string | null;
@@ -56,6 +59,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
   const [zoom, setZoom] = useState<number | null>(null);
   const [game, setGame] = useState("todos");
   const [stats, setStats] = useState<Stats | null>(null);
+  const [asks, setAsks] = useState<Asks | null>(null);
   const [adding, setAdding] = useState(false);
 
   /** Las primeras (las retenidas y las más recientes) o, desde `offset`, las que siguen. */
@@ -65,7 +69,7 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error || `Error ${res.status}`);
       const reviews = json.reviews as AdminReview[], ids = new Set(reviews.map((r) => r.id));
-      setStats(json.stats ?? null); setFailed(false);
+      setStats(json.stats ?? null); setAsks(json.asks ?? null); setFailed(false);
       // Se conservan las antiguas que ya se habían traído.
       setList((l) => { const rest = (l ?? []).filter((r) => !ids.has(r.id)); return !json.stats ? reviews : offset ? [...rest, ...reviews] : [...reviews, ...rest]; });
       setFilter((f) => f ?? (reviews.some((r) => r.status === "pending") ? "pending" : "approved"));
@@ -139,18 +143,19 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
   return (
     <div className="mx-auto max-w-[1280px] space-y-4">
       <Help title="Cómo funcionan las reseñas">
-        <p>Se <b>publican solas</b>, buenas o malas, si el cliente aceptó. Solo esperan en <b>Por revisar</b> las que podrían tener insultos o datos personales (teléfono, correo, enlace): <b>Publicar</b> si están bien u <b>Ocultar</b> si no.</p>
+        <p>Se piden solas al entregar (estrellas en su pedido, en el chat y en el correo) y, si no la deja, <b>se la recordamos una vez</b> al día siguiente. Se <b>publican solas</b>, buenas o malas, si el cliente eligió «Publicar mi reseña». Solo esperan en <b>Por revisar</b> las que podrían tener insultos o datos personales (teléfono, correo, enlace): <b>Publicar</b> si están bien u <b>Ocultar</b> si no.</p>
         <p>Cada una sale en la página del juego que compró y en <a href="/resenas" target="_blank" className="font-semibold text-primary underline underline-offset-2">la página de reseñas</a>. <b>Destacar</b> la pone primero; <b>Quitar de la web</b> la oculta. Las privadas (el cliente no aceptó publicarlas) solo las ves tú.</p>
       </Help>
 
       {list === null ? (failed ? <LoadError what="las reseñas" onRetry={() => void load()} /> : <Loading label="Cargando las reseñas…" n={3} h={150} />) : (
         <>
-          <section className="panel grid items-center gap-x-10 gap-y-4 p-4 sm:grid-cols-[auto_minmax(0,1fr)] lg:p-5">
+          <section className="panel grid items-center gap-x-10 gap-y-4 p-4 sm:grid-cols-[auto_minmax(0,1fr)] lg:p-5 xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]">
             <div className="flex items-center gap-4 sm:block sm:text-center">
               <p className="text-[40px] font-bold leading-none tracking-tight text-ink">{nPublished ? avg.toFixed(1) : "—"}</p>
               <div className="sm:mt-2"><Stars value={Math.round(avg)} size={16} /><p className="mt-1 text-[13px] text-muted">{nPublished === 1 ? "1 publicada" : `${nPublished} publicadas`}</p></div>
             </div>
             <div className="min-w-0 max-w-xl"><RatingBars dist={dist} total={nPublished} EN={false} /></div>
+            {!!asks?.delivered && <AskRate asks={asks} />}
           </section>
 
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -223,6 +228,27 @@ export default function TabResenas({ onOpenChat, onChanged }: { onOpenChat: (dbI
         {/* eslint-disable-next-line @next/next/no-img-element -- imagen privada (proxy del panel) */}
         {zoom !== null && <img src={`/api/admin-reviews/${zoom}/image`} alt="Captura de la entrega que subió el equipo" className="mx-auto max-h-[75dvh] rounded-lg object-contain" />}
       </Dialog>
+    </div>
+  );
+}
+
+const pct = (p: Part) => (p.delivered ? `${Math.round((p.reviewed / p.delivered) * 100)} %` : "—");
+
+/** Para saber si pedirla al entregar funciona. */
+function AskRate({ asks }: { asks: Asks }) {
+  const row = (label: string, p: Part) => (
+    <li className="flex items-baseline justify-between gap-3"><span className="text-muted">{label}</span><span className="whitespace-nowrap tabular-nums text-ink"><b>{pct(p)}</b> · {p.reviewed} de {p.delivered}</span></li>
+  );
+  return (
+    <div className="min-w-0 border-t border-line pt-4 sm:col-span-2 xl:col-span-1 xl:border-l xl:border-t-0 xl:pl-10 xl:pt-0">
+      <p className="text-sm font-bold text-ink">Cuántos dejan reseña</p>
+      <p className="text-[13px] text-muted">De los pedidos entregados.</p>
+      <ul className="mt-2 space-y-1.5 text-[13px]">
+        {row("Últimos 30 días", asks)}
+        {row("Últimos 7 días", asks.week)}
+        {row("Los 7 días anteriores", asks.before)}
+        <li className="flex items-baseline justify-between gap-3"><span className="text-muted">Recordatorios enviados</span><span className="text-right tabular-nums text-ink"><b>{asks.asked}</b>{asks.asked > 0 && ` · ${asks.askedReviewed === 1 ? "1 dejó reseña" : `${asks.askedReviewed} dejaron reseña`}`}</span></li>
+      </ul>
     </div>
   );
 }

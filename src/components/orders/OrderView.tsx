@@ -6,6 +6,7 @@ import Link from "next/link";
 import { BellRing, Bookmark, CircleHelp, ImagePlus, Loader2, Lock, MessageCircle, ShoppingBag, Store, Ticket } from "lucide-react";
 import { whatsappLink } from "@/config/site";
 import { BuyAgainButton, useBuyAgain } from "@/components/purchase/BuyAgain";
+import Stars from "@/components/reviews/Stars";
 import { useAuth } from "@/context/AuthContext";
 import { suggestedBot } from "@/data/fortniteBots";
 import { api } from "@/lib/api";
@@ -57,11 +58,14 @@ const NONE: never[] = [];
 /** El error crece dentro del mensaje: en un celular bajo dejaba su botón a medias debajo de la caja de escribir. */
 const showRetry = (error: HTMLElement | null) => { error?.nextElementSibling?.scrollIntoView({ block: "nearest" }); };
 
-export default function OrderView({ order, chat, token, isNew, EN, full, onFull }: {
+export default function OrderView({ order, chat, token, isNew, fromMail, EN, full, onFull }: {
   order: TrackedOrder;
   /** null = pedido sin chat (hecho antes o por WhatsApp). */
   chat: OrderChatData | null;
-  token: string; isNew: boolean; EN: boolean; full: boolean; onFull: (full: boolean) => void;
+  token: string; isNew: boolean;
+  /** Estrellas que tocó en el correo (0 = ninguna). */
+  fromMail: number;
+  EN: boolean; full: boolean; onFull: (full: boolean) => void;
 }) {
   const { user, loading: authLoading } = useAuth();
   const guest = !authLoading && !user;
@@ -104,14 +108,15 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   // «Tengo un problema» y «Reabrir el chat»: queda abierto hasta que el equipo lo resuelva.
   const [problemBusy, setProblemBusy] = useState(false);
   const [problemError, setProblemError] = useState("");
-  async function reportProblem() {
+  async function reportProblem(said = "") {
     setProblemBusy(true); setProblemError("");
     const { data, error } = await api<{ success: boolean }>(`${base}/problem`, { method: "POST" });
     setProblemBusy(false);
     if (!data?.success) { setProblemError(EN ? "Couldn't save. Try again." : (error || "No se pudo guardar. Inténtalo de nuevo.")); return; }
     chat?.patch({ info: { closed: null, state: "open", problem: true }, canWrite: true, canReopen: false, received: false });
+    setStars(0); // resuelto el problema, que no le quede puesta la mala nota
     // La caja de escribir aparece al reabrirse: se espera a que esté.
-    requestAnimationFrame(() => chatRef.current?.write(EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: "));
+    requestAnimationFrame(() => chatRef.current?.write((EN ? "Hi, I have a problem with my order: " : "Hola, tengo un problema con mi pedido: ") + said));
   }
 
   // «Enviar otra captura» sale apenas elige la foto, sin pasar por la caja del chat (lo que se adjunta ahí sí se revisa antes).
@@ -122,18 +127,20 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
 
   const onDo = (what: StepDo) => { if (what === "access") setAccess(true); else if (what === "image") pickProof(); else chooseClub("code"); };
 
-  // "Ahora no" a la reseña se recuerda en este navegador (esto solo se pinta en el cliente).
-  const laterKey = `ks-review-later:${token}`;
-  const [later, setLater] = useState(() => { try { return localStorage.getItem(laterKey) === "1"; } catch { return false; } });
-  const onLater = (v: boolean) => {
-    try { if (v) localStorage.setItem(laterKey, "1"); else localStorage.removeItem(laterKey); } catch { /* sin almacenamiento */ }
-    setLater(v);
-  };
+  // Reseña: las estrellas se eligen en la tarjeta, en el mensaje de la entrega o en el correo. «Ahora no» lo recuerda el
+  // servidor (tampoco se le escribe después), pero puede cambiar de idea.
+  const [stars, setStars] = useState(fromMail);
+  const [reviewing, setReviewing] = useState(fromMail > 0);
+  const later = !!chat?.noReview && !reviewing;
 
-  function toStep() {
+  function toStep(block: ScrollLogicalPosition = "center") {
     onFull(false);
-    setTimeout(() => stepRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }), 120);
+    setTimeout(() => stepRef.current?.scrollIntoView({ block, behavior: "smooth" }), 120);
   }
+  // Viene del correo con las estrellas puestas: que se vea también el botón de publicar (en computadora quedaba abajo).
+  useEffect(() => {
+    if (fromMail && loaded) stepRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [fromMail, loaded]);
 
   // ── Avance ────────────────────────────────────────────────
   const clubByCode = clubPick && club?.choice !== "access";
@@ -156,6 +163,8 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
     confirmedAt: chat?.confirmedAt, deliveredAt: chat?.deliveredAt, rejectedAt: chat?.rejectedAt, cancelledAt: chat?.cancelledAt,
   });
 
+  const waText = EN ? `Hi! About my KidStore order #${order.orderId}.` : `Hola! Sobre mi pedido #${order.orderId} de KidStore.`;
+
   // ── Qué sigue ─────────────────────────────────────────────
   const gift = useOrderGift(token, chat), giftPaid = status === "processing";
   // Con un pase en el mismo pedido (también es un regalo, pero va a mano), lo que toca es agregar al bot: los objetos de la
@@ -175,7 +184,8 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const card = !chat ? <NoChatStep EN={EN} status={status} note={note} orderId={order.orderId} refund={refund} />
     : !loaded ? <StepBones />
     : status === "delivered" ? (
-      <DeliveredStep EN={EN} base={base} token={token} chat={chat} later={later} onLater={onLater} onProblem={reportProblem} problemBusy={problemBusy} problemError={problemError}
+      <DeliveredStep EN={EN} base={base} token={token} chat={chat} later={later} onLater={(v) => { setReviewing(!v); if (v) setStars(0); }} stars={stars} onStars={setStars} onSent={() => toStep("start")}
+        onProblem={reportProblem} problemBusy={problemBusy} problemError={problemError} helpHref={whatsappLink(waText)}
         pass={!chat.modes.includes("pass") ? null : chat.kind === "uid" && chat.mode === "pass" ? "only" : "some"}
         club={!club?.byCode ? null : ids.every((id) => id === CLUB_CODE_PRODUCT) ? "only" : "some"} />
     ) : clubByCode ? (
@@ -193,6 +203,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
       </NextStep>
     ) : null;
 
+  const askStars = status === "delivered" && loaded && !!chat && !chat.review && !chat.info.problem && !later;
   // La misma acción, a mano dentro del chat: en el mensaje que la pide y arriba con el chat a pantalla completa.
   const needs = status === "processing" && !clubByCode && !accessSent && needsAccess(kind) && !!chat?.canSendAccess;
   const lastAuto = (...kinds: string[]) => chat?.messages.findLast((m) => m.auto && kinds.includes(m.auto))?.id;
@@ -200,7 +211,7 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const bubble = needs
     ? inChat(lastAuto("confirmed", "via_account", "club_access", "access"), <button type="button" onClick={() => setAccess(true)} className="btn btn-success w-full gap-1.5 px-2 text-sm min-[360px]:whitespace-nowrap"><Lock size={15} aria-hidden /> {EN ? "Send access securely" : "Enviar acceso de forma segura"}</button>)
     : clubByCode && !club?.choice && !chat?.clubCodes.length
-      ? inChat(lastAuto("confirmed"), <button type="button" onClick={toStep} className="btn btn-success w-full"><Ticket size={16} aria-hidden /> {EN ? "Choose my option" : "Elegir mi opción"}</button>)
+      ? inChat(lastAuto("confirmed"), <button type="button" onClick={() => toStep()} className="btn btn-success w-full"><Ticket size={16} aria-hidden /> {EN ? "Choose my option" : "Elegir mi opción"}</button>)
       : status === "rejected" && !newProof && chat?.canWrite
         ? inChat(lastAuto("rejected"), <>
           {/* La que no salió ya se ve aquí abajo con «Reintentar»; esto es para el archivo que no sirve. */}
@@ -209,12 +220,19 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
             {proof.busy ? <><Loader2 size={16} aria-hidden className="animate-spin" /> {EN ? "Sending your screenshot…" : "Enviando tu captura…"}</> : <><ImagePlus size={16} aria-hidden /> {EN ? "Send another screenshot" : "Enviar otra captura"}</>}
           </button>
         </>)
-        : null;
+        : askStars
+          ? inChat(lastAuto("delivered"), <span className="block border-t border-line-soft pt-2.5">
+            <span className="block text-sm font-semibold text-ink">{club?.byCode || chat?.activationLink ? (EN ? "Once it's active, tap the stars:" : "Cuando ya esté activo, toca las estrellas:") : EN ? "How did it go? Tap the stars:" : "¿Qué tal te fue? Toca las estrellas:"}</span>
+            <Stars value={stars} onChange={(n) => { setStars(n); toStep("start"); }} size={30} EN={EN} />
+          </span>)
+          : null;
   const pin = needs && step ? { title: step.title, label: EN ? "Send access" : "Enviar acceso", onClick: () => setAccess(true) }
-    : clubByCode && !club?.choice && !chat?.clubCodes.length ? { title: EN ? "Choose how to activate your Crew" : "Elige cómo activar tu Club", label: EN ? "Choose" : "Elegir", onClick: toStep }
+    : clubByCode && !club?.choice && !chat?.clubCodes.length ? { title: EN ? "Choose how to activate your Crew" : "Elige cómo activar tu Club", label: EN ? "Choose" : "Elegir", onClick: () => toStep() }
     : status === "delivered" && loaded && !chat?.received && !chat?.info.closed && !chat?.info.problem ? (club?.byCode
-      ? { title: EN ? "Is your Crew active yet?" : "¿Ya activaste tu Club?", label: EN ? "Answer" : "Responder", onClick: toStep }
-      : { title: EN ? "Did you get your order?" : "¿Ya recibiste tu pedido?", label: EN ? "Answer" : "Responder", onClick: toStep })
+      ? { title: EN ? "Is your Crew active yet?" : "¿Ya activaste tu Club?", label: EN ? "Answer" : "Responder", onClick: () => toStep() }
+      : chat?.activationLink && !chat.review ? { title: EN ? "Is your Nitro active yet?" : "¿Ya activaste tu Nitro?", label: EN ? "Answer" : "Responder", onClick: () => toStep() }
+      : chat?.review ? { title: EN ? "Did you get your order?" : "¿Ya recibiste tu pedido?", label: EN ? "Answer" : "Responder", onClick: () => toStep() }
+      : { title: EN ? "Order delivered! How did it go?" : "¡Pedido entregado! ¿Qué tal te fue?", label: EN ? "Rate" : "Calificar", onClick: () => toStep() })
     : null;
 
   const invite = netInviteKind(ids);
@@ -222,7 +240,6 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
   const showInvite = !!chat && !!invite && (!!chat.review || later) && showNetInvite({ invite, codePending: club?.codePending, status, chat: chat.info, delivery: chat, messages: chat.messages });
   const done = ["delivered", "cancelled", "refunded"].includes(status);
   const count = order.items.reduce((n, i) => n + i.quantity, 0);
-  const waText = EN ? `Hi! About my KidStore order #${order.orderId}.` : `Hola! Sobre mi pedido #${order.orderId} de KidStore.`;
 
   // Alto de la cabecera de la web (cambia con los avisos de arriba): el chat ocupa justo lo que queda.
   const grid = useRef<HTMLDivElement>(null);
@@ -251,11 +268,11 @@ export default function OrderView({ order, chat, token, isNew, EN, full, onFull 
       </section>
 
       {/* Qué toca hacer */}
-      <div ref={stepRef} inert={full} className={`space-y-3 ${chat ? "lg:col-start-2 lg:row-start-2" : "lg:col-start-1"}`}>{card}{giftApart && <GiftCard gift={gift} EN={EN} paid={giftPaid} />}</div>
+      <div ref={stepRef} inert={full} className={`scroll-mt-20 space-y-3 lg:scroll-mt-28 ${chat ? "lg:col-start-2 lg:row-start-2" : "lg:col-start-1"}`}>{card}{giftApart && <GiftCard gift={gift} EN={EN} paid={giftPaid} />}</div>
 
       {chat && (
         <div className="min-w-0 lg:sticky lg:top-[calc(var(--nav)+20px)] lg:col-start-1 lg:row-span-3 lg:row-start-1">
-          <OrderChat ref={chatRef} token={token} orderNo={order.orderId} EN={EN} chat={chat} out={out} full={full} onFull={onFull} action={bubble} pin={pin} onReopen={reportProblem} reopening={problemBusy}
+          <OrderChat ref={chatRef} token={token} orderNo={order.orderId} EN={EN} chat={chat} out={out} full={full} onFull={onFull} action={bubble} pin={pin} onReopen={() => reportProblem()} reopening={problemBusy}
             replies={loaded ? customerReplies({ EN, auto: giftsAlone && !!gift.gifts?.length, status, kind, mode, accessSent: accessSent || accounts.left < accounts.accounts.length, club, problem: chat.info.problem, newProof, reason: !!note, slugs: ids }) : []} />
         </div>
       )}

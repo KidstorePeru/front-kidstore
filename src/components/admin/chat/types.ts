@@ -63,6 +63,8 @@ export interface LiveState {
   /** Con el pago rechazado, el cliente mandó otra captura: falta mirarla. */
   newProof: boolean;
   after: ChatDeliveryState;
+  /** Recordatorio de la reseña: cuándo toca y cuándo salió (uno solo por pedido). */
+  reviewAsk?: { at: string | null; sent: string | null };
   chat: ChatInfo;
 }
 

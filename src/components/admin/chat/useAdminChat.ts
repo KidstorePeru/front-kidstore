@@ -19,6 +19,7 @@ interface AdminChatResponse extends ChatDeliveryState {
   kind?: string; // cómo se entrega (ver lib/paymentProof.ts → DeliveryKind)
   newProof?: boolean; // tras el rechazo ya mandó otra captura
   club?: ClubState | null; // Club de Fortnite Global: qué eligió y si ya tiene su código
+  reviewAsk?: LiveState["reviewAsk"];
   error?: string;
 }
 
@@ -79,7 +80,7 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
           setLive({
             status: apiToUi(d.order.status), seenByCustomer: d.seenByCustomer, online: d.customerOnline, offline: false, kind: d.kind || "",
             note: d.order.statusNote ?? null, refund: d.order.refund ?? null, club: d.club ?? null, newProof: !!d.newProof,
-            after: { received: d.received, review: d.review, deliveryShot: d.deliveryShot }, chat: d.chat ?? CHAT_OPEN,
+            after: { received: d.received, review: d.review, deliveryShot: d.deliveryShot, noReview: d.noReview }, chat: d.chat ?? CHAT_OPEN, reviewAsk: d.reviewAsk,
           });
           setLoaded(true);
         } else {

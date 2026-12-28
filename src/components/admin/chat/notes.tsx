@@ -53,13 +53,16 @@ export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSe
   }
 
   if (status === "entregado") {
-    const r = after.review;
+    const r = after.review, ask = live.reviewAsk;
+    const day = (iso: string) => new Date(iso).toLocaleDateString("es-PE", { timeZone: "America/Lima", day: "numeric", month: "short" });
+    // El recordatorio sale solo (una vez): se dice para no pedírsela a mano el mismo día.
+    const later = after.noReview ? " · no quiso dejar reseña" : ask?.sent ? ` · se la recordamos el ${day(ask.sent)}` : ask?.at && !live.chat.problem ? ` · se la recordaremos el ${day(ask.at)}` : "";
     out.push(r ? {
       id: "review", tone: "gray", Icon: Star,
       text: <>Reseña de <b className="text-ink">{r.rating} de 5</b>{r.comment ? <>: «{r.comment}»</> : null} · {r.status === "approved" ? "publicada" : r.status === "hidden" ? "oculta" : r.status === "pending" ? "retenida: revísala en Reseñas" : "privada (no aceptó publicarla)"}</>,
     } : {
       id: "review", tone: "gray", Icon: after.received ? PackageCheck : Hourglass,
-      text: after.received ? "El cliente confirmó que lo recibió · aún sin reseña" : live.chat.closed ? "El cliente no confirmó la recepción · sin reseña" : live.chat.problem ? "El cliente avisó de un problema: aún no confirma que lo recibió" : "Esperando que el cliente confirme que lo recibió",
+      text: (after.received ? `El cliente confirmó que lo recibió${after.noReview ? "" : " · aún sin reseña"}` : live.chat.closed ? "El cliente no confirmó la recepción · sin reseña" : live.chat.problem ? "El cliente avisó de un problema: aún no confirma que lo recibió" : "Esperando que el cliente confirme que lo recibió") + later,
     });
   }
   return out;

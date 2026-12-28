@@ -30,7 +30,7 @@ const STEPS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   },
   {
     Icon: Star, t: "warn", title: "Reseña",
-    body: <>El cliente confirma que lo recibió y deja su reseña. Si aceptó publicarla, <b>sale sola en la web</b> (buena o mala). Solo las que podrían tener insultos o datos personales esperan en <b>Reseñas</b> a que las revises.</>,
+    body: <>Al entregar, al cliente le salen <b>las estrellas</b> en su pedido, en el chat y en el correo: con tocarlas y pulsar «Publicar mi reseña», <b>sale sola en la web</b> (buena o mala). Si no la deja, <b>al día siguiente se la recordamos una vez</b>. Solo las que podrían tener insultos o datos personales esperan en <b>Reseñas</b> a que las revises.</>,
   },
 ];
 

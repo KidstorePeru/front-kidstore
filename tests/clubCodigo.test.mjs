@@ -65,13 +65,13 @@ test("mientras prepara el código, la página no parece que ya lo tenga; con dos
 
 test("pedido entregado con código: al cliente le sale el código antes que «¿ya lo recibiste?»", () => {
   const chat = { info: { closed: null, state: "auto", problem: false }, received: false, review: null, canReopen: false, deliveryShot: null, activationLink: null, activationAt: "", clubCodes: [CODE], patch: no };
-  const step = (club, more = {}, pass = null) => text(html(DeliveredStep, { EN: false, pass, club, base: "/x", token: "t", chat: { ...chat, ...more }, later: false, onLater: no, onProblem: no, problemBusy: false, problemError: "" }));
-  assert.match(step("only"), /Tu código del Club está listo: canjéalo .*KS-AAAA-BBBB-CCCC Copiar código Canjear mi código .*Listo, ya está activo Tengo un problema$/);
-  assert.match(step("some"), /Lo demás de tu pedido ya está entregado\. .*Sí, ya recibí todo Tengo un problema$/);
+  const step = (club, more = {}, pass = null) => text(html(DeliveredStep, { EN: false, pass, club, base: "/x", token: "t", chat: { ...chat, ...more }, later: false, onLater: no, stars: 0, onStars: no, onSent: no, onProblem: no, problemBusy: false, problemError: "", helpHref: "https://wa.me/x" }));
+  assert.match(step("only"), /Tu código del Club está listo: canjéalo .*KS-AAAA-BBBB-CCCC Copiar código Canjear mi código .*Cuando ya esté activo, toca las estrellas: Tengo un problema Ya está activo, sin reseña/);
+  assert.match(step("some"), /Lo demás de tu pedido ya está entregado\. .*Cuando ya tengas todo, toca las estrellas: Tengo un problema Recibí todo, sin reseña/);
   assert.match(step("some", {}, "some"), /Los Robux de tu Gamepass se acreditan en unos 5 días\./);
   assert.doesNotMatch(step("some", {}, "some"), /ya está entregado/);
   assert.match(step("only", { clubCodes: [CODE, "KS-2222-BBBB"] }), /Tus códigos del Club están listos: canjéalos .*KS-AAAA-BBBB-CCCC .*KS-2222-BBBB Copiar/);
-  assert.match(step(null), /¡Pedido entregado! ¿Ya lo recibiste\?/); // lo activamos nosotros con su cuenta
+  assert.match(step(null), /¡Pedido entregado! ¿Qué tal te fue\?/); // lo activamos nosotros con su cuenta
   assert.match(step("only", { info: { closed: null, state: "open", problem: true } }), /^Te toca a ti Cuéntanos qué pasó/);
   assert.match(step("only", { received: true, info: { closed: "received", state: "auto", problem: false } }), /¿Qué tal tu compra\?/);
   const says = (slugs, club, problem = false) => customerReplies({ EN: false, status: "delivered", kind: "access", mode: null, accessSent: false, club, problem, newProof: false, reason: false, slugs }).map((r) => r.label);

@@ -134,7 +134,7 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
             club: data.club ?? null, gift: data.gift ?? null, giftAsk: data.giftAsk === true,
             seenByAdmin: data.seenByAdmin,
             canWrite: data.canWrite, canSendAccess: data.canSendAccess, canReopen: data.canReopen === true, proofAgain: data.newProof,
-            received: data.received, review: data.review, deliveryShot: data.deliveryShot,
+            received: data.received, review: data.review, deliveryShot: data.deliveryShot, reviewName: data.reviewName, noReview: data.noReview === true,
           }));
         } else if (status === 404) {
           setSnap((s) => ({ ...s, loaded: true, gone: true }));
