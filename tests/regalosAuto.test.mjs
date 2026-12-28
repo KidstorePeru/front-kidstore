@@ -303,3 +303,31 @@ test("panel: sin un envío libre antes de que salga de la tienda, le toca al equ
   assert.equal(A.autoStage(o(late), Date.now()), "stuck"); assert.equal(A.giftLabel(late).text, "Sin envíos a tiempo");
   assert.notEqual(A.giftLabel(row({ readyAt: h(20), leaves: h(60) })).text, "Sin envíos a tiempo");
 });
+
+test("nada le puede llegar: se muestra lo que dice el panel de regalos (en inglés, nuestro texto)", () => {
+  const v = (id, ok, reason) => ({ id, name: id, ok, reason, leavesAt: iso(5), from: null }), message = "Ese objeto sale de la tienda de Fortnite antes de que podamos enviártelo.";
+  const a = { status: "ready", message, items: [v("a", false, "slots"), v("b", false, "leaves")] };
+  assert.equal(G.noneSays(a, ["a"], false), message); assert.equal(G.noneSays(a, ["a", "b"], false), message); assert.equal(G.noneSays(a, ["a"], true), "");
+  // Algo sí le llega, no lo dijo, o todavía no se sabe: ese mensaje no va.
+  assert.equal(G.noneSays({ ...a, items: [v("a", false, "slots"), v("b", true)] }, ["a", "b"], false), ""); assert.equal(G.noneSays({ ...a, message: "" }, ["a"], false), "");
+  assert.equal(G.noneSays(null, ["a"], false), ""); assert.equal(G.noneSays(a, [], false), "");
+  // «Una parte ahora y el resto en 20 h»: el resto es justo el que tiene que quitar.
+  const part = { status: "unavailable", message: "Podemos enviarte una parte ahora y el resto en 20 h 5 min.", items: [v("a", false, "slots"), v("b", true)] };
+  assert.ok(G.partIsLate(part, ["a", "b"])); assert.ok(!G.partIsLate(part, ["b"])); assert.ok(!G.partIsLate({ ...part, message: "¡Todo listo!" }, ["a", "b"])); assert.ok(!G.partIsLate({ ...part, items: [v("a", false, "owned"), v("b", true)] }, ["a", "b"]));
+});
+
+test("hay regalos antes en la cola: la hora es la del panel y no se dice que falten las 48 horas", () => {
+  const at = new Date(Date.now() + 30 * 3600_000).toISOString(), a = { status: "waiting_friendship", message: "", readyAt: at, bots: 0, added: 1, behind: true };
+  const s = G.giftSays(a, false, true); assert.match(s.text, /se cumplen antes, pero hay otros regalos en la cola/); assert.ok(s.more.includes(limaWhen(at))); assert.match(G.giftSays(a, true, true).text, /other gifts go first/);
+  assert.match(G.giftSays({ ...a, behind: undefined }, false, true).text, /Fortnite exige 48 horas/);
+  assert.equal(A.giftLabel(row({ gift: { friend: "waiting_friendship", behind: true, readyAt: iso(30), leaves: iso(60) } })).text, "En la cola: van otros antes");
+});
+
+test("varios regalos a horas distintas: la hora del aviso es la del primero", () => {
+  const at = new Date(Date.now() + 5 * 3600_000).toISOString(), a = { status: "waiting_friendship", message: "", readyAt: at, bots: 0, added: 1 }, full = { ...a, status: "unavailable", bots: 1 };
+  assert.match(G.giftSays(a, false, true, true).more, /^El primero sale solo /); assert.match(G.giftSays(a, true, true, true).more, /^The first one goes out /); assert.match(G.giftSays(a, false, true).more, /^Tu regalo sale solo /);
+  assert.match(G.giftSays(full, false, true, true).more, /desde ahí puede salir el primero\.$/); assert.match(G.giftSays(full, false, true).more, /puede salir tu regalo\.$/);
+  // Uno sale ya: esa hora es la del resto.
+  const part = { ...a, message: "Podemos enviarte una parte ahora y el resto después, cuando se cumplan las 48 horas de amistad." };
+  assert.equal(G.giftSays(part, false, true, true).text, part.message); assert.match(G.giftSays(part, false, true, true).more, /^El resto puede salir desde /); assert.match(G.giftSays(part, true, true, true).text, /part of your order now/);
+});

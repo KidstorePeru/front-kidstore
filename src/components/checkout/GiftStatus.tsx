@@ -9,7 +9,7 @@ import { isBlank, typed } from "@/components/purchase/typed";
 import { whatsappLink } from "@/config/site";
 import { useGiftChecks, type GiftChecks } from "@/hooks/useGiftChecks";
 import {
-  badName, GIFT_NAMES, giftPlatformLabel, giftPlatformOf, lateBlock, lateItem, lateReason, lateShort, lateTitle, nameProblem, noticeKey, type GiftAnswer, type GiftGroup, type GiftPlatform,
+  badName, GIFT_NAMES, giftPlatformLabel, giftPlatformOf, lateBlock, lateItem, lateReason, lateShort, lateTitle, nameProblem, noneSays, noticeKey, partIsLate, type GiftAnswer, type GiftGroup, type GiftPlatform,
 } from "@/lib/giftCheck";
 import { isShopGift } from "./itemDetails";
 
@@ -76,6 +76,8 @@ function Player({ line, answer, gifts, EN, onRemove }: { line: Line; answer: Gif
   const { items, restoreCart } = useCart();
   // Si la cuenta no acepta regalos, es por todos los objetos: se dice una vez.
   const wrong = badName(answer), all = line.items.flatMap((i) => { const v = lateItem(answer, i.slug); return v ? [{ i, v }] : []; }), off = all.find(({ v }) => v.reason === "off")?.v, late = all.filter(({ v }) => v.reason !== "off");
+  // No le llega nada: se muestra lo que dice el panel de regalos y, después, por qué cada uno.
+  const none = noneSays(answer, line.offers, EN);
   const [edit, setEdit] = useState<{ player: string; platform: GiftPlatform } | null>(null);
   const form = edit ?? (wrong ? { player: line.player, platform: line.platform } : null), busy = gifts.checks.busy(line);
   const same = !!form && form.player.trim() === line.player && form.platform === line.platform;
@@ -96,13 +98,14 @@ function Player({ line, answer, gifts, EN, onRemove }: { line: Line; answer: Gif
         {wrong ? <GiftBoxed tone="danger" Icon={TriangleAlert}>{nameProblem(answer, line.player, line.platform, EN)}</GiftBoxed>
           : off ? (
             <GiftBoxed tone="danger" Icon={TriangleAlert}>
-              <p><strong>{lateTitle(off, EN)}</strong> {lateReason(off, EN)}</p>
+              <p><strong>{late.length ? lateTitle(off, EN) : none || lateTitle(off, EN)}</strong> {(late.length > 0 || !none) && lateReason(off, EN)}</p>
               <CheckAgain answer={answer} EN={EN} busy={busy} onRefresh={() => gifts.checks.refresh(line)} label={EN ? "I've turned it on, check now" : "Ya la activé, comprobar"} />
             </GiftBoxed>)
-          : late.length < line.items.length && <GiftNotice answer={answer} EN={EN} busy={busy} onRefresh={() => gifts.checks.refresh(line)} />}
+          : late.length < line.items.length ? !partIsLate(answer, line.offers) && <GiftNotice answer={answer} EN={EN} busy={busy} onRefresh={() => gifts.checks.refresh(line)} />
+          : none && late.length > 1 && <p className="text-sm font-semibold text-ink">{none}</p>}
         {!wrong && late.map(({ i, v }) => (
           <GiftBoxed key={i.slug} tone="danger" Icon={TriangleAlert}>
-            <p><strong>{lateTitle(v, EN, i.name)}</strong> {lateReason(v, EN, line.items.length > 1)}</p>
+            <p><strong>{line.items.length === 1 && none ? none : lateTitle(v, EN, i.name)}</strong> {!(line.items.length === 1 && none && v.reason === "gone") && lateReason(v, EN, line.items.length > 1)}</p>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1">
               <button type="button" onClick={() => onRemove(i)} className="btn btn-secondary btn-sm min-h-11"><Trash2 size={15} aria-hidden /> {EN ? "Remove it" : "Quitarlo"}</button>
               {v.reason === "leaves" && answer.status === "not_added" && (

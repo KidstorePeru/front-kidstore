@@ -18,10 +18,14 @@ export interface GiftInfo {
   friend?: string | null; accounts?: string[]; message?: string | null;
   /** Cuándo se podrá enviar · cuándo lo intenta · cuándo sale de la tienda · cuándo se envió, y desde qué cuenta. */
   readyAt?: string | null; next?: string | null; leaves?: string | null; sentAt?: string | null; from?: string | null;
+  /** Qué espera, según el panel de regalos: no_slots, no_vbucks… */
+  code?: string | null;
   /** Va con otros y este sale ya: la fecha de amistad es la de los demás. */
   goes?: boolean;
   /** Sus bots no tienen envíos hasta después de que el objeto salga de la tienda. */
   slotLate?: boolean | null;
+  /** A esa hora ya habrá cumplido las 48 h, pero antes van otros regalos de la cola. */
+  behind?: boolean;
   /** Desde cuándo lo sabe el equipo. */
   slotTold?: string | null;
   /** Con la amistad que corre no llega, pero sí si el dueño hace esto («volver a vincular X»). */
@@ -145,7 +149,7 @@ export function giftLabel(r: AutoRow): { text: string; tone: Tone } {
   switch (r.status) {
     case "queued": return { text: "Pidiéndolo…", tone: "info" };
     case "sending": return { text: g.cancelling ? "Cancelándolo…" : "Enviando…", tone: "info" };
-    case "processing": return ownerTurn(r) ? { text: "Te toca a ti", tone: "warn" } : noSlotInTime(r) ? { text: "Sin envíos a tiempo", tone: "warn" } : { text: g.cancelling ? "Cancelándolo…" : FRIEND_LABEL[g.friend ?? ""] ?? "En la cola: sale solo", tone: "info" };
+    case "processing": return ownerTurn(r) ? { text: "Te toca a ti", tone: "warn" } : noSlotInTime(r) ? { text: "Sin envíos a tiempo", tone: "warn" } : { text: g.cancelling ? "Cancelándolo…" : g.behind ? "En la cola: van otros antes" : FRIEND_LABEL[g.friend ?? ""] ?? "En la cola: sale solo", tone: "info" };
     case "completed": return { text: "Enviado", tone: "ok" };
     case "manual": return { text: "Enviado a mano", tone: "ok" };
     case "failed": return { text: "No salió", tone: "danger" };

@@ -20,6 +20,7 @@ export interface GiftsData {
 }
 
 const HOOK: Record<string, string> = {
+  "order.item.waiting": "regalo que sigue en espera",
   "order.item.sent": "regalo enviado", "order.item.failed": "regalo que falló", "order.item.cancelled": "regalo cancelado", ping: "aviso de prueba", test: "aviso de prueba",
 };
 const n = (v: number) => v.toLocaleString("en-US"); // miles con coma, como en Perú

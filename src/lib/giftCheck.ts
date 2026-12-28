@@ -25,6 +25,8 @@ export interface GiftAnswer {
   bots?: number;
   /** El objeto puede irse de la tienda antes de que se libere un envío. */
   slotLate?: true;
+  /** A esa hora ya habrá cumplido las 48 h, pero antes van otros regalos de la cola. */
+  behind?: true;
   /** Segundos para poder preguntarle otra vez a Fortnite. */
   wait?: number;
   items?: GiftVerdict[];
@@ -60,6 +62,11 @@ export async function checkGift(g: GiftGroup, refresh = false): Promise<GiftAnsw
 export const badName = (a?: GiftAnswer | null) => !!a && ["not_found", "ambiguous", "format"].includes(a.status);
 /** Ese objeto no le puede llegar (null = sí, o no se sabe: no se frena la compra). */
 export const lateItem = (a: GiftAnswer | null | undefined, id: string) => a?.items?.find((i) => i.id === id && i.ok === false) ?? null;
+/** Nada de lo que compra para ese jugador le puede llegar (`deliverable: false`): lo que dice el panel de regalos, escrito para
+ *  el cliente. "" = algo sí le llega, o no lo dijo (en inglés va nuestro texto: el suyo viene en español). */
+export const noneSays = (a: GiftAnswer | null | undefined, ids: string[], EN: boolean) => (!EN && ids.length > 0 && ids.every((id) => lateItem(a, id)) ? a?.message ?? "" : "");
+/** Uno no le llega y habla de «una parte ahora y el resto después»: el resto es justo ese. Primero tiene que quitarlo. */
+export const partIsLate = (a: GiftAnswer, ids: string[]) => /una parte/i.test(a.message ?? "") && ids.some((id) => ["leaves", "slots", "soon"].includes(lateItem(a, id)?.reason ?? ""));
 /** Lo mismo, para el resumen de la compra y para el aviso del botón de pagar. */
 export function lateShort(v: GiftVerdict, EN: boolean): string {
   if (v.reason === "off") return EN ? "That account doesn't accept gifts" : "Esa cuenta no acepta regalos";
@@ -124,8 +131,9 @@ function theBots(a: Pick<GiftAnswer, "bots" | "added">, EN: boolean): { bot: str
   return { many, bot: EN ? (many ? "the bots you added" : "the bot you added") : many ? "los bots que agregaste" : "el bot que agregaste" };
 }
 /** Qué decirle, con lo que contestó el panel de regalos. En español va su mensaje tal cual; en inglés, el mismo dicho por
- *  nosotros. `more`: lo que su mensaje no dice y al cliente le sirve. */
-export function giftSays(a: Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "bots" | "added" | "slotLate">, EN: boolean, paid = false): { text: string; more?: string } {
+ *  nosotros. `more`: lo que su mensaje no dice y al cliente le sirve. `first`: van a horas distintas, y esa es la del primero. */
+export function giftSays(a: Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "bots" | "added" | "slotLate" | "behind">, EN: boolean, paid = false, first = false): { text: string; more?: string } {
+  const gift = EN ? (first ? "the first one" : "your gift") : first ? "el primero" : "tu regalo";
   const when = a.readyAt && Date.parse(a.readyAt) > realNow() ? limaWhen(a.readyAt, EN) : "";
   const pay = paid ? "" : EN ? "You can pay now: " : "Puedes pagar ahora: ";
   const cap = (s: string) => (pay ? pay + s : s.charAt(0).toUpperCase() + s.slice(1));
@@ -134,9 +142,13 @@ export function giftSays(a: Pick<GiftAnswer, "status" | "message" | "readyAt" | 
       more: paid ? undefined : EN ? "It goes out as soon as we confirm your payment." : "Sale apenas confirmemos tu pago." };
     // Ya es amigo de alguno hace 48 h y ese no puede: sale con el siguiente que las cumpla (el servidor no manda mensaje).
     case "waiting_friendship": if ((a.bots ?? 0) > 0 && !a.message) return { text: EN ? `We have a lot of orders and ${theBots(a, EN).bot} can't send it right now: another one you added is about to complete its own.` : `Tenemos muchos pedidos y ${theBots(a, EN).bot} no ${theBots(a, EN).many ? "pueden" : "puede"} enviarlo ahora: otro de los que agregaste está por cumplir las suyas.`,
-      more: when ? (EN ? cap(`your gift can go out ${when} (Peru time).`) : cap(`tu regalo puede salir ${when} (hora de Perú).`)) : undefined };
-      return { text: !EN && a.message ? a.message : EN ? "Almost there: Fortnite requires 48 hours of friendship before a gift." : "Ya casi: Fortnite exige 48 horas de amistad antes de regalar.",
-      more: when ? (EN ? cap(`your gift goes out on its own ${when} (Peru time).`) : cap(`tu regalo sale solo ${when} (hora de Perú).`)) : undefined };
+      more: when ? (EN ? cap(`${gift} can go out ${when} (Peru time).`) : cap(`${gift} puede salir ${when} (hora de Perú).`)) : undefined };
+      if (/una parte/i.test(a.message ?? "")) return { text: EN ? "We can send part of your order now and the rest later, when Fortnite's 48 hours of friendship are up." : a.message!,
+        more: when ? (EN ? cap(`the rest can go out from ${when.replace(/^on /, "")} (Peru time).`) : cap(`el resto puede salir desde ${when} (hora de Perú).`)) : undefined };
+      // La hora ya cuenta los regalos que van antes: es más tarde que las 48 horas.
+      return { text: a.behind && when ? (EN ? "Almost there: the 48 hours of friendship are up before that, but other gifts go first." : "Ya casi: las 48 horas de amistad se cumplen antes, pero hay otros regalos en la cola.")
+        : !EN && a.message ? a.message : EN ? "Almost there: Fortnite requires 48 hours of friendship before a gift." : "Ya casi: Fortnite exige 48 horas de amistad antes de regalar.",
+      more: when ? (EN ? cap(`${gift} goes out on its own ${when} (Peru time).`) : cap(`${gift} sale solo ${when} (hora de Perú).`)) : undefined };
     case "pending_acceptance": if (needsAdd(a)) return { text: !EN && a.message ? a.message : EN ? "The account you added has a full friend list. Also add one of these: Fortnite requires 48 hours of friendship before a gift." : "La cuenta que agregaste tiene la lista de amigos llena. Agrega también a una de estas: Fortnite exige 48 horas de amistad antes de regalar.",
       more: EN ? cap("your gift goes out on its own when they're up.") : cap("tu regalo sale solo cuando se cumplan.") };
       return { text: !EN && a.message ? a.message : EN ? "We got your friend request: we accept it in a few minutes, and Fortnite's 48 hours start from there." : "Recibimos tu solicitud de amistad: la aceptamos en unos minutos y desde ahí cuentan 48 horas.",
@@ -155,7 +167,7 @@ export function giftSays(a: Pick<GiftAnswer, "status" | "message" | "readyAt" | 
       if (!a.readyAt) return { text: paid ? (EN ? `${Bot} can't send your gift yet: we're working on it.` : `${Bot} todavía no ${many ? "pueden" : "puede"} enviar tu regalo: lo estamos resolviendo.`)
         : EN ? `${Bot} can't send it right now.` : `${Bot} no ${many ? "pueden" : "puede"} enviarlo en este momento.`,
         more: EN ? cap("your gift goes out as soon as it's ready.") : cap("tu regalo sale apenas esté listo.") };
-      return { text: full, more: when ? (EN ? cap(`another one frees up ${when} (Peru time), and your gift can go out from then.`) : cap(`se libera otro ${when} (hora de Perú) y desde ahí puede salir tu regalo.`))
+      return { text: full, more: when ? (EN ? cap(`another one frees up ${when} (Peru time), and ${gift} can go out from then.`) : cap(`se libera otro ${when} (hora de Perú) y desde ahí puede salir ${gift}.`))
         : EN ? cap("your gift goes out as soon as another one frees up.") : cap("tu regalo sale apenas se libere otro.") };
     }
     default: return { text: EN ? "We couldn't check your username with Fortnite right now." : "Ahora no pudimos comprobar tu usuario con Fortnite.",
@@ -175,14 +187,14 @@ export function botsTip(a: Pick<GiftAnswer, "status" | "accounts" | "added" | "s
 export interface GiftForCustomer {
   player: string; platform: string;
   /** «checking» = todavía no se le preguntó a Fortnite. */
-  status: GiftStatus | "checking"; message: string; readyAt: string | null; accounts: string[]; bots?: number; added?: number; slotLate?: true;
+  status: GiftStatus | "checking"; message: string; readyAt: string | null; accounts: string[]; bots?: number; added?: number; slotLate?: true; behind?: true;
   /** Hasta cuándo puede agregar la cuenta sin que el objeto salga antes de la tienda. */
   addBefore: string | null;
   wait?: number;
   /** Pidió comprobar otra vez y no se pudo: esto es lo de antes. */
   unsure?: boolean;
-  /** «team» = lo envía el equipo a mano · late: sale de la tienda antes de poder enviárselo. */
-  items: { name: string; state: "sent" | "sending" | "waiting" | "team"; late?: boolean }[];
+  /** «team» = lo envía el equipo a mano · late: sale de la tienda antes de poder enviárselo · readyAt: desde cuándo puede salir ese. */
+  items: { name: string; state: "sent" | "sending" | "waiting" | "team"; late?: boolean; readyAt?: string }[];
 }
 const waits = (g: GiftForCustomer) => g.items.some((i) => i.state === "waiting");
 /** Ya no da tiempo de NINGUNO de los que faltan: salen de la tienda antes de cumplir las 48 horas. */

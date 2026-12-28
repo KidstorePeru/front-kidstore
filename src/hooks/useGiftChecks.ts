@@ -5,10 +5,12 @@ import { checkGift, giftsPower, groupKey, keepKnown, learnPower, MIN_NAME, noAns
 
 /** Lo que ya se sabe vale este rato: la amistad y la tienda cambian. */
 const FRESH_MS = 3 * 60_000;
+/** Un «no» (como en el servidor): recién cambiada la tienda, un objeto nuevo tarda un minuto en aparecer. Al pulsar comprar se pregunta otra vez. */
+const NO_MS = 20_000;
 /** Sin respuesta (Fortnite o el cupo de preguntas por minuto) se vuelve a probar solo, unas pocas veces. */
 const AGAIN_MS = 20_000, AGAIN_MAX = 4;
 interface Known { answer: GiftAnswer | null; at: number; tries: number }
-const fresh = (k?: Known) => !!k && Date.now() - k.at < (noAnswer(k.answer) ? 10_000 : FRESH_MS);
+const fresh = (k?: Known) => !!k && Date.now() - k.at < (noAnswer(k.answer) ? 10_000 : k.answer?.items?.some((i) => i.ok === false) ? NO_MS : FRESH_MS);
 
 export interface GiftChecks {
   /** undefined = todavía no se sabe · null = ese regalo va a mano, como siempre. */
@@ -75,7 +77,9 @@ export function useGiftChecks(groups: GiftGroup[], delay = 0): GiftChecks {
       const k = known[groupKey(g)];
       if (k && fresh(k)) return k.answer;
       if (!on) return on === false ? null : ({ status: "unavailable_api", offline: true } as GiftAnswer);
-      return upTo(ask(g), maxMs, { status: "unavailable_api", offline: true } as GiftAnswer);
+      // Ya se había dicho que no le puede llegar y ahora nadie contesta: sigue siendo que no.
+      const no = k?.answer?.items?.some((i) => i.ok === false) ? k.answer : null;
+      return upTo(ask(g), maxMs, { status: "unavailable_api", offline: true } as GiftAnswer).then((a) => (no && noAnswer(a) ? no : a));
     }));
   }, [list, known, ask]);
 

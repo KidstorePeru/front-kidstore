@@ -18,7 +18,7 @@ import { netUrl } from "@/components/purchase/NetPromo";
 import { isBlank, typed } from "@/components/purchase/typed";
 import { CheckAgain, GiftBoxed, GiftNotice } from "@/components/purchase/GiftNotice";
 import { useGiftChecks } from "@/hooks/useGiftChecks";
-import { badName, GIFT_NAMES, lateItem, lateReason, lateTitle, nameProblem, type GiftAnswer, type GiftGroup, type GiftPlatform } from "@/lib/giftCheck";
+import { badName, GIFT_NAMES, lateItem, lateReason, lateTitle, nameProblem, noneSays, type GiftAnswer, type GiftGroup, type GiftPlatform } from "@/lib/giftCheck";
 import { Loader2, TriangleAlert } from "lucide-react";
 import { shopImage } from "./shopImage";
 
@@ -406,7 +406,7 @@ export default function OfferModal({ offer, removed, t, loading, onClose }: { of
                   {!answer ? (checking && <GiftBoxed tone="gray" Icon={Loader2} spin>{t.checkingPlayer}</GiftBoxed>)
                     : answer.offline ? null
                     : wrong ? <GiftBoxed tone="danger" Icon={TriangleAlert}>{nameProblem(answer, epicUser, platform, EN)}</GiftBoxed>
-                    : late ? <GiftBoxed tone="danger" Icon={TriangleAlert}><p><strong>{lateTitle(late, EN)}</strong> {lateReason(late, EN)}</p>
+                    : late ? <GiftBoxed tone="danger" Icon={TriangleAlert}><p><strong>{noneSays(answer, group.offers, EN) || lateTitle(late, EN)}</strong> {!(["gone", "off"].includes(late.reason ?? "") && noneSays(answer, group.offers, EN)) && lateReason(late, EN)}</p>
                       {late.reason === "off" && <CheckAgain answer={answer} EN={EN} busy={checks.busy(group)} onRefresh={() => checks.refresh(group)} label={EN ? "I've turned it on, check now" : "Ya la activé, comprobar"} />}</GiftBoxed>
                     : <GiftNotice answer={answer} EN={EN} busy={checks.busy(group)} onRefresh={() => checks.refresh(group)} />}
                 </div>

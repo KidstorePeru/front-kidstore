@@ -13,7 +13,7 @@ const LOOK: Partial<Record<GiftAnswer["status"], { tone: Tone; Icon: typeof Cloc
 };
 
 /** Lo que hace falta saber para el aviso. El mismo objeto = la misma respuesta (de ahí sale la cuenta atrás). */
-export type GiftFacts = Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "bots" | "added" | "slotLate" | "wait">;
+export type GiftFacts = Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "bots" | "added" | "slotLate" | "behind" | "wait">;
 
 export function GiftBoxed({ tone, Icon, children, spin = false }: { tone: Tone; Icon: typeof Clock; children: ReactNode; spin?: boolean }) {
   return (
@@ -50,17 +50,19 @@ export function CheckAgain({ answer, EN, busy, onRefresh, label }: { answer: Gif
 }
 
 /** En qué va la amistad de Fortnite y qué le toca hacer. */
-export function GiftNotice({ answer, EN, busy, onRefresh, paid = false, extra, late }: {
+export function GiftNotice({ answer, EN, busy, onRefresh, paid = false, first = false, extra, late }: {
   answer: GiftFacts; EN: boolean; busy: boolean;
   /** «Ya los agregué»: vuelve a preguntarle a Fortnite. Sin esto no sale el botón. */
   onRefresh?: () => void;
   /** Ya pagó: no se le dice que puede pagar. */
-  paid?: boolean; extra?: ReactNode;
+  paid?: boolean;
+  /** Sus regalos van a horas distintas: la del aviso es la del primero. */
+  first?: boolean; extra?: ReactNode;
   /** Ya no da tiempo: esto va en vez de las cuentas que agregar. */
   late?: string;
 }) {
   const add = needsAdd(answer), look = late ? { tone: "danger" as Tone, Icon: TriangleAlert } : add ? LOOK.not_added! : LOOK[answer.status] ?? { tone: "gray" as Tone, Icon: CircleHelp };
-  const { text, more } = late ? { text: late, more: undefined } : giftSays(answer, EN, paid);
+  const { text, more } = late ? { text: late, more: undefined } : giftSays(answer, EN, paid, first);
   const accounts = !late && add ? answer.accounts ?? [] : [], tip = late ? null : botsTip(answer, EN);
   const asks = onRefresh && !late && (add || noAnswer(answer));
   return (

@@ -54,12 +54,14 @@ export function GiftPlayers({ gift, EN, paid }: { gift: OrderGift; EN: boolean; 
     <div className="@container space-y-3" aria-live="polite">
       {gifts.map((g) => {
         const waiting = g.items.some((i) => i.state === "waiting"), late = tooLate(g);
+        // Cada regalo sale a su hora: si no es la misma para todos, se dice en cada uno.
+        const hours = new Set(g.items.filter((i) => i.state === "waiting" && !i.late).map((i) => (i.readyAt ? limaWhen(i.readyAt, EN) : ""))), each = hours.size > 1;
         return (
           <div key={`${g.platform}|${g.player}`} className="space-y-2.5">
             {(gifts.length > 1 || g.platform !== "epic") && <p className="text-[13px] text-muted">{EN ? "For " : "Para "}<b className="text-ink [overflow-wrap:anywhere]">{g.player}</b> · {giftPlatformLabel(g.platform)}</p>}
             {waiting && (g.status === "checking"
               ? <GiftBoxed tone="gray" Icon={Loader2} spin>{EN ? "Checking your friendship in Fortnite…" : "Mirando tu amistad en Fortnite…"}</GiftBoxed>
-              : <GiftNotice answer={g as GiftFacts} EN={EN} busy={gift.busy} onRefresh={gift.refresh} paid
+              : <GiftNotice answer={g as GiftFacts} EN={EN} busy={gift.busy} onRefresh={gift.refresh} paid first={each}
                   late={!late ? undefined : EN ? "The item leaves the shop before Fortnite's 48 hours of friendship are up. Message us in the chat: we'll choose another one or give you your money back."
                     : "El objeto sale de la tienda antes de que se cumplan las 48 horas de amistad. Escríbenos por el chat: elegimos otro o te devolvemos tu dinero."}
                   extra={!late && needsAdd(g as GiftFacts) && addBy(g.addBefore, EN) && (
@@ -68,13 +70,13 @@ export function GiftPlayers({ gift, EN, paid }: { gift: OrderGift; EN: boolean; 
             {list && (
               <ul className="space-y-1.5">
                 {g.items.map((i, n) => { const s = STATE[i.late ? "late" : i.state]; return (
-                  <li key={n} className="flex items-center justify-between gap-3 text-sm"><span className="min-w-0 break-words text-ink">{i.name}</span>
+                  <li key={n} className="flex items-center justify-between gap-3 text-sm"><span className="min-w-0 break-words text-ink">{i.name}{each && i.readyAt && Date.parse(i.readyAt) > realNow() && <span className="block text-[13px] text-muted">{EN ? `Goes out ${limaWhen(i.readyAt, true)}` : `Sale ${limaWhen(i.readyAt)}`}</span>}</span>
                     <span className={`flex flex-shrink-0 items-center gap-1 text-[13px] font-semibold ${s.color}`}><s.Icon size={15} aria-hidden /> {EN ? s.EN : s.ES}</span></li>
                 ); })}
               </ul>
             )}
-            {!late && g.items.some((i) => i.late) && <p className="text-[13px] text-ink">{EN ? "One of the items leaves the shop before the 48 hours of friendship are up. Message us in the chat: we'll choose another one or give you your money back."
-              : "Un objeto sale de la tienda antes de cumplir las 48 horas de amistad. Escríbenos por el chat: elegimos otro o te devolvemos tu dinero."}</p>}
+            {!late && g.items.some((i) => i.late) && <p className="text-[13px] text-ink">{EN ? "One of the items leaves the shop before we can send it. Message us in the chat: we'll choose another one or give you your money back."
+              : "Un objeto sale de la tienda antes de que podamos enviártelo. Escríbenos por el chat: elegimos otro o te devolvemos tu dinero."}</p>}
           </div>
         );
       })}

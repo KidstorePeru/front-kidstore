@@ -296,6 +296,10 @@ function Checkout() {
   // Se dice en cuanto pasa (un regalo que vence con la página abierta), sin esperar a que toque pagar.
   const blockedNow = (list: CartItem[], paid: boolean) => (list.some((i) => lineProblem(i)) ? blockedText(list, paid) : "");
   const alertText = notice || blockedNow(items, false) || gifts.blocked;
+  // Volvió a la ventana de pago (la abre sola al recargar) y, mientras tanto, su regalo dejó de llegar a tiempo. Puede que ya haya
+  // pagado: se le avisa, pero no se le impide enviar su captura.
+  const lateGift = !gifts.blocked || proofError ? "" : EN ? "One of your gifts can't be sent as it is. If you haven't paid yet, close this window and read the notice. If you already paid, upload your screenshot and we'll sort it out in the chat."
+    : "Uno de tus regalos no se puede enviar así. Si todavía no pagaste, cierra esta ventana y mira el aviso. Si ya pagaste, envía tu captura y lo resolvemos por el chat.";
 
   const waitRates = paysInUsd(method) && !ratesReady;
   const payButton = (
@@ -376,7 +380,7 @@ function Checkout() {
         open={!!paying} onClose={closePay}
         method={(paying?.method ?? method) as PaymentId} total={paying?.total ?? total} orderNumber={paying?.number ?? ""}
         proofRequired={proofRequired} proof={proof} onPick={pickProof} preparing={preparing} proofError={proofError}
-        sending={sending} sentTo={sentTo} error={saveError || (paying && !sending && !sentTo ? blockedNow(paying.items, true) : "")} onConfirm={send}
+        sending={sending} sentTo={sentTo} error={saveError || (paying && !sending && !sentTo ? blockedNow(paying.items, true) || lateGift : "")} onConfirm={send}
       />
     </>
   );
