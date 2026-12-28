@@ -1,7 +1,7 @@
 "use client";
 // Piezas pequeñas del chat del panel.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, TriangleAlert, type LucideIcon } from "lucide-react";
 import { tone, type Tone } from "@/lib/tones";
 import { copyText } from "../panel/ui";
 
@@ -41,6 +41,53 @@ export function Note({ note, compact = false, children }: { note: NoteInfo; comp
         {compact ? <p className="line-clamp-2">{note.text}</p> : note.text}
         {children}
       </div>
+    </div>
+  );
+}
+
+/** Fila que se desliza de lado: con el dedo, con la rueda del mouse o con las flechas (en pantallas táctiles no salen; con mouse, solo si hay más por ver). */
+export function ScrollRow({ children, label }: { children: ReactNode; label: string }) {
+  const all = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null), row = useRef<HTMLDivElement>(null);
+  const moved = useRef(-1e4); // último clic en una flecha
+  const [more, setMore] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = box.current, inner = row.current, outer = all.current;
+    if (!el || !inner || !outer) return;
+    const look = () => {
+      const left = el.scrollLeft > 2, right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 30 : 1); // Firefox mide la rueda en líneas
+    };
+    const size = new ResizeObserver(look);
+    size.observe(el); size.observe(inner);
+    el.addEventListener("scroll", look, { passive: true });
+    outer.addEventListener("wheel", onWheel, { passive: false }); // también encima de las flechas
+    return () => { size.disconnect(); el.removeEventListener("scroll", look); outer.removeEventListener("wheel", onWheel); };
+  }, []);
+  const arrow = (side: "left" | "right") => {
+    const Icon = side === "left" ? ChevronLeft : ChevronRight;
+    return more[side] && (
+      <button type="button" tabIndex={-1} aria-hidden title={side === "left" ? "Ver los anteriores" : "Ver más"} onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => { moved.current = e.timeStamp; const el = box.current; el?.scrollBy({ left: (side === "left" ? -0.8 : 0.8) * el.clientWidth, behavior: "smooth" }); }}
+        className={`absolute inset-y-0 z-10 flex w-12 items-center from-card from-60% to-transparent text-muted hover:text-ink [@media(pointer:coarse)]:hidden ${side === "left" ? "left-0 justify-start bg-gradient-to-r" : "right-0 justify-end bg-gradient-to-l"}`}>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-card shadow-soft"><Icon size={17} aria-hidden /></span>
+      </button>
+    );
+  };
+  return (
+    <div ref={all} className="relative min-w-0 flex-1">
+      <div ref={box} role="group" aria-label={label}
+        // Al llegar al final la flecha se va, y otro clic en el mismo sitio caería sobre un botón que no se quería tocar.
+        onClickCapture={(e) => { if (e.timeStamp - moved.current < 900) { moved.current = e.timeStamp; e.stopPropagation(); } }}
+        onFocus={(e) => { if (e.target.matches(":focus-visible")) e.target.scrollIntoView({ block: "nearest", inline: "nearest" }); }} // con Tab, que no quede bajo una flecha
+        className="-my-1 scroll-px-12 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div ref={row} className="flex w-max gap-1.5">{children}</div>
+      </div>
+      {arrow("left")}{arrow("right")}
     </div>
   );
 }

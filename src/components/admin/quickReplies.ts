@@ -6,6 +6,7 @@
 // (back: lib/chatAuto.js): si cambias cómo se entrega un juego, cambia ambos.
 // *negrita* y _cursiva_, como en WhatsApp (lib/chatFormat.ts): solo lo que hay que ver de un vistazo.
 import { CLUB_CODE_PRODUCT, GAMES, type GameKey, askedKind, codeLogin, deliveryKind, directMode, directModes, gameOf, idNameOf, isUkraineItem, needsAccess, netInviteKind, type NetInviteKind, usesZone } from "@/lib/paymentProof";
+import { FIRST_BOT, LAST_BOT } from "@/data/fortniteBots";
 import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
 import { plainChat } from "@/lib/chatFormat";
 import { hoursText } from "@/lib/serviceHours";
@@ -14,7 +15,7 @@ import { type InfoOrder, deliveryFields, money } from "./orderFields";
 
 /** Quiere comprar otra vez (datos en lib/netInvite.ts). Menos de 400 caracteres: el correo de «mensaje nuevo» corta ahí. */
 const NET_REPLY: Record<NetInviteKind, { label: string; text: string }> = {
-  gift: { label: "⚡ Otro regalo", text: "¡Claro! 🎁 *Tu próximo regalo* pídelo en nuestra web automática 👇\nhttps://www.kidstoreperu.net/store\n\nCrea tu cuenta gratis con *tu mismo usuario de Epic*, recarga saldo (1 KidCoin = 1 pavo, al mismo precio con Yape, Plin o banco peruano) y elige. Con saldo cargado, normalmente llega en *1 a 5 min*.\n\n_Si ya eres amigo de uno de nuestros bots del 0001 al 0020, no esperas las 48 h otra vez._" },
+  gift: { label: "⚡ Otro regalo", text: "¡Claro! 🎁 *Tu próximo regalo* pídelo en nuestra web automática 👇\nhttps://www.kidstoreperu.net/store\n\nCrea tu cuenta gratis con *tu mismo usuario de Epic*, recarga saldo (1 KidCoin = 1 pavo, al mismo precio con Yape, Plin o banco peruano) y elige. Con saldo cargado, normalmente llega en *1 a 5 min*.\n\n_Si ya eres amigo de uno de nuestros bots, no esperas las 48 h otra vez._" },
   pavos: { label: "⚡ Más pavos", text: "¡Claro! *Tus próximos pavos* los puedes comprar en nuestra web automática 👇\nhttps://www.kidstoreperu.net/pavos\n\nCrea tu cuenta gratis, recarga saldo (KidCoins) y conecta tu cuenta de Epic con un código, sin darnos tu contraseña.\n\n_Ojo: las cantidades y los precios pueden ser distintos a los de aquí._" },
   packs: { label: "⚡ Otro paquete", text: "¡Claro! *Los paquetes* también los puedes comprar en nuestra web automática 👇\nhttps://www.kidstoreperu.net/packs\n\nCrea tu cuenta gratis, recarga saldo (KidCoins) y conecta tu cuenta de Epic con un código, sin darnos tu contraseña.\n\n_Cada paquete se puede tener una sola vez por cuenta, y los precios pueden ser distintos a los de aquí._" },
   club: { label: "⚡ Renovar el Club", text: "¡Claro! *Cuando termine tu Club*, renuévalo tú mismo en nuestra web automática 👇\nhttps://www.kidstoreperu.net/club\n\n⚠️ *Espera a que termine el que tienes:* si compras otro antes, pierdes el nuevo y no hay reembolso.\n\nCrea tu cuenta gratis, recarga saldo (KidCoins) y conecta tu cuenta de Epic con un código, sin darnos tu contraseña." },
@@ -103,7 +104,7 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   }
   if (kind === "gift") {
     game.push(
-      { id: "gift-bot", label: "🤖 Agrega un bot", text: "Aún no te vemos en la lista de amigos de nuestros bots 🤖 *Agrega como amigo a uno de ellos* (del KIDSTORE0001 al KIDSTORE0030) desde Fortnite o la app de Epic Games y avísanos aquí." },
+      { id: "gift-bot", label: "🤖 Agrega un bot", text: `Aún no te vemos en la lista de amigos de nuestros bots 🤖 *Agrega como amigo a uno de ellos* (del ${FIRST_BOT} al ${LAST_BOT}) desde Fortnite o la app de Epic Games y avísanos aquí.` },
       { id: "gift-added", label: "🤝 Ya nos agregaste", text: "*¡Ya te vemos en nuestra lista de amigos!* 🤝 Apenas se cumplan *las 48 h* que exige Epic, te enviamos el regalo." },
       { id: "gift-48h", label: "⏳ 48 h de Epic", text: "Epic Games exige *48 h de amistad* antes de poder enviar regalos. Si nos agregaste hace más de 48 h, te lo enviamos hoy mismo." },
       { id: "gift-receive", label: "🎁 «Recibir regalos»", text: "Para que te llegue el regalo, *ten activada la opción «Recibir regalos»* en Fortnite 🎁" },

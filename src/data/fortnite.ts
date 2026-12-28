@@ -70,6 +70,10 @@ export const PAQUETES: FortniteProduct[] = [
   { id:"pk16", name:"Pack de Vibras tranquilas",  nameEN:"Chill Vibez Pack",  amount:"Traje LEGO® + Mochila + Pico + Papel + 800 paVos", amountEN:"LEGO® Outfit + Back Bling + Pickaxe + Wrap + 800 V-Bucks", priceOld:26.32, price:22.90, priceUA:20.90, badge:"Nuevo", img:"/fortnite/paquete-vibras-tranquilas.webp", description:"Traje Reverie (con estilo LEGO®) con mochila, pico y papel, más 800 paVos.", descriptionEN:"Reverie Outfit (with LEGO® Style) with Back Bling, Pickaxe and Wrap, plus 800 V-Bucks.", slug:"pack-vibras-tranquilas",  format:"Digital", region:"Global", needsTurkey:false, tab:"paquetes", tabLabel:"Paquetes", tabLabelEN:"Bundles", productType:"paquete" },
 ];
 
+/** El producto en la dirección de su página. El Club Global sigue siendo «club-turquia» por dentro (pedidos, carritos y
+ *  panel guardados con ese código), pero el cliente no debe leer «turquía»: es Global. */
+export const urlSlug = (slug: string) => (slug === "club-turquia" ? "club-global" : slug);
+
 export const CLUB: FortniteProduct[] = [
   { id:"c1", name:"Club de Fortnite", nameEN:"Fortnite Crew", subtitle:"Región Global", subtitleEN:"Global Region", priceOld:39.00, price:19.90, badge:"", img:"/fortnite/club-v2.webp", description:"Región global. Lo activas tú con un código o lo activamos en tu cuenta.", descriptionEN:"Global region. Activate it yourself with a code, or we activate it on your account.", slug:"club-turquia", format:"Digital", region:"Global", needsTurkey:false, tab:"pases", tabLabel:"Pases", tabLabelEN:"Passes", productType:"club-turquia" },
   { id:"c2", name:"Club de Fortnite", nameEN:"Fortnite Crew", subtitle:"Activación Vía Xbox", subtitleEN:"Xbox Activation", priceOld:39.90, price:19.90, badge:"", img:"/fortnite/club-v2.webp", description:"Activación mensual a través de una cuenta Xbox vinculada a Epic Games.", descriptionEN:"Monthly activation through an Xbox account linked to Epic Games.", slug:"club-xbox", format:"Digital", region:"Global", needsTurkey:false, tab:"pases", tabLabel:"Pases", tabLabelEN:"Passes", productType:"club-xbox",

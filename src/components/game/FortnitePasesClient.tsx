@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Ticket } from "lucide-react";
-import { BATTLE_PASSES, CLUB, isOnSale, type FortniteProduct } from "@/data/fortnite";
+import { BATTLE_PASSES, CLUB, isOnSale, urlSlug, type FortniteProduct } from "@/data/fortnite";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
@@ -112,7 +112,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
     setAdded(false);
     setErrors({});
     setNotice(null);
-    window.history.replaceState(null, "", `/games/${SLUG}/${next}`);
+    window.history.replaceState(null, "", `/games/${SLUG}/${urlSlug(next)}`);
   }
 
   function validate(): boolean {
@@ -193,6 +193,13 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
     ]),
     { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },
   ];
+
+  // El código es solo del Club Global; vía Xbox siempre se activa en su cuenta. Ninguno necesita bot ni esperar.
+  const byCode = EN ? `as soon as we verify your payment. If you want the code, we send it ${viaChat ? "in your order chat" : "on WhatsApp"}; if we activate it, it's ready in 5–10 minutes.`
+    : `apenas verificamos tu pago. Si quieres el código, te lo enviamos ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"}; si lo activamos nosotros, queda listo en 5–10 minutos.`;
+  const byXbox = EN ? "5–10 minutes after we verify your payment and get your Xbox account access." : "5–10 minutos después de verificar tu pago y recibir el acceso a tu cuenta de Xbox.";
+  const clubTime = (type === "club-xbox" ? byXbox : type === "club-turquia" ? byCode[0].toUpperCase() + byCode.slice(1) : `Global: ${byCode} ${EN ? "Through Xbox" : "Vía Xbox"}: ${byXbox}`)
+    + (EN ? " You don't have to add any bot." : " No tienes que agregar a ningún bot.");
 
   return (
     <PurchasePage
@@ -314,6 +321,14 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
               ? { title:"Nos envías el acceso", text:"Subes la captura del pago y, en el chat de tu pedido, nos envías el acceso a tu cuenta con el botón seguro." }
               : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
             { title:"Disfrutas del Club", text:"Lo activamos en tu cuenta en 5–10 minutos." },
+          ]) : !p ? (EN ? [
+            { title:"Choose and pay", text:`Pick a pass or the Crew and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
+            { title:"Passes: sent as a gift", text:"Add one of our bots as a friend and, once the 48 h Epic Games requires are up, we send you the pass in Fortnite." },
+            { title:"Crew: active in minutes", text:"With a code or on your account. You don't need to add any bot or wait 48 h." },
+          ] : [
+            { title:"Eliges y pagas", text:`Elige un pase o el Club y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
+            { title:"Pases: llegan como regalo", text:"Agregas como amigo a uno de nuestros bots y, cumplidas las 48 h que exige Epic Games, te enviamos el pase en Fortnite." },
+            { title:"Club: se activa en minutos", text:"Con un código o en tu cuenta. No necesitas agregar bots ni esperar 48 h." },
           ]) : (EN ? [
             { title:"Add a bot", text:"Add one of our bots as a friend in Fortnite or the Epic Games app. Epic Games requires 48 h of friendship before gifts." },
             { title:"Choose and pay", text:`Pick the pass, write your Epic ID and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
@@ -323,15 +338,18 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
             { title:"Eliges y pagas", text:`Elige el pase, escribe tu Epic ID y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
             { title:"Recibes tu regalo", text:"Cumplidas las 48 h, te enviamos el pase como regalo. Acéptalo cuando te aparezca la notificación en Fortnite." },
           ])}
-          faqs={EN ? [
+          // Las dos primeras son de los pases y las otras, del Club: con algo elegido se ven solo las suyas.
+          faqs={(EN ? [
             { q:"How does the pass arrive?", a:"As a gift inside Fortnite. We don't need your password: just add one of our bots and give us your Epic ID." },
             { q:"Why 48 hours?", a:"Epic Games only allows gifts between friends of at least 48 hours, counted from when you add our bot. If you added it longer ago, we send the gift as soon as we confirm your payment." },
             { q:"What do I need for the Crew?", a:"Global: nothing when you buy it. After we verify your payment you choose: a code to activate it yourself at kidstoreperu.net (without giving us your account), or we activate it with your Epic Games account access. Through Xbox: an Xbox account linked to Epic Games, with no parental controls (18+)." },
+            { q:"How long does the Crew take?", a:clubTime },
           ] : [
             { q:"¿Cómo llega el pase?", a:"Como regalo dentro de Fortnite. No necesitamos tu contraseña: solo agregas a uno de nuestros bots y nos das tu Epic ID." },
             { q:"¿Por qué 48 horas?", a:"Epic Games solo permite regalos entre amigos de al menos 48 horas, contadas desde que agregas a nuestro bot. Si lo agregaste hace más tiempo, te enviamos el regalo apenas confirmemos tu pago." },
             { q:"¿Qué necesito para el Club?", a:"Global: nada al comprarlo. Cuando verificamos tu pago eliges: un código para activarlo tú mismo en kidstoreperu.net (sin darnos tu cuenta), o que lo activemos nosotros con el acceso a tu cuenta de Epic Games. Vía Xbox: una cuenta de Xbox vinculada a Epic Games, sin controles parentales (18+)." },
-          ]}
+            { q:"¿Cuánto demora el Club?", a:clubTime },
+          ]).filter((_, i) => !p || (i < 2) === gift)}
         />}
       summary={
         <OrderSummary

@@ -87,7 +87,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       ["fortnite/pavos-1000", "fortnite/pavos-800"], ["fortnite/pavos-2800", "fortnite/pavos-2400"],
-      ["fortnite/pavos-5000", "fortnite/pavos-4500"], ["fortnite/pavos-13500", "fortnite/pavos-12500"],
+      ["fortnite/club-turquia", "fortnite/club-global"], ["fortnite/pavos-5000", "fortnite/pavos-4500"], ["fortnite/pavos-13500", "fortnite/pavos-12500"],
       ["pokemon-go/pokecoins-1200", "pokemon-go/pokecoins-1300"], ["pokemon-go/pokecoins-2500", "pokemon-go/pokecoins-2700"],
       ["pokemon-go/pokecoins-5200", "pokemon-go/pokecoins-5600"], ["pokemon-go/pokecoins-14500", "pokemon-go/pokecoins-15500"],
       ["pokemon-go/pase-go-deluxe-julio-plus", "pokemon-go/pase-go-deluxe-plus"],

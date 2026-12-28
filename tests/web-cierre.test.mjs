@@ -52,7 +52,7 @@ test("cada producto del catálogo (también los ocultos y los de fecha) tiene su
   for (const game of games) {
     const src = readFileSync(new URL(`${game}/[slug]/page.tsx`, dir), "utf8");
     assert.match(src, /export const dynamicParams = false/, game);
-    const list = /generateStaticParams\(\) \{\s*return (\w+)\.map\(\(p\) => \(\{ slug: p\.slug \}\)\)/.exec(src)?.[1];
+    const list = /generateStaticParams\(\) \{\s*return (\w+)\.map\(\(p\) => \(\{ slug: (?:p\.slug|urlSlug\(p\.slug\)) \}\)\)/.exec(src)?.[1];
     const from = new RegExp(`import \\{[^}]*\\b${list}\\b[^}]*\\} from "@/(data/\\w+)"`).exec(src)?.[1];
     assert.ok(list && from, `${game}: no se reconoce su lista`);
     const slugs = new Set((await load(`${from}.ts`))[list].map((p) => p.slug));

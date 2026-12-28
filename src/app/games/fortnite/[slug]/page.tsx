@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import FortnitePavosClient from "@/components/game/FortnitePavosClient";
 import FortnitePaquetesClient from "@/components/game/FortnitePaquetesClient";
 import FortnitePasesClient from "@/components/game/FortnitePasesClient";
-import { ALL_FORTNITE_PRODUCTS, fortniteClock } from "@/data/fortnite";
+import { ALL_FORTNITE_PRODUCTS, fortniteClock, urlSlug } from "@/data/fortnite";
 import { productMetadata } from "@/lib/seo";
 
 // Se regenera cada hora: así los paquetes salen ya con las ofertas y los retiros del momento.
@@ -14,12 +14,14 @@ interface Props {
 
 export const dynamicParams = false; // un producto que no existe es un 404 del servidor
 export async function generateStaticParams() {
-  return ALL_FORTNITE_PRODUCTS.map((p) => ({ slug: p.slug }));
+  return ALL_FORTNITE_PRODUCTS.map((p) => ({ slug: urlSlug(p.slug) }));
 }
+
+const productOf = (slug: string) => ALL_FORTNITE_PRODUCTS.find((p) => urlSlug(p.slug) === slug);
 
 export async function generateMetadata({ params }: Props) {
   const { slug } = await params;
-  const product = ALL_FORTNITE_PRODUCTS.find((p) => p.slug === slug);
+  const product = productOf(slug);
   if (!product) notFound();
   // Los dos Club de Fortnite se llaman igual: el título dice cuál es.
   const CLUB_SUFFIX: Record<string, string> = { "club-turquia": " (Global)", "club-xbox": " (vía Xbox)" };
@@ -32,9 +34,9 @@ export default async function FortniteProductPage({ params }: Props) {
   const { slug } = await params;
   // Pavos, paquetes y pases (con el Club): cada grupo es una sola página con todas sus opciones;
   // el producto del enlace llega ya elegido.
-  const product = ALL_FORTNITE_PRODUCTS.find((p) => p.slug === slug);
+  const product = productOf(slug);
   if (!product) notFound();
-  if (product.productType === "pavos") return <FortnitePavosClient slug={slug} />;
-  if (product.productType === "paquete") return <FortnitePaquetesClient slug={slug} clock={fortniteClock()} />;
-  return <FortnitePasesClient slug={slug} />;
+  if (product.productType === "pavos") return <FortnitePavosClient slug={product.slug} />;
+  if (product.productType === "paquete") return <FortnitePaquetesClient slug={product.slug} clock={fortniteClock()} />;
+  return <FortnitePasesClient slug={product.slug} />;
 }

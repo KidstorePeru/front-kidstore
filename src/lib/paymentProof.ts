@@ -322,6 +322,7 @@ export function undrawnShare(rows: ArrayLike<number>[]): number {
   }
   return n / rows.length;
 }
+const PLAIN_BYTES = 0.03; // bytes por punto: una imagen de un solo color pesa menos; una captura con texto, casi siempre más
 const MAX_UNDRAWN = 0.15; // un poco menos abajo no quita nada: ahí van los botones del celular
 
 /** Tipo de la imagen si el servidor lo acepta, y si el archivo está entero (llega hasta su marca de final). */
@@ -358,14 +359,31 @@ async function asIs(file: File): Promise<PreparedProof> {
   return { data: preview.slice(preview.indexOf(",") + 1), preview, bytes: b.length };
 }
 
+/** Lienzo que se dibuja sin la parte gráfica del celular, que es la que falla en algunos Android. */
+const SOFT: CanvasRenderingContext2DSettings = { willReadFrequently: true };
+
 /** Algunos navegadores con protección contra el rastreo devuelven el lienzo en blanco o revuelto, se dibuje lo que se dibuje. */
-function canvasWorks(): boolean {
-  const ctx = document.createElement("canvas").getContext("2d");
+function canvasWorks(options?: CanvasRenderingContext2DSettings): boolean {
+  try {
+    const ctx = document.createElement("canvas").getContext("2d", options);
+    if (!ctx) return false;
+    ctx.fillStyle = "#c81e1e"; ctx.fillRect(0, 0, 1, 1);
+    ctx.fillStyle = "#1e1ec8"; ctx.fillRect(1, 0, 1, 1);
+    const d = ctx.getImageData(0, 0, 2, 1).data;
+    return [200, 30, 30, 255, 30, 30, 200, 255].every((v, i) => Math.abs(d[i] - v) <= 24);
+  } catch { return false; }
+}
+
+/** ¿Es el mismo JPEG que sale de un lienzo sin nada (blanco, o negro si ni el fondo se pintó)? */
+function isEmptyJpeg(preview: string, w: number, h: number, quality: number): boolean {
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", SOFT);
   if (!ctx) return false;
-  ctx.fillStyle = "#c81e1e"; ctx.fillRect(0, 0, 1, 1);
-  ctx.fillStyle = "#1e1ec8"; ctx.fillRect(1, 0, 1, 1);
-  const d = ctx.getImageData(0, 0, 2, 1).data;
-  return [200, 30, 30, 255, 30, 30, 200, 255].every((v, i) => Math.abs(d[i] - v) <= 24);
+  canvas.width = w;
+  canvas.height = h;
+  if (canvas.toDataURL("image/jpeg", quality) === preview) return true;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+  return canvas.toDataURL("image/jpeg", quality) === preview;
 }
 
 const notOpened = (file: File): ProofProblem => (/hei[cf]/i.test(`${file.type} ${file.name}`) ? "heic" : "unreadable");
@@ -385,9 +403,10 @@ export interface PreparedProof {
  * `payment`: es la captura del pago; una muy pequeña o de un solo color no se acepta. Si no sirve, lanza un Error cuyo
  * mensaje es un ProofProblem.
  *
- * Con una captura a medio guardar, o en un celular sin memoria, el navegador no falla: dibuja una imagen vacía o cortada.
- * Por eso se mira lo dibujado. Si no está entera se intenta de otras formas; si el archivo está bien y el que no puede es el
- * celular, va la imagen original; y si el archivo está incompleto, no se acepta («blank»).
+ * Con una captura a medio guardar, sin memoria, o en algunos Android (pasó con Chrome: todas las imágenes de un cliente
+ * salían blancas), el navegador no falla: dibuja una imagen vacía o cortada. Por eso se mira lo dibujado. Si no está entera se
+ * intenta de otras formas; si el archivo está bien y el que no puede es el celular, va la imagen original; y si el archivo
+ * está incompleto, no se acepta («blank»).
  */
 export async function prepareProof(file: File, { payment = false } = {}): Promise<PreparedProof> {
   const fail = (why: ProofProblem) => new Error(why);
@@ -397,64 +416,108 @@ export async function prepareProof(file: File, { payment = false } = {}): Promis
   if (file.size > MAX_INPUT) throw fail("too-big");
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const open = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
       el.onerror = () => reject(fail(notOpened(file)));
-      el.src = url;
+      el.src = src;
     });
+    const img = await open(url);
     let { width: w, height: h } = proofSize(img.naturalWidth, img.naturalHeight);
     if (payment && (Math.max(w, h) < MIN_SIDES[0] || Math.min(w, h) < MIN_SIDES[1])) throw fail("too-small");
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    if (!ctx || !canvasWorks()) return await asIs(file);
+    let canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+    let soft = false;
+    /**
+     * Cambia al lienzo SOFT; false si ya se estaba usando o tampoco sirve. No se usa desde el principio porque el JPEG sale con
+     * otros bytes y se perdería el aviso de «captura repetida», que compara el archivo exacto.
+     */
+    const softCanvas = () => {
+      if (soft) return false;
+      soft = true;
+      const other = document.createElement("canvas"), c = other.getContext("2d", SOFT);
+      if (!c || !canvasWorks(SOFT)) return false;
+      canvas = other;
+      ctx = c;
+      return true;
+    };
+    if (!(ctx && canvasWorks()) && !softCanvas()) return await asIs(file);
 
     let source: CanvasImageSource = img;
-    /** Dibuja la imagen. Con `look`, dice además si se ve y si llegó hasta abajo. */
+    /** Dibuja la imagen. Con `look`, dice además si se ve, si llegó hasta abajo y si es idéntica en todos sus puntos (`flat`). */
     const draw = (look = false) => {
+      if (!ctx) throw fail("unreadable");
       canvas.width = w;
       canvas.height = h;
       ctx.drawImage(source, 0, 0, w, h);
-      let blank = false, cut = false;
+      let blank = false, undrawn = 0, flat = false;
       if (look) {
         try {
           const rows = sampleRows(ctx.getImageData(0, 0, w, h).data, w, h);
           blank = isBlankImage(rows);
-          cut = undrawnShare(rows) > MAX_UNDRAWN;
-        } catch { blank = cut = true; } // sin memoria para el lienzo
+          undrawn = undrawnShare(rows);
+          flat = blank && rows.every((d) => d.every((v, i) => v === rows[0][i & 3]));
+        } catch { blank = flat = true; undrawn = 1; } // sin memoria para el lienzo
       }
       ctx.globalCompositeOperation = "destination-over"; // el blanco va detrás: capturas PNG con transparencia
       ctx.fillStyle = "#fff";
       ctx.fillRect(0, 0, w, h);
-      return { blank, cut };
+      return { blank, undrawn, flat, bad: blank || undrawn > MAX_UNDRAWN };
+    };
+    /** ¿Este celular sí dibuja imágenes? Se prueba con una de dos colores, del mismo tamaño. */
+    const drawsImages = async () => {
+      const kept = source;
+      try {
+        const test = document.createElement("canvas"), c = test.getContext("2d", SOFT);
+        if (!c) return false;
+        test.width = w;
+        test.height = h;
+        c.fillStyle = "#c81e1e"; c.fillRect(0, 0, w, h);
+        c.fillStyle = "#1e1ec8"; c.fillRect(0, 0, w, Math.ceil(h / 2));
+        source = await open(test.toDataURL("image/jpeg", 0.85));
+        return !draw(true).bad;
+      } catch { return false; } finally { source = kept; }
     };
     let seen = draw(true);
-    if (seen.blank || seen.cut) {
+    if (seen.bad) {
       await Promise.race([img.decode().catch(() => {}), pause(1500)]); // quizá aún no terminaba de abrirse
       await pause(200);
       seen = draw(true);
     }
-    if (seen.blank || seen.cut) {
+    if (seen.bad && softCanvas()) seen = draw(true);
+    if (seen.bad) {
       // createImageBitmap sí falla con un archivo incompleto. Safari antiguo no lo tiene.
       const bitmap = typeof createImageBitmap === "function" ? await createImageBitmap(file).catch(() => null) : null;
       if (!bitmap) return await asIs(file);
       source = bitmap;
-      if (draw(true).blank) {
-        let painted = false; // tras pintar el fondo, un lienzo que funciona ya no tiene nada transparente
-        try { painted = ctx.getImageData(0, 0, 1, 1).data[3] === 255; } catch { /* sin memoria para el lienzo */ }
-        if (!painted) return await asIs(file);
+      seen = draw(true);
+      if (seen.blank) {
+        // No se dibujó nada, o salió un solo color exacto (una foto oscura no lo es: siempre tiene ruido) y el archivo pesa
+        // demasiado para eso o tampoco se dibuja la imagen de prueba: el que falla es el celular.
+        const heavy = file.size > img.naturalWidth * img.naturalHeight * PLAIN_BYTES;
+        if (seen.undrawn === 1 || (seen.flat && (heavy || !(await drawsImages())))) return await asIs(file);
         if (payment) throw fail("blank"); // la imagen es así. En el chat sí vale: «me sale la pantalla negra»
+        if (seen.flat) {
+          // Por si acaso va la original, que se ve igual. Si no se puede enviar, va lo dibujado.
+          try { return await asIs(file); } catch (e) { if ((e as Error).message === "blank") throw e; }
+          draw();
+        }
       }
     }
-    for (let quality = 0.85; ; quality -= 0.15) {
+    for (let quality = 0.85; ;) {
       const preview = canvas.toDataURL("image/jpeg", quality);
-      // Sin memoria para el lienzo, algunos celulares devuelven una imagen vacía («data:,») en vez de un error.
-      if (!preview.startsWith("data:image/jpeg;base64,")) return await asIs(file);
       const data = preview.slice(preview.indexOf(",") + 1), bytes = Math.round(data.length * 0.75);
+      // Sin memoria para el lienzo, algunos celulares devuelven una imagen vacía («data:,») en vez de un error; en otros se
+      // dibuja bien pero se guarda una hoja vacía: si pesa como una (más ~2 KB de cabecera), se compara con ella.
+      if (!preview.startsWith("data:image/jpeg;base64,") || (!seen.flat && bytes < 2000 + w * h * PLAIN_BYTES && isEmptyJpeg(preview, w, h, quality))) {
+        if (!softCanvas()) return await asIs(file);
+        draw();
+        continue;
+      }
       if (bytes <= MAX_OUTPUT) return { data, preview, bytes };
       if (quality < 0.5) throw fail("too-big");
       w = Math.round(w * 0.85); // una foto con mucho detalle: un poco más pequeña y con menos calidad
       h = Math.round(h * 0.85);
+      quality -= 0.15;
       draw();
     }
   } finally {

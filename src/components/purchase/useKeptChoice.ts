@@ -4,6 +4,7 @@
 // Quien llega desde «Comprar de nuevo» encuentra los datos de su pedido ya puestos.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { cameBack } from "@/lib/backStep";
+import { slugInPath } from "@/lib/storeProducts";
 import { takeAgain, type AgainData } from "./again";
 
 const kept = new Map<string, unknown>();
@@ -23,9 +24,9 @@ export function useKeptChoice<T>(page: string, { items, select, data, restore, f
     if (done.current) return;
     done.current = true;
     const { page, items, select, restore, fill } = start.current;
-    const last = window.location.pathname.split("/").pop();
-    select(items.find((i) => i.slug === last)?.slug ?? null);
-    const again = takeAgain(last);
+    const path = window.location.pathname;
+    select(slugInPath(items, path));
+    const again = takeAgain(path.split("/").pop());
     if (again) fill(again);
     else if (cameBack() && kept.has(page)) restore(kept.get(page) as T);
   }, []);

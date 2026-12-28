@@ -5,7 +5,7 @@ import { ImagePlus, RotateCw, SendHorizontal, X, Zap } from "lucide-react";
 import { chatTokens, plainChat, toggleMark } from "@/lib/chatFormat";
 import { CHAT_MAX_TEXT } from "@/lib/orderChat";
 import { type QuickReply, type ReplyGroup, searchKey } from "../quickReplies";
-import { ErrorLine } from "./bits";
+import { ErrorLine, ScrollRow } from "./bits";
 import { type Draft, MAX_SHOTS, type Outgoing, readShots } from "./store";
 
 /** Los atajos llevan un emoji delante en sus datos; en los botones sobra. */
@@ -124,15 +124,17 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: 
         </div>
       )}
 
-      <div className="-mx-3 flex items-center gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex items-center gap-1.5">
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={openMenu} aria-expanded={!!menu} title="Todos los atajos de este pedido (también escribiendo «/»)"
           className="inline-flex min-h-10 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-soft px-3.5 text-[13px] font-bold text-primary lg:min-h-8 lg:px-3">
           <Zap size={15} aria-hidden /> Atajos {wide && <kbd className="rounded border border-line bg-card px-1.5 font-mono text-xs text-muted">/</kbd>}
         </button>
-        {chips.map((r) => (
-          <button key={r.id} type="button" onClick={() => apply(r, false)} title={plainChat(r.text)}
-            className="inline-flex min-h-10 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-line bg-card px-3.5 text-[13px] font-semibold text-muted transition-colors hover:border-primary hover:text-ink lg:min-h-8 lg:px-3">{plain(r.label)}</button>
-        ))}
+        <ScrollRow key={chips.map((r) => r.id).join()} label="Atajos más usados">
+          {chips.map((r) => (
+            <button key={r.id} type="button" onClick={() => apply(r, text.startsWith("/") && !text.includes("\n"))} title={plainChat(r.text)}
+              className="inline-flex min-h-10 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-line bg-card px-3.5 text-[13px] font-semibold text-muted transition-colors hover:border-primary hover:text-ink lg:min-h-8 lg:px-3">{plain(r.label)}</button>
+          ))}
+        </ScrollRow>
       </div>
 
       {shots.length > 0 && (

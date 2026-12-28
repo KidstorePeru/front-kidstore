@@ -8,7 +8,7 @@ import { useVisibility } from "@/context/VisibilityContext";
 import type { WishlistItem } from "@/context/WishlistContext";
 import { cartSlugForWish } from "@/lib/cartRefresh";
 import { hiddenInStore } from "@/lib/cartVisibility";
-import { discountOf } from "@/lib/storeProducts";
+import { discountOf, productHref } from "@/lib/storeProducts";
 import { useT } from "@/i18n";
 
 const REGION_EN: Record<string, string> = {
@@ -38,7 +38,7 @@ export default function WishCard({ item, onRemove, as: Name = "h2" }: { item: Wi
   const region = EN ? (REGION_EN[item.region] ?? item.region) : item.region;
   // Cada producto pide sus datos (UID, plataforma, Epic ID, servidor…) en su página: desde aquí se va a ella en vez de
   // agregarlo incompleto al carrito.
-  const href = gone ? `/games/${item.gameSlug}` : `/games/${item.gameSlug}/${item.slug}`;
+  const href = gone ? `/games/${item.gameSlug}` : productHref({ game: item.gameSlug, slug: item.slug });
 
   return (
     <li className="game-card relative flex flex-col">

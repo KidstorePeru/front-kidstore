@@ -1,6 +1,6 @@
 // Capturas que salen en blanco o cortadas (src/lib/paymentProof.ts → prepareProof): no se envían sin avisar, y una captura
 // buena nunca se rechaza porque el celular no pueda dibujarla (el cliente ya pagó). El navegador se imita aquí: `paints`
-// dice cuánto se dibuja en cada intento (0 = nada, 1 = entera).
+// dice cuánto se dibuja en cada intento (0 = nada, 1 = entera), con qué imagen y si el lienzo es el que no usa la parte gráfica.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { imageFile, isBlankImage, prepareProof, proofProblem, undrawnShare } from "../src/lib/paymentProof.ts";
@@ -45,16 +45,18 @@ test("un archivo está entero solo si llega a su marca de final", () => {
   for (const b of [bytes("GIF89a"), bytes([0, 0, 0, 24], "ftypheic"), new Uint8Array()]) assert.equal(imageFile(b), null);
 });
 
-let paints, tries, honest, memory, encodes, bitmap;
-beforeEach(() => { paints = () => 1; tries = 0; honest = memory = encodes = true; bitmap = async () => ({ kind: "bitmap" }); });
+// honest: getImageData dice la verdad (false = todo blanco; "lanza" = da error); soloSoft: el otro lienzo sí funciona.
+let paints, tries, honest, memory, encodes, bitmap, soloSoft;
+beforeEach(() => { paints = () => 1; tries = 0; honest = memory = encodes = true; soloSoft = false; bitmap = async () => ({ kind: "bitmap" }); });
 
-globalThis.Image = class { naturalWidth = 200; naturalHeight = 400; set src(_) { queueMicrotask(() => this.onload()); } decode() { return Promise.resolve(); } };
+globalThis.Image = class { naturalWidth = 200; naturalHeight = 400; set src(v) { if (v.startsWith("data:")) this.kind = "prueba"; queueMicrotask(() => this.onload()); } decode() { return Promise.resolve(); } };
 globalThis.createImageBitmap = (f) => bitmap(f);
 globalThis.FileReader = class { readAsDataURL(b) { b.arrayBuffer().then((a) => { this.result = `data:${b.type};base64,${Buffer.from(a).toString("base64")}`; this.onload(); }); } };
 globalThis.document = { createElement: () => {
   let px = [], share = 0, w = 300, h = 150;
   const clear = () => { px = rows(h, w, [0, 0, 0], 0); };
   clear();
+  let soft = false;
   const ctx = { fillStyle: "", globalCompositeOperation: "source-over",
     fillRect(x, y, fw, fh) {
       if (!memory && fw > 1) return;
@@ -62,18 +64,21 @@ globalThis.document = { createElement: () => {
       for (let k = y; k < y + fh; k++) for (let i = x; i < x + fw; i++) if (this.globalCompositeOperation === "source-over" || !px[k][i * 4 + 3]) px[k].set([...color, 255], i * 4);
     },
     drawImage(src) {
-      tries++; share = paints(tries, src.kind ?? "img");
+      tries++; share = paints(tries, src.kind ?? "img", soft);
       if (share === "blanca") { px = rows(h, w, WHITE); return; }
+      if (share === "oscura") { px = rows(h, w, [12, 12, 14]); px.forEach((d, y) => { for (let i = 0; i < d.length; i += 4) d[i] += (i / 4 + y) % 5; }); return; }
       for (let y = 0; y < h * share; y++) { ink(px[y], 0, w, PURPLE); if (y % 20 < 8) ink(px[y], 20, 40, WHITE); }
     },
     getImageData(x, y, gw, gh) {
-      if (!honest) return { data: rows(1, gw * gh, WHITE)[0] };
+      const ok = honest === true || (soloSoft && soft);
+      if (!ok && honest === "lanza") throw new RangeError("sin memoria");
+      if (!ok) return { data: rows(1, gw * gh, WHITE)[0] };
       const out = new Uint8ClampedArray(gw * gh * 4);
       for (let k = 0; k < gh; k++) out.set(px[y + k].subarray(x * 4, (x + gw) * 4), k * gw * 4);
       return { data: out };
     } };
-  return { getContext: () => ctx, get width() { return w; }, set width(v) { w = v; clear(); ctx.globalCompositeOperation = "source-over"; }, get height() { return h; }, set height(v) { h = v; clear(); },
-    toDataURL: () => (encodes ? `data:image/jpeg;base64,${Buffer.from(`dibujada ${share} fondo ${px[h - 1][3]}`).toString("base64")}` : "data:,") };
+  return { getContext: (_, o) => { soft = !!o?.willReadFrequently; return ctx; }, get width() { return w; }, set width(v) { w = v; clear(); ctx.globalCompositeOperation = "source-over"; }, get height() { return h; }, set height(v) { h = v; clear(); },
+    toDataURL: () => (encodes === "vacía" && !(soloSoft && soft && share) ? "data:image/jpeg;base64,dmFjaWE=" : encodes || (soloSoft && soft) ? `data:image/jpeg;base64,${Buffer.from(`dibujada ${share} fondo ${px[h - 1][3]}`).toString("base64")}` : "data:,") };
 } };
 
 const file = (b = PNG, type = "image/png", name = "captura.png") => new File([b], name, { type });
@@ -119,7 +124,46 @@ test("el archivo está bien y el que no puede es el celular: va la imagen origin
   assert.equal(await why(file(new Uint8Array(3 * 1024 * 1024 + 1))), "too-big");
 });
 
-test("de un solo color de verdad: como pago no; en el chat sí («me sale la pantalla negra»)", async () => {
-  paints = () => "blanca";
+test("Android que dibuja todo en blanco: se usa el otro lienzo y, si tampoco, va la original (también en el chat)", async () => {
+  bitmap = async () => ({ kind: "bitmap" });
+  paints = (_n, _kind, soft) => (soft ? 1 : 0); assert.match(await text(file()), /^dibujada 1/);
+  const heavy = bytes(PNG.slice(0, 8), new Array(5000).fill(65), PNG.slice(8)); // pesa mucho para ser de un solo color
+  for (const o of [{ payment: true }, {}]) {
+    const sent = async (f, b) => assert.deepEqual(new Uint8Array(Buffer.from((await prepareProof(f, o)).data, "base64")), b);
+    paints = () => 0; await sent(file(), PNG);
+    paints = () => "blanca"; await sent(file(heavy), heavy);
+    paints = () => 1; encodes = "vacía"; await sent(file(), PNG); encodes = true;
+  }
+});
+
+test("de un solo color de verdad (la imagen de prueba sí se dibuja): como pago no; en el chat sí («me sale la pantalla negra»)", async () => {
+  paints = (_n, kind) => (kind === "prueba" ? 1 : "blanca");
   assert.equal(await why(file()), "blank"); assert.equal(await why(file(), {}), "aceptada");
+  // Un formato que no se puede enviar tal cual: en el chat va lo que se dibujó.
+  assert.match(await text(file(bytes([0, 0, 0, 24], "ftypheic"), "image/heic"), {}), /^dibujada blanca/);
+});
+
+test("foto oscura en un celular sano: en el chat se reduce como siempre, y como pago no vale por mucho que pese", async () => {
+  paints = () => "oscura";
+  const big = new Uint8Array(4 * 1024 * 1024); big.set(JPG);
+  assert.match(await text(file(big, "image/jpeg"), {}), /^dibujada oscura/);
+  assert.equal(await why(file(big, "image/jpeg")), "blank");
+});
+
+test("recibo muy liviano en un Android que lo dibuja todo blanco: va el original, también como pago", async () => {
+  paints = () => "blanca"; // la imagen de prueba también sale blanca
+  const light = bytes(PNG.slice(0, 8), new Array(900).fill(65), PNG.slice(8)); // 200×400 puntos: por peso podría ser una hoja en blanco
+  for (const o of [{ payment: true }, {}]) assert.deepEqual(new Uint8Array(Buffer.from((await prepareProof(file(light), o)).data, "base64")), light);
+});
+
+test("captura de más de 3 MB en un celular que no guarda o no deja leer su lienzo: se usa el otro y no sale «muy pesada»", async () => {
+  const big = new Uint8Array(4 * 1024 * 1024); big.set(PNG);
+  soloSoft = true;
+  for (const o of [{ payment: true }, {}]) {
+    for (const bad of [false, "vacía"]) { encodes = bad; assert.match(await text(file(big), o), /^dibujada 1/, String(bad)); }
+    encodes = true;
+    for (const bad of [false, "lanza"]) { honest = bad; assert.match(await text(file(big), o), /^dibujada 1/, String(bad)); }
+    honest = true;
+  }
+  soloSoft = false; honest = "lanza"; assert.equal(await original(file(), PNG), "data:image/png");
 });

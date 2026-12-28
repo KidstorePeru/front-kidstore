@@ -77,8 +77,8 @@ export const SHOP_LANGS = {
     backToRender: "Volver a la imagen principal",
     buyNow: "Comprar ahora",
     whatsapp: "WhatsApp",
-    // Las dos webs comparten los bots del 0001 al 0020; con las 48 h cumplidas la entrega es inmediata (ver lib/netInvite.ts).
-    netTitle: "¿Ya tienes a uno de nuestros bots (del 0001 al 0020) como amigo hace 48 h o más?",
+    // Las dos webs comparten los bots; con las 48 h cumplidas la entrega es inmediata (ver lib/netInvite.ts).
+    netTitle: "¿Ya tienes a uno de nuestros bots como amigo hace 48 h o más?",
     netText: "Cómpralo en KidStorePeru.net: con saldo cargado, la entrega es inmediata, a cualquier hora y sin contraseña.",
     waMsg: (name: string, type: string, vb: string, price: string) =>
       `Hola! Quiero comprar:\n🎮 *${name}*\n${type ? `📦 ${type}\n` : ""}🪙 ${vb} V-Bucks\n💰 ${price}\n\n¿Puedes ayudarme?`,
@@ -170,7 +170,7 @@ export const SHOP_LANGS = {
     backToRender: "Back to the main image",
     buyNow: "Buy now",
     whatsapp: "WhatsApp",
-    netTitle: "Added one of our bots (0001 to 0020) at least 48 h ago?",
+    netTitle: "Added one of our bots at least 48 h ago?",
     netText: "Buy it on KidStorePeru.net: with your balance loaded, delivery is immediate, at any hour and with no password.",
     waMsg: (name: string, type: string, vb: string, price: string) =>
       `Hi! I want to buy:\n🎮 *${name}*\n${type ? `📦 ${type}\n` : ""}🪙 ${vb} V-Bucks\n💰 ${price}\n\nCan you help me?`,

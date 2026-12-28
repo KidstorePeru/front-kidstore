@@ -1,6 +1,6 @@
 // Todos los productos de la tienda en una sola lista (juego, pestaña, precio de hoy e imagen): la usan el buscador y las
 // ofertas de la portada. Salen de src/data; aquí no se escribe ningún precio.
-import { ALL_FORTNITE_PRODUCTS, fortniteClock, isOnSale, productAt } from "@/data/fortnite";
+import { ALL_FORTNITE_PRODUCTS, fortniteClock, isOnSale, productAt, urlSlug } from "@/data/fortnite";
 import { ALL_WILDRIFT_PRODUCTS } from "@/data/wildrift";
 import { ALL_MARVEL_RIVALS_PRODUCTS } from "@/data/marvelrivals";
 import { ALL_POKEMON_GO_PRODUCTS } from "@/data/pokemongo";
@@ -94,7 +94,12 @@ export function gamePrices(game: Game, isVisible: (key: string) => boolean): { f
   return { from: Math.min(...list.map((p) => p.price)), best: Math.max(0, ...list.map((p) => p.discount ?? 0)) };
 }
 
-export const productHref = (p: Pick<StoreProduct, "game" | "slug">) => `/games/${p.game}/${p.slug}`;
+export const productHref = (p: Pick<StoreProduct, "game" | "slug">) => `/games/${p.game}/${urlSlug(p.slug)}`;
+/** Al revés: qué opción dice la dirección (null = ninguna de esa página). */
+export const slugInPath = (items: readonly { slug: string }[], path: string) => {
+  const last = path.split("/").pop();
+  return items.find((i) => urlSlug(i.slug) === last)?.slug ?? null;
+};
 
 /** Descuento real en %, o 0. */
 export const discountOf = (p: Pick<StoreProduct, "price" | "priceOld">) =>

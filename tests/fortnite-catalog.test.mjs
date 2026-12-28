@@ -3,8 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
+import { loadPage } from "./paginas.mjs";
 
-const { ALL_FORTNITE_PRODUCTS, FORTNITE_CHANGES, fortniteClock, isOnSale, productAt } = await import("../src/data/fortnite.ts");
+const { ALL_FORTNITE_PRODUCTS, FORTNITE_CHANGES, fortniteClock, isOnSale, productAt, urlSlug } = await import("../src/data/fortnite.ts");
+const { productHref, slugInPath } = await loadPage("lib/storeProducts.ts");
 const bySlug = (slug) => ALL_FORTNITE_PRODUCTS.find((x) => x.slug === slug);
 const lima = (y, mo, d, h = 0, mi = 0) => Date.UTC(y, mo - 1, d, h + 5, mi);
 
@@ -43,7 +45,7 @@ test("lo retirado redirige a su página y el producto nuevo no", async () => {
   assert.equal(to["/games/fortnite/mainframe-break-pack"], "/games/fortnite/paquetes");
   assert.equal(to["/games/fortnite/pase-musical"], "/games/fortnite/pases");
   assert.equal(to["/games/fortnite/pase-og"], "/games/fortnite/pases");
-  for (const p of ALL_FORTNITE_PRODUCTS) assert.equal(to[`/games/fortnite/${p.slug}`], undefined, p.slug);
+  for (const p of ALL_FORTNITE_PRODUCTS) assert.equal(to[`/games/fortnite/${urlSlug(p.slug)}`], undefined, p.slug);
 });
 
 test("Dorado táctico y Leyendas glaciales: a la mitad en las dos regiones hasta el 6 de enero a las 7:00 pm de Lima", () => {
@@ -75,4 +77,15 @@ test("la fecha del aviso se escribe igual en todas partes", async () => {
   assert.equal(limaDateTime(lima(2027, 1, 6, 19), true), "January 6, 7:00 PM");
   assert.equal(limaDateTime(lima(2026, 12, 31, 0, 5), false), "31 de diciembre, 12:05 a. m.");
   assert.equal(limaDateTime(lima(2026, 12, 31, 12), true), "December 31, 12:00 PM");
+});
+
+test("el Club Global dice «club-global» en su dirección, y la antigua («turquia») lleva a la nueva", async () => {
+  assert.equal(urlSlug("club-turquia"), "club-global");
+  for (const p of ALL_FORTNITE_PRODUCTS) if (p.slug !== "club-turquia") assert.equal(urlSlug(p.slug), p.slug);
+  assert.equal(bySlug("club-global"), undefined, "el código interno no cambia: lo usan los pedidos y el servidor");
+  for (const [p, href] of ALL_FORTNITE_PRODUCTS.map((x) => [x, productHref({ game: "fortnite", slug: x.slug })])) assert.equal(slugInPath(ALL_FORTNITE_PRODUCTS, href), p.slug, href); // al abrirla queda elegido
+  assert.equal(slugInPath(ALL_FORTNITE_PRODUCTS, "/games/fortnite/pases"), null);
+  const { default: config } = await import("../next.config.ts");
+  const found = (await config.redirects()).filter((r) => r.source.endsWith("/club-turquia"));
+  assert.deepEqual(found, [{ source: "/games/fortnite/club-turquia", destination: "/games/fortnite/club-global", permanent: true }]);
 });
