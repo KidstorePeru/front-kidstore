@@ -5,7 +5,7 @@ import { CircleCheck, Clock, Gift, Loader2, Send, TriangleAlert, Users } from "l
 import { GiftBoxed, type GiftFacts, GiftNotice } from "@/components/purchase/GiftNotice";
 import { api } from "@/lib/api";
 import { realNow } from "@/lib/clock";
-import { giftPlatformLabel, type GiftForCustomer, giftTitle, lostTrack, mustAdd, needsAdd, tooLate } from "@/lib/giftCheck";
+import { giftPlatformLabel, type GiftForCustomer, giftTitle, inLine, lostTrack, mustAdd, needsAdd, tooLate } from "@/lib/giftCheck";
 import { limaWhen } from "@/lib/limaWhen";
 import StepCard, { TAGS } from "./StepCard";
 import type { OrderChatData } from "./chat/useOrderChat";
@@ -79,7 +79,7 @@ export function GiftPlayers({ gift, EN, paid }: { gift: OrderGift; EN: boolean; 
         );
       })}
       {gift.error && <p role="alert" className="text-[13px] font-semibold text-danger">{EN ? "We couldn't check. Try again in a moment." : "No pudimos comprobarlo. Inténtalo de nuevo en un momento."}</p>}
-      {!paid && gifts.some((g) => g.items.some((i) => i.state === "waiting")) && <p className="text-[13px] text-muted">{EN ? "It goes out once we confirm your payment." : "Sale cuando confirmemos tu pago."}</p>}
+      {!paid && gifts.some((g) => !inLine(g) && g.items.some((i) => i.state === "waiting")) && <p className="text-[13px] text-muted">{EN ? "It goes out once we confirm your payment." : "Sale cuando confirmemos tu pago."}</p>}
     </div>
   );
 }

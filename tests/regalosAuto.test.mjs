@@ -86,9 +86,22 @@ test("va con otro que espera la amistad, pero este sale ya: no es «ya no da tie
 
 test("amigos, pero sin poder enviar: solo se habla del límite del día cuando es eso", () => {
   for (const EN of [false, true]) {
-    assert.match(G.giftSays({ status: "unavailable", readyAt: iso(9) }, EN).text, EN ? /today's gift limit/ : /límite de regalos/);
-    assert.doesNotMatch(Object.values(G.giftSays({ status: "unavailable", readyAt: null }, EN)).join(" "), EN ? /limit|Fortnite allows/ : /límite|Fortnite lo permita/);
+    assert.match(G.giftSays({ status: "unavailable", readyAt: iso(9) }, EN).text, EN ? /5 gifts every 24 hours/ : /5 regalos cada 24 horas/);
+    for (const paid of [false, true]) assert.match(G.giftSays({ status: "unavailable", message: "Ahora no podemos.", readyAt: new Date(Date.now() + 9 * 3_600_000).toISOString() }, EN, paid).more, EN ? /nother one frees up .*\d:\d\d\s.M \(Peru time\)/ : /e libera otro .*\d:\d\d\s.\.\sm\. \(hora de Perú\)/);
+    assert.doesNotMatch(Object.values(G.giftSays({ status: "unavailable", readyAt: null }, EN)).join(" "), EN ? /24 hours|frees up/ : /24 horas|libera/);
   }
+});
+
+test("tiene pocos bots: se le recomienda agregar más, antes y después de pagar", () => {
+  const at = iso(9);
+  for (const EN of [false, true]) for (const status of ["ready", "waiting_friendship", "pending_acceptance", "unavailable"]) {
+    assert.match(G.botsTip({ status, added: 1 }, EN), EN ? /^You only have 1 of our \d+ bots/ : /^Solo tienes 1 de nuestros \d+ bots/);
+    assert.match(G.botsTip({ status, added: 3 }, EN), EN ? /^You have 3/ : /^Tienes 3/);
+    for (const added of [undefined, 0, 5, 12]) assert.equal(G.botsTip({ status, added }, EN), null);
+  }
+  // Le toca agregar a otra cuenta, o no se sabe: eso ya se le dice aparte.
+  for (const a of [{ status: "pending_acceptance", accounts: ["K1"], added: 1 }, { status: "not_added", added: 0 }, { status: "unknown", added: 1 }]) assert.equal(G.botsTip(a, false), null);
+  assert.doesNotMatch(G.giftSays({ status: "unavailable", readyAt: at, added: 1 }, false).text, /pavos|recarg/);
 });
 
 test("al regalo le falta algo del dueño: es una tarea cuando ya tendría que salir, no mientras corren las 48 h", () => {
@@ -101,7 +114,10 @@ test("al regalo le falta algo del dueño: es una tarea cuando ya tendría que sa
 });
 
 test("el mensaje de la API se muestra tal cual en español; en inglés, el nuestro", () => {
-  for (const status of ["ready", "waiting_friendship", "pending_acceptance", "not_added", "unavailable"]) {
+  // «unavailable» no: el suyo no dice por qué ni la hora. Salvo que una parte sí salga ya.
+  const part = "Podemos enviarte una parte ahora y el resto en 5 h.";
+  assert.equal(G.giftSays({ status: "unavailable", message: part, readyAt: iso(5) }, false).text, part);
+  for (const status of ["ready", "waiting_friendship", "pending_acceptance", "not_added"]) {
     const a = { status, message: "Texto de la API.", readyAt: iso(30) };
     assert.equal(G.giftSays(a, false).text, "Texto de la API.", status);
     assert.doesNotMatch(G.giftSays(a, true).text, /API|amigo|Fortnite exige/, status);
@@ -139,9 +155,14 @@ test("«Mi pedido»: sin confirmar el pago no dice que ya se envía, y sin tiemp
   const g = (status, extra = {}) => ({ player: "Ana", platform: "epic", status, message: "", readyAt: null, accounts: ["K1"], addBefore: null, items: [{ name: "Pico", state: "waiting" }], ...extra });
   for (const s of ["ready", "unavailable", "unknown", "checking"]) {
     assert.equal(G.giftTitle([g(s)], false, false), "Tu regalo sale al confirmar tu pago", s);
-    assert.match(G.giftTitle([g(s)], false), /Estamos enviando/, s);
+    assert.match(G.giftTitle([g(s)], false), s === "unavailable" ? /^Tu regalo sigue en la cola$/ : /Estamos enviando/, s);
   }
+  assert.equal(G.giftTitle([g("unavailable")], true), "Your gift is still in line");
+  assert.equal(G.giftTitle([g("unavailable", { items: [{ name: "Pico", state: "sent" }, { name: "Traje", state: "waiting" }] })], false), "Tu regalo sigue en la cola", "solo cuenta lo que falta");
+  assert.match(G.giftTitle([g("unavailable", { message: "Podemos enviarte una parte ahora y el resto después." })], false), /Estamos enviando/);
   assert.match(G.giftTitle([g("waiting_friendship")], false, false), /sale solo/);
+  const busy = g("unavailable", { readyAt: new Date(Date.now() + 20 * 3600_000).toISOString() });
+  assert.equal(G.giftTitle([busy], false, false), "Tu regalo espera un envío libre"); assert.deepEqual([G.inLine(busy), G.inLine(g("unavailable", { slotLate: true })), G.inLine(g("unavailable")), G.inLine(g("ready"))], [true, true, false, false]);
   const item = (name, late, state = "waiting") => ({ name, state, ...(late ? { late } : {}) });
   for (const s of ["not_added", "pending_acceptance", "waiting_friendship"]) {
     const past = g(s, { items: [item("Pico", true)] });
@@ -253,4 +274,32 @@ test("las horas van en hora de Perú, iguales que en los mensajes del servidor",
     assert.equal(plain(limaWhen(at, false, NOW)), plain(theirs(at, "ES", NOW)), at);
     assert.equal(plain(limaWhen(at, true, NOW)), plain(theirs(at, "EN", NOW)), at);
   }
+});
+
+test("ya son amigos y no hay envíos libres: se dice por qué, con su hora, y sin prometer lo que no llega", () => {
+  const at = new Date(Date.now() + 20 * 3600_000).toISOString(), a = (extra = {}) => ({ status: "unavailable", message: "", readyAt: at, accounts: [], added: 1, ...extra });
+  const all = (x, EN = false) => { const s = G.giftSays(x, EN); return `${s.text} ${s.more ?? ""}`; };
+  assert.match(all(a()), /5 regalos cada 24 horas[\s\S]*libera otro/i); assert.match(all(a(), true), /5 gifts every 24 hours[\s\S]*frees up/i);
+  const late = a({ readyAt: null, slotLate: true });
+  assert.match(all(late), /podría irse de la tienda antes[\s\S]*te escribe por el chat/); assert.match(all(late, true), /could leave the shop before/);
+  assert.equal(G.botsTip(late, false), null); assert.ok(G.botsTip(a(), false));
+  const part = a({ message: "Podemos enviarte una parte ahora y el resto después." });
+  assert.match(all(part), /una parte ahora[\s\S]*el resto puede salir desde/i); assert.match(all(part, true), /part of your order now[\s\S]*the rest can go out from/i);
+  // Uno o varios, y con otro que todavía no cumple sus 48 h: igual que el chat.
+  assert.match(all(a({ bots: 1 })), /el bot que agregaste no tiene envíos/); assert.match(all(a({ bots: 2, added: 2 })), /los bots que agregaste no tienen envíos/); assert.match(all(a({ bots: 1, added: 3 })), /el bot que cumplió sus 48 horas no tiene envíos/);
+  assert.match(all(a({ bots: 1, added: 3 }), true), /the bot past its 48 hours has no gifts left/); assert.match(all(a({ bots: 1, readyAt: null })), /El bot que agregaste no puede enviarlo/);
+  // Sale antes con otro de los que agregó: ya son amigos, no se le habla de «48 horas de amistad» como si no lo fueran.
+  const y = a({ status: "waiting_friendship", bots: 1, added: 2 });
+  assert.match(all(y), /el bot que cumplió sus 48 horas no puede enviarlo ahora: otro de los que agregaste[\s\S]*tu regalo puede salir/i); assert.match(all(y, true), /another one you added/); assert.doesNotMatch(all(y), /Ya casi/);
+  assert.match(all({ ...y, bots: 0, added: 1 }), /Ya casi/);
+  const v = { id: "x", name: "Pico", ok: false, reason: "slots", leavesAt: new Date(Date.now() + 6 * 3600_000).toISOString(), from: at };
+  assert.match(G.lateReason(v, false), /antes de que se libere otro envío para ti/); assert.match(G.lateReason(v, true), /before another gift frees up for you/); assert.doesNotMatch(G.lateReason(v, false), /48/);
+});
+
+test("panel: sin un envío libre antes de que salga de la tienda, le toca al equipo", () => {
+  const h = (n) => new Date(Date.now() + n * 3600_000).toISOString();
+  const row = (gift) => ({ id: 1, item: 1, game: A.GIFT_GAME, status: "processing", since: h(-1), gift: { friend: "unavailable", ...gift } });
+  const o = (r) => ({ status: "procesando", items: [{ itemId: 1 }], auto: [r] }), late = row({ readyAt: h(20), leaves: h(6), slotLate: true });
+  assert.equal(A.autoStage(o(late), Date.now()), "stuck"); assert.equal(A.giftLabel(late).text, "Sin envíos a tiempo");
+  assert.notEqual(A.giftLabel(row({ readyAt: h(20), leaves: h(60) })).text, "Sin envíos a tiempo");
 });

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { FIRST_BOT, FORTNITE_BOTS, LAST_BOT, suggestedBot } from "../src/data/fortniteBots.ts";
+import { BOT_COUNT, ENOUGH_BOTS, FIRST_BOT, FORTNITE_BOTS, LAST_BOT, suggestedBot } from "../src/data/fortniteBots.ts";
 
 const BACK = new URL("../../back-kidstore-main/src/", import.meta.url);
 const read = (files) => files.map((f) => new URL(f, import.meta.url)).filter((f) => existsSync(f)).map((f) => [f.pathname.split("/").pop(), readFileSync(f, "utf8")]);
@@ -15,7 +15,7 @@ test("están todos, sin repetir y los diez últimos primero; el servidor nombra 
   assert.deepEqual(FORTNITE_BOTS, [...sorted.slice(n - 10), ...sorted.slice(0, n - 10)]);
   if (existsSync(BACK)) {
     const back = await import(new URL("lib/bots.js", BACK).href);
-    assert.deepEqual([back.BOTS, back.FIRST_BOT, back.LAST_BOT], [n, FIRST_BOT, LAST_BOT]);
+    assert.deepEqual([back.BOTS, back.FIRST_BOT, back.LAST_BOT, back.ENOUGH_BOTS], [n, FIRST_BOT, LAST_BOT, ENOUGH_BOTS]); assert.equal(BOT_COUNT, n);
   }
 });
 

@@ -18,39 +18,39 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import ReviewBadge from "@/components/reviews/ReviewBadge";
 import { CopyStatus, FORTNITE, FORTNITE_OWN_PAGES, fortniteTabHref, getTabs } from "@/components/game/FortnitePurchaseParts";
-import { FORTNITE_BOTS } from "@/data/fortniteBots";
+import { ENOUGH_BOTS, FORTNITE_BOTS } from "@/data/fortniteBots";
 import { useCopied } from "@/components/purchase/useCopied";
 
 // ─── AGREGAR BOTS ────────────────────────────────────────
 function TabBots({ EN, shopHref }: { EN: boolean; shopHref: string | null }) {
   const { copied, failed, copy } = useCopied();
   const steps = EN
-    ? ["Copy any of these IDs.", <>In Fortnite or the Epic Games app: <b>Friends → Add friend</b>.</>, <>Wait <b>48 hours</b> and place your order.</>]
-    : ["Copia cualquiera de estos ID.", <>En Fortnite o la app de Epic Games: <b>Amigos → Agregar amigo</b>.</>, <>Espera <b>48 horas</b> y haz tu pedido.</>];
+    ? ["Copy several of these IDs.", <>In Fortnite or the Epic Games app: <b>Friends → Add friend</b>.</>, <>Wait <b>48 hours</b> and place your order.</>]
+    : ["Copia varios de estos ID.", <>En Fortnite o la app de Epic Games: <b>Amigos → Agregar amigo</b>.</>, <>Espera <b>48 horas</b> y haz tu pedido.</>];
 
   return (
     <>
       <GameHeader EN={EN} game={FORTNITE} section={EN ? "Add bots" : "Agregar bots"} rating={false}
-        title={EN ? "Add one of our bots" : "Agrega a uno de nuestros bots"}
+        title={EN ? "Add our bots" : "Agrega a nuestros bots"}
         facts={[
           { icon: "gift", text: EN ? "To receive gifts" : "Para recibir regalos" },
-          { icon: "user", text: EN ? "One is enough" : "Basta con uno" },
+          { icon: "user", text: EN ? `Best with ${ENOUGH_BOTS} or more` : `Mejor ${ENOUGH_BOTS} o más` },
           { icon: "safe", text: EN ? "No password" : "Sin contraseña" },
         ]} />
       <div className="mx-auto max-w-[1200px] space-y-4 px-3 py-4 sm:px-4 lg:space-y-6 lg:px-8 lg:py-8">
         <div className="grid gap-4 lg:grid-cols-[1fr_1fr] lg:gap-6">
           <section className="panel p-4 sm:p-6">
-            <h2 className="mb-4 text-[17px] font-bold text-ink">{EN ? "How to add one" : "Cómo agregarlo"}</h2>
+            <h2 className="mb-4 text-[17px] font-bold text-ink">{EN ? "How to add them" : "Cómo agregarlos"}</h2>
             <ol className="space-y-3">
               {steps.map((s, i) => (
                 <li key={i} className="flex items-center gap-3 text-[15px] leading-snug text-ink"><StepNumber n={i + 1} /><span>{s}</span></li>
               ))}
             </ol>
           </section>
-          <NoticeBox tone="info" icon={<Clock size={19} />} title={EN ? "Why add a bot?" : "¿Por qué agregar un bot?"}>
+          <NoticeBox tone="info" icon={<Clock size={19} />} title={EN ? "Why add several?" : "¿Por qué agregar varios?"}>
             {EN
-              ? <>To send you gifts in Fortnite we must be friends for at least <b>48 hours</b> before your order. Add any of these IDs from the Epic Games app and then place your order.</>
-              : <>Para enviarte regalos en Fortnite debemos ser amigos por al menos <b>48 horas</b> antes de tu pedido. Agrega cualquiera de estos ID desde la app de Epic Games y luego realiza tu compra.</>}
+              ? <>To send you gifts in Fortnite we must be friends for at least <b>48 hours</b> before your order. Each bot sends just <b>5 gifts every 24 hours</b>: if you have several and one runs out, another sends yours.</>
+              : <>Para enviarte regalos en Fortnite debemos ser amigos por al menos <b>48 horas</b> antes de tu pedido. Cada bot envía solo <b>5 regalos cada 24 horas</b>: si tienes varios y uno se queda sin envíos, otro te manda el tuyo.</>}
           </NoticeBox>
         </div>
 

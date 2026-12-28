@@ -1,9 +1,10 @@
 "use client";
 // Aviso de la comprobación de un regalo (lib/giftCheck.ts). El mismo en la ficha del objeto, la compra y «Mi pedido».
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { CheckCircle2, CircleHelp, Clock, Loader2, RefreshCw, TriangleAlert, UserPlus } from "lucide-react";
 import { CopyBox } from "@/components/orders/chat/CodeCards";
-import { giftSays, needsAdd, noAnswer, type GiftAnswer } from "@/lib/giftCheck";
+import { botsTip, giftSays, needsAdd, noAnswer, type GiftAnswer } from "@/lib/giftCheck";
 import { toneBox, type Tone } from "@/lib/tones";
 
 const LOOK: Partial<Record<GiftAnswer["status"], { tone: Tone; Icon: typeof Clock }>> = {
@@ -12,7 +13,7 @@ const LOOK: Partial<Record<GiftAnswer["status"], { tone: Tone; Icon: typeof Cloc
 };
 
 /** Lo que hace falta saber para el aviso. El mismo objeto = la misma respuesta (de ahí sale la cuenta atrás). */
-export type GiftFacts = Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "wait">;
+export type GiftFacts = Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "bots" | "added" | "slotLate" | "wait">;
 
 export function GiftBoxed({ tone, Icon, children, spin = false }: { tone: Tone; Icon: typeof Clock; children: ReactNode; spin?: boolean }) {
   return (
@@ -60,7 +61,7 @@ export function GiftNotice({ answer, EN, busy, onRefresh, paid = false, extra, l
 }) {
   const add = needsAdd(answer), look = late ? { tone: "danger" as Tone, Icon: TriangleAlert } : add ? LOOK.not_added! : LOOK[answer.status] ?? { tone: "gray" as Tone, Icon: CircleHelp };
   const { text, more } = late ? { text: late, more: undefined } : giftSays(answer, EN, paid);
-  const accounts = !late && add ? answer.accounts ?? [] : [];
+  const accounts = !late && add ? answer.accounts ?? [] : [], tip = late ? null : botsTip(answer, EN);
   const asks = onRefresh && !late && (add || noAnswer(answer));
   return (
     <GiftBoxed tone={look.tone} Icon={look.Icon}>
@@ -70,9 +71,15 @@ export function GiftNotice({ answer, EN, busy, onRefresh, paid = false, extra, l
           {accounts.slice(0, 4).map((a) => <li key={a}><CopyBox value={a} EN={EN} label={EN ? `Copy ${a}` : `Copiar ${a}`} /></li>)}
         </ul>
       )}
-      {accounts.length > 1 && <p className="mt-1.5 text-[13px] text-muted">{EN ? "One is enough." : "Con una es suficiente."}</p>}
+      {accounts.length > 1 && <p className="mt-1.5 text-[13px] text-muted">{EN ? "Better if you add them all: if one can't send it, another will." : "Mejor si agregas todas: si una no puede, otra sí."}</p>}
       {more && <p className="mt-1.5">{more}</p>}
       {extra}
+      {tip && (
+        <p className="mt-2 border-t border-line pt-2 text-[13px] text-muted">{tip}{" "}
+          {/* En otra pestaña: no pierde lo que está comprando. */}
+          <Link href="/games/fortnite?tab=bots" target="_blank" className="font-semibold text-primary underline underline-offset-2">{EN ? "See our bots" : "Ver nuestros bots"}</Link>
+        </p>
+      )}
       {asks && <CheckAgain answer={answer} EN={EN} busy={busy} onRefresh={onRefresh} label={add ? (EN ? "I've added it, check now" : "Ya la agregué, comprobar") : EN ? "Check again" : "Comprobar otra vez"} />}
     </GiftBoxed>
   );

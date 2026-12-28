@@ -20,6 +20,14 @@ export interface GiftInfo {
   readyAt?: string | null; next?: string | null; leaves?: string | null; sentAt?: string | null; from?: string | null;
   /** Va con otros y este sale ya: la fecha de amistad es la de los demás. */
   goes?: boolean;
+  /** Sus bots no tienen envíos hasta después de que el objeto salga de la tienda. */
+  slotLate?: boolean | null;
+  /** Desde cuándo lo sabe el equipo. */
+  slotTold?: string | null;
+  /** Con la amistad que corre no llega, pero sí si el dueño hace esto («volver a vincular X»). */
+  rescue?: string | null;
+  /** Cuántos de nuestros bots agregó el cliente. */
+  added?: number;
   /** Puede que sí haya llegado · se está cancelando · lo detuvo el equipo · lo pagado no cubre el precio de hoy. */
   check?: boolean; cancelling?: boolean; stop?: boolean | null; low?: boolean;
   /** Fortnite no encontró ese usuario (o hay varios con ese nombre). */
@@ -64,6 +72,8 @@ export function noTimeLeft(r: AutoRow, now: number): boolean {
   const g = r.gift ?? {}, from = g.friend === "waiting_friendship" ? Date.parse(g.readyAt ?? "") : g.friend === "not_added" || g.friend === "pending_acceptance" ? now + 48 * 3_600_000 : NaN;
   return giftWaits(r) && !g.goes && from >= Date.parse(g.leaves ?? "");
 }
+/** Ya son amigos, pero ninguno de sus bots tiene un envío libre antes de que el objeto salga de la tienda: le toca al equipo. */
+export const noSlotInTime = (r: AutoRow) => giftWaits(r) && !!r.gift?.slotLate;
 /** Ya tendría que salir, pero le falta algo que solo hace el dueño (pavos, volver a vincular la cuenta). Mientras corren las
  *  48 h no es una tarea urgente: solo se dice en el pedido. */
 export const ownerTurn = (r: AutoRow) => giftWaits(r) && !!r.gift?.owner && !["waiting_friendship", "pending_acceptance", "not_added"].includes(r.gift.friend ?? "");
@@ -78,13 +88,13 @@ export function autoStage(o: WithAuto, now: number): AutoStage | null {
   if (autoStuck(o.auto)) return "stuck";
   const running = (o.auto ?? []).filter(isRunning);
   if (!running.length) return null;
-  if (running.some((r) => (isGiftRow(r) ? o.giftOff : o.autoOff) || noTimeLeft(r, now) || ownerTurn(r))) return "stuck";
+  if (running.some((r) => (isGiftRow(r) ? o.giftOff : o.autoOff) || noTimeLeft(r, now) || noSlotInTime(r) || ownerTurn(r))) return "stuck";
   if (running.some((r) => late(r, now))) return "slow";
   return running.every(giftWaits) ? "waiting" : "running";
 }
 /** Eso de lo que habla `autoStage`, ¿son solo regalos? (para decir «regalo» y no «recarga») */
 export function autoIsGift(o: WithAuto, now = Date.now()): boolean {
-  const all = o.auto ?? [], bad = all.filter((r) => isStuck(r) || noTimeLeft(r, now) || ownerTurn(r)), rows = bad.length ? bad : all.filter(isRunning);
+  const all = o.auto ?? [], bad = all.filter((r) => isStuck(r) || noTimeLeft(r, now) || noSlotInTime(r) || ownerTurn(r)), rows = bad.length ? bad : all.filter(isRunning);
   return rows.length > 0 && rows.every(isGiftRow);
 }
 
@@ -135,7 +145,7 @@ export function giftLabel(r: AutoRow): { text: string; tone: Tone } {
   switch (r.status) {
     case "queued": return { text: "Pidiéndolo…", tone: "info" };
     case "sending": return { text: g.cancelling ? "Cancelándolo…" : "Enviando…", tone: "info" };
-    case "processing": return ownerTurn(r) ? { text: "Te toca a ti", tone: "warn" } : { text: g.cancelling ? "Cancelándolo…" : FRIEND_LABEL[g.friend ?? ""] ?? "En la cola: sale solo", tone: "info" };
+    case "processing": return ownerTurn(r) ? { text: "Te toca a ti", tone: "warn" } : noSlotInTime(r) ? { text: "Sin envíos a tiempo", tone: "warn" } : { text: g.cancelling ? "Cancelándolo…" : FRIEND_LABEL[g.friend ?? ""] ?? "En la cola: sale solo", tone: "info" };
     case "completed": return { text: "Enviado", tone: "ok" };
     case "manual": return { text: "Enviado a mano", tone: "ok" };
     case "failed": return { text: "No salió", tone: "danger" };

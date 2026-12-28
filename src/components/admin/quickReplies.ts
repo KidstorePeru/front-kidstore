@@ -6,7 +6,7 @@
 // (back: lib/chatAuto.js): si cambias cómo se entrega un juego, cambia ambos.
 // *negrita* y _cursiva_, como en WhatsApp (lib/chatFormat.ts): solo lo que hay que ver de un vistazo.
 import { CLUB_CODE_PRODUCT, GAMES, type GameKey, askedKind, codeLogin, deliveryKind, directMode, directModes, gameOf, idNameOf, isUkraineItem, needsAccess, netInviteKind, type NetInviteKind, usesZone } from "@/lib/paymentProof";
-import { FIRST_BOT, LAST_BOT } from "@/data/fortniteBots";
+import { BOT_COUNT, FIRST_BOT, LAST_BOT } from "@/data/fortniteBots";
 import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
 import { plainChat } from "@/lib/chatFormat";
 import { hoursText } from "@/lib/serviceHours";
@@ -104,9 +104,11 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
   }
   if (kind === "gift") {
     game.push(
-      { id: "gift-bot", label: "🤖 Agrega un bot", text: `Aún no te vemos en la lista de amigos de nuestros bots 🤖 *Agrega como amigo a uno de ellos* (del ${FIRST_BOT} al ${LAST_BOT}) desde Fortnite o la app de Epic Games y avísanos aquí.` },
+      { id: "gift-bot", label: "🤖 Agrega un bot", text: `Aún no te vemos en la lista de amigos de nuestros bots 🤖 *Agrega como amigo a varios* (del ${FIRST_BOT} al ${LAST_BOT}) desde Fortnite o la app de Epic Games y avísanos aquí.` },
       { id: "gift-added", label: "🤝 Ya nos agregaste", text: "*¡Ya te vemos en nuestra lista de amigos!* 🤝 Apenas se cumplan *las 48 h* que exige Epic, te enviamos el regalo." },
       { id: "gift-48h", label: "⏳ 48 h de Epic", text: "Epic Games exige *48 h de amistad* antes de poder enviar regalos. Si nos agregaste hace más de 48 h, te lo enviamos hoy mismo." },
+      { id: "gift-busy", label: "📦 Bot sin envíos", text: "Tenemos muchos pedidos y *el bot que agregaste se quedó sin envíos* por ahora: Fortnite permite *5 regalos cada 24 horas* por cuenta ⏳\n\nTu pedido *sigue en la cola*: te lo enviamos apenas se libere uno y te avisamos aquí." },
+      { id: "gift-more", label: "➕ Agrega más bots", text: `Te recomendamos *agregar varios bots más* 🤖 Tenemos ${BOT_COUNT} y cada uno envía solo *5 regalos cada 24 horas*: si uno se queda sin envíos, otro te lo manda (pasadas sus *48 h de amistad*).\n\nCópialos aquí 👇\nhttps://www.kidstoreperu.com/games/fortnite?tab=bots` },
       { id: "gift-receive", label: "🎁 «Recibir regalos»", text: "Para que te llegue el regalo, *ten activada la opción «Recibir regalos»* en Fortnite 🎁" },
       { id: "gift-epicid", label: "🆔 Confirma tu Epic ID", text: "¿Nos confirmas *tu Epic ID* (tu nombre en Fortnite) tal como aparece? A ese nombre te enviamos el regalo." },
       { id: "gift-sent", label: "📬 Acepta el regalo", text: "*¡Te enviamos el regalo!* 🎁 Acéptalo cuando te aparezca la notificación en Fortnite." },

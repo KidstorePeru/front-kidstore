@@ -4,10 +4,11 @@
 import { useState } from "react";
 import { Gift, Loader2, TriangleAlert } from "lucide-react";
 import type { ChatOrder } from "@/components/admin/AdminChat";
+import { BOT_COUNT, ENOUGH_BOTS } from "@/data/fortniteBots";
 import { dot, limaWhen } from "@/lib/limaWhen";
 import { tone, toneBox, type Tone } from "@/lib/tones";
 import {
-  autoReadyText, autoTargetLines, autoValid, correctTarget, GIFT_PLATFORMS, giftLabel, giftWaits, isGiftRow, isRunning, isStuck, markAutoManual, noTimeLeft, ownerTurn, retryAuto,
+  autoReadyText, autoTargetLines, autoValid, correctTarget, GIFT_PLATFORMS, giftLabel, giftWaits, isGiftRow, isRunning, isStuck, markAutoManual, noSlotInTime, noTimeLeft, ownerTurn, retryAuto,
   type AutoReply, type AutoRow, type AutoTarget,
 } from "@/lib/autoOrders";
 import { itemName } from "./chat/catalog";
@@ -105,18 +106,21 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
 
   /** Lo que hay que saber de ese regalo, en una o dos frases. */
   const detail = (r: AutoRow) => {
-    const g = r.gift ?? {}, when = [g.goes ? null : g.readyAt, g.next].find((t) => t && Date.parse(t) > now), soon = g.leaves && isRunning(r) && Date.parse(g.leaves) - now < 48 * 3600_000;
+    const g = r.gift ?? {}, few = g.added && g.added < ENOUGH_BOTS ? `Solo tiene agregado${g.added > 1 ? "s" : ""} ${g.added} de los ${BOT_COUNT} bots.` : "", when = [g.goes ? null : g.readyAt, g.next].find((t) => t && Date.parse(t) > now), soon = g.leaves && isRunning(r) && Date.parse(g.leaves) - now < 48 * 3600_000;
     if (r.status === "completed") return g.sentAt || g.from ? `${g.byHand ? "A mano desde tu panel de regalos" : g.from ? `Desde ${g.from}` : "Enviado"}${g.sentAt ? ` · ${limaWhen(g.sentAt)}` : ""}` : null;
     if (r.status === "sending") return g.lostAt ? `${r.reason ?? "Tu panel de regalos no responde."} No lo envíes a mano todavía: podría llegar dos veces.` : "Está saliendo ahora: espera un minuto. No lo envíes a mano.";
+    if (noSlotInTime(r)) return `Sus bots no pueden enviarlo hasta ${limaWhen(g.readyAt!)} y sale de la tienda ${limaWhen(g.leaves!)}: envíalo desde otra cuenta amiga, ofrécele otro o devuélvele su dinero.`;
+    if (noTimeLeft(r, now) && g.rescue) return `Te toca ${g.rescue} antes de que el objeto salga de la tienda (${limaWhen(g.leaves!)}): con la otra cuenta que agregó ya no llega.`;
     if (noTimeLeft(r, now)) return "No nos agregó a tiempo: el objeto sale de la tienda antes de cumplir las 48 h de amistad. Ofrécele otro o devuélvele su dinero.";
     if (!giftWaits(r)) return r.reason;
-    if (ownerTurn(r)) return [`Te toca ${dot(g.owner!)} Sale solo apenas lo hagas: no lo envíes a mano.`, soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`)].filter(Boolean).join(" ");
+    if (ownerTurn(r)) return [g.readyAt && Date.parse(g.readyAt) > now ? `Sale solo ${limaWhen(g.readyAt)}, pero antes te toca ${dot(g.owner!)}` : `Te toca ${dot(g.owner!)} Sale solo apenas lo hagas: no lo envíes a mano.`, soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`)].filter(Boolean).join(" ");
     return [
       g.friend === "pending_acceptance" && g.accounts?.length ? `La cuenta que agregó tiene la lista de amigos llena: tiene que agregar a ${g.accounts.slice(0, 3).join(", ")}. Ya se lo dijimos en el chat.`
       : g.friend === "not_added" ? `Tiene que agregar a ${g.accounts?.length ? g.accounts.slice(0, 3).join(", ") : "una de tus cuentas"}: ya se lo dijimos en el chat.` : r.reason,
       when && dot(`Sale solo ${limaWhen(when)}`),
       g.owner && `Antes te toca ${dot(g.owner)}`,
       soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`),
+      few,
     ].filter(Boolean).join(" ") || null;
   };
 
@@ -129,7 +133,7 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
       {rows.length > 0 && (
         <ul className="space-y-2.5">
           {rows.map((r) => {
-            const l = orphan && isRunning(r) ? { text: "Pedido, sin confirmar", tone: "warn" as Tone } : noTimeLeft(r, now) ? { text: "Ya no da tiempo", tone: "warn" as Tone } : giftLabel(r), text = detail(r), g = r.gift ?? {};
+            const l = orphan && isRunning(r) ? { text: "Pedido, sin confirmar", tone: "warn" as Tone } : noTimeLeft(r, now) && !noSlotInTime(r) ? { text: "Ya no da tiempo", tone: "warn" as Tone } : giftLabel(r), text = detail(r), g = r.gift ?? {};
             const open = paid && (isStuck(r) || r.status === "cancelled"), waits = paid && r.status === "processing" && !g.cancelling, key = `r${r.id}`;
             return (
               <li key={r.id}>

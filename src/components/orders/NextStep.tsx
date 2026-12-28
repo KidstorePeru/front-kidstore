@@ -72,9 +72,9 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
   if (status === "processing" && kind === "gift") {
     // Pases: regalo dentro del juego. Sin contraseña; el cliente agrega a un bot y Epic exige 48 h.
     return { icon: UserPlus, tone: "ok", turn: true, hours: true,
-      title: EN ? "Add one of our bots as a friend" : "Agrega a uno de nuestros bots",
-      text: EN ? `If you haven't yet, add ${bot}` + " (or any bot from the \"Add Bots\" tab) as a friend in Fortnite. After 48 h of friendship (Epic's rule) we send you the gift. " + (closed ? "If you added us earlier, we'll send it as soon as we open." : "If you added us earlier, it's today.")
-               : `Si aún no lo hiciste, agrega como amigo a ${bot}` + " (o a cualquier bot de la pestaña «Agregar Bots») en Fortnite. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. " + (closed ? "Si ya nos tenías agregados, te lo enviamos apenas abramos." : "Si ya nos tenías agregados, te llega hoy."),
+      title: EN ? "Add our bots as friends" : "Agrega a nuestros bots",
+      text: EN ? `If you haven't yet, add ${bot}` + " and a few more from the \"Add Bots\" tab as friends in Fortnite: if one can't send it, another will. After 48 h of friendship (Epic's rule) we send you the gift. " + (closed ? "If you added us earlier, we'll send it as soon as we open." : "If you added us earlier, it's today.")
+               : `Si aún no lo hiciste, agrega como amigo a ${bot}` + " y a varios más de la pestaña «Agregar Bots» en Fortnite: si uno no puede enviarlo, otro sí. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. " + (closed ? "Si ya nos tenías agregados, te lo enviamos apenas abramos." : "Si ya nos tenías agregados, te llega hoy."),
       extra: <CopyBox value={bot} EN={EN} label={EN ? "Copy the bot's name" : "Copiar el nombre del bot"} /> };
   }
   if (status === "processing" && kind === "uid") {

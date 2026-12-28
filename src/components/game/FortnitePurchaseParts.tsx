@@ -96,8 +96,8 @@ export function BotList({ EN, showAll = false }: { EN: boolean; showAll?: boolea
         {EN ? "Add any of these Epic IDs as a friend" : "Agrega como amigo a cualquiera de estos Epic ID"}
       </p>
       <p className="mb-3 mt-0.5 text-[13px] leading-snug text-subtle">
-        {EN ? "From Fortnite or the Epic Games app: Friends → Add friend. Just one is enough."
-            : "Desde Fortnite o la app de Epic Games: Amigos → Agregar amigo. Basta con uno."}
+        {EN ? "From Fortnite or the Epic Games app: Friends → Add friend. One works, but add several: each one sends just 5 gifts every 24 hours."
+            : "Desde Fortnite o la app de Epic Games: Amigos → Agregar amigo. Con uno basta, pero agrega varios: cada uno envía solo 5 regalos cada 24 horas."}
       </p>
       <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:grid-cols-3">
         {list.map((id) => {

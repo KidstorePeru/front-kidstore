@@ -323,29 +323,29 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
             { title:"Disfrutas del Club", text:"Lo activamos en tu cuenta en 5–10 minutos." },
           ]) : !p ? (EN ? [
             { title:"Choose and pay", text:`Pick a pass or the Crew and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
-            { title:"Passes: sent as a gift", text:"Add one of our bots as a friend and, once the 48 h Epic Games requires are up, we send you the pass in Fortnite." },
+            { title:"Passes: sent as a gift", text:"Add several of our bots as friends and, once the 48 h Epic Games requires are up, we send you the pass in Fortnite." },
             { title:"Crew: active in minutes", text:"With a code or on your account. You don't need to add any bot or wait 48 h." },
           ] : [
             { title:"Eliges y pagas", text:`Elige un pase o el Club y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
-            { title:"Pases: llegan como regalo", text:"Agregas como amigo a uno de nuestros bots y, cumplidas las 48 h que exige Epic Games, te enviamos el pase en Fortnite." },
+            { title:"Pases: llegan como regalo", text:"Agregas como amigos a varios de nuestros bots y, cumplidas las 48 h que exige Epic Games, te enviamos el pase en Fortnite." },
             { title:"Club: se activa en minutos", text:"Con un código o en tu cuenta. No necesitas agregar bots ni esperar 48 h." },
           ]) : (EN ? [
-            { title:"Add a bot", text:"Add one of our bots as a friend in Fortnite or the Epic Games app. Epic Games requires 48 h of friendship before gifts." },
+            { title:"Add our bots", text:"Add several of our bots as friends in Fortnite or the Epic Games app. Epic Games requires 48 h of friendship before gifts." },
             { title:"Choose and pay", text:`Pick the pass, write your Epic ID and pay with Yape, Plin, bank transfer, PayPal or Binance Pay${viaChat ? ", then upload the screenshot" : ""}.` },
             { title:"Get your gift", text:"Once the 48 h are up, we send you the pass as a gift. Accept it when the notification shows up in Fortnite." },
           ] : [
-            { title:"Agregas un bot", text:"Agrega como amigo a uno de nuestros bots desde Fortnite o la app de Epic Games. Epic Games exige 48 h de amistad para enviar regalos." },
+            { title:"Agregas nuestros bots", text:"Agrega como amigos a varios de nuestros bots desde Fortnite o la app de Epic Games. Epic Games exige 48 h de amistad para enviar regalos." },
             { title:"Eliges y pagas", text:`Elige el pase, escribe tu Epic ID y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
             { title:"Recibes tu regalo", text:"Cumplidas las 48 h, te enviamos el pase como regalo. Acéptalo cuando te aparezca la notificación en Fortnite." },
           ])}
           // Las dos primeras son de los pases y las otras, del Club: con algo elegido se ven solo las suyas.
           faqs={(EN ? [
-            { q:"How does the pass arrive?", a:"As a gift inside Fortnite. We don't need your password: just add one of our bots and give us your Epic ID." },
+            { q:"How does the pass arrive?", a:"As a gift inside Fortnite. We don't need your password: just add our bots and give us your Epic ID." },
             { q:"Why 48 hours?", a:"Epic Games only allows gifts between friends of at least 48 hours, counted from when you add our bot. If you added it longer ago, we send the gift as soon as we confirm your payment." },
             { q:"What do I need for the Crew?", a:"Global: nothing when you buy it. After we verify your payment you choose: a code to activate it yourself at kidstoreperu.net (without giving us your account), or we activate it with your Epic Games account access. Through Xbox: an Xbox account linked to Epic Games, with no parental controls (18+)." },
             { q:"How long does the Crew take?", a:clubTime },
           ] : [
-            { q:"¿Cómo llega el pase?", a:"Como regalo dentro de Fortnite. No necesitamos tu contraseña: solo agregas a uno de nuestros bots y nos das tu Epic ID." },
+            { q:"¿Cómo llega el pase?", a:"Como regalo dentro de Fortnite. No necesitamos tu contraseña: solo agregas a nuestros bots y nos das tu Epic ID." },
             { q:"¿Por qué 48 horas?", a:"Epic Games solo permite regalos entre amigos de al menos 48 horas, contadas desde que agregas a nuestro bot. Si lo agregaste hace más tiempo, te enviamos el regalo apenas confirmemos tu pago." },
             { q:"¿Qué necesito para el Club?", a:"Global: nada al comprarlo. Cuando verificamos tu pago eliges: un código para activarlo tú mismo en kidstoreperu.net (sin darnos tu cuenta), o que lo activemos nosotros con el acceso a tu cuenta de Epic Games. Vía Xbox: una cuenta de Xbox vinculada a Epic Games, sin controles parentales (18+)." },
             { q:"¿Cuánto demora el Club?", a:clubTime },
