@@ -109,7 +109,7 @@ const DESCRIPTIONS: Record<string, Record<string, (s: Sale) => string>> = {
     entradas: () => "Entradas de eventos de Pokémon GO en soles. Paga con Yape o Plin. Las activamos en tu cuenta, de cualquier región.",
   },
   "stumble-guys": {
-    // Sin nombrar las Fichas: no está confirmado que lleguen.
+    // Sin nombrar las Fichas: el juego ya no las tiene.
     gemas: (s) => `Gemas de Stumble Guys en soles, ${s.range}. Solo con tu ID de usuario, sin contraseña. Paga con Yape, Plin, transferencia o PayPal.`,
   },
   "discord": {

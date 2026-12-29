@@ -24,7 +24,7 @@ const KEYWORDS: Record<string, string> = {
   "free-fire":          "ff freefire frifire garena diamantes pase booyah pass tarjeta membresia semanal mensual",
   "blood-strike":       "bloodstrike oro gold",
   "mobile-legends":     "ml mlbb bang diamantes pase semanal",
-  "stumble-guys":       "stumble gemas fichas",
+  "stumble-guys":       "stumble gemas",
   "team-fight-tactics": "tft riot games coins",
   "league-of-legends":  "lol leagueoflegends riot games points rp lan las",
   "brawl-stars":        "brawlstars bs supercell pase",

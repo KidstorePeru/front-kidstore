@@ -224,7 +224,7 @@ test("preguntas de cada página: cortas, en los dos idiomas, con lo que existe y
       const all = JSON.stringify([f.q, f.a, f.table]);
       assert.doesNotMatch(all, /undefined|NaN|\$\{/, id);
       assert.doesNotMatch(all, BANNED, `${id}: ${f.q[0]}`);
-      if (game === "stumble-guys") assert.doesNotMatch(all, /ficha|token/i); // sin confirmar: el dueño no sabe si llegan
+      if (game === "stumble-guys") assert.doesNotMatch(all, /ficha|token/i); // el juego las quitó: ver data/stumbleguys.ts
       // Donde entramos con contraseña no se promete lo contrario. (Roblox sí compara con las opciones que no la piden.)
       if (ACCESS.includes(id)) assert.doesNotMatch(f.a[0], /sin contraseña|no (te )?pedimos (tu|ninguna) contraseña|solo con tu U?ID/i, `${id}: ${f.q[0]}`);
     }

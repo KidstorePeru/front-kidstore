@@ -1,6 +1,6 @@
 import { yape, type GameFaqs } from "./types";
 
-// Sin nombrar las Fichas: no está confirmado que lleguen.
+// Sin nombrar las Fichas: el juego ya no las tiene (ver data/stumbleguys.ts).
 export const stumbleGuysFaqs = (): GameFaqs => ({
   gemas: [
     // El juego está en todas esas plataformas; que la recarga llegue a una cuenta de consola no está confirmado.

@@ -7,8 +7,8 @@ const PASS = ["product:inter-knot-membership"];
 export const zenlessFaqs = (): GameFaqs => ({
   fotogramas: [
     { q: ["¿Cómo sé si mi cuenta es del servidor América?", "How do I know if my account is on the America server?"],
-      a: ["En la pantalla de inicio de sesión del juego, antes de entrar: ahí sale el servidor elegido y debe ser América. Si no lo ves o es otro, escríbenos antes de comprar.",
-          "On the game's login screen, before you enter: it shows the selected server, which must be America. If you don't see it or it's a different one, message us before buying."] },
+      a: ["En la pantalla de inicio de sesión, antes de entrar: el servidor elegido debe ser América. En PlayStation no se elige: depende de la región de tu cuenta. Si no lo ves o es otro, escríbenos antes de comprar.",
+          "On the login screen, before you enter: the selected server must be America. On PlayStation you don't choose it: it depends on your account's region. If you don't see it or it's a different one, message us before buying."] },
     { q: ["¿Los Fotogramas se cambian por Películas (Policromos)?", "Can Monochrome be exchanged for Polychrome?"],
       a: ["Sí. Recibes Fotogramas en tu cuenta y tú los canjeas por Películas dentro del juego.",
           "Yes. You get Monochrome in your account and you exchange it for Polychrome in the game."] },
