@@ -93,7 +93,7 @@ export default function Bubble({ m, out, mine, first, fresh, EN, token, onOpen, 
           <span className="flex items-center gap-1 font-semibold text-danger">
             <CircleAlert size={14} aria-hidden className="flex-shrink-0" /> {out!.error ?? (EN ? "Not sent" : "No se envió")}
           </span>
-          <button type="button" onClick={() => onRetry(out!.clientId)} className="btn btn-ghost btn-sm px-2 text-ink"><RotateCw size={14} aria-hidden /> {EN ? "Retry" : "Reintentar"}</button>
+          {!out!.barred && <button type="button" onClick={() => onRetry(out!.clientId)} className="btn btn-ghost btn-sm px-2 text-ink"><RotateCw size={14} aria-hidden /> {EN ? "Retry" : "Reintentar"}</button>}
           <button type="button" onClick={() => onDiscard(out!.clientId)} aria-label={EN ? "Delete unsent message" : "Borrar mensaje no enviado"} className="btn btn-ghost btn-sm px-2"><Trash2 size={14} aria-hidden /></button>
         </div>
       )}

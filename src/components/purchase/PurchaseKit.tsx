@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
 import { clubCodeOption, deliveryKind, needsAccess } from "@/lib/paymentProof";
-import { PAYMENT_METHODS } from "@/config/payments";
+import { PAYMENT_METHODS, SOLES_METHODS } from "@/config/payments";
 import { toneBox, tone as toneStyle, type Tone } from "@/lib/tones";
 import OffHoursNotice from "@/components/ui/OffHoursNotice";
 import { MAX_TEXT, typed } from "./typed";
@@ -34,6 +34,12 @@ export function offerOf(price: number | null, old: number | null): { pct: number
   if (price == null || old == null || old <= price) return null;
   const pct = Math.round((1 - price / old) * 100);
   return pct >= MIN_OFFER ? { pct, saving: old - price } : null;
+}
+
+/** Precio en la moneda que eligió, o en soles si solo se cobra así (Monedas de TikTok), como en el carrito y en el pago. */
+function usePriceText(onlySoles = false): (pen: number) => string {
+  const { formatPrice } = usePreferences();
+  return (pen) => formatPrice(pen, onlySoles);
 }
 
 /** Qué falta para comprar: decide el texto del botón (elegir → continuar → comprar). */
@@ -141,12 +147,13 @@ function arrowMove(e: KeyboardEvent<HTMLElement>) {
   next.click();
 }
 
-export function OptionGrid({ options, selected, onSelect, label, oneRow = false }: {
+export function OptionGrid({ options, selected, onSelect, label, oneRow = false, onlySoles }: {
   options: PurchaseOption[]; selected: string | null; onSelect: (id: string) => void; label: string;
   /** En pantallas grandes, cinco tarjetas en una sola fila (en vez de tres y dos). */
   oneRow?: boolean;
+  onlySoles?: boolean;
 }) {
-  const { formatPrice } = usePreferences();
+  const formatPrice = usePriceText(onlySoles);
   const n = options.length;
   const withImages = options.some((o) => o.img);
   const few = withImages && n <= 2;                                       // una o dos: tarjetas a lo ancho
@@ -332,7 +339,7 @@ const buyLabel = (state: BuyState, choose: string, EN: boolean) =>
 // `accessSlugs`: slugs del carrito de lo elegido (o de todas las opciones si no hay nada elegido).
 // Con ellos se sabe si la entrega va sin acceso a la cuenta (regalo, UID, grupo, código, enlace):
 // "Sin contraseña"; si no, "Acceso cifrado" (el acceso se envía con el botón seguro del chat).
-export function OrderSummary({ img, imgFit = "contain", title, rows, price, priceOld, state, inCart, added, wished, onBuy, onAdd, onWish, notice, checking = false, accessSlugs }: {
+export function OrderSummary({ img, imgFit = "contain", title, rows, price, priceOld, state, inCart, added, wished, onBuy, onAdd, onWish, notice, checking = false, accessSlugs, onlySoles = false }: {
   img?: string; imgFit?: ImgFit;
   /** Lo elegido; sin nada elegido, qué falta («Elige una cantidad»). */
   title: string;
@@ -342,8 +349,10 @@ export function OrderSummary({ img, imgFit = "contain", title, rows, price, pric
   /** Se está comprobando el ID del jugador antes de seguir. */
   checking?: boolean;
   accessSlugs?: string[];
+  /** Sin PayPal ni Binance (Monedas de TikTok). */
+  onlySoles?: boolean;
 }) {
-  const { formatPrice, lang } = usePreferences();
+  const { lang } = usePreferences(), formatPrice = usePriceText(onlySoles);
   const EN = lang === "EN";
   const noAccess = !!accessSlugs?.length && !needsAccess(deliveryKind(accessSlugs));
   // Club Global: lo activa él con un código o lo activamos con su cuenta (elige tras pagar).
@@ -438,7 +447,7 @@ export function OrderSummary({ img, imgFit = "contain", title, rows, price, pric
         ))}
       </ul>
       <ul className="mt-4 flex justify-center gap-1.5 border-t border-line-soft pt-4" aria-label={EN ? "Payment methods" : "Formas de pago"}>
-        {PAYMENT_METHODS.map((m) => (
+        {(onlySoles ? SOLES_METHODS : PAYMENT_METHODS).map((m) => (
           <li key={m.id}><Image src={m.logo} alt={m.name} title={m.name} width={30} height={30} className="h-[30px] w-[30px] rounded-lg object-cover ring-1 ring-line-soft" /></li>
         ))}
       </ul>
@@ -448,10 +457,10 @@ export function OrderSummary({ img, imgFit = "contain", title, rows, price, pric
 
 // ── Barra inferior en el celular ─────────────────────────────────────────────
 /** Va DESPUÉS del pie: deja debajo su mismo alto libre, para que no tape los últimos enlaces (Libro de Reclamaciones…). */
-export function MobileBuyBar({ title, price, state, onBuy, checking = false }: {
-  title: string; price: number | null; state: BuyState; onBuy: () => void; checking?: boolean;
+export function MobileBuyBar({ title, price, state, onBuy, checking = false, onlySoles }: {
+  title: string; price: number | null; state: BuyState; onBuy: () => void; checking?: boolean; onlySoles?: boolean;
 }) {
-  const { formatPrice, lang } = usePreferences();
+  const { lang } = usePreferences(), formatPrice = usePriceText(onlySoles);
   const EN = lang === "EN";
   const bottom = "pb-[max(12px,env(safe-area-inset-bottom))]";
   return (

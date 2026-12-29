@@ -125,6 +125,9 @@ const DESCRIPTIONS: Record<string, Record<string, (s: Sale) => string>> = {
   "rocket-league": {
     creditos: (s) => `Créditos de Rocket League en soles, ${s.range}, con Yape o Plin. Región Turquía: hacemos el cambio con acceso a tu cuenta de Epic Games.`,
   },
+  "tiktok": {
+    monedas: (s) => `Monedas de TikTok en soles, ${s.range}, ${s.from}. Sin contraseña: apruebas desde tu app de TikTok. Cuentas de Perú. Paga con Yape o Plin.`,
+  },
 };
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 

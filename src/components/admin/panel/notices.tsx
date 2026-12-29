@@ -1,15 +1,16 @@
 "use client";
 // Avisos de lo que acaba de llegar: una línea, se van solos y nunca tapan la cabecera ni el nombre del cliente.
 import { useEffect } from "react";
-import { MessageCircle, MessageCircleWarning, ShoppingBag, X, type LucideIcon } from "lucide-react";
+import { MessageCircle, MessageCircleWarning, QrCode, ShoppingBag, X, type LucideIcon } from "lucide-react";
 import { tone, type Tone } from "@/lib/tones";
 
-export type NoticeKind = "pedido" | "mensaje" | "problema";
+export type NoticeKind = "pedido" | "mensaje" | "problema" | "tiktok";
 export interface Notice { key: number; kind: NoticeKind; dbId: string; hasProof: boolean; title: string; detail: string; at: string }
 export const NOTICE: Record<NoticeKind, { Icon: LucideIcon; tone: Tone; go: string }> = {
   pedido:   { Icon: ShoppingBag, tone: "primary", go: "Ver" },
   mensaje:  { Icon: MessageCircle, tone: "ok", go: "Abrir" },
   problema: { Icon: MessageCircleWarning, tone: "danger", go: "Atender" },
+  tiktok:   { Icon: QrCode, tone: "warn", go: "Atender" },
 };
 /** 8 segundos; un problema se queda un poco más (y además sigue en Inicio y en Chats hasta resolverse). */
 const LIFE = 8_000;

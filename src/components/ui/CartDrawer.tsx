@@ -8,7 +8,9 @@ import { ArrowRight, Loader2 } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import CartLine from "@/components/checkout/CartLine";
 import { EmptyCart, RemovedNotice, useCartUndo, useLineProblem } from "@/components/checkout/CartNotices";
-import { PAYMENT_METHODS } from "@/config/payments";
+import { money } from "@/components/checkout/payment";
+import { hasTiktok } from "@/components/checkout/tiktokCart";
+import { PAYMENT_METHODS, SOLES_METHODS } from "@/config/payments";
 import { lineKey, useCart } from "@/context/CartContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useT } from "@/i18n";
@@ -54,6 +56,7 @@ function CartContent({ onClose }: { onClose: () => void }) {
   const pathname = usePathname();
   const { remove, clear, bar } = useCartUndo();
   const problem = useLineProblem();
+  const onlySoles = hasTiktok(items);
   const [going, setGoing] = useState<string | null>(null);
 
   // El cajón ocupa un paso del historial (el botón «atrás» lo cierra). La página nueva toma ese paso: si se cerrara y se
@@ -96,7 +99,7 @@ function CartContent({ onClose }: { onClose: () => void }) {
                 <p className="text-[15px] font-bold text-ink">{t.cart.total}</p>
                 <p className="text-[13px] text-subtle">{EN ? "Digital delivery, no shipping cost" : "Entrega digital, sin costo de envío"}</p>
               </div>
-              <p className="whitespace-nowrap font-readex text-2xl font-bold tracking-tight text-ink" aria-live="polite">{formatPrice(totalPrice)}</p>
+              <p className="whitespace-nowrap font-readex text-2xl font-bold tracking-tight text-ink" aria-live="polite">{onlySoles ? money(totalPrice, false) : formatPrice(totalPrice)}</p>
             </div>
             <Link href="/checkout" onClick={(e) => go(e, "/checkout")} aria-disabled={going === "/checkout"} className="btn btn-primary btn-lg mt-4 w-full">
               {going === "/checkout" ? <Loader2 size={18} className="animate-spin" aria-hidden /> : null}
@@ -105,7 +108,7 @@ function CartContent({ onClose }: { onClose: () => void }) {
             </Link>
             <button type="button" onClick={onClose} className="btn btn-ghost mt-1 w-full">{t.cart.keepShopping}</button>
             <ul className="mt-2 flex items-center justify-center gap-2">
-              {PAYMENT_METHODS.map((m) => (
+              {(onlySoles ? SOLES_METHODS : PAYMENT_METHODS).map((m) => (
                 <li key={m.id}><Image src={m.logo} alt={m.name} width={24} height={24} className="h-6 w-6 rounded-md object-cover" /></li>
               ))}
             </ul>

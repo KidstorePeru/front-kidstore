@@ -13,7 +13,7 @@ import { type OrderChatData } from "./chat/useOrderChat";
 import type { Outbox } from "./chat/useOutbox";
 import { useTabAlert } from "./chat/useTabAlert";
 import { isTouchScreen, useFullChat } from "./chat/useFullChat";
-import MessageList, { TeamAvatar } from "./chat/MessageList";
+import MessageList, { TeamAvatar, unsaid } from "./chat/MessageList";
 import Composer, { type ComposerHandle, type Outgoing } from "./chat/Composer";
 import ImageViewer from "./chat/ImageViewer";
 import { imageLabel, imageUrl } from "./chat/Bubble";
@@ -26,7 +26,7 @@ export interface ChatHandle {
   write: (text: string) => void;
 }
 
-export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, onFull, replies, pin, action, onReopen, reopening }: {
+export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, onFull, replies, pin, action, codeBox = false, onReopen, reopening }: {
   ref: Ref<ChatHandle>;
   token: string;
   orderNo: number;
@@ -40,6 +40,8 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
   replies: QuickReply[];
   /** Lo que toca hacer, a la vista también con el chat a pantalla completa. */
   pin: { title: string; label: string; onClick: () => void } | null;
+  /** TikTok: tiene a la vista la casilla de su código. */
+  codeBox?: boolean;
   /** Botón dentro del mensaje que lo pide. */
   action: { id: number; node: ReactNode } | null;
   onReopen: () => void;
@@ -52,7 +54,7 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
   const box = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
-  const shown = messages.length + pending.length;
+  const shown = messages.filter((m) => !unsaid(m)).length + pending.length;
   // Un envío que falla crece (aparece «Reintentar»): cuenta como novedad para que no quede tapado por la caja de escribir.
   const failed = pending.filter((p) => p.state === "failed").length;
   const { away, unseen, toBottom } = useChatScroll(list, {
@@ -141,7 +143,8 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
             <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
               <MessagesSquare size={30} aria-hidden className="text-primary" />
               <p className="text-[15px] font-bold text-ink">{EN ? "Write to us here" : "Escríbenos por aquí"}</p>
-              <p className="text-sm text-muted">{EN ? "Questions about this order, screenshots or verification codes: everything stays in this chat." : "Dudas de este pedido, capturas o códigos de verificación: todo queda en este chat."}</p>
+              <p className="text-sm text-muted">{chat.mode === "qr" ? (EN ? "Questions about this order or screenshots: everything stays in this chat." : "Dudas de este pedido o capturas: todo queda en este chat.")
+                : EN ? "Questions about this order, screenshots or verification codes: everything stays in this chat." : "Dudas de este pedido, capturas o códigos de verificación: todo queda en este chat."}</p>
             </div>
           ) : (
             <MessageList messages={messages} pending={pending} keyOf={keyOf} seen={seenByAdmin} openedAt={openedAt} token={token} EN={EN} today={now === null ? undefined : new Date(now).toDateString()}
@@ -160,7 +163,7 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
 
       {canWrite ? (
         <Composer ref={composer} token={token} EN={EN} replies={replies} onSend={submit} onFocus={() => { if (isTouchScreen()) onFull(true); }}
-          secure={chat.order?.status !== "processing" || !needsAccess(chat.kind) || (chat.access.accounts.length > 0 && chat.access.accounts.every((a) => codeLogin(a.game))) || (chat.club?.option && chat.club.choice !== "access" && !chat.accessSent) ? null : chat.accessSent ? "sent" : "button"} />
+          secure={chat.mode === "qr" ? codeBox ? "box" : "qr" : chat.order?.status !== "processing" || !needsAccess(chat.kind) || (chat.access.accounts.length > 0 && chat.access.accounts.every((a) => codeLogin(a.game))) || (chat.club?.option && chat.club.choice !== "access" && !chat.accessSent) ? null : chat.accessSent ? "sent" : "button"} />
       ) : (
         <Closed EN={EN} chat={chat} orderNo={orderNo} onReopen={onReopen} busy={reopening} />
       )}

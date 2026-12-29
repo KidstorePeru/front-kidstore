@@ -8,3 +8,5 @@ export const PAYMENT_METHODS = [
   { id: "paypal",     name: "PayPal",      logo: "/pagos/paypal.png" },
   { id: "binance",    name: "Binance Pay", logo: "/pagos/binance.png" },
 ] as const;
+/** Las que cobran en soles: las únicas para las Monedas de TikTok. */
+export const SOLES_METHODS = PAYMENT_METHODS.filter((m) => m.id !== "paypal" && m.id !== "binance");

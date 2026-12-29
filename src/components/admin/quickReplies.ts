@@ -12,6 +12,7 @@ import { plainChat } from "@/lib/chatFormat";
 import { hoursText } from "@/lib/serviceHours";
 import { loginKind, platformId } from "@/lib/signIn";
 import type { Tone } from "@/lib/tones";
+import { tiktokUserOf } from "./chat/tiktok";
 import { type InfoOrder, deliveryFields, money } from "./orderFields";
 
 /** Quiere comprar otra vez (datos en lib/netInvite.ts). Menos de 400 caracteres: el correo de «mensaje nuevo» corta ahí. */
@@ -200,6 +201,22 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
       { id: "srv-expired", label: "⛓️ Enlace vencido", text: "El enlace de invitación de tu servidor *no funciona o venció* 😕 ¿Nos envías uno nuevo, sin caducidad ni límite de usos?" },
     );
   }
+  if (modes.includes("qr")) {
+    // Monedas de TikTok: aprueba desde su app. Los pasos son los de components/orders/TiktokStep.tsx.
+    const user = tiktokUserOf(order);
+    game.push(
+      { id: "tt-ready", label: "📱 Toca «Estoy listo»", text: `${hi(name)}cuando tengas tu TikTok a la mano toca *«Estoy listo»* (arriba del chat) y *no salgas de esta página*: ahí te sale un botón para aprobar en TikTok (en computadora, un QR). Dura *menos de 2 minutos*.` },
+      { id: "tt-code", label: "🔢 Le llegó un código", text: "Si TikTok te mandó un código, *guárdalo*: te va a salir una *casilla* arriba del chat para escribirlo. _No lo mandes por el chat ni por WhatsApp._ Míralo en tus mensajes de texto o en el correo de tu cuenta (también en Spam)." },
+      { id: "tt-one", label: "🖼️ No se le abre TikTok", text: "Si TikTok no se abre con el botón, usa el QR que está debajo de ese botón (si no lo ves, toca *«No se abrió TikTok»*):\n\n*1.* Guarda la imagen del QR.\n*2.* En TikTok: Perfil → ☰ → Tu código QR → icono de escanear.\n*3.* Toca *Galería*, elige la imagen y acepta." },
+      { id: "tt-app", label: "🌐 Abrió la página en otra app", text: "Parece que abriste tu pedido *dentro de otra app* (Instagram, Facebook…) y desde ahí TikTok puede no abrirse. Toca los *tres puntos* de arriba y elige *«Abrir en el navegador»*." },
+      { id: "tt-again", label: "🔁 Aprobar otra vez", text: "Esta vez no pudimos entrar 😕 Ten tu TikTok a la mano y toca *«Estoy listo»* o *«Pedir otro»* (arriba del chat): te lo mandamos de nuevo." },
+      { id: "tt-late", label: "⏰ Se pasó el tiempo", text: "¡Perdona la espera! 🙏 Pasó el tiempo y *no alcanzamos a atenderte*. Cuando tengas tu TikTok a la mano, toca *«Estoy listo»* otra vez (arriba del chat) y *no salgas de esta página*." },
+      // El botón le vuelve a salir cuando en el panel se marca «Se abrió otra cuenta» (TiktokBar.tsx): por eso no se le dice que ya está.
+      ...(user ? [{ id: "tt-other", label: "👤 Es otra cuenta", text: `Se abrió otra cuenta, *no la de tu pedido* 😕 En TikTok, cámbiate a ${exact(`@${user}`)}. Cuando te vuelva a salir el botón *«Estoy listo»* (arriba del chat), tócalo.` }] : []),
+      { id: "tt-nopass", label: "🔒 Sin contraseña", text: "Nunca te pedimos tu contraseña: *solo apruebas* desde tu app. Si TikTok te manda un código, escríbelo _solo en la casilla_ de la página de tu pedido." },
+      { id: "tt-risk", label: "⚠️ ¿Es seguro?", text: "Al aprobar se abre una sesión en tu cuenta: recargamos y la cerramos. TikTok no tiene relación con KidStore y *sus reglas no permiten este tipo de recarga*: podría limitar tus monedas o tu cuenta. Si pasa por nuestra recarga, *te devolvemos tu dinero*." },
+    );
+  }
   if (modes.includes("uid")) {
     game.push(
       { id: "uid-confirm", label: `🆔 Confirma tu ${idName}`, text: `¿Nos confirmas *tu ${idName}* de ${gamesOf(byId).join(" y ")}? Con ese dato hacemos la recarga, revisa que esté bien escrito 🙏` },
@@ -225,6 +242,7 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     ...(kind !== "gift" && kind !== "uid" && !byCode && !codeLogin(kind)
       ? [{ id: "done-pass", label: "🔑 Cambia tu contraseña", text: "Por seguridad *ya borramos el acceso* que nos enviaste. _Si quieres, puedes cambiar tu contraseña cuando gustes._" }]
       : []),
+    ...(modes.includes("qr") ? [{ id: "tt-devices", label: "🔐 Sesión cerrada", text: "*Ya cerramos la sesión* que abrimos en tu cuenta. Puedes revisarlo en TikTok: Perfil → ☰ → Ajustes y privacidad → Seguridad y permisos → *Administrar dispositivos*. _En tu app, los nombres pueden variar un poco._" }] : []),
     { id: "done-review", label: "⭐ Pide reseña", text: "¿Qué tal te fue? *Toca las estrellas* en la página de tu pedido y deja tu reseña ⭐ ¡Nos ayuda muchísimo!" },
     // Quiere comprar otra vez: se le invita a la web automática.
     ...(netKind ? [{ id: "done-net", ...NET_REPLY[netKind] }] : []),
@@ -250,6 +268,7 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     : mode === "pass" ? "Roblox · comprando su Gamepass"
     : mode === "key" ? `${gameName} · con link de activación`
     : mode === "server" ? `${gameName} · en su servidor`
+    : mode === "qr" ? `${gameName} · aprueba un QR`
     : mode === "mixed" ? `${gameName} · sin contraseña`
     : kind === "uid" ? `${gameName} · por ${idName.replace(" y tu ", " y ")}`
     : `${gameName} · entrando a su cuenta`;

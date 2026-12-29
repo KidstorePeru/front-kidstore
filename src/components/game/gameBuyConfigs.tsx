@@ -14,6 +14,7 @@ import type { Fact } from "@/components/purchase/PurchasePage";
 import { isPlayerId } from "@/components/purchase/typed";
 import type { AgainData } from "@/components/purchase/again";
 import type { CheckKind } from "@/components/purchase/PlayerCheck";
+import { MAX_NOTE } from "@/components/checkout/tiktokCart";
 import { ALL_PLATFORMS as EPIC_PLATFORMS } from "./FortnitePurchaseParts";
 import type { GameKey } from "@/lib/paymentProof";
 import { CRISTALES, CRONONUCLEOS, BENDICION } from "@/data/genshinimpact";
@@ -31,6 +32,8 @@ import { GEMAS_BRAWL, PASES_BRAWL } from "@/data/brawlstars";
 import { CREDITOS } from "@/data/rocketleague";
 import { SOLO_USUARIO, VIA_CUENTA, ROBLOX_PLUS, VIA_GRUPO, VIA_GAMEPASS, GRUPOS, gamepassPrice, plusTierBenefits, robuxNumber } from "@/data/roblox";
 import { NITRO, MEJORAS } from "@/data/discord";
+import { MONEDAS } from "@/data/tiktok";
+import { tiktokUser } from "@/lib/tiktok";
 
 type L2 = readonly [string, string];
 /** Ficha de la cabecera: icono, español, inglés. La de «sin contraseña» o «con acceso» la añade la página. */
@@ -1103,6 +1106,70 @@ export const GAME_DEFS = {
           account: ["Tu usuario de Discord. El acceso a tu cuenta nos lo envías después de pagar.", "Your Discord username. You send us your account access after paying."] }),
       };
     },
+  },
+  // No pide contraseña, pero sí abre una sesión en su cuenta (la aprueba él con un QR: lib/tiktok.ts). Se dice claro, con su
+  // riesgo, antes de pagar. Solo en soles: por eso no usa directHow, que nombra PayPal y dice que no entramos a su cuenta.
+  tiktok: {
+    slug: "tiktok", name: "TikTok", flow: "tiktok",
+    imgFit: "cover-top", // fotos cuadradas: así en el celular salen enteras
+    facts: [["region", "Cuentas de Perú", "Accounts from Peru"], ["user", "Desde 18 años", "18 or older"]],
+    groups: [
+      { id: "monedas", tab: ["Monedas", "Coins"], icon: Coins, items: MONEDAS.map((p) => ({ ...base(p) })),
+        section: ["Monedas", "Coins"],
+        title: ["Recarga de Monedas de TikTok", "TikTok Coins top-up"],
+        step1: ["Elige la cantidad", "Choose the amount"], choose: ["Elige una cantidad", "Choose an amount"] },
+    ],
+    plan: ({ EN }) => ({
+      chips: [],
+      access: null,
+      notices: (
+        <>
+          <InfoList title={T(EN, ["Así las cargamos, sin tu contraseña", "How we load them, without your password"])} items={EN
+            ? ["Once we confirm your payment and you're ready, your order page shows you how to approve: with a button on your phone or a QR on your computer.",
+               "You approve from your TikTok app. That opens a session on your account: we load your Coins and close it. If TikTok sends you a code, you type it on that same page.",
+               "You need your phone with TikTok signed in to your account, and a few minutes with us during our business hours."]
+            : ["Cuando confirmemos tu pago y estés listo, en la página de tu pedido te sale cómo aprobar: con un botón en el celular o un QR en la computadora.",
+               "Apruebas desde tu app de TikTok. Eso abre una sesión en tu cuenta: cargamos tus Monedas y la cerramos. Si TikTok te manda un código, lo escribes en esa misma página.",
+               "Necesitas tu celular con TikTok abierto en tu cuenta y unos minutos con nosotros, en nuestro horario de atención."]} />
+          <InfoList tone="warn" title={T(EN, ["Lee esto antes de comprar", "Read this before you buy"])} items={EN
+            ? ["TikTok has no relationship with KidStore and its rules don't allow this kind of top-up: it could limit your Coins or your account.",
+               "If that happens because of our top-up, we refund your money.",
+               "Do you earn money with your LIVEs? We recommend topping up yourself, from TikTok, so you don't put your account at risk.",
+               `${MAX_NOTE[1]} Payment in soles only.`]
+            : ["TikTok no tiene relación con KidStore y sus reglas no permiten este tipo de recarga: podría limitar tus Monedas o tu cuenta.",
+               "Si pasa por nuestra recarga, te devolvemos tu dinero.",
+               "¿Ganas dinero con tus LIVE? Te recomendamos recargar tú mismo desde TikTok, para no arriesgar tu cuenta.",
+               `${MAX_NOTE[0]} Se paga solo en soles.`]} />
+        </>
+      ),
+      field: {
+        key: "gameName", label: ["Tu usuario de TikTok", "Your TikTok username"], placeholder: ["Ej: @tu.usuario", "e.g. @your.username"],
+        hint: ["Está en tu perfil, con @. Revísalo bien: es la cuenta que recibe las Monedas.", "It's on your profile, with @. Double-check it: it's the account that gets the Coins."],
+        error: ["Escribe tu usuario de TikTok", "Enter your TikTok username"],
+        wrong: ["Revisa tu usuario: solo lleva letras, números, puntos y guiones bajos. No es tu nombre.", "Check your username: it only has letters, numbers, periods and underscores. It isn't your name."],
+        valid: (v) => tiktokUser(v) !== null,
+      },
+      // Al cambiar lo que se acepta aquí, cambiar TIKTOK_TERMS (lib/tiktok.ts, front y back).
+      confirm: {
+        label: ["Tengo 18 años o más y la cuenta es mía y de Perú. Entiendo que se abrirá una sesión en mi cuenta para cargar las Monedas y que TikTok podría limitarla.",
+                "I'm 18 or older and the account is mine and from Peru. I understand a session will be opened on my account to load the Coins and that TikTok could limit it."],
+        error: ["Marca la casilla para aceptar estas condiciones (paso 2).", "Check the box to accept these conditions (step 2)."],
+      },
+      rows: [row(EN, REGION, ["Perú", "Peru"]), row(EN, DELIVERY, ["La coordinamos contigo", "We arrange it with you"])],
+      how: {
+        steps: [
+          { title: T(EN, ["Eliges y pagas", "Choose and pay"]),
+            text: EN ? `Pick the amount, enter your username and pay in soles with Yape, Plin or bank transfer, then upload the screenshot.`
+                     : `Elige la cantidad, escribe tu usuario y paga en soles con Yape, Plin o transferencia; luego subes la captura.` },
+          { title: T(EN, ["Apruebas en TikTok", "You approve on TikTok"]),
+            text: T(EN, ["Con tu pago confirmado, tocas «Estoy listo» en tu pedido y te sale un botón que abre tu TikTok para aprobar. En la computadora, un QR.",
+                         "With your payment confirmed, tap “I'm ready” on your order and you get a button that opens your TikTok to approve. On a computer, a QR."]) },
+          { title: T(EN, ["Recibes tus Monedas", "Get your Coins"]),
+            text: T(EN, ["Las cargamos, cerramos la sesión y te avisamos para que las revises en tu app.", "We load them, close the session and let you know so you can check them in your app."]) },
+        ],
+        faqs: [],
+      },
+    }),
   },
 } satisfies Record<string, GameDef>;
 

@@ -28,6 +28,7 @@ export const GAMES = {
   rocketleague: "Rocket League",
   roblox: "Roblox",
   discord: "Discord",
+  tiktok: "TikTok",
 } as const;
 export type GameKey = keyof typeof GAMES;
 
@@ -52,8 +53,8 @@ export const PGO_PASES = ["pase-go-deluxe", "pase-go-deluxe-plus", "pase-iniciac
 export type ProofFlowGroup = keyof typeof PROOF_FLOW_KEYS;
 
 /** Sin acceso a la cuenta: UID / ID de jugador, Robux (con su usuario, comprando su Gamepass o desde nuestro grupo),
- *  código, o servidor de Discord. */
-export type DirectWay = "uid" | "user" | "pass" | "group" | "key" | "server";
+ *  código, servidor de Discord, o la sesión que el cliente aprueba con un QR (TikTok: lib/tiktok.ts). */
+export type DirectWay = "uid" | "user" | "pass" | "group" | "key" | "server" | "qr";
 /** "mixed": el pedido lleva varias de esas entregas y ninguna habla por las demás. */
 export type DirectMode = DirectWay | "mixed";
 interface GroupDef { id: string; game?: GameKey; test?: RegExp; list?: string[]; mode?: DirectWay }
@@ -103,6 +104,7 @@ const GROUPS: GroupDef[] = [
   { id: "dcnitro", game: "discord", list: ["discord-nitro-boost-mensual", "discord-nitro-boost-1-ano"] },
   { id: "dcprueba", game: "discord", list: ["discord-nitro-boost-3-meses"], mode: "key" },
   { id: "dcmejoras", game: "discord", test: /^discord-mejoras-[a-z0-9-]+$/, mode: "server" },
+  { id: "ttmonedas", game: "tiktok", test: /^tiktok-\d+-monedas$/, mode: "qr" },
 ];
 const BY_ID: Record<string, GroupDef> = Object.fromEntries(GROUPS.map((g) => [g.id, g]));
 
@@ -162,8 +164,9 @@ export function proofFlowKeyFor(slug: string): string | null {
   return PROOF_FLOW_KEYS[g.id as ProofFlowGroup];
 }
 
-/** ¿Ese interruptor está encendido? Si no existe en la base de datos, SÍ (todo se completa en la web). */
-export const flowOn = (overrides: Record<string, boolean>, key: string) => overrides[key] !== false;
+/** ¿Ese interruptor está encendido? Si no existe en la base de datos, SÍ (todo se completa en la web). TikTok no se puede
+ *  apagar: el servidor exige siempre su captura y el QR se aprueba en la página del pedido. */
+export const flowOn = (overrides: Record<string, boolean>, key: string) => key === PROOF_FLOW_KEYS.tiktok || overrides[key] !== false;
 
 export const itemNeedsProof = (slug: string) => proofFlowKeyFor(slug) !== null;
 

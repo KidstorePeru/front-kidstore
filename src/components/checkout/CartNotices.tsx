@@ -13,7 +13,9 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { useT } from "@/i18n";
 import { hiddenInStore } from "@/lib/cartVisibility";
 import { onClockChange, realNow } from "@/lib/clock";
+import { tiktokCoins } from "@/lib/tiktok";
 import { missingData } from "./itemDetails";
+import { TIKTOK_TEXT, tiktokIssue } from "./tiktokCart";
 
 const UNDO_MS = 8000;
 
@@ -54,7 +56,7 @@ export function useCartUndo() {
 }
 
 /** Por qué no se puede comprar hoy ese producto ("" = sí se puede): se ocultó desde el panel, ya salió de la tienda de
- *  Fortnite o le falta el dato para entregarlo. Un regalo se marca en el momento en que vence. */
+ *  Fortnite, le falta el dato para entregarlo o rompe las reglas de TikTok. Un regalo se marca en el momento en que vence. */
 export function useLineProblem(): (item: CartItem) => string {
   const { items } = useCart();
   const { overrides } = useVisibility();
@@ -78,6 +80,8 @@ export function useLineProblem(): (item: CartItem) => string {
     if (hiddenInStore(item, overrides) || (item.expiresAt != null && now >= item.expiresAt)) {
       return EN ? "Not available: remove it to continue" : "No disponible: quítalo para continuar";
     }
+    const issue = tiktokCoins(item.slug) ? tiktokIssue(items) : null;
+    if (issue) return TIKTOK_TEXT[issue].short[EN ? 1 : 0];
     const data = missingData(item, EN);
     return data && (EN ? `Missing ${data}: remove it and add it again` : `Falta ${data}: quítalo y agrégalo otra vez`);
   };

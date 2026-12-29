@@ -42,6 +42,7 @@ export const TAB_SCHEMA: Record<string, Record<string, { section: string; kind: 
   "brawl-stars": { gemas: { section: "Gemas", kind: "cantidades" }, pases: { section: "Pases", kind: "varios" } },
   "discord": { nitro: { section: "Discord Nitro", kind: "varios" }, mejoras: { section: "Mejoras de servidor", kind: "varios" } },
   "rocket-league": { creditos: { section: "Créditos", kind: "cantidades" } },
+  "tiktok": { monedas: { section: "Monedas", kind: "cantidades" } },
 };
 
 const url = (path: string) => encodeURI(`${SITE_URL}${path}`);

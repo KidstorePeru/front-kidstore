@@ -1,11 +1,12 @@
 "use client";
 // Un pedido en la lista: lo justo para reconocerlo y, al abrirlo, todo para revisarlo y moverlo de estado.
 import { memo, useMemo, useState } from "react";
-import { Ban, ChevronDown, ExternalLink, Info, MessageCircle, MessageCircleWarning, Receipt, TriangleAlert, Undo2, Zap } from "lucide-react";
+import { Ban, ChevronDown, ExternalLink, Info, MessageCircle, MessageCircleWarning, QrCode, Receipt, TriangleAlert, Undo2, Zap } from "lucide-react";
 import { autoTag } from "@/lib/autoOrders";
 import { tone, toneBox } from "@/lib/tones";
 import AutoBox from "../AutoBox";
 import { useShopIndex, useUsdRate } from "../chat/shop";
+import { TIKTOK_TAG } from "../chat/tiktok";
 import { refunded } from "../chat/types";
 import { deliveryFields, differentAccounts, itemDetailsLine, productKind } from "../orderFields";
 import { orderWarnings, realItems } from "../priceCheck";
@@ -66,7 +67,7 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
     const ok = await askStatusChange(o, to, ctx);
     if (!ok) return;
     setBusy(true); setError(""); setDoubt(null);
-    const r = await pushStatus(o.dbId, to, { note: ok.note, from: o.status });
+    const r = await pushStatus(o.dbId, to, { ...ok, from: o.status });
     setBusy(false); setMore(false);
     if (r === true) snack({ text: `Pedido #${o.id}: ahora está en «${statusOf(to).label}»`, ok: true });
     else { setError(r); setDoubt(inDoubt(r) && to !== o.status ? to : null); }
@@ -146,7 +147,7 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
                 </div>
               ) : <button type="button" aria-expanded={false} onClick={() => setMore(true)} className="btn btn-ghost btn-sm min-h-11 w-full">Cambiar el estado a mano</button>)}
               {error && <p role="alert" className="flex gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] font-semibold text-danger"><TriangleAlert size={16} aria-hidden className="mt-0.5 flex-shrink-0" /> {error}</p>}
-              {o.hasProof && o.status === "procesando" && <p className="text-[13px] leading-relaxed text-muted">Para entregarlo usa <b className="text-ink">Marcar entregado</b> dentro del chat: así le llegan el aviso y las capturas.</p>}
+              {o.hasProof && o.status === "procesando" && <p className="text-[13px] leading-relaxed text-muted">{o.tiktokStep ? <>El QR de TikTok y <b className="text-ink">Marcar entregado</b> están dentro del chat.</> : <>Para entregarlo usa <b className="text-ink">Marcar entregado</b> dentro del chat: así le llegan el aviso y las capturas.</>}</p>}
               {o.status === "reembolsado" ? (
                 <p className="rounded-xl px-3 py-2.5 text-[13px]" style={tone("pink")}><b>Reembolsado{given ? `: ${money1(given.amount, o.currency)}${given.times > 1 ? ` en ${given.times} veces` : ""}` : ""}</b>{o.refundedAt ? `${given && given.times > 1 ? ", la última" : ""} el ${formatDate(o.refundedAt)}` : ""}{o.statusNote ? ` · Motivo: ${o.statusNote}` : ""}</p>
               ) : o.hasProof && ["verificar", "procesando", "entregado"].includes(o.status) && (
@@ -209,6 +210,7 @@ function OrderCard({ order: o, open, now, known, onToggle, onOpenChat, onFind, o
             {o.chatProblem && <Tag t="danger" title="El cliente avisó de un problema"><MessageCircleWarning size={13} aria-hidden /> Problema</Tag>}
             {o.chatUnread > 0 && <Tag t="ok" title="Mensajes sin leer"><MessageCircle size={13} aria-hidden /> {o.chatUnread}</Tag>}
             {auto && <Tag t={auto.tone} title={auto.title}><Zap size={13} aria-hidden /> {auto.text}</Tag>}
+            {o.status === "procesando" && o.tiktokStep && <Tag t={TIKTOK_TAG[o.tiktokStep].tone} title={TIKTOK_TAG[o.tiktokStep].title}><QrCode size={13} aria-hidden /> {TIKTOK_TAG[o.tiktokStep].text}</Tag>}
             {strong.map((s) => <Tag key={s.key} t="warn" title={s.tip}>{s.text}</Tag>)}
             {isStalePending(o, now) && <Tag title="Ya no cuenta como pendiente en Inicio">Más de 48 h sin pagar</Tag>}
             <RegionTags items={o.items} />

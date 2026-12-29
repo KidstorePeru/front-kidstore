@@ -1,5 +1,6 @@
 // Lo que el panel pide y cambia en el servidor (siempre por /api/admin-…: la cookie del administrador autoriza).
 import type { StatusOpts } from "../AdminChat";
+import { CLOSE_TIKTOK, CLOSED_TIKTOK, tiktokStepOf } from "../chat/tiktok";
 import { cleanText } from "../orderFields";
 import { giftAskOf, type AutoRow, type AutoTarget } from "@/lib/autoOrders";
 import { ask } from "./ask";
@@ -50,6 +51,8 @@ interface ApiOrder extends OrderRow {
   clubChoice?: "code" | "access" | null; clubCodeSent?: boolean;
   auto?: AutoRow[]; autoReady?: number; autoTargets?: AutoTarget[]; autoOff?: boolean; giftOff?: boolean; deliveredAt?: string | null;
   proofSeenIn?: { id?: string | number; orderId?: string | number }[]; sameNumber?: boolean; guest?: boolean;
+  tiktokStep?: string | null;
+  tiktokInside?: boolean;
 }
 export interface ApiUser { email?: string; fullName?: string; username?: string; phone?: string; createdAt: string }
 
@@ -99,6 +102,7 @@ export function toOrder(row: OrderRow, twin = false): Order {
     sameNumber: !!o.sameNumber || twin,
     newProof: !!o.newProof,
     guest: !!o.guest,
+    tiktokStep: tiktokStepOf(o.tiktokStep), tiktokInside: o.tiktokInside === true || undefined,
   };
 }
 
@@ -129,13 +133,13 @@ interface Extra { accept?: string[]; again?: boolean }
  *  aceptaron, uno por uno. Devuelve true o el error (para mostrarlo). */
 export async function pushStatus(dbId: string, uiStatus: string, opts: PushOpts = {}, extra: Extra = {}): Promise<true | string> {
   const api = STATUS[uiStatus]?.api ?? uiStatus;
-  const { note, images, amount, link, from, quiet } = opts;
+  const { note, images, amount, link, from, quiet, tiktok } = opts;
   const { again } = extra, accept = extra.accept ?? opts.accept ?? [];
   try {
     const res = await adminFetch("/api/admin-orders/status", {
       method: "PATCH", headers: { "Content-Type": "application/json" }, ...(images?.length ? { timeoutMs: 120_000 } : {}),
       body: JSON.stringify({ id: Number(dbId), status: api, ...(from ? { from: STATUS[from]?.api ?? from } : {}), ...(note ? { note } : {}),
-        ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}), ...(link ? { link } : {}), ...(quiet && api === "cancelled" ? { notify: false } : {}),
+        ...(images?.length ? { images } : {}), ...(amount != null ? { amount } : {}), ...(link ? { link } : {}), ...(tiktok ? { tiktok } : {}), ...(quiet && api === "cancelled" ? { notify: false } : {}),
         ...(accept.length ? { accept } : {}), ...(again ? { again } : {}) }),
     });
     const json = await res.json().catch(() => ({}));
@@ -175,6 +179,11 @@ export async function pushStatus(dbId: string, uiStatus: string, opts: PushOpts 
     if (json?.code === "AUTO_QUEUED" && !accept.includes("queued")) {
       const ok = await ask({ title: "Falta una recarga de este pedido", body: `${error}\n\n¿Ya la hiciste a mano y quieres marcarlo Entregado?`, tone: "danger", confirm: "Sí, ya la hice" });
       return ok ? pushStatus(dbId, uiStatus, opts, { accept: [...accept, "queued"], again }) : "No se cambió: todavía falta una recarga automática.";
+    }
+    // Mientras tanto se entró a su cuenta de TikTok (aquí aún no se veía): primero se cierra.
+    if (json?.code === "TIKTOK_CLOSE" && !tiktok?.session) {
+      const ok = await ask({ title: "Ya se entró a su cuenta de TikTok", body: error || CLOSE_TIKTOK, tone: "danger", check: `${CLOSED_TIKTOK}.`, confirm: "Ya la cerré: cambiarlo" });
+      return ok ? pushStatus(dbId, uiStatus, { ...opts, tiktok: { card: true, session: true } }, { accept, again }) : "No se cambió: primero cierra la sesión de su cuenta de TikTok.";
     }
     // Un regalo que ya llegó, puede haber llegado o todavía puede salir: el servidor explica qué pasa y se acepta aparte.
     const gift = giftAskOf(json);

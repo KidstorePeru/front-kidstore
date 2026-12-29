@@ -16,6 +16,7 @@ import { ALL_FREE_FIRE_PRODUCTS } from "@/data/freefire";
 import { ALL_BLOOD_STRIKE_PRODUCTS } from "@/data/bloodstrike";
 import { ALL_MOBILE_LEGENDS_PRODUCTS } from "@/data/mobilelegends";
 import { ALL_STUMBLE_GUYS_PRODUCTS } from "@/data/stumbleguys";
+import { ALL_TIKTOK_PRODUCTS } from "@/data/tiktok";
 import { ALL_MARVEL_RIVALS_PRODUCTS } from "@/data/marvelrivals";
 import { ALL_POKEMON_GO_PRODUCTS } from "@/data/pokemongo";
 import { ROBLOX_CATALOG } from "@/data/roblox";
@@ -48,6 +49,7 @@ for (const list of [
   ALL_MARVEL_RIVALS_PRODUCTS, ALL_POKEMON_GO_PRODUCTS, ROBLOX_CATALOG, ALL_ROCKET_LEAGUE_PRODUCTS,
   ALL_TFT_PRODUCTS, ALL_LOL_PRODUCTS, ALL_BRAWL_STARS_PRODUCTS, ALL_WILDRIFT_PRODUCTS, ALL_ZZZ_PRODUCTS,
   ALL_FREE_FIRE_PRODUCTS, ALL_BLOOD_STRIKE_PRODUCTS, ALL_MOBILE_LEGENDS_PRODUCTS, ALL_STUMBLE_GUYS_PRODUCTS,
+  ALL_TIKTOK_PRODUCTS,
 ] as Named[][]) {
   for (const p of list) if (typeof p.price === "number" && !CATALOG.has(p.slug)) CATALOG.set(p.slug, p);
 }
@@ -178,7 +180,7 @@ export const refreshCart = (items: CartItem[], EN: boolean, now = realNow()): Ca
 const safeImg = (v: unknown) => typeof v === "string"
   && /^(\/(?![/\\])|https:\/\/fortnite-api\.com\/images\/|https:\/\/([a-z0-9-]+\.)+fortnite-api\.com\/)/i.test(v) ? v : "";
 
-const DATA_TEXT = ["user", "gameName", "platform", "uid", "server", "link"] as const;
+const DATA_TEXT = ["user", "gameName", "platform", "uid", "server", "link", "terms"] as const;
 
 /** Lee un carrito guardado en el navegador aunque esté dañado o a medias: lo que no se entiende se descarta y el resto
  *  se conserva (antes, un solo dato roto podía dejar la página en blanco). */

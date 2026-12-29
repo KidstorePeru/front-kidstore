@@ -2,7 +2,7 @@
 // Inicio: quién espera algo de nosotros (los problemas y luego el que más lleva), lo demás por hacer y las ventas.
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  ArrowRight, BookMarked, ChevronRight, CircleCheckBig, Clock, MessageCircle, MessageCircleWarning, PackageX, Receipt, Star, Ticket, Truck, Zap, type LucideIcon,
+  ArrowRight, BookMarked, ChevronRight, CircleCheckBig, Clock, KeyRound, MessageCircle, MessageCircleWarning, PackageX, QrCode, Receipt, Star, Ticket, Truck, Zap, type LucideIcon,
 } from "lucide-react";
 import { isOpenAt, nextOpening, openingLabel } from "@/lib/serviceHours";
 import { tone, type Tone } from "@/lib/tones";
@@ -18,6 +18,10 @@ import type { ComplaintsSummary, GoTo, History, Order } from "./types";
 
 const REASON: Record<Reason, { label: string; tone: Tone; Icon: LucideIcon; go: string }> = {
   problema:  { label: "Reportó un problema",      tone: "danger", Icon: MessageCircleWarning, go: "Atender" },
+  qr:        { label: "Está listo: envíale el QR", tone: "warn",  Icon: QrCode,   go: "Enviar QR" },
+  aprobo:    { label: "Dice que aprobó el QR",   tone: "warn",   Icon: QrCode,   go: "Ver qué cuenta" },
+  clave:     { label: "Ya mandó el código de TikTok", tone: "warn", Icon: KeyRound, go: "Ponerlo" },
+  tarde:     { label: "Se le pasó el tiempo: escríbele", tone: "warn", Icon: QrCode, go: "Escribirle" },
   verificar: { label: "Pago por verificar",       tone: "violet", Icon: Receipt,  go: "Revisar pago" },
   recarga:   { label: "La recarga no salió sola", tone: "warn",   Icon: Zap,      go: "Ver por qué" },
   tarda:     { label: "La recarga está tardando: no la hagas a mano", tone: "warn", Icon: Zap, go: "Ver" },
@@ -28,7 +32,7 @@ const REASON: Record<Reason, { label: string; tone: Tone; Icon: LucideIcon; go: 
 const GIFT: Partial<Record<Reason, string>> = { recarga: "El regalo no salió solo", tarda: "El regalo está tardando: no lo envíes a mano" };
 const AGAIN = { ...REASON.verificar, label: "Mandó otra captura", go: "Revisar captura" }; // tras el rechazo volvió a mandar su pago
 type Group = "todos" | "problema" | "verificar" | "entregar" | "mensaje";
-const DELIVER: Reason[] = ["recarga", "tarda", "codigo", "entregar"];
+const DELIVER: Reason[] = ["qr", "aprobo", "clave", "tarde", "recarga", "tarda", "codigo", "entregar"];
 const inGroup = (w: Waiting, g: Group) => g === "todos" || (g === "entregar" ? w.reasons.some((r) => DELIVER.includes(r)) : w.reasons.includes(g));
 const FIRST = 6;
 const WAIT: Record<Waiting["level"], { tone: Tone; tip: string }> = {

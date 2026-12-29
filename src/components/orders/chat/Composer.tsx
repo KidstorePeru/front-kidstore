@@ -1,7 +1,7 @@
 "use client";
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { ImagePlus, Loader2, Lock, SendHorizontal, ShieldAlert, X } from "lucide-react";
-import { CHAT_MAX_TEXT, isBlank } from "@/lib/orderChat";
+import { CHAT_MAX_TEXT, hasCode, isBlank, looksLikeCode, looksLikePassword } from "@/lib/orderChat";
 import { prepareProof } from "@/lib/paymentProof";
 import { needsMore, type QuickReply } from "./quickReplies";
 import styles from "./chat.module.css";
@@ -21,8 +21,9 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
   ref: Ref<ComposerHandle>;
   token: string;
   EN: boolean;
-  /** El pedido pide el acceso a la cuenta: se recuerda que la contraseña no va por aquí («button»: aún falta enviarlo). */
-  secure: "button" | "sent" | null;
+  /** El pedido pide el acceso a la cuenta: se recuerda que la contraseña no va por aquí («button»: aún falta enviarlo).
+   *  «qr»: TikTok, que tampoco lleva códigos. */
+  secure: "button" | "sent" | "qr" | "box" | null;
   replies: QuickReply[];
   onSend: (list: Outgoing[]) => void;
   onFocus: () => void;
@@ -38,11 +39,12 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
   const input = useRef<HTMLTextAreaElement>(null);
   const file = useRef<HTMLInputElement>(null);
 
+  const code = (secure === "qr" || secure === "box") && hasCode(text); // no se guarda en el navegador
   useEffect(() => {
-    try { if (text) sessionStorage.setItem(draftKey, text); else sessionStorage.removeItem(draftKey); } catch { /* sin almacenamiento */ }
+    try { if (text && !code) sessionStorage.setItem(draftKey, text); else sessionStorage.removeItem(draftKey); } catch { /* sin almacenamiento */ }
     const el = input.current;
     if (el && !CSS.supports("field-sizing", "content")) { el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight + 2, 132)}px`; }
-  }, [text, draftKey]);
+  }, [text, draftKey, code]);
 
   function write(value: string) {
     setText(value);
@@ -87,7 +89,7 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
   }
 
   const chips = clean || tray.length ? [] : replies.filter((r) => !used.includes(r.label));
-  const secret = !!secure && /contrase|password|clave/i.test(text);
+  const secret = (code && (looksLikeCode(text) || looksLikePassword(text))) || (!!secure && /contrase|password|clave/i.test(text));
 
   return (
     <div className="flex-shrink-0 border-t border-line bg-card p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:p-3">
@@ -151,7 +153,9 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
       {secure && (
         <p role={secret ? "alert" : undefined} className={`mt-2 flex items-center gap-1.5 px-1 text-xs ${secret ? "font-semibold text-warn" : "text-subtle"}`}>
           {secret ? <ShieldAlert size={14} aria-hidden className="flex-shrink-0" /> : <Lock size={13} aria-hidden className="flex-shrink-0" />}
-          {secure === "button" ? (EN ? "Don't type your password here: use the green button." : "No escribas tu contraseña aquí: usa el botón verde.")
+          {secure === "box" ? (EN ? "Your code goes in the “TikTok code” box, not in the chat." : "Tu código va en la casilla «Código de TikTok», no en el chat.")
+            : secure === "qr" ? (EN ? "Never type codes or passwords in the chat." : "Nunca escribas códigos ni contraseñas en el chat.")
+            : secure === "button" ? (EN ? "Don't type your password here: use the green button." : "No escribas tu contraseña aquí: usa el botón verde.")
             : (EN ? "Never type passwords here." : "Nunca escribas contraseñas aquí.")}
         </p>
       )}

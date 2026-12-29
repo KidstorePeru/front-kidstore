@@ -48,7 +48,8 @@ export function payLabel(id: PaymentId, total: string, EN: boolean): string {
 
 /** PayPal y Binance se pagan en dólares; Yape, Plin y transferencia, en soles. */
 export const paysInUsd = (id: PaymentId) => id === "paypal" || id === "binance";
-export const methodsFor = (currency: string): PaymentId[] => (currency === "USD" ? ["paypal", "binance"] : ["yape", "plin", "transferencia"]);
+/** `onlySoles`: Monedas de TikTok (./tiktokCart.ts), aunque el cliente vea la web en dólares. */
+export const methodsFor = (currency: string, onlySoles = false): PaymentId[] => (currency === "USD" && !onlySoles ? ["paypal", "binance"] : ["yape", "plin", "transferencia"]);
 
 export const money = (amount: number, usd: boolean) => `${usd ? "$" : "S/"} ${amountText(amount)}`;
 

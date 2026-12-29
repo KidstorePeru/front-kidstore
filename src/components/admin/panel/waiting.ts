@@ -2,6 +2,8 @@
 import { autoIsGift, autoStage, isStuck, needsHands, noSlotInTime, noTimeLeft, ownerTurn } from "@/lib/autoOrders";
 import { deliveryKind } from "@/lib/paymentProof";
 import { BREAKS, HOURS, isOpenAt } from "@/lib/serviceHours";
+import { TIKTOK_CODE_KEEP_SECONDS } from "@/lib/tiktok";
+import { tiktokTurn } from "../chat/tiktok";
 import type { Order } from "./types";
 
 /** "Esperando pago" (WhatsApp) con más de 48 h: casi siempre quedó abandonado. Sigue en Pedidos, pero ya no es una tarea. */
@@ -34,16 +36,22 @@ export function waitLevel(since: number, now: number): WaitLevel {
   return m >= 30 ? "red" : m >= 15 ? "amber" : "calm";
 }
 
-export type Reason = "problema" | "verificar" | "recarga" | "tarda" | "codigo" | "entregar" | "mensaje";
+export type Reason = "problema" | "qr" | "aprobo" | "clave" | "tarde" | "verificar" | "recarga" | "tarda" | "codigo" | "entregar" | "mensaje";
 export interface Waiting { order: Order; reason: Reason; reasons: Reason[]; since: number; level: WaitLevel; gift: boolean }
 
 /** Los regalos de Fortnite exigen 48 h de amistad con el bot: mientras tanto no es una demora nuestra. */
 const GIFT_MS = 48 * HOUR;
 const onlyGifts = (o: Order) => deliveryKind(o.items.map((i) => i.slug)) === "gift";
 
+/** Está ahora mismo delante de su pantalla. */
+const live = (r: Reason) => r === "qr" || r === "aprobo" || r === "clave";
+/** El código que ya escribió va antes que todo lo demás mientras vive: se borra a los 5 minutos y lo espera la ventana de TikTok. Una vez
+ *  borrado ya no corre prisa: solo falta pedirle otro. */
+const rush = (w: Waiting, now: number) => (w.reason !== "clave" ? Number(live(w.reason)) : now - w.since < TIKTOK_CODE_KEEP_SECONDS * 1000 ? 2 : 0);
+
 /** Pedidos que esperan algo del equipo: problemas, pagos por verificar, pagados por entregar y mensajes sin leer. Primero los
- *  problemas (recién llegados quedaban fuera de los primeros seis); luego, el que lleva más tiempo; los regalos que todavía
- *  cumplen sus 48 h, al final. */
+ *  problemas (recién llegados quedaban fuera de los primeros seis); luego, quien espera un QR de TikTok delante de su pantalla
+ *  (su «Estoy listo» vale 15 minutos); después, el que lleva más tiempo; los regalos que todavía cumplen sus 48 h, al final. */
 export function waitingList(orders: Order[], now: number): Waiting[] {
   const out: Waiting[] = [];
   for (const o of orders) {
@@ -54,6 +62,8 @@ export function waitingList(orders: Order[], now: number): Waiting[] {
     const stage = autoStage(o, now);
     if (stage === "stuck") reasons.push("recarga");
     else if (stage === "slow") reasons.push("tarda");
+    // TikTok: mientras le toque al cliente (tocar «Estoy listo», aprobar el QR) no es una tarea nuestra; si pasa un día así, sí.
+    else if (o.status === "procesando" && o.tiktokStep) { const turn = tiktokTurn(o.tiktokStep) ?? (now - Math.max(created, chat) > DAY ? "entregar" : null); if (turn) reasons.push(turn); }
     else if (needsHands(o, now)) reasons.push(o.clubChoice === "code" && !o.clubCodeSent ? "codigo" : "entregar");
     if (o.hasProof && o.chatUnread > 0) reasons.push("mensaje");
     if (!reasons.length) continue;
@@ -61,11 +71,11 @@ export function waitingList(orders: Order[], now: number): Waiting[] {
     // Un regalo automático pudo esperar dos días su amistad: lo que cuenta es desde cuándo nos toca a nosotros.
     const failed = stage === "stuck" && autoIsGift(o, now)
       ? Math.min(...o.auto.flatMap((r) => (isStuck(r) ? [Date.parse(r.at) || created] : noSlotInTime(r) ? [Date.parse(r.gift!.slotTold ?? "") || now] : noTimeLeft(r, now) ? [Date.parse(r.gift!.leaves!) - GIFT_MS] : ownerTurn(r) ? [Date.parse(r.gift!.ownerAt ?? "") || created] : []))) : 0;
-    const since = reasons[0] === "recarga" && Number.isFinite(failed) ? Math.max(created, failed) : work ? created : chat;
+    const since = live(reasons[0]) ? chat : reasons[0] === "recarga" && Number.isFinite(failed) ? Math.max(created, failed) : work ? created : chat;
     const gift = reasons.every((r) => r === "entregar") && now - created < GIFT_MS && onlyGifts(o);
     out.push({ order: o, reason: reasons[0], reasons, since, level: gift ? "calm" : waitLevel(since, now), gift });
   }
-  return out.sort((a, b) => Number(b.reason === "problema") - Number(a.reason === "problema") || Number(a.gift) - Number(b.gift) || a.since - b.since);
+  return out.sort((a, b) => Number(b.reason === "problema") - Number(a.reason === "problema") || rush(b, now) - rush(a, now) || Number(a.gift) - Number(b.gift) || a.since - b.since);
 }
 
 /** Lo que falta por hacer (el número de Inicio y de la pestaña del navegador). */

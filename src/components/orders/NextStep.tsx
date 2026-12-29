@@ -1,7 +1,7 @@
 "use client";
 import type { ReactNode } from "react";
 import {
-  Ban, CircleCheck, CircleX, Clock, Gamepad2, Gift, ImagePlus, KeyRound, Loader2, Lock, MessageCircle, ReceiptText, RotateCw, Undo2, UserPlus, type LucideIcon,
+  Ban, CircleCheck, CircleX, Clock, Gamepad2, Gift, ImagePlus, KeyRound, Loader2, Lock, MessageCircle, QrCode, ReceiptText, RotateCw, Undo2, UserPlus, type LucideIcon,
 } from "lucide-react";
 import { whatsappLink } from "@/config/site";
 import { type OrderRefund, refundMoney } from "@/lib/orderChat";
@@ -60,7 +60,10 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
       title: isNew ? (EN ? "Done! We got your order and payment proof" : "¡Listo! Recibimos tu pedido y tu comprobante") : (EN ? "We're verifying your payment" : "Estamos verificando tu pago"),
       text: (EN ? "It usually takes a few minutes during business hours. We'll let you know here and by email. You can close this page"
                   : "Suele tomar unos minutos en horario de atención. Te avisamos aquí y por correo. Puedes cerrar esta página")
-        + (isNew ? (EN ? ": we emailed you its link." : ": te enviamos su enlace al correo.") : ".") };
+        + (isNew ? (EN ? ": we emailed you its link." : ": te enviamos su enlace al correo.") : ".")
+        // TikTok: que ya sepa lo que viene (tiene que volver a esta página).
+        + (mode !== "qr" ? "" : EN ? " Once it's confirmed, come back here with your phone at hand: you'll approve on TikTok that we sign in to load your coins. We never ask for your password."
+          : " Cuando esté confirmado, vuelve aquí con tu celular a mano: aprobarás en TikTok que entremos a cargar tus monedas. Nunca te pedimos tu contraseña.") };
   }
   if (status === "processing" && kind === "gift" && gifts?.length) {
     const add = mustAdd(gifts), late = gifts.some(tooLate), turn = add || late, hands = late || gifts.some((g) => g.items.some((i) => i.state === "team"));
@@ -76,6 +79,13 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
       text: EN ? `If you haven't yet, add ${bot}` + " and a few more from the \"Add Bots\" tab as friends in Fortnite: if one can't send it, another will. After 48 h of friendship (Epic's rule) we send you the gift. " + (closed ? "If you added us earlier, we'll send it as soon as we open." : "If you added us earlier, it's today.")
                : `Si aún no lo hiciste, agrega como amigo a ${bot}` + " y a varios más de la pestaña «Agregar Bots» en Fortnite: si uno no puede enviarlo, otro sí. Tras 48 h de amistad (regla de Epic) te enviamos el regalo. " + (closed ? "Si ya nos tenías agregados, te lo enviamos apenas abramos." : "Si ya nos tenías agregados, te llega hoy."),
       extra: <CopyBox value={bot} EN={EN} label={EN ? "Copy the bot's name" : "Copiar el nombre del bot"} /> };
+  }
+  if (status === "processing" && mode === "qr") {
+    // Lo normal es su propia tarjeta (TiktokStep.tsx); esto se ve solo si el servidor aún no dice en qué va.
+    return { icon: QrCode, tone: "primary", turn: false, hours: true,
+      title: EN ? "Next: approve on TikTok" : "Lo que sigue: aprobar en TikTok",
+      text: EN ? "This page will show you how. We never ask for your password. If nothing shows up in a few minutes, reload the page or message us in the chat."
+               : "En esta página te saldrá cómo hacerlo. Nunca te pedimos tu contraseña. Si en unos minutos no aparece nada, recarga la página o escríbenos por el chat." };
   }
   if (status === "processing" && kind === "uid") {
     // Sin contraseña ni acceso (UID, ID de jugador, usuario, Gamepass o grupo de Roblox, código o servidor de Discord):
@@ -234,7 +244,7 @@ export default function NextStep({ step, EN, proof, onDo, children }: { step: St
 }
 
 /** Pedidos sin chat (hechos antes o por WhatsApp): lo mismo, pero se coordina por WhatsApp. */
-export function NoChatStep({ EN, status, note, orderId, refund }: { EN: boolean; status: string; note: string | null; orderId: number; refund: OrderRefund | null }) {
+export function NoChatStep({ EN, status, note, orderId, refund, qr }: { EN: boolean; status: string; note: string | null; orderId: number; refund: OrderRefund | null; /** TikTok: nunca se le piden códigos. */ qr: boolean }) {
   const why = note ? `${EN ? "Reason:" : "Motivo:"} ${note} ` : "";
   const amount = refund ? refundMoney(refund) : "";
   const wa = (text: string, label: string, primary = true) => (
@@ -249,7 +259,8 @@ export function NoChatStep({ EN, status, note, orderId, refund }: { EN: boolean;
         text={EN ? "We're checking your payment proof. It usually takes a few minutes during business hours. We'll let you know here and by email." : "Estamos revisando tu comprobante. Suele tomar unos minutos en horario de atención. Te avisaremos aquí y por correo."}><OffHoursLine EN={EN} /></StepCard>;
     case "processing":
       return <StepCard icon={MessageCircle} tone="ok" tag={turn} title={EN ? "Payment confirmed!" : "¡Pago confirmado!"}
-        text={EN ? "We'll message you on WhatsApp to access your account. Keep your phone at hand: you may receive a verification code we'll ask you for."
+        text={qr ? (EN ? "We'll message you on WhatsApp to arrange the delivery. We'll never ask for your password or any codes on WhatsApp." : "Te escribimos por WhatsApp para coordinar la entrega. Nunca te pediremos tu contraseña ni códigos por WhatsApp.")
+          : EN ? "We'll message you on WhatsApp to access your account. Keep your phone at hand: you may receive a verification code we'll ask you for."
                  : "Te escribimos por WhatsApp para entrar a tu cuenta. Ten tu celular a mano: puede llegarte un código de verificación que te pediremos."}>
         {wa(EN ? `Hi! My order #${orderId} has the payment confirmed. I'm ready for the delivery.` : `Hola! Mi pedido #${orderId} ya tiene el pago confirmado. Estoy listo para la entrega.`,
           EN ? "Coordinate delivery on WhatsApp" : "Coordinar la entrega por WhatsApp")}

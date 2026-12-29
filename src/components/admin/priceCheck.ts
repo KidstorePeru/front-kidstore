@@ -7,7 +7,7 @@ import { USD_FALLBACK } from "@/lib/rates";
 import { amountText } from "@/lib/money";
 import { clubXboxOption, giftVbucks, isShopGift, movedSlug, realItem, type RealItem, type ShopIndex } from "./chat/catalog";
 import { posing, quote, textDoubts } from "./chat/claims";
-import { accountClashes, detailLabel, FORM_TO_DETAIL, hasReversedText, isKnownMethod, paymentLabel } from "./orderFields";
+import { accountClashes, detailLabel, FORM_TO_DETAIL, hasReversedText, isKnownMethod, isSilent, paymentLabel } from "./orderFields";
 import type { CartItem } from "@/context/CartContext";
 import { currentOf } from "@/lib/cartRefresh";
 
@@ -231,7 +231,7 @@ export function orderWarnings(o: PayableOrder, ctx: WarnContext = {}): OrderWarn
   const fd = o.formData ?? {}, fields = [
     ...o.items.flatMap((i) => Object.entries(i.details ?? {}).map(([key, value]) => ({ slug: i.slug, key, label: detailLabel(key, i.slug), value: String(value ?? "") }))),
     ...Object.entries(fd).filter(([k]) => FORM_TO_DETAIL[k]).map(([k, value]) => ({ slug: o.items[0]?.slug, key: FORM_TO_DETAIL[k], label: detailLabel(FORM_TO_DETAIL[k], o.items[0]?.slug), value: String(value ?? "") })),
-  ].filter((f, n, all) => f.value && all.findIndex((x) => x.key === f.key && x.value === f.value) === n);
+  ].filter((f, n, all) => f.value && !isSilent(f.key) && all.findIndex((x) => x.key === f.key && x.value === f.value) === n);
   out.push(...textDoubts({ name: fd.name ?? o.customerName, notes: fd.notes, fields }));
   if ([...Object.entries(o.formData ?? {}).filter(([k]) => k !== "phone").map(([, v]) => v), ...o.items.flatMap((i) => [i.name, ...Object.values(i.details ?? {})])].some(hasReversedText)) {
     out.push({ id: "hidden", tone: "danger", text: "Un dato del pedido traía letras invisibles que cambian cómo se lee. Aquí ya se muestra limpio: confírmalo con el cliente." });

@@ -13,7 +13,7 @@ export interface AskOptions {
   cancel?: string;
   tone?: "primary" | "success" | "danger";
   /** Un campo para escribir (motivo). `required`: sin texto no se puede confirmar. */
-  input?: { label: string; placeholder?: string; max?: number; required?: boolean };
+  input?: { label: string; placeholder?: string; max?: number; required?: boolean; rows?: number };
   /** Casilla que hay que marcar para poder seguir. */
   check?: string;
   width?: number;
@@ -63,7 +63,7 @@ export function AskHost() {
           {o.input && (
             <div>
               <label htmlFor={id} className="field-label">{o.input.label}</label>
-              <textarea id={id} ref={field} rows={3} value={text} maxLength={o.input.max ?? 300} placeholder={o.input.placeholder}
+              <textarea id={id} ref={field} rows={o.input.rows ?? 3} value={text} maxLength={o.input.max ?? 300} placeholder={o.input.placeholder}
                 onChange={(e) => setText(e.target.value)} className="field resize-y" />
             </div>
           )}

@@ -6,11 +6,14 @@ import { type CartItem, lineKey, maxQuantity } from "@/context/CartContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useT } from "@/i18n";
 import { gameNameOf } from "@/lib/cartVisibility";
+import { tiktokCoins } from "@/lib/tiktok";
 import { itemDetails, regionLabel } from "./itemDetails";
+import { money } from "./payment";
+import { MAX_NOTE } from "./tiktokCart";
 
 // Fotos altas con fondo propio: llenan el cuadro, como en su ficha (gameBuyConfigs: imgFit "cover"). Enteras quedaban
 // como un rectángulo angosto dentro del cuadro.
-const FILLS = /^\/(free-fire|blood-strike|stumble-guys)\//;
+const FILLS = /^\/(free-fire|blood-strike|stumble-guys|tiktok)\//;
 
 /** Imagen del producto sobre fondo oscuro (varias llevan letras blancas). */
 export function ItemThumb({ item, size = 64 }: { item: Pick<CartItem, "img">; size?: number }) {
@@ -47,9 +50,11 @@ export default function CartLine({ item, problem = "", onQty, onRemove }: {
   onQty: (key: string, qty: number) => void;
   onRemove: (item: CartItem) => void;
 }) {
-  const { formatPrice, lang } = usePreferences();
+  const { formatPrice: inCurrency, lang } = usePreferences();
   const t = useT();
   const EN = lang === "EN";
+  // Las Monedas de TikTok se pagan solo en soles: su precio también, aunque vea la web en dólares.
+  const tiktok = tiktokCoins(item.slug) > 0, formatPrice = (n: number) => (tiktok ? money(n, false) : inCurrency(n));
   const key = lineKey(item);
   const atMax = item.quantity >= maxQuantity(item);
   const where = [gameNameOf(item), regionLabel(item, EN)].filter(Boolean).join(" · ");
@@ -91,7 +96,7 @@ export default function CartLine({ item, problem = "", onQty, onRemove }: {
             {item.quantity > 1 && <span className="block whitespace-nowrap text-[13px] text-subtle">{formatPrice(item.price)} {EN ? "each" : "c/u"}</span>}
           </p>
         </div>
-        {atMax && <p className="mt-1.5 text-[13px] leading-snug text-subtle">{item.tabLabel === "Tienda" ? t.cart.maxOne : item.orderData?.uid ? t.cart.onePerAccount : t.cart.onePerOrder}</p>}
+        {atMax && <p className="mt-1.5 text-[13px] leading-snug text-subtle">{tiktok ? MAX_NOTE[EN ? 1 : 0] : item.tabLabel === "Tienda" ? t.cart.maxOne : item.orderData?.uid ? t.cart.onePerAccount : t.cart.onePerOrder}</p>}
       </div>
     </li>
   );

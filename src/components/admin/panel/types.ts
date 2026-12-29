@@ -1,5 +1,6 @@
 // Lo que el panel sabe de cada pedido y cliente (GET /admin/orders y GET /admin/users).
 import type { AutoRow, AutoTarget } from "@/lib/autoOrders";
+import type { TiktokStep } from "../chat/tiktok";
 
 export interface OrderItem {
   itemId?: number;       // línea del pedido en el backend (la usan las recargas automáticas)
@@ -48,6 +49,8 @@ export interface Order {
   sameNumber: boolean;                    // otro pedido lleva el mismo número visible
   newProof: boolean;                      // rechazado, y después el cliente mandó otra captura por el chat
   guest: boolean;                         // hecho sin iniciar sesión con un correo que sí tiene cuenta
+  tiktokStep: TiktokStep | null;          // monedas de TikTok ya pagadas: en qué paso va el QR
+  tiktokInside?: boolean;                 // y su cuenta sigue abierta en nuestra computadora
 }
 
 export interface Cliente {

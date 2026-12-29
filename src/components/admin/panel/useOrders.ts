@@ -2,6 +2,7 @@
 // Pedidos y clientes del panel, siempre al día: carga (panel/orderSync.ts), novedades al instante y cambios hechos aquí mismo.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AUTO_FIXED_EVENT, type AutoFixed } from "@/lib/autoOrders";
+import { isTiktok } from "../chat/tiktok";
 import { adminFetch, fetchOrders, fetchUsers, RELOAD_EVENT, STATUS_EVENT, toOrder, type ApiUser, type StatusChange } from "./api";
 import { createOrderSync, type OrdersSnapshot, type OrderSync } from "./orderSync";
 import { periodDays } from "./sales";
@@ -107,6 +108,7 @@ export function useOrders(onNews: (orders: Order[], quiet: boolean) => void) {
       const at = new Date().toISOString();
       s.patch(d.dbId, (o) => ({
         ...o, status: d.ui, updatedAt: at, newProof: false,
+        ...(d.ui !== o.status ? { tiktokStep: d.ui === "procesando" && isTiktok(o) ? "start" as const : null, tiktokInside: undefined } : {}),
         ...(d.ui !== o.status ? { chatState: null, chatProblem: false } : {}),
         ...(d.ui === "entregado" ? { deliveredAt: at } : {}),
         ...(["rechazado", "cancelado", "reembolsado"].includes(d.ui) ? { statusNote: d.note || undefined } : {}),

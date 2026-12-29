@@ -15,7 +15,7 @@ const COMMON: Record<string, BuyGameId> = {
   "genshin-impact": "genshin", "honkai-star-rail": "hsr", "zenless-zone-zero": "zzz", "wuthering-waves": "wuwa",
   "honor-of-kings": "hok", "free-fire": "freefire", "blood-strike": "bloodstrike", "mobile-legends": "mlbb",
   "stumble-guys": "stumbleguys", "team-fight-tactics": "tft", "league-of-legends": "lol", "brawl-stars": "brawl",
-  "rocket-league": "rocketleague", "roblox": "roblox", "discord": "discord",
+  "rocket-league": "rocketleague", "roblox": "roblox", "discord": "discord", "tiktok": "tiktok",
 };
 
 interface Props { game: string; tab: string; slug?: string | null }

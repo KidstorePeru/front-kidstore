@@ -3,10 +3,11 @@
 // de la casa. Pensada para cualquier administrador nuevo: sin términos técnicos.
 import type { ReactNode } from "react";
 import {
-  ArrowRight, AtSign, BadgeCheck, Ban, Bell, BookMarked, ChevronDown, Eye, Gift, Hash, KeyRound, LayoutDashboard, Link2, MessageCircle, MoreHorizontal, Pencil, Receipt, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Star,
+  ArrowRight, AtSign, BadgeCheck, Ban, Bell, BookMarked, ChevronDown, Eye, Gift, Hash, KeyRound, LayoutDashboard, Link2, MessageCircle, MoreHorizontal, Pencil, QrCode, Receipt, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Star,
   SunMoon, Ticket, ToggleRight, Truck, Undo2, Users, Zap, type LucideIcon,
 } from "lucide-react";
 import { FIRST_BOT, LAST_BOT } from "@/data/fortniteBots";
+import { TIKTOK_MAX_COINS } from "@/lib/tiktok";
 import { tone, type Tone } from "@/lib/tones";
 import { STATUS_ORDER, statusOf, StatusPill } from "./panel/status";
 
@@ -82,6 +83,15 @@ const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   {
     Icon: Ticket, t: "warn", title: "Con link de activación (prueba de Discord Nitro de 3 meses)",
     body: <>No se entra a su cuenta. Pulsa <b>Marcar entregado</b> y <b>pega el link de activación</b> en su campo (la captura es opcional): al cliente le llega con el botón «Activar mi Nitro» y el mensaje de entrega lleva los pasos. También puedes pegar solo el link en la caja del chat. El link <b>vale 24 horas</b>. Requisitos del cliente: cuenta con <b>al menos 1 mes</b> de creada, que <b>nunca tuvo una suscripción activa de Nitro</b>, un <b>método de pago activo</b> (Discord cobra 0.99 US$ y los reembolsa de inmediato), y solo se activa <b>una vez por IP o método de pago</b>. Los atajos <b>«Requisitos»</b>, <b>«Cobro de 0.99 US$»</b>, <b>«1 vez por IP»</b> y <b>«Vale 24 h»</b> lo explican.</>,
+  },
+  {
+    Icon: QrCode, t: "pink", title: "Monedas de TikTok: el cliente aprueba desde su app",
+    body: <><b>Nunca le pidas su contraseña.</b> Antes de confirmar, <b>mira el dinero en tu banco o Yape</b>: una recarga hecha no se puede deshacer.
+      <br /><br /><b>Antes de encender TikTok</b> en Productos, activa el <b>código de 6 cifras</b> en Seguridad: sin él, el panel no manda ningún QR.
+      <br /><br />El chat te dice arriba en qué paso va. Cuando el cliente toca <b>«Estoy listo»</b> te llega un aviso y tienes <b>15 minutos</b>: abre <b>tiktok.com/login/qrcode</b> en una <b>ventana de incógnito</b>, recárgala con F5 para que el QR esté recién hecho, haz <b>clic derecho en el QR → Copiar imagen</b> y pega con <b>Ctrl + V</b> en el chat de su pedido: sale solo. En su celular le aparece el botón «Aprobar en TikTok» (en computadora, el QR), dura <b>menos de 2 minutos</b> y solo puede haber <b>uno a la vez</b> en toda la tienda. La imagen no se guarda ni se manda por el chat. Si pasan los 15 minutos sin que le mandes uno, el pedido sale en Inicio como «Se le pasó el tiempo» hasta que le escribas: pulsa <b>Escribirle</b>.
+      <br /><br /><b>Si tu ventana de TikTok pide un código</b>, mira a dónde lo mandó y pulsa <b>Su celular</b> o <b>Su correo</b>: al cliente le sale una casilla. Cuando lo escriba, lo ves en grande arriba de su chat con <b>Copiar código</b>; se borra solo a los 5 minutos. Si TikTok lo acepta, mira el @ y pulsa <b>Entró: es @usuario</b> (o <b>Funcionó: sigo recargando</b>, si ya estabas dentro). Si no lo acepta, pulsa <b>No sirvió: pedirle otro código</b>. No marques «Confiar en este dispositivo». Los códigos nunca van por el chat ni por WhatsApp.
+      <br /><br />Cuando se abra una cuenta, <b>primero mira que su @ sea el del pedido</b> y después pulsa <b>Sí, es @usuario</b>. Si es otra, no recargues: cierra esa sesión y pulsa <b>Se abrió otra cuenta</b>. Si el cliente te escribe que puso mal su usuario, corrígelo en <b>Más → Corregir el usuario</b>. Solo recarga: no toques nada más. Al terminar, en este orden: <b>1)</b> captura el @ y el saldo y pégala en el chat (<b>Ctrl + V</b> abre la entrega), <b>2)</b> quita tu tarjeta, <b>3)</b> cierra la sesión y <b>4)</b> márcalo entregado. Si lo cancelas, rechazas o reembolsas a medias, antes haz el 2 y el 3.
+      <br /><br />Si TikTok no permite la recarga o la bloquea, devuelve el dinero: <b>Más → Reembolsar</b>, motivo «TikTok no permitió la recarga». Máximo <b>{TIKTOK_MAX_COINS.toLocaleString("de-DE")} monedas</b> por pedido: en los grandes, mira dos veces que el dinero esté en tu cuenta.</>,
   },
   {
     Icon: Link2, t: "info", title: "Mejoras de un servidor de Discord",

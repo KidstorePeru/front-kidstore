@@ -29,6 +29,7 @@ import { ALL_LOL_PRODUCTS }           from "@/data/leagueoflegends";
 import { ALL_BRAWL_STARS_PRODUCTS }   from "@/data/brawlstars";
 import { ALL_DISCORD_PRODUCTS }       from "@/data/discord";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "@/data/rocketleague";
+import { ALL_TIKTOK_PRODUCTS }        from "@/data/tiktok";
 
 export interface CatalogTab     { id: string; label: string; }
 export interface CatalogProduct  { slug: string; name: string; tab: string; }
@@ -164,5 +165,10 @@ export const CATALOG: CatalogGame[] = [
     slug: "rocket-league", name: "Rocket League",
     tabs: [{ id: "creditos", label: "Créditos" }, { id: "paquetes", label: "Paquetes" }],
     products: prods(ALL_ROCKET_LEAGUE_PRODUCTS, "creditos"),
+  },
+  {
+    slug: "tiktok", name: "TikTok",
+    tabs: [{ id: "monedas", label: "Monedas" }],
+    products: prods(ALL_TIKTOK_PRODUCTS, "monedas"),
   },
 ];

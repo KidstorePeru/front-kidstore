@@ -32,12 +32,13 @@ interface Preferences {
   setCurrency: (c: Currency) => void;
   setTheme:    (t: Theme)    => void;
   /**
-   * formatPrice(penPrice)
+   * formatPrice(penPrice, onlySoles?)
    * Recibe un precio en PEN (S/) y lo convierte a la moneda seleccionada.
    * Usa el tipo de cambio del día (/api/rates)
    * Ejemplo: formatPrice(14.99) → "S/ 14.99" | "$4.03"
+   * onlySoles: se paga solo en soles (Monedas de TikTok) y así se muestra, aunque vea la web en dólares.
    */
-  formatPrice: (penPrice: number) => string;
+  formatPrice: (penPrice: number, onlySoles?: boolean) => string;
   /** Símbolo de la moneda activa: "S/" | "$" */
   currencySymbol: string;
   /** Ya se sabe con qué tipo de cambio se cobra (como mucho tarda dos intentos de 8 s). */
@@ -137,9 +138,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Convierte PEN → moneda seleccionada
-  const formatPrice = useCallback((penPrice: number): string => {
-    const sym       = SYMBOLS[currency];
-    const converted = penPrice * rates[currency];
+  const formatPrice = useCallback((penPrice: number, onlySoles = false): string => {
+    const sym       = SYMBOLS[onlySoles ? "PEN" : currency];
+    const converted = onlySoles ? penPrice : penPrice * rates[currency];
     return `${sym} ${amountText(converted)}`;
   }, [currency, rates]);
 

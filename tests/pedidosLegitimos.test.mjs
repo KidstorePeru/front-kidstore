@@ -10,6 +10,7 @@ const { realItem } = await load("components/admin/chat/catalog.ts");
 const { loadShop } = await load("components/admin/chat/shop.ts");
 const { currentOf } = await load("lib/cartRefresh.ts");
 const { gameOf, productGroup } = await load("lib/paymentProof.ts");
+const { TIKTOK_TERMS } = await load("lib/tiktok.ts");
 const { USD_FALLBACK } = await load("lib/rates.ts");
 const { PLATFORM_LABELS } = await load("components/checkout/itemDetails.ts");
 const { CATALOG } = await load("config/catalog.ts");
@@ -41,6 +42,7 @@ function dataFor(slug, n) {
       : group === "rbxusuario" || group === "rbxgrupo" ? { gameName: "@Juan_123" } : {};
     case "discord": return group === "dcmejoras" ? { link: pick(["https://discord.gg/abcDEF", "discord.gg/mi-servidor", "https://discord.com/invite/abcDEF", "Mi servidor: https://discordapp.com/invite/xyz"], n) } : {};
     case "rocketleague": return { platform };
+    case "tiktok": return { gameName: pick(["ana.peru_1", "juan_live", "k1d"], n), terms: TIKTOK_TERMS };
     default: return { uid: pick(["123456789", "556677889012"], n) };
   }
 }
@@ -73,7 +75,7 @@ function clean(o, about, ctx = {}) {
 test("todo el catálogo, en español y en inglés, con los datos de cada juego", async () => {
   let n = 0;
   for (const slug of SLUGS) for (const EN of [false, true]) {
-    const it = cart(slug, { EN, n: ++n, quantity: /^(ff-(pase|tarjeta)|brawl-(pass|cup))/.test(slug) ? 1 : 1 + (n % 3) });
+    const it = cart(slug, { EN, n: ++n, quantity: /^(ff-(pase|tarjeta)|brawl-(pass|cup)|tiktok)/.test(slug) ? 1 : 1 + (n % 3) });
     if (!it) continue;
     const o = await buy([it], { lang: EN ? "EN" : "ES" });
     clean(o, `${slug} ${EN ? "EN" : "ES"}`);
@@ -138,11 +140,12 @@ test("los regalos de la tienda del día, comprados en español o en inglés", as
 
 test("carritos mezclados al azar, con cuentas distintas y nombres de todo tipo", async () => {
   let seed = 7; const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const mixed = SLUGS.filter((s) => gameOf(s) !== "tiktok"); // esas monedas van solas y en soles
   const names = ["María Ñahui Quispe", "JOSÉ", "Li", "O'Brien-Smith", "Ana 🎮", "Pagano Aprobado", "Yape Rojas", "Soporte Ruiz", "Order Smith", "Иван Петров", "محمد علي", "王小明"];
   for (let k = 0; k < 250; k++) {
     const EN = rnd(2) === 1, lines = new Map();
     for (let i = 0, many = 1 + rnd(5); i < many; i++) {
-      const slug = pick(SLUGS, rnd(SLUGS.length)), it = cart(slug, { EN, n: rnd(50), quantity: /^(ff-(pase|tarjeta)|brawl-(pass|cup))/.test(slug) ? 1 : 1 + rnd(4) });
+      const slug = pick(mixed, rnd(mixed.length)), it = cart(slug, { EN, n: rnd(50), quantity: /^(ff-(pase|tarjeta)|brawl-(pass|cup))/.test(slug) ? 1 : 1 + rnd(4) });
       if (it) lines.set(`${slug}#${JSON.stringify(it.orderData)}`, it);
     }
     if (!lines.size) continue;

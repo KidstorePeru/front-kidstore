@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { AlertCircle, ClipboardCheck, CreditCard, FileText, Gamepad2, Mail, Package, RefreshCw, Truck, UserCheck } from "lucide-react";
+import { AlertCircle, ClipboardCheck, CreditCard, FileText, Gamepad2, Mail, Package, QrCode, RefreshCw, Truck, UserCheck } from "lucide-react";
 import LegalPage, { Bullets, Cases, P, Section } from "@/components/legal/LegalPage";
+import { gameKey } from "@/config/visibility";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useVisibility } from "@/context/VisibilityContext";
+import { TIKTOK_MAX_COINS } from "@/lib/tiktok";
 
 export default function TermsPage() {
   const isEN = usePreferences().lang === "EN";
+  const tiktok = useVisibility().isVisible(gameKey("tiktok"));
   return (
-    <LegalPage EN={isEN} title={isEN ? "Terms & Conditions" : "Términos y Condiciones"} updated={isEN ? "Last updated: December 23, 2026" : "Última actualización: 23 de diciembre de 2026"}
+    <LegalPage EN={isEN} title={isEN ? "Terms & Conditions" : "Términos y Condiciones"} updated={tiktok ? (isEN ? "Last updated: December 29, 2026" : "Última actualización: 29 de diciembre de 2026") : isEN ? "Last updated: December 23, 2026" : "Última actualización: 23 de diciembre de 2026"}
       related={{
         title: isEN ? "Have questions about these terms?" : "¿Tienes preguntas sobre estos términos?",
         links: [{ href: "/faq", label: "FAQ" }, { href: "/privacy", label: isEN ? "Privacy" : "Privacidad" }, { href: "/refunds", label: isEN ? "Refunds" : "Reembolsos" }],
@@ -23,8 +27,8 @@ export default function TermsPage() {
       <Section icon={<Gamepad2 size={18}/>} title={isEN ? "1. What we offer" : "1. Qué ofrecemos"}>
         <P>
           {isEN
-            ? <>KidStore is a <strong>digital store</strong> specializing in in-game currency top-ups and digital products for multiple games: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, League of Legends, Brawl Stars, Wild Rift, Pok&eacute;mon GO, Honor of Kings, Free Fire, Blood Strike, Mobile Legends, Stumble Guys, Teamfight Tactics</strong> and <strong>Discord</strong>.</>
-            : <>KidStore es una <strong>tienda digital</strong> especializada en recargas de monedas de juegos y productos digitales para m&uacute;ltiples juegos: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, League of Legends, Brawl Stars, Wild Rift, Pok&eacute;mon GO, Honor of Kings, Free Fire, Blood Strike, Mobile Legends, Stumble Guys, Teamfight Tactics</strong> y <strong>Discord</strong>.</>}
+            ? <>KidStore is a <strong>digital store</strong> specializing in in-game currency top-ups and digital products for multiple games: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, League of Legends, Brawl Stars, Wild Rift, Pok&eacute;mon GO, Honor of Kings, Free Fire, Blood Strike, Mobile Legends, Stumble Guys, Teamfight Tactics</strong> and <strong>Discord</strong>.{tiktok && <> We also sell <strong>TikTok</strong> Coins for accounts from Peru.</>}</>
+            : <>KidStore es una <strong>tienda digital</strong> especializada en recargas de monedas de juegos y productos digitales para m&uacute;ltiples juegos: <strong>Fortnite, Roblox, Genshin Impact, Honkai Star Rail, Zenless Zone Zero, Wuthering Waves, Marvel Rivals, League of Legends, Brawl Stars, Wild Rift, Pok&eacute;mon GO, Honor of Kings, Free Fire, Blood Strike, Mobile Legends, Stumble Guys, Teamfight Tactics</strong> y <strong>Discord</strong>.{tiktok && <> Tambi&eacute;n vendemos Monedas de <strong>TikTok</strong> para cuentas de Per&uacute;.</>}</>}
         </P>
       </Section>
 
@@ -32,8 +36,8 @@ export default function TermsPage() {
       <Section icon={<AlertCircle size={18}/>} title={isEN ? "2. No affiliation" : "2. No afiliación"}>
         <P>
           {isEN
-            ? <>KidStore is <strong>not affiliated, sponsored or approved</strong> by Epic Games, miHoYo/HoYoverse, Riot Games, Niantic, Roblox Corporation, Psyonix, Discord Inc. or any other game developer. All trademarks are property of their respective owners.</>
-            : <>KidStore <strong>no est&aacute; afiliado, patrocinado ni aprobado</strong> por Epic Games, miHoYo/HoYoverse, Riot Games, Niantic, Roblox Corporation, Psyonix, Discord Inc. ni ning&uacute;n otro desarrollador. Todas las marcas son propiedad de sus respectivos due&ntilde;os.</>}
+            ? <>KidStore is <strong>not affiliated, sponsored or approved</strong> by Epic Games, miHoYo/HoYoverse, Riot Games, Niantic, Roblox Corporation, Psyonix, Discord Inc.{tiktok ? ", TikTok" : ""} or any other game developer. All trademarks are property of their respective owners.</>
+            : <>KidStore <strong>no est&aacute; afiliado, patrocinado ni aprobado</strong> por Epic Games, miHoYo/HoYoverse, Riot Games, Niantic, Roblox Corporation, Psyonix, Discord Inc.{tiktok ? ", TikTok" : ""} ni ning&uacute;n otro desarrollador. Todas las marcas son propiedad de sus respectivos due&ntilde;os.</>}
         </P>
       </Section>
 
@@ -66,6 +70,7 @@ export default function TermsPage() {
           { label: isEN ? "Bank transfer" : "Transferencia", desc: "BCP, Interbank, BBVA" },
           { label: isEN ? "International" : "Internacional", desc: "PayPal, Binance Pay" },
         ]}/>
+        {tiktok && <P>{isEN ? <><strong>TikTok</strong> Coins are paid in soles only: Yape, Plin or bank transfer (section 11).</> : <>Las Monedas de <strong>TikTok</strong> se pagan solo en soles: Yape, Plin o transferencia (secci&oacute;n 11).</>}</P>}
       </Section>
 
       {/* 5 */}
@@ -147,8 +152,34 @@ export default function TermsPage() {
         </P>
       </Section>
 
-      {/* 11 */}
-      <Section icon={<Mail size={18}/>} title={isEN ? "11. Contact and complaints" : "11. Contacto y reclamos"}>
+      {/* 11: solo con el juego encendido en el panel. Lo mismo que se acepta al comprar (components/game/gameBuyConfigs.tsx). */}
+      {tiktok && (
+        <Section id="tiktok" icon={<QrCode size={18}/>} title={isEN ? "11. TikTok Coins" : "11. Monedas de TikTok"}>
+          <P>
+            {isEN
+              ? <>We load them <strong>without your password</strong>: once your payment is confirmed, your order page shows you how to approve it from your TikTok app, with a button or a QR code. That <strong>opens a session on your account</strong>; we load your Coins and close it. If TikTok sends you a code to verify it&rsquo;s you, you type it on that same page.</>
+              : <>Las cargamos <strong>sin tu contrase&ntilde;a</strong>: con tu pago confirmado, en la p&aacute;gina de tu pedido te sale c&oacute;mo aprobarlo desde tu app de TikTok, con un bot&oacute;n o un c&oacute;digo QR. Eso <strong>abre una sesi&oacute;n en tu cuenta</strong>; cargamos tus Monedas y la cerramos. Si TikTok te manda un c&oacute;digo para verificar que eres t&uacute;, lo escribes en esa misma p&aacute;gina.</>}
+          </P>
+          <Bullets items={isEN
+            ? [
+              <>You must be <strong>18 or older</strong>, and the account must be <strong>yours and from Peru</strong></>,
+              <><strong>TikTok has no relationship with KidStore and its rules don&rsquo;t allow this kind of top-up</strong>: it could limit your Coins or your account. If that happens because of our top-up, we refund what you paid (see our <Link href="/refunds">Refund Policy</Link>)</>,
+              <>If you <strong>earn money with your LIVEs</strong>, we recommend topping up yourself, from TikTok, so you don&rsquo;t put your account at risk</>,
+              <>We arrange the delivery with you <strong>during our business hours</strong>: you need your phone with TikTok signed in to the account you gave us. You have less than 2 minutes to approve; if time runs out, we send you another request</>,
+              <>They go in <strong>their own order</strong>, for a single username, up to {TIKTOK_MAX_COINS.toLocaleString("en-US")} Coins, and are paid in soles only</>,
+            ]
+            : [
+              <>Debes tener <strong>18 a&ntilde;os o m&aacute;s</strong>, y la cuenta debe ser <strong>tuya y de Per&uacute;</strong></>,
+              <><strong>TikTok no tiene relaci&oacute;n con KidStore y sus reglas no permiten este tipo de recarga</strong>: podr&iacute;a limitar tus Monedas o tu cuenta. Si pasa por nuestra recarga, te devolvemos lo que pagaste (mira nuestra <Link href="/refunds">Pol&iacute;tica de Reembolsos</Link>)</>,
+              <>Si <strong>ganas dinero con tus LIVE</strong>, te recomendamos recargar t&uacute; mismo, desde TikTok, para no arriesgar tu cuenta</>,
+              <>La entrega la coordinamos contigo <strong>en nuestro horario de atenci&oacute;n</strong>: necesitas tu celular con TikTok abierto en la cuenta que nos diste. Tienes menos de 2 minutos para aprobar; si se pasa, te lo enviamos otra vez</>,
+              <>Van en <strong>un pedido aparte</strong>, para un solo usuario, hasta {TIKTOK_MAX_COINS.toLocaleString("de-DE")} Monedas, y se pagan solo en soles</>,
+            ]}/>
+        </Section>
+      )}
+
+      {/* 12 (11 sin TikTok) */}
+      <Section icon={<Mail size={18}/>} title={`${tiktok ? 12 : 11}. ${isEN ? "Contact and complaints" : "Contacto y reclamos"}`}>
         <P>
           {isEN
             ? <>If you already placed an order, message us in its chat on <Link href="/mi-pedido">&ldquo;Track my order&rdquo;</Link>. For other inquiries, <Link href="/contact">contact us</Link> through our support channels: <strong>WhatsApp, Discord, Instagram, Facebook</strong> or <strong>TikTok</strong>, or by email at <a href="mailto:contacto@kidstoreperu.com">contacto@kidstoreperu.com</a>. You can also file a complaint at any time, without contacting us first, in our <Link href="/libro-de-reclamaciones">Complaints Book (Libro de Reclamaciones)</Link>; we reply in writing within 15 working days at most.</>

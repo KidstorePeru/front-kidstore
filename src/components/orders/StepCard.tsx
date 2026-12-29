@@ -1,15 +1,16 @@
 import type { ReactNode } from "react";
 import { Moon, type LucideIcon } from "lucide-react";
-import { openingLabel } from "@/lib/serviceHours";
+import { type NextOpening, openingLabel } from "@/lib/serviceHours";
 import { type Tone, tone } from "@/lib/tones";
 import { useServiceHours } from "@/lib/useServiceHours";
 
 /** Tarjeta de «qué sigue»: arriba dice si le toca hacer algo a él o si solo tiene que esperar. */
-export default function StepCard({ icon: Icon, tone: t, tag, title, text, children, id = "paso-titulo" }: {
-  id?: string; icon: LucideIcon; tone: Tone; tag: string; title: string; text?: ReactNode; children?: ReactNode;
+export default function StepCard({ icon: Icon, tone: t, tag, title, text, top, children, id = "paso-titulo" }: {
+  id?: string; /** Antes del título (en qué parada va). */ top?: ReactNode; icon: LucideIcon; tone: Tone; tag: string; title: string; text?: ReactNode; children?: ReactNode;
 }) {
   return (
     <section aria-labelledby={id} className="panel p-4 lg:p-5" style={{ borderColor: `color-mix(in srgb, var(--${t}) 45%, var(--border))` }}>
+      {top}
       <div className="flex items-start gap-3">
         <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl" style={tone(t)}><Icon size={22} aria-hidden /></span>
         <div className="min-w-0 flex-1">
@@ -28,11 +29,14 @@ export const TAGS = {
   wait: { es: "No tienes que hacer nada", en: "Nothing to do for now" },
 };
 
+/** Cuándo volvemos a atender: «mañana a las 9:00 a. m.», sin que «a. m.» se parta. */
+export const whenOpen = (next: NextOpening, EN: boolean) => openingLabel(next, EN).replace(/ (?=[ap]\. m\.|m\.|[AP]M)/g, "\u00a0");
+
 /** Fuera de horario, en una línea: el saludo del chat y su cabecera ya lo cuentan. */
 export function OffHoursLine({ EN }: { EN: boolean }) {
   const hours = useServiceHours();
   if (!hours || hours.open) return null;
-  const when = openingLabel(hours.next, EN).replace(/ (?=[ap]\. m\.|m\.|[AP]M)/g, "\u00a0"); // «a. m.» no se parte
+  const when = whenOpen(hours.next, EN);
   return (
     <p role="note" className="flex items-start gap-2 rounded-xl bg-sunken px-3 py-2 text-[13px] leading-snug text-ink [text-wrap:pretty]">
       <Moon size={16} aria-hidden className="mt-px flex-shrink-0 text-violet" />

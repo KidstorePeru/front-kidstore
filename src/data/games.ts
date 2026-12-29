@@ -19,6 +19,7 @@ import { ALL_LOL_PRODUCTS }           from "./leagueoflegends";
 import { ALL_BRAWL_STARS_PRODUCTS }   from "./brawlstars";
 import { ALL_DISCORD_PRODUCTS }       from "./discord";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "./rocketleague";
+import { ALL_TIKTOK_PRODUCTS }        from "./tiktok";
 
 /**
  * La fuente de verdad de cada juego es su catálogo propio en
@@ -212,5 +213,12 @@ export const games: Game[] = [
     category: "estrategia", tags: ["Estrategia"],
     popular: false,
     products: summarize(ALL_TFT_PRODUCTS),
+  },
+  {
+    id: "20", name: "TikTok", slug: "tiktok",
+    image: "/games/tiktok.jpg", banner: "/games/tiktok.jpg",
+    category: "otros", tags: ["Nuevo"],
+    popular: false,
+    products: summarize(ALL_TIKTOK_PRODUCTS),
   },
 ];

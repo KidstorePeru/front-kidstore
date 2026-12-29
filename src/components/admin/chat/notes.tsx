@@ -1,10 +1,11 @@
 // Qué hay que saber para entregar este pedido, según lo que lleva y el paso en que va.
-import { CheckCheck, Hourglass, KeyRound, Link2, MonitorCheck, PackageCheck, Star, Ticket, Undo2, Users, Zap } from "lucide-react";
+import { CheckCheck, Hourglass, KeyRound, Link2, MonitorCheck, PackageCheck, QrCode, Star, Ticket, Undo2, Users, Zap } from "lucide-react";
 import { autoIsGift, autoReadyText, autoStage, autoValid, isGiftRow, isStuck, noTimeLeft, ownerTurn } from "@/lib/autoOrders";
 import { refundMoney } from "@/lib/orderChat";
 import { CLUB_CODE_PRODUCT, directModes, fnRegion } from "@/lib/paymentProof";
 import { differentAccounts, limaDateTime, twoAccounts } from "../orderFields";
 import type { NoteInfo } from "./bits";
+import { isTiktok } from "./tiktok";
 import { type ChatOrder, type LiveState, UNPAID } from "./types";
 
 export const hasClub = (o: ChatOrder, live: LiveState) => !!live.club || o.items.some((i) => i.slug === CLUB_CODE_PRODUCT);
@@ -45,6 +46,9 @@ export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSe
       out.push({ id: "club", ...note, act: note.tone === "warn" || note.tone === "danger" });
     }
   }
+
+  // Con el pago confirmado, el paso y sus botones están en su barra (TiktokBar.tsx).
+  if (unpaid && isTiktok(o)) out.push({ id: "tiktok", tone: "info", Icon: QrCode, text: "Monedas de TikTok: mira primero el dinero en tu banco o Yape. Al confirmar, el cliente toca «Estoy listo» y tú le mandas el QR desde aquí." });
 
   if (isLinkOrder(o)) {
     if (linkSent) out.push({ id: "link", tone: "ok", Icon: CheckCheck, text: "Link de activación enviado: el cliente lo ve con el botón «Activar mi Nitro» y los pasos." });

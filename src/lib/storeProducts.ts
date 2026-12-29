@@ -18,6 +18,7 @@ import { ALL_TFT_PRODUCTS } from "@/data/tft";
 import { ALL_LOL_PRODUCTS } from "@/data/leagueoflegends";
 import { ALL_BRAWL_STARS_PRODUCTS } from "@/data/brawlstars";
 import { ALL_DISCORD_PRODUCTS } from "@/data/discord";
+import { ALL_TIKTOK_PRODUCTS } from "@/data/tiktok";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "@/data/rocketleague";
 import { gameKey, productKey, tabKey } from "@/config/visibility";
 import type { Game } from "@/types";
@@ -69,6 +70,7 @@ const FIXED: StoreProduct[] = ([
   ["honor-of-kings", "tokens", ALL_HOK_PRODUCTS], ["blood-strike", "oro", ALL_BLOOD_STRIKE_PRODUCTS],
   ["stumble-guys", "gemas", ALL_STUMBLE_GUYS_PRODUCTS], ["team-fight-tactics", "coins", ALL_TFT_PRODUCTS],
   ["discord", "nitro", ALL_DISCORD_PRODUCTS], ["rocket-league", "creditos", ALL_ROCKET_LEAGUE_PRODUCTS],
+  ["tiktok", "monedas", ALL_TIKTOK_PRODUCTS],
 ] as [string, string, Raw[]][]).flatMap(([game, tab, list]) => list.map((p) => toProduct(game, tab, p)));
 
 const cache = new Map<number, StoreProduct[]>();

@@ -14,6 +14,7 @@ import { robloxFaqs } from "./roblox";
 import { rocketLeagueFaqs } from "./rocket-league";
 import { stumbleGuysFaqs } from "./stumble-guys";
 import { teamFightTacticsFaqs } from "./team-fight-tactics";
+import { tiktokFaqs } from "./tiktok";
 import { wildRiftFaqs } from "./wild-rift";
 import { wutheringFaqs } from "./wuthering-waves";
 import { zenlessFaqs } from "./zenless-zone-zero";
@@ -35,6 +36,7 @@ const FAQS: Record<string, () => GameFaqs> = {
   "rocket-league": rocketLeagueFaqs,
   "stumble-guys": stumbleGuysFaqs,
   "team-fight-tactics": teamFightTacticsFaqs,
+  tiktok: tiktokFaqs,
   "wild-rift": wildRiftFaqs,
   "wuthering-waves": wutheringFaqs,
   "zenless-zone-zero": zenlessFaqs,

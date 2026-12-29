@@ -1,9 +1,24 @@
-// Código QR mínimo (texto en bytes, corrección M, versiones 1 a 10), dibujado en el propio navegador: la clave del segundo
-// paso (pestaña Seguridad) no sale del equipo. Comprobado contra otro generador en tests/segundo-paso.test.mjs.
+// Código QR mínimo (texto en bytes, versiones 1 a 15), dibujado en el propio navegador: la clave del segundo paso (pestaña
+// Seguridad) no sale del equipo. Comprobado contra otro generador en tests/segundo-paso.test.mjs y tests/qrRead.test.mjs.
 
-const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26];  // bytes de corrección por bloque, según la versión
-const BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5];
-const ALIGN = [[], [], [18], [22], [26], [30], [34], [22, 38], [24, 42], [26, 46], [28, 50]].map((a) => (a.length ? [6, ...a] : a));
+/** Por nivel de corrección (L, M, Q, H) y versión: bytes de corrección de cada bloque y cuántos bloques hay. */
+export const QR_ECC = [
+  [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22], [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24],
+  [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30], [17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24],
+];
+export const QR_BLOCKS = [
+  [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6], [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10],
+  [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12], [1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18],
+];
+/** Los 2 bits del formato: 00 = M · 01 = L · 10 = H · 11 = Q. Sirve igual de nivel a bits y de bits a nivel. */
+export const QR_LEVEL = [1, 0, 3, 2];
+export const QR_MASKS: ((x: number, y: number) => boolean)[] = [
+  (x, y) => (x + y) % 2 === 0, (_, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+  (x, y) => (Math.floor(x / 3) + (y >> 1)) % 2 === 0, (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
+  (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
+];
+const ALIGN = [[], [], [18], [22], [26], [30], [34], [22, 38], [24, 42], [26, 46], [28, 50], [30, 54], [32, 58], [34, 62],
+  [26, 46, 66], [26, 48, 70]].map((a) => (a.length ? [6, ...a] : a));
 
 /** Módulos libres para datos y corrección en esa versión. */
 const room = (v: number) => {
@@ -17,14 +32,19 @@ const EXP: number[] = [], LOG: number[] = [];
 for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x = (x << 1) ^ (x & 128 ? 0x11d : 0); }
 const mul = (a: number, b: number) => (a && b ? EXP[(LOG[a] + LOG[b]) % 255] : 0);
 
-const MASK3 = (x: number, y: number) => (x + y) % 3 === 0; // cualquier máscara vale para los lectores: siempre la 3
-
-export function qrMatrix(text: string): boolean[][] {
+/**
+ * Los cuadritos del QR de ese texto: corrección M, la versión más chica en que cabe y la máscara 3 (cualquiera vale para los
+ * lectores). `look` («3L6»: versión, nivel y máscara, tal como los da scanQr) lo dibuja igual que otro QR del mismo texto.
+ */
+export function qrMatrix(text: string, look?: string | null): boolean[][] {
   const data = [...new TextEncoder().encode(text)];
-  const capacity = (k: number) => Math.floor(room(k) / 8) - ECC[k] * BLOCKS[k];
-  let v = 1;
-  while (v <= 10 && 4 + (v < 10 ? 8 : 16) + data.length * 8 > capacity(v) * 8) v++;
-  if (v > 10) throw new Error("Texto demasiado largo para el QR");
+  const like = /^([1-9]|1[0-5])([LMQH])([0-7])$/.exec(look ?? "");
+  let level = like ? "LMQH".indexOf(like[2]) : 1, mask = like ? +like[3] : 3, v = like ? +like[1] : 1;
+  const capacity = (k: number) => Math.floor(room(k) / 8) - QR_ECC[level][k - 1] * QR_BLOCKS[level][k - 1];
+  const fits = (k: number) => 4 + (k < 10 ? 8 : 16) + data.length * 8 <= capacity(k) * 8;
+  if (like && !fits(v)) { level = 1; mask = 3; v = 1; } // así no cabe: como siempre
+  while (v <= 15 && !fits(v)) v++;
+  if (v > 15) throw new Error("Texto demasiado largo para el QR");
 
   // 1. Datos en bits, con relleno.
   const bits: number[] = [];
@@ -39,7 +59,7 @@ export function qrMatrix(text: string): boolean[][] {
   for (let pad = 0xec; words.length < capacity(v); pad ^= 0xec ^ 0x11) words.push(pad);
 
   // 2. Corrección de errores por bloques, e intercalado.
-  const e = ECC[v], blocks = BLOCKS[v], total = Math.floor(room(v) / 8);
+  const e = QR_ECC[level][v - 1], blocks = QR_BLOCKS[level][v - 1], total = Math.floor(room(v) / 8);
   const short = blocks - (total % blocks), len = Math.floor(total / blocks) - e;
   let gen = [1];
   for (let i = 0; i < e; i++) { const g = [...gen, 0]; gen.forEach((c, j) => { g[j + 1] ^= mul(c, EXP[i]); }); gen = g; }
@@ -66,7 +86,7 @@ export function qrMatrix(text: string): boolean[][] {
     for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) set(ax + x, ay + y, Math.max(Math.abs(x), Math.abs(y)) !== 1);
   }
   {
-    const kind = 3; // corrección M (00) + máscara 3 (011)
+    const kind = (QR_LEVEL[level] << 3) | mask;
     let r = kind;
     for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >> 9) * 0x537);
     const f = ((kind << 10) | r) ^ 0x5412, bit = (i: number) => ((f >> i) & 1) === 1;
@@ -92,7 +112,7 @@ export function qrMatrix(text: string): boolean[][] {
       const x = right - j, y = ((right + 1) & 2) === 0 ? n - 1 - s : s;
       if (fixed[y][x]) continue;
       const on = k < out.length * 8 && ((out[k >> 3] >> (7 - (k & 7))) & 1) === 1;
-      M[y][x] = on !== MASK3(x, y);
+      M[y][x] = on !== QR_MASKS[mask](x, y);
       k++;
     }
   }

@@ -12,6 +12,7 @@ import { Switch } from "./ui";
 // "flow:comprobante", "flow:comprobante:paquetes", "flow:comprobante:pases"); el resto, uno por juego
 // ("flow:comprobante:<juego>", ver GAMES en lib/paymentProof.ts). Si no existe en la base de datos cuenta como
 // ENCENDIDO (desde 2026-12-07 todos los pedidos se completan en la web): solo se apaga a propósito.
+// TikTok no está: sin captura no hay chat, y ahí va el QR de sus monedas. El servidor la pide siempre.
 const PROOF_SWITCHES: { key: string; label: string; what: string }[] = [
   { key: PROOF_FLOW_KEYS.pavos,    label: "Pavos",               what: "pavos" },
   { key: PROOF_FLOW_KEYS.paquetes, label: "Paquetes",            what: "paquetes" },
@@ -76,6 +77,7 @@ export default function TabFlujo() {
         <h2 className="text-base font-bold text-ink">Cómo funciona</h2>
         <p><b>Encendido:</b> el cliente sube la captura de su pago al comprar, el pedido llega como <StatusPill status="verificar" /> y se atiende por el <b>chat del pedido</b>. Si hay que entrar a su cuenta, envía el acceso con el botón seguro del chat; los regalos y las recargas por UID o código no lo necesitan.</p>
         <p><b>Apagado:</b> ese juego funciona como antes: el cliente paga y te escribe por WhatsApp.</p>
+        <p>Las <b>monedas de TikTok</b> no están en la lista: siempre piden la captura.</p>
         <p>El cambio se aplica al instante en la web. Los pedidos ya hechos no cambian.</p>
       </section>
     </div>

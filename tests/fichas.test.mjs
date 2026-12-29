@@ -33,7 +33,7 @@ test("«Oferta» lleva descuento de verdad y «Mejor valor» es lo más barato p
   // Juegos cuya cantidad ya es todo lo que se recibe (en los de HoYoverse el paquete grande trae además un bono del juego).
   const lists = {
     fortnite: "PAVOS", wildrift: "WILD_CORES", freefire: "DIAMANTES_FF", bloodstrike: "ORO", mobilelegends: "DIAMANTES_ML", stumbleguys: "GEMAS", leagueoflegends: "RP", brawlstars: "GEMAS_BRAWL",
-    rocketleague: "CREDITOS", marvelrivals: "LATTICES", roblox: "VIA_CUENTA",
+    rocketleague: "CREDITOS", marvelrivals: "LATTICES", roblox: "VIA_CUENTA", tiktok: "MONEDAS",
   };
   for (const [file, name] of Object.entries(lists)) {
     const list = (await import(`../src/data/${file}.ts`))[name];

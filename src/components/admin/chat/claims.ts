@@ -1,6 +1,7 @@
 // Lo que escribe el comprador para engañar a quien entrega: un «✅ Pago verificado» que parece nuestro, un enlace que no
 // lleva a donde dice o un dato que la web nunca manda.
 import { PLATFORM_LABELS } from "@/components/checkout/itemDetails";
+import { tiktokCoins, tiktokUser } from "@/lib/tiktok";
 import { cleanText } from "./catalog";
 
 /** Texto del comprador dentro de un aviso: en una línea y corto. */
@@ -50,8 +51,10 @@ export function linkHosts(text?: string | null): string[] {
   return [...out];
 }
 const goesTo = (host: string, sites: string[]) => sites.some((s) => host === s || host.endsWith(`.${s}`));
+/** Solo el perfil («tiktok.com/@ana»): TikTok tiene otros enlaces que saltan a cualquier web. */
+const TIKTOK_PROFILE = /(^|[\s(«"])(?:https?:\/\/)?(?:www\.|m\.)?tiktok\.com\/@[\w.]{2,24}\/?(?:\?[^\s\\]*)?(?=[\s)»"]|$)/gi;
 /** Sitios raros a los que lleva un texto del cliente (nada = sin enlaces, o de sitios conocidos). */
-export const oddHosts = (text?: string | null) => linkHosts(text).filter((h) => !goesTo(h, KNOWN));
+export const oddHosts = (text?: string | null) => linkHosts(cleanText(text).replace(TIKTOK_PROFILE, "$1 ")).filter((h) => !goesTo(h, KNOWN));
 
 // ── Lo que no puede salir de la web ──
 const PLATFORMS = new Set(Object.values(PLATFORM_LABELS));
@@ -75,6 +78,11 @@ export function textDoubts({ name, notes, fields }: { name?: string; notes?: str
   if (oddHosts(notes).length) add("link", "danger", `En la nota puso un enlace a «${oddHosts(notes)[0]}»: no lo abras.`);
 
   for (const f of fields) {
+    // «maria.live» o «www.maria» son usuarios de TikTok, no enlaces. Si no puede ser un usuario, eso es lo que hay que decir.
+    if (f.key === "gameName" && tiktokCoins(f.slug ?? "")) {
+      if (!tiktokUser(f.value)) add("odd", "danger", `«${quote(f.value)}» no puede ser un usuario de TikTok: pregúntale cuál es antes de recargar.`);
+      continue;
+    }
     const pass = /^gamepass-\d+$/.test(f.slug ?? "") && (f.key === "link" || f.key === "user"), boost = /^discord-mejoras/.test(f.slug ?? "") && f.key === "link";
     const own = pass ? ROBLOX : boost ? DISCORD : KNOWN, odd = linkHosts(f.value).filter((h) => !goesTo(h, own));
     if (odd.length) add("link", "danger", pass || boost ? `El enlace no es de ${pass ? "Roblox" : "Discord"}: lleva a «${odd[0]}». No lo abras.` : `En «${f.label}» puso un enlace a «${odd[0]}»: no lo abras.`);

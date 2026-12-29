@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, CheckCheck, Copy, CloudOff, History as HistoryIcon, Loader2, MessageCircle, RefreshCw, Search, X, type LucideIcon } from "lucide-react";
 import { clubCodeOption, deliveryKind, needsAccess } from "@/lib/paymentProof";
+import { isTiktok } from "../chat/tiktok";
 import { orderInfoText } from "../orderFields";
 import { money1, waLink } from "./format";
 import { paymentName, statusOf } from "./status";
@@ -57,6 +58,8 @@ function waText(order: Order): string {
       ? "¿Me confirmas el comprobante de pago para procesarlo? 🎮"
       : order.status === "verificar"
       ? "Recibimos tu comprobante y lo estamos verificando. En unos minutos te confirmo. 🙌"
+      : order.status === "procesando" && order.hasProof && isTiktok(order) // sin contraseña: aprueba desde su app
+      ? "¡Tu pago está confirmado! ✅ Cuando tengas tu TikTok a la mano, abre la página de tu pedido y toca «Estoy listo»: ahí te sale cómo aprobar desde tu app. Nunca te pedimos tu contraseña. 🎮"
       : order.status === "procesando" && order.hasProof && order.clubChoice !== "access" && clubCodeOption(order.items.map((i) => i.slug ?? ""))
       // El Club con código no pide su cuenta; y si aún no elige, en su página no está el botón del acceso.
       ? order.clubCodeSent ? "¡Tu código del Club de Fortnite ya está listo! ✅ Lo tienes en el chat, en la página de tu pedido. 🎮"

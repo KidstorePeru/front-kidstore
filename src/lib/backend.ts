@@ -20,11 +20,13 @@ interface ProxyOptions {
   fallbackStatus?: number;
   headers?: Record<string, string>;
   timeoutMs?: number;
+  /** Lo que contesta no se escribe en los registros, ni siquiera si falla (el código de TikTok de un cliente). */
+  secret?: boolean;
 }
 
 /** Reenvía la petición al backend y devuelve su JSON (o `fallback` si falla). */
 export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Promise<NextResponse> {
-  const { method = "GET", body, admin = false, fallback = {}, fallbackStatus, headers = {}, timeoutMs = 15_000 } = opts;
+  const { method = "GET", body, admin = false, fallback = {}, fallbackStatus, headers = {}, timeoutMs = 15_000, secret = false } = opts;
   const tag = `[proxy ${method} ${path}]`;
   const fail = (status: number, error?: string, code?: string, extra: Record<string, unknown> = {}) =>
     NextResponse.json({ success: false, ...fallback, ...extra, ...(error ? { error } : {}), ...(code ? { code } : {}) }, { status: fallbackStatus ?? status, headers });
@@ -55,17 +57,19 @@ export async function proxyToBackend(path: string, opts: ProxyOptions = {}): Pro
     try {
       data = text ? JSON.parse(text) : {};
     } catch {
-      console.error(tag, "respuesta no JSON del backend:", res.status, text.slice(0, 300));
+      console.error(tag, "respuesta no JSON del backend:", res.status, secret ? "" : text.slice(0, 300));
       return fail(502);
     }
     if (!res.ok) {
-      console.error(tag, "error del backend:", res.status, text.slice(0, 300));
+      console.error(tag, "error del backend:", res.status, secret ? "" : text.slice(0, 300));
       // `current` / `previous` / `total`: qué cambió mientras tanto (dos personas en el panel, reembolso repetido o de más).
       // `ask` / `title` / `confirm`: algo que hay que aceptar antes de seguir (un regalo que puede salir igual).
-      const { error, code, current, previous, total, ...rest } = (data ?? {}) as Record<string, unknown>;
+      // `tiktok` / `other`: en qué paso va el QR de TikTok, o qué pedido lo tiene ahora (nunca traen el enlace).
+      const { error, code, current, previous, total, tiktok, other, ...rest } = (data ?? {}) as Record<string, unknown>;
       const asks = Object.fromEntries(["ask", "title", "confirm"].filter((k) => typeof rest[k] === "string").map((k) => [k, rest[k]]));
       return fail(res.status, typeof error === "string" ? error : undefined, typeof code === "string" ? code : undefined,
-        { ...(current !== undefined ? { current } : {}), ...(previous !== undefined ? { previous } : {}), ...(typeof total === "number" ? { total } : {}), ...asks });
+        { ...(current !== undefined ? { current } : {}), ...(previous !== undefined ? { previous } : {}), ...(typeof total === "number" ? { total } : {}),
+          ...(tiktok && typeof tiktok === "object" ? { tiktok } : {}), ...(typeof other === "number" || typeof other === "string" ? { other } : {}), ...asks });
     }
     return NextResponse.json(data, { headers });
   } catch (err) {

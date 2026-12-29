@@ -7,13 +7,13 @@ import type { ChatOrder } from "./types";
 export interface NextChat { order: ChatOrder; why: string; since: number }
 
 const WHY = {
-  problema: "avisó de un problema", verificar: "pago por verificar", recarga: "una recarga no salió sola", tarda: "su recarga está tardando",
+  problema: "avisó de un problema", qr: "está listo para el QR", aprobo: "dice que aprobó el QR", clave: "ya mandó el código de TikTok", tarde: "se le pasó el tiempo del QR", verificar: "pago por verificar", recarga: "una recarga no salió sola", tarda: "su recarga está tardando",
   codigo: "espera su código del Club", entregar: "pagado, falta entregar", mensaje: "te escribió",
 } as const;
 const GIFT_WHY: Partial<Record<keyof typeof WHY, string>> = { recarga: "un regalo no salió solo", tarda: "su regalo está tardando" };
 
 const chatAt = (o: ChatOrder) => Date.parse(o.chatLastAt ?? "") || 0;
-const stateOf = (o: ChatOrder, now: number) => `${o.status} ${autoStage(o, now) ?? ""}`;
+const stateOf = (o: ChatOrder, now: number) => `${o.status} ${autoStage(o, now) ?? ""} ${o.tiktokStep ?? ""}`;
 
 /** Una vuelta por los pendientes. Siempre se propone el primero sin ver: muchos no se pueden resolver todavía (falta el
  *  acceso, el pago aún no llega) y, si volviera al más viejo, no se pasaría nunca de ellos. */

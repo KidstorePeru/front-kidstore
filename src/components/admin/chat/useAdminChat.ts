@@ -2,11 +2,13 @@
 // La conversación en vivo: la consulta espera en el servidor hasta 25 s y responde apenas hay novedades.
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ClubState } from "@/lib/club";
+import type { TiktokState } from "@/lib/tiktok";
 import { lostSession } from "../panel/api";
 import { CHAT_OPEN, type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, lastId, mergeMessages } from "@/lib/orderChat";
 import { softPing, useActive, watchChat } from "./activity";
 import { READ_MS } from "./net";
 import { settle } from "./store";
+import { tiktokLive } from "./tiktok";
 import type { LiveState } from "./types";
 
 interface AdminChatResponse extends ChatDeliveryState {
@@ -19,6 +21,7 @@ interface AdminChatResponse extends ChatDeliveryState {
   kind?: string; // cómo se entrega (ver lib/paymentProof.ts → DeliveryKind)
   newProof?: boolean; // tras el rechazo ya mandó otra captura
   club?: ClubState | null; // Club de Fortnite Global: qué eligió y si ya tiene su código
+  tiktok?: TiktokState | null; // monedas de TikTok: en qué paso va el QR (el enlace nunca viene aquí)
   reviewAsk?: LiveState["reviewAsk"];
   error?: string;
 }
@@ -29,7 +32,7 @@ const apiToUi = (s: string) => ({
 } as Record<string, string>)[s] ?? s;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const NOTHING: LiveState = {
-  status: "", seenByCustomer: 0, online: false, offline: false, kind: "", note: null, refund: null, club: null, newProof: false,
+  status: "", seenByCustomer: 0, online: false, offline: false, kind: "", note: null, refund: null, club: null, tiktok: null, newProof: false,
   after: { received: false, review: null, deliveryShot: null }, chat: CHAT_OPEN,
 };
 
@@ -44,7 +47,8 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
   const arrived = useEffectEvent((list: ChatMessage[]) => {
     if (conn.current.first) { conn.current.first = false; return; }
     // Con la ventana inactiva suena el aviso general del panel (el mensaje queda sin leer).
-    if (active && list.some((m) => m.from === "customer")) softPing();
+    // En TikTok, «Estoy listo» y «Ya lo aprobé» son avisos, no mensajes, y espera en su pantalla: también suenan.
+    if (active && list.some((m) => m.from === "customer" || m.status === "tt_ready" || m.status === "tt_ok" || m.status === "tt_code_sent")) softPing();
   });
   const read = useEffectEvent(() => onRead?.());
 
@@ -79,7 +83,7 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
           conn.current.since = d.order.updatedAt;
           setLive({
             status: apiToUi(d.order.status), seenByCustomer: d.seenByCustomer, online: d.customerOnline, offline: false, kind: d.kind || "",
-            note: d.order.statusNote ?? null, refund: d.order.refund ?? null, club: d.club ?? null, newProof: !!d.newProof,
+            note: d.order.statusNote ?? null, refund: d.order.refund ?? null, club: d.club ?? null, tiktok: tiktokLive(d.tiktok), newProof: !!d.newProof,
             after: { received: d.received, review: d.review, deliveryShot: d.deliveryShot, noReview: d.noReview }, chat: d.chat ?? CHAT_OPEN, reviewAsk: d.reviewAsk,
           });
           setLoaded(true);

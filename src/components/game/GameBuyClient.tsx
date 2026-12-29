@@ -17,6 +17,8 @@ import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
 import { pageTitle } from "@/lib/gameTitles";
 import { PROOF_FLOW_KEYS, cleanZone, codeLogin, flowOn } from "@/lib/paymentProof";
+import { TIKTOK_TERMS, tiktokUser } from "@/lib/tiktok";
+import { TIKTOK_TEXT, tiktokIssue } from "@/components/checkout/tiktokCart";
 import { useBadge } from "@/i18n";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
 import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/PurchasePage";
@@ -33,6 +35,7 @@ import { GAME_DEFS, type BuyGameId, type GameDef, type Sel, fromOrder, groupHref
 
 export default function GameBuyClient({ game, group, slug, faqs }: { game: BuyGameId; group: string; slug: string | null; faqs: PageFaq[] }) {
   const def: GameDef = GAME_DEFS[game];
+  const tiktok = game === "tiktok";
   const { lang } = usePreferences();
   const EN = lang === "EN";
   const L = (t: readonly [string, string]) => (EN ? t[1] : t[0]);
@@ -195,6 +198,8 @@ export default function GameBuyClient({ game, group, slug, faqs }: { game: BuyGa
         server,
         // Un ID con espacios («123 456») es el mismo jugador: sin ellos no abre otra línea.
         ...(plan.field ? { [plan.field.key]: plan.field.key === "uid" ? field.replace(/\s/g, "") : field.trim() } : {}),
+        // TikTok: el usuario limpio (sin @ ni enlace) y la constancia de que marcó la casilla: el servidor exige las dos.
+        ...(tiktok ? { gameName: tiktokUser(field) ?? "", terms: TIKTOK_TERMS } : {}),
       },
     };
   }
@@ -208,6 +213,11 @@ export default function GameBuyClient({ game, group, slug, faqs }: { game: BuyGa
   async function onAdd() {
     if (!(await ready()) || !p) return;
     const line = cartLine(p), key = lineKey(line);
+    const issue = tiktok ? tiktokIssue([...inCartNow, { ...line, quantity: 1 }]) : null;
+    if (issue) {
+      setNotice(L(TIKTOK_TEXT[issue].add));
+      return;
+    }
     if (inCartNow.some((i) => lineKey(i) === key && i.quantity >= maxQuantity(i))) {
       setNotice(plan.field ? (EN ? "It's already in your cart: one per account. For another account, change the ID." : "Ya está en tu carrito: es uno por cuenta. Para otra cuenta, cambia el ID.")
         : (EN ? "It's already in your cart: one per account. For another account, place another order." : "Ya está en tu carrito: es uno por cuenta. Para otra cuenta, haz otro pedido."));
@@ -229,7 +239,8 @@ export default function GameBuyClient({ game, group, slug, faqs }: { game: BuyGa
 
   const cur = p ? priceOf(p) : null;
   const gets = p?.gets ? L(p.gets) : null;
-  const what = plan.access ? undefined : plan.field?.key === "uid" ? idName : plan.field?.key === "gameName" ? (EN ? "username" : "usuario") : undefined;
+  // TikTok también abre una sesión en su cuenta: decir «solo tu usuario» no sería verdad.
+  const what = plan.access || tiktok ? undefined : plan.field?.key === "uid" ? idName : plan.field?.key === "gameName" ? (EN ? "username" : "usuario") : undefined;
   const facts = [
     ...(plan.facts ?? def.facts).map(([icon, es, en]) => ({ icon, text: EN ? en : es })),
   ];
@@ -246,7 +257,7 @@ export default function GameBuyClient({ game, group, slug, faqs }: { game: BuyGa
       steps={<>
         <Step ref={optionRef} n={1} title={L(g.step1)} done={!!p}>
           <OptionGrid
-            label={L(g.section)} oneRow={!!g.all && cards.length === 5}
+            label={L(g.section)} oneRow={!!g.all && cards.length === 5} onlySoles={tiktok}
             selected={p?.slug ?? null}
             onSelect={choose}
             options={cards.map((o) => ({
@@ -338,10 +349,10 @@ export default function GameBuyClient({ game, group, slug, faqs }: { game: BuyGa
           price={cur?.price ?? null} priceOld={cur?.priceOld ?? null} state={state}
           inCart={!!cartSlug && isInCart(cartSlug)} added={added} wished={!!p && isWished(p.slug)}
           onBuy={onBuy} onAdd={onAdd} onWish={onWish} notice={notice} checking={check.confirming}
-          accessSlugs={cartSlug ? [cartSlug] : options.map((o) => def.cart?.(o, sel, EN).slug ?? o.slug)}
+          accessSlugs={cartSlug ? [cartSlug] : options.map((o) => def.cart?.(o, sel, EN).slug ?? o.slug)} onlySoles={tiktok}
         />
       }
-      bar={<MobileBuyBar title={p ? title : chooseText} price={cur?.price ?? null} state={state} onBuy={onBuy} checking={check.confirming} />}
+      bar={<MobileBuyBar title={p ? title : chooseText} price={cur?.price ?? null} state={state} onBuy={onBuy} checking={check.confirming} onlySoles={tiktok} />}
     />
   );
 }

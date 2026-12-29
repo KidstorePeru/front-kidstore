@@ -29,6 +29,7 @@ export function buildOrder(paying: Paying, proof: PreparedProof | null, lang: st
     if (od?.server) details.server = od.server;
     if (od?.link) details.link = od.link;
     if (od?.platform) details.platform = platform(od.platform);
+    if (od?.terms) details.terms = od.terms; // aceptó el aviso de TikTok: el servidor lo exige
     return {
       id: i.slug, name: i.name, price: i.price, quantity: i.quantity, image: i.img,
       details: Object.keys(details).length ? details : undefined,
@@ -103,6 +104,22 @@ export interface SaveProblem {
   needsProof?: boolean;
 }
 
+/** Monedas de TikTok: lo que el servidor no acepta. La web lo avisa antes de pagar; aquí llega si cambió algo mientras pagaba. */
+const TIKTOK_PROBLEMS: Record<string, readonly [string, string]> = {
+  TIKTOK_OFF: ["Las Monedas de TikTok no están disponibles por ahora. Cierra esta ventana y quítalas del carrito.",
+    "TikTok Coins aren't available right now. Close this window and remove them from your cart."],
+  TIKTOK_ALONE: ["Las Monedas de TikTok van en un pedido aparte. Cierra esta ventana y sepáralas de los demás productos.",
+    "TikTok Coins need their own order. Close this window and separate them from the other products."],
+  TIKTOK_PEN: ["Las Monedas de TikTok se pagan solo en soles. Cierra esta ventana y elige Yape, Plin o transferencia.",
+    "TikTok Coins are paid in soles only. Close this window and choose Yape, Plin or bank transfer."],
+  TIKTOK_USER: ["El usuario de TikTok no es válido o hay más de uno en el pedido. Cierra esta ventana, quita las Monedas y agrégalas otra vez con tu usuario.",
+    "The TikTok username isn't valid or there's more than one in the order. Close this window, remove the Coins and add them again with your username."],
+  TIKTOK_MAX: ["Tu pedido pasa el máximo de Monedas de TikTok. Cierra esta ventana y baja la cantidad.",
+    "Your order is over the maximum of TikTok Coins. Close this window and lower the quantity."],
+  TIKTOK_TERMS: ["Falta que aceptes las condiciones de las Monedas de TikTok. Cierra esta ventana, quítalas y agrégalas otra vez desde su página.",
+    "You still need to accept the TikTok Coins conditions. Close this window, remove them and add them again from their page."],
+};
+
 /** Qué pasó y qué tiene que hacer. Casi todos ya pagaron cuando lo leen: nada de «actualiza la página» sin decirles que su
  *  dinero no se perdió. El servidor explica en español lo de la captura; en inglés se traduce aquí. */
 export function saveProblem({ status, code, error = "" }: Omit<SaveFail, "ok">, EN: boolean): SaveProblem {
@@ -118,6 +135,7 @@ export function saveProblem({ status, code, error = "" }: Omit<SaveFail, "ok">, 
     : "Esa forma de pago ya no está disponible. Cierra esta ventana y elige otra.") + paid };
   if (code === "BAD_ITEM") return { text: (EN ? "One product came through with an invalid detail. Close this window, remove it and add it again."
     : "Un producto llegó con un dato que no es válido. Cierra esta ventana, quítalo y agrégalo otra vez.") + paid };
+  if (code && TIKTOK_PROBLEMS[code]) return { text: TIKTOK_PROBLEMS[code][EN ? 1 : 0] + paid };
   if (code === "TOTAL_MISMATCH") return { text: (EN ? "The total doesn't match your products. Close this window, refresh the page and check the new total."
     : "El total no cuadra con tus productos. Cierra esta ventana, actualiza la página y revisa el nuevo total.") + paid };
   if (status >= 400 && status < 500) {

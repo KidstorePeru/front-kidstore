@@ -60,6 +60,7 @@ export const GROUP_PAGES: Record<string, Record<string, string>> = {
   "brawl-stars":        { gemas: "/games/brawl-stars", pases: "/games/brawl-stars/pases" },
   "discord":            { nitro: "/games/discord", mejoras: "/games/discord/mejoras" },
   "rocket-league":      { creditos: "/games/rocket-league" },
+  "tiktok":             { monedas: "/games/tiktok" },
 };
 
 /** Ruta de la página de una pestaña (si no tiene página propia, la del juego). */

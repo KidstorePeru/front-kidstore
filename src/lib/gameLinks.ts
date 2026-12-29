@@ -23,6 +23,7 @@ const MAIN: Record<string, { path?: string; text: L2 }> = {
   "marvel-rivals": { text: ["Lattices de Marvel Rivals", "Marvel Rivals Lattices"] },
   "discord": { text: ["Discord Nitro", "Discord Nitro"] },
   "rocket-league": { text: ["Créditos de Rocket League", "Rocket League Credits"] },
+  "tiktok": { text: ["Monedas de TikTok", "TikTok Coins"] },
 };
 
 /** Juegos parecidos, del más al menos parecido. */
@@ -46,6 +47,7 @@ const SIMILAR: Record<string, string[]> = {
   "marvel-rivals": ["fortnite", "league-of-legends", "blood-strike", "honor-of-kings", "genshin-impact", "discord"],
   "discord": ["roblox", "fortnite", "league-of-legends", "marvel-rivals", "team-fight-tactics", "genshin-impact"],
   "rocket-league": ["fortnite", "marvel-rivals", "league-of-legends", "roblox", "team-fight-tactics", "discord"],
+  "tiktok": ["roblox", "free-fire", "discord", "brawl-stars", "fortnite", "stumble-guys"],
 };
 
 export const similarTopUps = (game: string) =>

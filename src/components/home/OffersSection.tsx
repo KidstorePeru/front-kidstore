@@ -30,8 +30,8 @@ export function DealCard({ p, className = "" }: { p: StoreProduct; className?: s
         <p className="truncate text-xs font-semibold text-muted">{[GAME_NAME.get(p.game), EN ? p.kindEN : p.kind].filter(Boolean).join(" · ")}</p>
         <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-ink sm:text-[15px]">{EN ? p.nameEN : p.name}</h3>
         <p className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2">
-          <strong className="text-lg font-extrabold leading-tight text-ink sm:text-xl">{formatPrice(p.price)}</strong>
-          {off > 0 && <s className="text-[13px] text-subtle"><span className="sr-only">{EN ? "Before " : "Antes "}</span>{formatPrice(p.priceOld)}</s>}
+          <strong className="text-lg font-extrabold leading-tight text-ink sm:text-xl">{formatPrice(p.price, p.game === "tiktok")}</strong>
+          {off > 0 && <s className="text-[13px] text-subtle"><span className="sr-only">{EN ? "Before " : "Antes "}</span>{formatPrice(p.priceOld, p.game === "tiktok")}</s>}
         </p>
         {p.offerEnd && (
           <p className="mt-1.5 flex items-start gap-1 text-xs font-semibold leading-snug text-warn">

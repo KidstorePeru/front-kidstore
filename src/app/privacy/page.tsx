@@ -3,14 +3,17 @@
 import Link from "next/link";
 import { AlertTriangle, ClipboardCheck, Cookie, CreditCard, Database, Eye, Lock, Mail, Share2, UserCheck } from "lucide-react";
 import LegalPage, { Bullets, P, Section } from "@/components/legal/LegalPage";
+import { gameKey } from "@/config/visibility";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useVisibility } from "@/context/VisibilityContext";
 import { toneBox } from "@/lib/tones";
 
 export default function PrivacyPage() {
   const isEN = usePreferences().lang === "EN";
+  const tiktok = useVisibility().isVisible(gameKey("tiktok"));
   return (
     <LegalPage EN={isEN} title={isEN ? "Privacy Policy" : "Política de Privacidad"} lead={isEN ? "Your privacy is important to us" : "Tu privacidad es importante para nosotros"}
-      updated={isEN ? "Last updated: December 28, 2026" : "Última actualización: 28 de diciembre de 2026"}
+      updated={tiktok ? (isEN ? "Last updated: December 29, 2026" : "Última actualización: 29 de diciembre de 2026") : isEN ? "Last updated: December 28, 2026" : "Última actualización: 28 de diciembre de 2026"}
       related={{
         title: isEN ? "See also:" : "Ver también:",
         links: [{ href: "/terms", label: isEN ? "Terms" : "Términos" }, { href: "/refunds", label: isEN ? "Refunds" : "Reembolsos" }],
@@ -37,6 +40,7 @@ export default function PrivacyPage() {
               <><strong>Your payment screenshot</strong>, which you upload when you finish the purchase</>,
               <><strong>Messages and images in your order chat</strong></>,
               <><strong>Account access</strong> sent with the secure button (only for products that need it): stored encrypted, only our team sees it and it&apos;s deleted when the order ends (within 24 h at most)</>,
+              ...(tiktok ? [<><strong>TikTok Coins</strong>: your TikTok username, the QR code that opens the session and, if TikTok asks for it, the code it sends you. The QR expires in less than 2 minutes and the code in 5. Both are stored encrypted and deleted when they&apos;re used, when they&apos;re replaced or, if they aren&apos;t used, shortly after they expire. We don&apos;t ask for or keep your TikTok password</>] : []),
               <><strong>Notification subscriptions</strong>, if you turn on notifications in your browser</>,
               <><strong>Reviews you publish</strong>: short name, product, comment and, optionally, an image</>,
               <>If you create an account: <strong>username, email and password</strong> (stored encrypted)</>,
@@ -50,6 +54,7 @@ export default function PrivacyPage() {
               <><strong>La captura de tu pago</strong>, que subes al finalizar la compra</>,
               <><strong>Los mensajes e im&aacute;genes del chat de tu pedido</strong></>,
               <><strong>El acceso a tu cuenta</strong> que env&iacute;as con el bot&oacute;n seguro (solo en los productos que lo necesitan): se guarda cifrado, solo lo ve nuestro equipo y se borra al terminar el pedido (como m&aacute;ximo en 24 h)</>,
+              ...(tiktok ? [<><strong>Monedas de TikTok</strong>: tu usuario de TikTok, el c&oacute;digo QR que abre la sesi&oacute;n y, si TikTok lo pide, el c&oacute;digo que te manda. El QR vence en menos de 2 minutos y el c&oacute;digo, en 5. Los dos se guardan cifrados y se borran al usarse, al reemplazarse o, si no se usan, poco despu&eacute;s de vencer. No te pedimos ni guardamos tu contrase&ntilde;a de TikTok</>] : []),
               <><strong>Suscripciones a notificaciones</strong>, si activas los avisos en tu navegador</>,
               <><strong>Las rese&ntilde;as que publicas</strong>: nombre corto, producto, comentario y, si quieres, una imagen</>,
               <>Si creas una cuenta: <strong>usuario, correo y contrase&ntilde;a</strong> (guardada cifrada)</>,

@@ -30,6 +30,7 @@ const KEYWORDS: Record<string, string> = {
   "brawl-stars":        "brawlstars bs supercell pase",
   "discord":            "nitro boost",
   "rocket-league":      "creditos credits",
+  "tiktok":             "tik tok monedas coins live regalos",
 };
 
 /** Sin separador de miles: "10.000" y "10,000" se buscan igual que "10000". */

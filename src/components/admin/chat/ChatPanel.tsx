@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, ArrowRight, Ban, Camera, CheckCheck, ChevronDown, ClipboardList, Copy, ImagePlus, Link2, Loader2, Lock, LockOpen,
-  MessageCircle, MessageCircleWarning, MoreHorizontal, PackageCheck, ShieldCheck, Ticket, Undo2, WifiOff, XCircle, type LucideIcon,
+  LogIn, MessageCircle, MessageCircleWarning, MoreHorizontal, PackageCheck, RotateCw, ShieldCheck, Ticket, Undo2, UserPen, UserX, WifiOff, XCircle, type LucideIcon,
 } from "lucide-react";
 import AutoBox from "@/components/admin/AutoBox";
 import Dialog from "@/components/ui/Dialog";
@@ -31,11 +31,16 @@ import { type NextChat, visitChat, waited } from "./next";
 import { autoNote, hasClub, isLinkOrder, orderNotes } from "./notes";
 import { OrderInfo } from "./OrderInfo";
 import { Products, Units, WHOLE } from "./Products";
-import { ClubSheet, ConfirmSheet, DeliverSheet, RefundSheet, RejectSheet, type SheetKind, useShots } from "./Sheets";
+import { ClubSheet, ConfirmSheet, DeliverSheet, QrSheet, RefundSheet, RejectSheet, type SheetKind, useShots } from "./Sheets";
 import { useShopIndex, useUsdRate } from "./shop";
 import { imageFiles, type Outgoing, type Sent, useDraft } from "./store";
+import { canSendQr, CLOSED_TIKTOK, isTiktok, QR_IN_CHAT, stepNow, type TiktokLive, tiktokTurn, tiktokUserOf, wroteAfter } from "./tiktok";
+import { TIKTOK_READY_SECONDS } from "@/lib/tiktok";
+import { TiktokBar } from "./TiktokBar";
+import { findTiktokQr, type TiktokQr } from "./tiktokSend";
 import { type ChatOrder, type SetStatus, type StatusOpts, UNPAID } from "./types";
 import { useAdminChat } from "./useAdminChat";
+import { useTiktok } from "./useTiktok";
 import { WarningBar } from "./Warnings";
 import { deliveriesOf, fortniteAccess } from "./what";
 
@@ -110,7 +115,10 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const [info, setInfo] = useState(false); // «Datos del pedido» en pantallas angostas
   const shots = useShots();
   const [seenStatus, setSeenStatus] = useState(status); // el estado que se veía al abrir la ventana
-  const openSheet = (k: SheetKind) => { shots.reset(); setError(""); setDoubt(null); setInfo(false); setSeenStatus(status); setSheet(k); };
+  // Monedas de TikTok con el pago confirmado: su paso va en una barra propia (hasta que llega, el primero).
+  const tt = useMemo<TiktokLive | null>(() => (status === "procesando" && isTiktok(order) ? live.tiktok ?? { step: "start", id: 0, user: tiktokUserOf(order) } : null), [status, order, live.tiktok]);
+  const desk = useTiktok(order.dbId, tt, (t) => patch({ tiktok: t }));
+  const openSheet = (k: SheetKind) => { shots.reset(); desk.clear(); setError(""); setDoubt(null); setInfo(false); setSeenStatus(status); setSheet(k); };
   if (doubt && doubt === status) { // sí se había guardado: la duda se va sola
     setDoubt(null); setError(""); setSheet(null);
     resolved(doubt);
@@ -119,7 +127,8 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     setSheet(null);
     setError(`Este pedido acaba de pasar a «${statusOf(status).label}». Revísalo antes de seguir.`);
   }
-  const closeSheet = () => { if (!busy) setSheet(null); };
+  if (sheet === "qr" && desk.arrived) setSheet(null);
+  const closeSheet = () => { if (!busy) { setSheet(null); desk.clear(); } };
 
   // Se guardó pero la respuesta se perdió por el camino: el chat ya muestra el estado nuevo. Se dan 4 s por si aún llega.
   useEffect(() => {
@@ -145,7 +154,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   }
   const autoText = autoConfirmNote({ ...order, items: order.items.map((i, n) => ({ ...i, name: real[n].name })) });
   const confirmPayment = () => {
-    if (check(true).length || autoText) openSheet("confirm");
+    if (isTiktok(order) || check(true).length || autoText) openSheet("confirm");
     else void setStatus("procesando");
   };
 
@@ -172,6 +181,41 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     body: `${toDeliver.filter((w) => w.tone === "danger").slice(0, 4).map((w) => w.text).join("\n\n")}\n\nLo que envíes ya no se puede recuperar.`,
   }).then((r) => !!r));
 
+  // ── QR de TikTok ──
+  const lastTt = (...steps: string[]) => messages.findLastIndex((m) => steps.includes(m.status ?? ""));
+  const ttReadyAt = Date.parse(messages[lastTt("tt_ready")]?.at ?? "");
+  const qrDone = (ok: boolean) => { if (ok) { setSheet(null); snack({ text: "QR enviado: le sale en la página de su pedido" }); } };
+  /** Pegado sin abrir la ventana: dura menos de 2 minutos, así que sale de una vez. */
+  const onQr = (qr: TiktokQr) => {
+    if (!tt) return `${QR_IN_CHAT} Pégalo en el pedido de TikTok que lo espera.`;
+    const at = stepNow(tt, Date.now());
+    if (sheet) return `${QR_IN_CHAT} Pégalo en «Enviar QR».`;
+    // En esos pasos el cliente no tiene «Estoy listo»: le vuelve a salir cuando se le pide otro.
+    if (!canSendQr(at)) return `${QR_IN_CHAT} ${at === "approved" ? "Primero pulsa «No se abrió nada: pedirle otro QR» y envíalo" : ["code", "code_sent", "open"].includes(at) ? "Primero pulsa Más → «Pedirle otro QR» y envíalo" : "Envíalo"} cuando el cliente toque «Estoy listo».`;
+    openSheet("qr");
+    if (at !== "qr") void desk.send(qr).then(qrDone); // ya tiene uno: la ventana lo avisa, y pegarlo otra vez ahí lo reemplaza
+    return null;
+  };
+  /** El cliente escribió mal su usuario: se corrige en el pedido y los dos lo ven en el chat. */
+  const fixUser = async () => {
+    const now = tt?.user ? `@${tt.user}` : "", r = await ask({
+      title: "¿Corregir el usuario de TikTok?", confirm: "Corregirlo", check: "El cliente me lo escribió en el chat de este pedido.",
+      body: `${now ? `Ahora las monedas van a ${now}. ` : ""}Cargadas en otra cuenta ya no se pueden quitar: cópialo tal como te lo escribió. El cliente verá el cambio en su pedido.`,
+      input: { label: "Usuario correcto", placeholder: "@usuario", max: 40, required: true, rows: 1 },
+    });
+    if (r && await desk.fix(r.text)) snack({ text: "Usuario corregido" });
+  };
+  /** Con una cuenta ya abierta, antes se cierra. `other`: es la de otra persona, y así se lo decimos para que no la repita. */
+  const askAgain = async (other = false) => {
+    const inside = !!tt?.inside;
+    if ((inside || other) && !(await ask({
+      title: other ? "¿Se abrió otra cuenta?" : "¿Pedirle otro QR?", confirm: "Pedirle otro QR", check: inside ? `${CLOSED_TIKTOK}.` : "Cerré la sesión de esa cuenta.",
+      body: other ? `No recargues ahí: primero cierra esa sesión en tu ventana de TikTok. Al cliente le decimos en su página que se cambie a ${tt?.user ? `@${tt.user}` : "la cuenta de su pedido"} y toque «Estoy listo» otra vez. Si te dice que escribió mal su usuario, usa «Corregir el usuario» en Más.`
+        : "Ya marcaste que entraste a su cuenta. Pídeselo solo si se cerró la sesión y todavía te falta recargar.",
+    }))) return;
+    await desk.move("again", { ...(other ? { other } : {}), ...(inside ? { closed: true } : {}) });
+  };
+
   // ── Con el pago rechazado, mandó otra captura ──
   const [zoom, setZoom] = useState<ChatMessage | null>(null);
   const [looked, setLooked] = useState(0); // la última que ya abrió: primero se mira, después se decide
@@ -184,20 +228,26 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const lastShot = again.at(-1), seenShot = !!lastShot && looked === lastShot.id;
   const openShot = (m: ChatMessage | null) => { if (m) setLooked(m.id); setZoom(m); };
 
-  // ── Imágenes pegadas (Ctrl+V) o arrastradas: a la ventana abierta (entrega o reembolso) o, si no, al mensaje ──
+  // ── Imágenes pegadas (Ctrl+V) o arrastradas: a la ventana abierta (entrega, reembolso o QR) o, si no, al mensaje ──
   const canWrite = status !== "cancelado";
   const [dragging, setDragging] = useState(false);
   const routeFiles = (files: File[]) => {
     if (sheet === "deliver" || sheet === "refund") { if (!busy) void shots.add(files); }
+    else if (sheet === "qr") void desk.take(files).then(qrDone);
     else if (!sheet && canWrite && !document.querySelector("dialog[open]")) composer.current?.addFiles(files);
   };
-  const onPasted = useEffectEvent((files: File[]) => routeFiles(files));
+  const onPasted = useEffectEvent(async (files: File[]) => {
+    // Cargando monedas de TikTok, lo que se pega es la captura del saldo: abre la entrega con ella puesta, antes de cerrar la
+    // sesión. Un QR sigue su camino: la caja avisa y no lo manda.
+    if (!sheet && !busy && tt?.step === "open" && !document.querySelector("dialog[open]") && !(await findTiktokQr(files)).url) { openSheet("deliver"); void shots.add(files, true); }
+    else routeFiles(files);
+  });
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       const files = imageFiles(e.clipboardData);
       if (!files.length) return;
       e.preventDefault();
-      onPasted(files);
+      void onPasted(files);
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
@@ -236,15 +286,21 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const plan = clubPlan(order.items, codes);
   const sendCode = withClub && status === "procesando" && club?.choice === "code" && (plan.units > 1 && loaded ? plan.left > 0 : !club.codeSent);
   const main: { label: string; short: string; Icon: LucideIcon; run: () => void; soft?: boolean } | null =
-    unpaid ? { label: "Confirmar pago", short: "Confirmar pago", Icon: ShieldCheck, run: confirmPayment, soft: status === "rechazado" && !seenShot }
+    tt ? null // su botón está en la barra de TikTok
+    : unpaid ? { label: "Confirmar pago", short: "Confirmar pago", Icon: ShieldCheck, run: confirmPayment, soft: status === "rechazado" && !seenShot }
     : sendCode ? { label: "Enviar código del Club", short: "Enviar código", Icon: Ticket, run: () => openSheet("club") }
     : status === "procesando" ? { label: "Marcar entregado", short: "Marcar entregado", Icon: PackageCheck, run: () => openSheet("deliver"), soft: !needsHands({ ...order, status }, now) } : null; // se compra sola: no hay que hacer nada
   // Ya contestó y este pedido sigue pidiendo algo: ofrecer el siguiente solo tapa la conversación.
-  const answered = !!main && !!done && messages.some((m) => m.id > done.at && (m.from === "customer" || m.status?.startsWith("club_")));
+  const answered = (!!main || !!tt) && !!done && messages.some((m) => m.id > done.at && (m.from === "customer" || /^(club_|tt_)/.test(m.status ?? "")));
   const wa = waPhone(order.phone);
   const copy = async (text: string, ok: string) => snack(await copyText(text) ? { text: ok } : { text: "El navegador no dejó copiar: selecciónalo y cópialo a mano", ok: false });
   const more: MenuItem[] = [
-    ...(sendCode ? [{ label: "Marcar entregado", Icon: PackageCheck, run: () => openSheet("deliver") }] : []),
+    ...(sendCode || (tt && tt.step !== "open") ? [{ label: "Marcar entregado", Icon: PackageCheck, run: () => openSheet("deliver") }] : []),
+    // Pudo aprobar el QR y tocar «Estoy listo» otra vez sin querer.
+    ...(tt && ["late", "waiting"].includes(tt.step) ? [{ label: "Se abrió la cuenta del pedido", Icon: LogIn, run: () => void desk.move("open") }] : []),
+    ...(tt && (["waiting", "open"].includes(tt.step) || (tt.inside && ["code", "code_sent"].includes(tt.step))) ? [{ label: "Se abrió otra cuenta", Icon: UserX, run: () => void askAgain(true) }] : []),
+    ...(tt && loaded ? [{ label: "Corregir el usuario", Icon: UserPen, run: () => void fixUser() }] : []),
+    ...(tt && ["qr", "expired", "code", "code_sent", "open"].includes(tt.step) ? [{ label: "Pedirle otro QR", Icon: RotateCw, run: () => void askAgain() }] : []),
     ...(withClub && !sendCode && (status === "procesando" || status === "entregado") ? [{ label: "Enviar un código del Club", Icon: Ticket, run: () => openSheet("club") }] : []),
     { label: "Copiar todo el pedido", Icon: Copy, run: () => void copy(orderInfoText(order, statusOf(status).label), "Pedido copiado") },
     ...(wa ? [{ label: "Escribir por WhatsApp", Icon: MessageCircle, href: `https://wa.me/${wa}` }] : []),
@@ -295,7 +351,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
           </div>
           {wide && <StatusPill status={status} className="flex-shrink-0" />}
           {wide && mainButton}
-          <MoreMenu items={more} disabled={busy} label={wide ? "Más" : ""} />
+          <MoreMenu items={more} disabled={busy || !!desk.busy} label={wide ? "Más" : ""} />
         </div>
         {!wide && mainButton && (
           <div className="flex items-center gap-2 px-3 pb-2.5">
@@ -325,9 +381,10 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
               </button>
             </div>
           )}
+          {tt && loaded && <TiktokBar dbId={order.dbId} t={tt} wrote={wroteAfter(messages, tt.id)} sent={lastTt("tt_qr") > lastTt("processing", "tt_again", "tt_other")} late={now > ttReadyAt + TIKTOK_READY_SECONDS * 1000} online={live.online} desk={sheet === "qr" ? { ...desk, error: null } : desk} busy={busy} onQr={() => openSheet("qr")} onOther={() => askAgain(true)} onWrite={(id) => composer.current?.use(id)} onDeliver={() => openSheet("deliver")} />}
           {lastShot && <NewProofBar count={again.length} seen={seenShot} busy={busy} onSee={() => openShot(lastShot)} onReview={() => void setStatus("verificar")} onReject={() => openSheet("reject")} />}
           {error && !sheet && <div className="flex-shrink-0 border-b border-line bg-danger-soft px-4 py-2.5"><ErrorLine>{error}</ErrorLine></div>}
-          {done && !answered && <DoneBar what={done.what} strong={!main} next={next ?? null} now={now} onOpen={onOpen} onClose={() => setDone(null)} />}
+          {done && !answered && <DoneBar what={done.what} strong={!main && !(tt && tiktokTurn(tt.step))} next={next ?? null} now={now} onOpen={onOpen} onClose={() => setDone(null)} />}
 
           {/* Mensajes */}
           <div className="relative flex min-h-0 flex-1 flex-col">
@@ -341,7 +398,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
           </div>
 
           {canWrite
-            ? <Composer ref={composer} draft={draft} groups={groups} closed={!!live.chat.closed && after} wide={wide} toMessage={toMessage} hold={hold} />
+            ? <Composer ref={composer} draft={draft} groups={groups} closed={!!live.chat.closed && after} wide={wide} toMessage={toMessage} hold={hold} onQr={onQr} />
             : <p className="flex flex-shrink-0 items-center justify-center gap-2 border-t border-line px-4 py-3.5 text-[13px] font-semibold text-muted"><Ban size={16} aria-hidden /> Pedido cancelado: aquí ya no se puede escribir.</p>}
         </div>
 
@@ -360,8 +417,9 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
       {sheet === "confirm" && <ConfirmSheet {...base} warnings={check(true)} auto={autoText} autoOk={autoValid(order) > 0} what={what} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })} />}
       {sheet === "deliver" && <DeliverSheet {...base} what={what} shots={shots} wide={wide} dragging={dragging} isLink={link} linkSent={linkSent} byCode={order.items.every((i) => i.slug === CLUB_CODE_PRODUCT) && club?.choice !== "access" && !!(club?.codeSent || codes.length)} warnings={toDeliver} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })}
         clubWarning={withClub && club?.choice === "access" && (club.codeSent || codes.length) ? `Le enviaste ${codes.length ? `el código ${codes.join(", ")}` : "un código"} y pidió que lo actives con su cuenta. Si lo activaste tú, anula ese código en kidstoreperu.net: todavía sirve.` : null} />}
-      {sheet === "refund" && <RefundSheet {...base} shots={shots} wide={wide} dragging={dragging} codes={codes} linkSent={linkSent} />}
-      {sheet === "reject" && <RejectSheet {...base} initial={order.proofSeenIn?.length ? "Comprobante repetido o de otro pedido" : ""} />}
+      {sheet === "refund" && <RefundSheet {...base} shots={shots} wide={wide} dragging={dragging} codes={codes} linkSent={linkSent} entered={!!tt?.inside} />}
+      {sheet === "reject" && <RejectSheet {...base} entered={!!tt?.inside} initial={order.proofSeenIn?.length ? "Comprobante repetido o de otro pedido" : ""} />}
+      {sheet === "qr" && <QrSheet order={order} t={tt} online={live.online} desk={desk} dragging={dragging} onClose={closeSheet} onTake={(files) => void desk.take(files).then(qrDone)} onRetry={() => void desk.retry().then(qrDone)} />}
       {sheet === "club" && <ClubSheet order={order} status={status} club={club} codes={codes} warnings={toDeliver.filter((w) => w.tone === "danger")} busy={busy} setBusy={setBusy} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })} onClose={closeSheet} onSent={(r) => { if (!r.left) setSheet(null); onCode(r); }} onLost={() => setDoubt("entregado")} />}
     </div>
   );

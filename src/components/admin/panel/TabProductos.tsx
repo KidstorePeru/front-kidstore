@@ -9,14 +9,14 @@ import { useVisibility } from "@/context/VisibilityContext";
 import { games } from "@/data";
 import { normalizeText } from "@/lib/search";
 import { ask, snack } from "./ask";
-import { saveSwitch } from "./siteConfig";
+import { canSellTiktok, saveSwitch } from "./siteConfig";
 import { Tag } from "./status";
 import { Chips, Empty, SearchBox, Switch } from "./ui";
 
 type Game = (typeof CATALOG)[number];
 const imageOf = (slug: string) => games.find((g) => g.slug === slug)?.image ?? "";
 
-export default function TabProductos() {
+export default function TabProductos({ onSecurity }: { onSecurity: () => void }) {
   const { overrides, setOverride, refresh } = useVisibility();
   const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
   const [search, setSearch] = useState("");
@@ -31,11 +31,13 @@ export default function TabProductos() {
 
   /** Cambia una sola clave: así dos cambios seguidos no se pisan entre sí. */
   async function save(key: string, next: boolean, name: string, undo = true) {
+    const done = () => setSaving((s) => { const n = new Set(s); n.delete(key); return n; });
     setSaving((s) => new Set(s).add(key));
+    if (next && key === gameKey("tiktok") && !(await canSellTiktok(onSecurity))) return done();
     setOverride(key, next);
     const r = await saveSwitch(key, next);
     if (r !== true) setOverride(key, !next);
-    setSaving((s) => { const n = new Set(s); n.delete(key); return n; });
+    done();
     snack(r === true ? { ok: true, text: `«${name}» ${next ? "ya se ve en la tienda" : "se ocultó de la tienda"}`, action: undo ? { label: "Deshacer", run: () => void save(key, !next, name, false) } : undefined } : { ok: false, text: r });
   }
   async function toggleGame(g: Game) {

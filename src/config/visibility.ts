@@ -24,6 +24,7 @@ export const DEFAULT_VISIBILITY: Record<string, boolean> = {
   "rocket-league:tab:paquetes":  true,
   "roblox:tab:gamepass":         false, // oculto: EyadStore lo tiene en pausa (dic 2026). Al mostrarlo, revisar antes su precio
   "roblox:tab:plus":             true,
+  "game:tiktok":                 false, // apagado hasta que el dueño lo encienda en el panel; el back también lo mira al crear el pedido (dic 2026)
   "pokemon-go:tab:entradas":     false, // oculta a pedido del dueño (24 dic 2026); se vuelve a mostrar desde el panel
 };
 

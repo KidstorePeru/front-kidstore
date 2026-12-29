@@ -5,6 +5,8 @@ import { ExternalLink, ImageOff, Maximize2, MessageCircle, RefreshCw, ShieldChec
 import { tone } from "@/lib/tones";
 import Dialog from "@/components/ui/Dialog";
 import { REJECT_REASONS } from "../AdminChat";
+import { useCloseTiktok } from "../chat/Sheets";
+import { insideTiktok } from "../chat/tiktok";
 import { inDoubt, pushStatus } from "./api";
 import { snack } from "./ask";
 import { askPayment } from "./askStatus";
@@ -27,13 +29,14 @@ export default function ProofPanel({ order, now, ctx, onOpenChat }: { order: Ord
   const src = `/api/admin-orders/${order.dbId}/proof${tries ? `?r=${tries}` : ""}`;
   const money = money1(order.total, order.currency);
   const canConfirm = order.status === "verificar" || order.status === "rechazado";
+  const tiktok = useCloseTiktok(order, insideTiktok(order));
   // Rechazar es para un pago que no llegó: con el pedido entregado, cancelado o ya reembolsado no tiene sentido.
   const canReject = order.status === "verificar" || order.status === "procesando" || order.newProof;
 
   async function set(ui: string, note?: string) {
-    if (ui === "procesando" && !(await askPayment(order, ctx))) return; // pregunta solo si algo no cuadra o si va a comprar una recarga
+    if (ui === "procesando" && !(await askPayment(order, ctx))) return; // pregunta solo si algo no cuadra, si va a comprar una recarga o si es de TikTok
     setBusy(true); setError(""); setDoubt(null);
-    const r = await pushStatus(order.dbId, ui, { note, from: order.status });
+    const r = await pushStatus(order.dbId, ui, { note, from: order.status, ...(ui === "rechazado" ? tiktok.sent : {}) });
     setBusy(false);
     if (r !== true) { setDoubt(inDoubt(r) && ui !== order.status ? ui : null); return setError(r); }
     setRejecting(false); setReason("");
@@ -83,6 +86,7 @@ export default function ProofPanel({ order, now, ctx, onOpenChat }: { order: Ord
           {rejecting ? (
             <fieldset className="mt-4 space-y-3" disabled={busy}>
               <legend className="text-sm font-bold text-ink">¿Por qué lo rechazas? El cliente lo verá</legend>
+              {tiktok.node}
               <div className="flex flex-wrap gap-2">
                 {REJECT_REASONS.map((r) => (
                   <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(r)}
@@ -91,7 +95,7 @@ export default function ProofPanel({ order, now, ctx, onOpenChat }: { order: Ord
               </div>
               <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} aria-label="Motivo del rechazo" placeholder="O escribe el motivo…" className="field" />
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => void set("rechazado", reason.trim())} disabled={busy || !reason.trim()} className="btn btn-danger">{busy ? "Rechazando…" : "Rechazar y avisar al cliente"}</button>
+                <button type="button" onClick={() => void set("rechazado", reason.trim())} disabled={busy || !reason.trim() || tiktok.hold} className="btn btn-danger">{busy ? "Rechazando…" : "Rechazar y avisar al cliente"}</button>
                 <button type="button" onClick={() => { setRejecting(false); setReason(""); }} className="btn btn-ghost">No, volver</button>
               </div>
             </fieldset>

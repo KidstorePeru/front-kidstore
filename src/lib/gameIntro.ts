@@ -15,6 +15,7 @@ const ALSO: Record<string, L2> = {
   "wild-rift/cores": ["Wild Cores (Núcleos Salvajes)", "Wild Cores"],
   "league-of-legends/rp": ["RP de LoL (Riot Points)", "LoL RP (Riot Points)"],
   "discord/mejoras": ["Mejoras (boosts)", "Server boosts"],
+  "tiktok/monedas": ["Monedas de TikTok", "TikTok Coins"],
 };
 
 export function introLine(game: string, tab: string | undefined, EN: boolean): string {

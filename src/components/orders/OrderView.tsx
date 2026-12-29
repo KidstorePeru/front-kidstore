@@ -12,6 +12,7 @@ import { suggestedBot } from "@/data/fortniteBots";
 import { api } from "@/lib/api";
 import { showNetInvite } from "@/lib/netInvite";
 import { lastId, type OrderRefund } from "@/lib/orderChat";
+import { whyNow } from "@/lib/tiktok";
 import { CLUB_CODE_PRODUCT, deliveryKind, directMode, needsAccess, netInviteKind, productGroup } from "@/lib/paymentProof";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { customerReplies } from "./chat/quickReplies";
@@ -31,6 +32,8 @@ import { ProgressBar, ProgressLine, progressSteps } from "./OrderProgress";
 import { canAskPush, PushAsk, PushSettings, useOrderPush } from "./OrderPushOptIn";
 import { StepBones } from "./OrderSkeleton";
 import StatusPill from "./StatusPill";
+import TiktokStep, { InsideApp, useTiktokStep } from "./TiktokStep";
+import { readNow, tiktokCall } from "./tiktokQr";
 import { useNewProof } from "./useNewProof";
 
 export interface TrackedOrder {
@@ -55,6 +58,8 @@ export interface TrackedOrder {
 }
 
 const NONE: never[] = [];
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const glide = (el: HTMLElement | null, block: ScrollLogicalPosition) => el?.scrollIntoView({ block, behavior: calm() ? "auto" : "smooth" });
 /** El error crece dentro del mensaje: en un celular bajo dejaba su botón a medias debajo de la caja de escribir. */
 const showRetry = (error: HTMLElement | null) => { error?.nextElementSibling?.scrollIntoView({ block: "nearest" }); };
 
@@ -90,6 +95,9 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
   const newProof = chat?.newProof ?? false;
   // Club de Fortnite Global: elige mientras el pedido está en curso y aún no envió el acceso.
   const clubPick = !!club?.option && status === "processing" && !accessSent;
+  // Monedas de TikTok: aprueba desde su app. `ttCall`: lo que le toca a él (null = espera) · `ttIn`: ya estamos en su cuenta.
+  const tiktok = status === "processing" ? chat?.tiktok ?? null : null, ttStep = useTiktokStep(tiktok), ttCall = tiktok && ttStep && tiktokCall(ttStep, EN, { ...tiktok, why: whyNow(tiktok, ttStep) });
+  const ttIn = ttStep === "open" || !!tiktok?.inside;
 
   // ── Acciones ──────────────────────────────────────────────
   const [access, setAccess] = useState(false);
@@ -120,7 +128,7 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
   }
 
   // «Enviar otra captura» sale apenas elige la foto, sin pasar por la caja del chat (lo que se adjunta ahí sí se revisa antes).
-  const out = useOutbox({ token, EN, messages: chat?.messages ?? NONE, online: !!chat && loaded && !chat.offline });
+  const out = useOutbox({ token, EN, messages: chat?.messages ?? NONE, online: !!chat && loaded && !chat.offline, noCodes: mode === "qr" });
   const proof = useNewProof(out, lastId(chat?.messages ?? NONE), EN);
   const proofFile = useRef<HTMLInputElement>(null);
   const pickProof = () => proofFile.current?.click();
@@ -133,14 +141,19 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
   const [reviewing, setReviewing] = useState(fromMail > 0);
   const later = !!chat?.noReview && !reviewing;
 
+  /** Deja a la vista la tarjeta del paso (al tocar un botón suyo cambia de alto y podía quedar arriba, fuera de la pantalla). */
   function toStep(block: ScrollLogicalPosition = "center") {
     onFull(false);
-    setTimeout(() => stepRef.current?.scrollIntoView({ block, behavior: "smooth" }), 120);
+    setTimeout(() => glide(stepRef.current, block), 120);
   }
   // Viene del correo con las estrellas puestas: que se vea también el botón de publicar (en computadora quedaba abajo).
   useEffect(() => {
-    if (fromMail && loaded) stepRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (fromMail && loaded) glide(stepRef.current, "nearest");
   }, [fromMail, loaded]);
+  // Cuando le toca otra vez a él (aprobar en TikTok, escribir su código o repetirlo) la tarjeta queda a la vista, y el celular vibra
+  // si puede. Con el chat a pantalla completa lo dice el aviso de arriba.
+  const hurry = ttStep && ["qr", "code", "again"].includes(ttStep) ? tiktok!.id : 0;
+  useEffect(() => { if (hurry) { glide(stepRef.current, "start"); if (!calm()) navigator.vibrate?.(200); } }, [hurry]);
 
   // ── Avance ────────────────────────────────────────────────
   const clubByCode = clubPick && club?.choice !== "access";
@@ -148,6 +161,7 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
     : clubByCode ? (club?.choice === "code" || club?.codeSent ? (EN ? "Your Crew code" : "Tu código del Club") : (EN ? "Choose how to activate it" : "Elige cómo activarlo"))
     : status === "delivered" && club?.byCode && ids.every((id) => id === CLUB_CODE_PRODUCT) ? (EN ? "Your Crew code" : "Tu código del Club")
     : kind === "gift" ? (EN ? "Epic friendship" : "Amistad en Epic")
+    : mode === "qr" ? (ttIn || status === "delivered" ? (EN ? "Approved on TikTok" : "Aprobado en TikTok") : (EN ? "Approve on TikTok" : "Aprobar en TikTok"))
     : kind === "uid" ? (mode === "group" ? (EN ? "Sent from the group" : "Envío desde el grupo")
       : mode === "user" ? (EN ? "Sent to your username" : "Envío a tu usuario")
       : mode === "pass" ? (EN ? "We buy your Gamepass" : "Compra de tu Gamepass")
@@ -158,7 +172,7 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
     : (EN ? "Account access" : "Acceso a tu cuenta");
   const steps = progressSteps({
     EN, status, createdAt: order.createdAt, refund, newProof, middle,
-    middleDone: accessSent || (clubByCode && !!club?.codeSent), middleAt: chat?.accessAt,
+    middleDone: accessSent || (clubByCode && !!club?.codeSent) || ttIn, middleAt: chat?.accessAt ?? chat?.tiktokAt,
     redeem: clubByCode && !!club?.codeSent,
     confirmedAt: chat?.confirmedAt, deliveredAt: chat?.deliveredAt, rejectedAt: chat?.rejectedAt, cancelledAt: chat?.cancelledAt,
   });
@@ -176,22 +190,29 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
     EN, isNew, closed, status, note, kind, mode, access: accounts, accessSent, canSendAccess: chat.canSendAccess, refund, refundShot: chat.messages.some((m) => m.refund), newProof, clubCode: clubPick, clubSent: !!club?.byCode,
     gifts: giftsAlone ? gift.gifts : null, giftNode: <GiftPlayers gift={gift} EN={EN} paid />, bot: suggestedBot(order.orderId),
   }) : null;
-  const turn = clubByCode ? !!chat?.clubCodes.length || !club?.choice : !!step?.turn;
-  const waiting = !!step && !step.turn && ["payment_review", "processing", "rejected"].includes(status);
+  const turn = clubByCode ? !!chat?.clubCodes.length || !club?.choice : ttStep ? !!ttCall : !!step?.turn;
+  const waiting = !!step && !step.turn && !ttStep && ["payment_review", "processing", "rejected"].includes(status);
   const saveNow = isNew && guest;
   const askPush = waiting && canAskPush(push) && !push.later;
 
-  const card = !chat ? <NoChatStep EN={EN} status={status} note={note} orderId={order.orderId} refund={refund} />
+  const card = !chat ? <NoChatStep EN={EN} status={status} note={note} orderId={order.orderId} refund={refund} qr={mode === "qr"} />
     : !loaded ? <StepBones />
     : status === "delivered" ? (
-      <DeliveredStep EN={EN} base={base} token={token} chat={chat} later={later} onLater={(v) => { setReviewing(!v); if (v) setStars(0); }} stars={stars} onStars={setStars} onSent={() => toStep("start")}
+      <DeliveredStep EN={EN} tiktok={mode === "qr"} base={base} token={token} chat={chat} later={later} onLater={(v) => { setReviewing(!v); if (v) setStars(0); }} stars={stars} onStars={setStars} onSent={() => toStep("start")}
         onProblem={reportProblem} problemBusy={problemBusy} problemError={problemError} helpHref={whatsappLink(waText)}
         pass={!chat.modes.includes("pass") ? null : chat.kind === "uid" && chat.mode === "pass" ? "only" : "some"}
         club={!club?.byCode ? null : ids.every((id) => id === CLUB_CODE_PRODUCT) ? "only" : "some"} />
+    ) : tiktok && ttStep ? (
+      <TiktokStep EN={EN} base={base} token={token} state={tiktok} step={ttStep} onState={(t) => { chat.patch({ tiktok: readNow(t) }); toStep("nearest"); }}
+        unsent={out.pending.filter((i) => i.state === "failed").map((i) => i.text)}
+        onSay={(text) => { const bad = out.pending.find((i) => i.text === text && i.state === "failed"); if (bad) out.retry(bad.clientId); else out.send([{ text }], lastId(chat.messages)); }} onWrongUser={() => chatRef.current?.write(EN ? "I got my username wrong. The right one is: " : "Me equivoqué de usuario. El correcto es: ")}>
+        {canAskPush(push) && !push.later && <PushAsk push={push} EN={EN} />}
+      </TiktokStep>
     ) : clubByCode ? (
       <ClubStep EN={EN} choice={club?.choice ?? null} codes={chat.clubCodes} units={chat.clubUnits} busy={clubBusy} error={clubError} canSendAccess={chat.canSendAccess} onChoose={chooseClub} />
     ) : step ? (
       <NextStep step={step} EN={EN} proof={proof} onDo={onDo}>
+        {mode === "qr" && status === "payment_review" && <InsideApp token={token} EN={EN} />}
         {askPush && <PushAsk push={push} EN={EN} />}
         {saveNow && (
           <div className="space-y-2 border-t border-line pt-3">
@@ -228,6 +249,7 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
           : null;
   const pin = needs && step ? { title: step.title, label: EN ? "Send access" : "Enviar acceso", onClick: () => setAccess(true) }
     : clubByCode && !club?.choice && !chat?.clubCodes.length ? { title: EN ? "Choose how to activate your Crew" : "Elige cómo activar tu Club", label: EN ? "Choose" : "Elegir", onClick: () => toStep() }
+    : ttCall ? { ...ttCall, onClick: () => toStep("start") }
     : status === "delivered" && loaded && !chat?.received && !chat?.info.closed && !chat?.info.problem ? (club?.byCode
       ? { title: EN ? "Is your Crew active yet?" : "¿Ya activaste tu Club?", label: EN ? "Answer" : "Responder", onClick: () => toStep() }
       : chat?.activationLink && !chat.review ? { title: EN ? "Is your Nitro active yet?" : "¿Ya activaste tu Nitro?", label: EN ? "Answer" : "Responder", onClick: () => toStep() }
@@ -272,8 +294,8 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
 
       {chat && (
         <div className="min-w-0 lg:sticky lg:top-[calc(var(--nav)+20px)] lg:col-start-1 lg:row-span-3 lg:row-start-1">
-          <OrderChat ref={chatRef} token={token} orderNo={order.orderId} EN={EN} chat={chat} out={out} full={full} onFull={onFull} action={bubble} pin={pin} onReopen={() => reportProblem()} reopening={problemBusy}
-            replies={loaded ? customerReplies({ EN, auto: giftsAlone && !!gift.gifts?.length, status, kind, mode, accessSent: accessSent || accounts.left < accounts.accounts.length, club, problem: chat.info.problem, newProof, reason: !!note, slugs: ids }) : []} />
+          <OrderChat ref={chatRef} token={token} orderNo={order.orderId} EN={EN} chat={chat} out={out} full={full} onFull={onFull} action={bubble} pin={pin} codeBox={ttStep === "code"} onReopen={() => reportProblem()} reopening={problemBusy}
+            replies={loaded ? customerReplies({ EN, auto: giftsAlone && !!gift.gifts?.length, status, kind, mode, accessSent: accessSent || accounts.left < accounts.accounts.length || ttIn, codeBox: ttStep === "code", club, problem: chat.info.problem, newProof, reason: !!note, slugs: ids }) : []} />
         </div>
       )}
 

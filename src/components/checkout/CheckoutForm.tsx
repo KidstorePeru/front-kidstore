@@ -15,6 +15,7 @@ import { useServiceHours } from "@/lib/useServiceHours";
 import { emailHint, validEmail } from "./emailHint";
 import { hasDetails } from "./itemDetails";
 import { methodHint, methodsFor, PAYMENT_INFO, paysInUsd, type PaymentId } from "./payment";
+import { hasTiktok } from "./tiktokCart";
 
 export type Field = keyof Contact;
 export const FORM_ID = "form-compra";
@@ -57,6 +58,7 @@ export default function CheckoutForm({ contact, onContact, bad, method, onMethod
   const t = useT();
   const EN = lang === "EN";
   const guest = !user && !authLoading;
+  const onlySoles = hasTiktok(items);
   const [emailDone, setEmailDone] = useState(false); // la sugerencia sale al terminar de escribir, no a media palabra
   const hint = emailDone ? emailHint(contact.email) : null;
 
@@ -134,7 +136,7 @@ export default function CheckoutForm({ contact, onContact, bad, method, onMethod
         <fieldset>
           <legend className="float-left font-readex text-lg font-bold tracking-tight text-ink">{EN ? "How do you want to pay?" : "¿Cómo quieres pagar?"}</legend>
           <div className="clear-both grid auto-cols-fr grid-flow-col gap-2.5 pt-4 sm:gap-3">
-            {methodsFor(currency).map((id) => {
+            {methodsFor(currency, onlySoles).map((id) => {
               const active = id === method, info = PAYMENT_INFO[id];
               return (
                 <label key={id} className={`relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 px-1 py-4 text-center sm:px-2 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${
@@ -156,12 +158,13 @@ export default function CheckoutForm({ contact, onContact, bad, method, onMethod
         {paysInUsd(method) && (
           <p className="mt-1 text-sm leading-relaxed text-muted">{EN ? "The total you see already includes those charges." : "El total que ves ya incluye esos cargos."}</p>
         )}
-        <button type="button" onClick={() => setCurrency(currency === "USD" ? "PEN" : "USD")}
+        {onlySoles ? <p className="mt-1 text-sm leading-relaxed text-muted">{EN ? "TikTok Coins are paid in soles only." : "Las Monedas de TikTok se pagan solo en soles."}</p>
+        : <button type="button" onClick={() => setCurrency(currency === "USD" ? "PEN" : "USD")}
           className="-mb-2 mt-1 min-h-11 text-left text-sm font-semibold text-primary underline-offset-2 hover:underline">
           {currency === "USD"
             ? (EN ? "Pay in soles with Yape, Plin or transfer" : "Pagar en soles con Yape, Plin o transferencia")
             : (EN ? "Pay in dollars with PayPal or Binance" : "Pagar en dólares con PayPal o Binance")}
-        </button>
+        </button>}
       </section>
 
       {items.some(hasDetails) && (

@@ -7,13 +7,15 @@ import { CHAT_MAX_TEXT } from "@/lib/orderChat";
 import { type QuickReply, type ReplyGroup, searchKey } from "../quickReplies";
 import { ErrorLine, ScrollRow } from "./bits";
 import { type Draft, MAX_SHOTS, type Outgoing, readShots } from "./store";
+import { readTiktokQr, type TiktokQr } from "./tiktokSend";
 
 /** Los atajos llevan un emoji delante en sus datos; en los botones sobra. */
 const plain = (label: string) => label.replace(/^[^\p{L}\p{N}«¿¡(]+/u, "");
 
-export interface ComposerHandle { addFiles: (files: File[]) => void; focus: () => void }
+/** `use`: deja en la caja el atajo con ese `id` (una sola vez). */
+export interface ComposerHandle { addFiles: (files: File[]) => void; focus: () => void; use: (id: string) => void }
 
-export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: {
+export function Composer({ draft, groups, closed, wide, toMessage, hold, onQr, ref }: {
   draft: Draft;
   groups: ReplyGroup[];
   /** El chat está cerrado para el cliente: lo lee, pero no puede responder. */
@@ -23,6 +25,8 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: 
   toMessage: (text: string) => Outgoing;
   /** Antes de mandar algo que ya es la entrega: false = se arrepintió. null = se envía sin preguntar. */
   hold: (m: Outgoing) => Promise<boolean> | null;
+  /** Entre las imágenes hay un QR para entrar a TikTok, que no se manda por el chat. Devuelve qué decir (null = ya se ocupó). */
+  onQr: (qr: TiktokQr) => string | null;
   ref?: Ref<ComposerHandle>;
 }) {
   const { text, shots } = draft;
@@ -77,11 +81,19 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, ref }: 
     focus();
   };
   async function addFiles(files: File[]) {
-    const { shots: add, error: e } = await readShots(files, MAX_SHOTS - shots.length);
+    // En cualquier pedido: pegado en el chat equivocado, otro cliente abriría esa sesión.
+    let qr: TiktokQr | null = null;
+    const send: File[] = [];
+    for (const f of files) { const r = await readTiktokQr(f); if (r.url !== null) qr ??= r; else send.push(f); }
+    const warn = qr ? onQr(qr) : null;
+    const { shots: add, error: e } = await readShots(send, MAX_SHOTS - shots.length);
     draft.setShots((prev) => [...prev, ...add].slice(0, MAX_SHOTS));
-    setError(e); focus();
+    setError(warn || e); if (!qr || warn) focus();
   }
-  useImperativeHandle(ref, () => ({ addFiles: (f) => void addFiles(f), focus }));
+  useImperativeHandle(ref, () => ({
+    addFiles: (f) => void addFiles(f), focus,
+    use: (id) => { const r = groups.flatMap((g) => g.replies).find((x) => x.id === id); if (r && !text.includes(r.text)) apply(r, text.startsWith("/")); else focus(); },
+  }));
 
   const empty = !text.trim() && !shots.length;
   // Lo que falló puede haber quedado más arriba, tapado por lo que sí salió después.

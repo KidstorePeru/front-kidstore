@@ -14,6 +14,7 @@ import { useAuth } from "@/context/AuthContext";
 import { lineKey } from "@/context/CartContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { api, getToken } from "@/lib/api";
+import { tiktokCoins } from "@/lib/tiktok";
 import { setUnreadMessages } from "@/lib/unread";
 
 interface MyOrder {
@@ -105,7 +106,7 @@ export default function MyOrdersStrip({ EN }: { EN: boolean }) {
                   <span className="min-w-0">
                     <span className="line-clamp-2 text-sm font-semibold leading-tight text-ink">{item.name}{many > 1 ? ` ×${many}` : ""}</span>
                     {to && <span className="mt-0.5 block truncate text-[13px] text-muted">{to.label} {to.value}</span>}
-                    <span className="mt-0.5 block text-sm font-bold text-ink">{formatPrice(item.price * many)}</span>
+                    <span className="mt-0.5 block text-sm font-bold text-ink">{formatPrice(item.price * many, l.kind === "page" && tiktokCoins(l.product.slug) > 0)}</span>
                   </span>
                 </>;
                 return l.kind === "page" ? <AgainLink key={key} line={l} className={look}>{inside}</AgainLink>

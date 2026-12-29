@@ -44,7 +44,7 @@ export default function GameCard({ game, eager = false }: { game: Game; eager?: 
       <div className="flex flex-1 flex-col gap-0.5 px-2 py-2.5 sm:p-3.5">
         <h3 className="line-clamp-2 text-[13px] font-semibold leading-tight text-ink sm:text-[15px]">{game.name}</h3>
         <p className="mt-auto text-xs tracking-tight text-muted sm:text-[13px] sm:tracking-normal">
-          {EN ? "From" : "Desde"} <strong className="whitespace-nowrap font-bold text-ink">{formatPrice(from)}</strong>
+          {EN ? "From" : "Desde"} <strong className="whitespace-nowrap font-bold text-ink">{formatPrice(from, game.slug === "tiktok")}</strong>
         </p>
       </div>
     </Link>

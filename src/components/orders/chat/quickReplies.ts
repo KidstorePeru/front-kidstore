@@ -8,16 +8,18 @@ const q = (label: string, text: string): QuickReply => ({ label, text });
 export const needsMore = (r: QuickReply) => r.text.endsWith(": ");
 
 /** Preguntas de cada paso, para no tener que escribirlas. */
-export function customerReplies({ EN, status, kind, mode, accessSent, club, problem, newProof, reason, slugs, auto = false }: {
+export function customerReplies({ EN, status, kind, mode, accessSent, club, problem, newProof, reason, slugs, auto = false, codeBox = false }: {
   EN: boolean; status: string; kind: DeliveryKind; mode: DirectMode | null; accessSent: boolean; club: ClubState | null; problem: boolean; newProof: boolean;
   /** Rechazado: ya se le dijo el motivo. */
   reason: boolean; slugs: string[];
   /** Su regalo de Fortnite sale solo: «ya agregué la cuenta» se comprueba con el botón de su tarjeta. */
   auto?: boolean;
+  /** TikTok: tiene a la vista la casilla de su código. */
+  codeBox?: boolean;
 }): QuickReply[] {
   // Con varios productos no se sabe de cuál habla: pregunta general.
   const id = idNameOf(slugs[0]), one = slugs.length === 1;
-  const wrong = one && (mode === "user" || mode === "group")
+  const wrong = mode === "qr" || (one && (mode === "user" || mode === "group"))
     ? (EN ? q("I got my username wrong", "I got my username wrong. The right one is: ") : q("Me equivoqué de usuario", "Me equivoqué de usuario. El correcto es: "))
     : one && mode === "uid" ? (EN ? q("I got my ID wrong", "I got my ID wrong. The right one is: ") : q(`Me equivoqué de ${id}`, `Me equivoqué de ${id}. El correcto es: `))
     : kind === "gift" ? (EN ? q("I got my username wrong", "I got my Epic username wrong. The right one is: ") : q("Me equivoqué de usuario", "Me equivoqué de usuario de Epic. El correcto es: "))
@@ -47,6 +49,14 @@ export function customerReplies({ EN, status, kind, mode, accessSent, club, prob
           ? [EN ? q("I got a code", "My verification code is: ") : q("Me llegó un código", "Mi código de verificación es: "), soon]
           : [EN ? q("Why do you need my account?", "Why do you need my account to load the order?") : q("¿Por qué piden mi cuenta?", "¿Por qué necesitan mi cuenta para cargar el pedido?"), soon, wrong];
       }
+      // TikTok: aprueba desde su app. Nunca se le ofrece mandar un código: con la casilla a la vista, solo decir que no le llegó.
+      if (mode === "qr" && codeBox) return [
+        EN ? q("I didn't get the code", "I didn't get the TikTok code.") : q("No me llegó el código", "No me llegó el código de TikTok."),
+        wrong, soon];
+      if (mode === "qr" && !accessSent) return [
+        EN ? q("TikTok didn't open", "TikTok didn't open when I tapped the button. This is what I see: ") : q("No se abrió TikTok", "No se abrió TikTok al tocar el botón. Me sale esto: "),
+        EN ? q("I couldn't approve", "I couldn't approve on TikTok. This is what I see: ") : q("No pude aprobar", "No pude aprobar en TikTok. Me sale esto: "),
+        wrong, soon];
       return [soon, wrong];
     case "rejected":
       return newProof ? [soon] : [

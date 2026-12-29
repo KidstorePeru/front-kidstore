@@ -17,6 +17,16 @@ export const isStandalone = () =>
   typeof window !== "undefined" &&
   (window.matchMedia?.("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
 
+/** La app en la que se abrió la página, si no es un navegador: desde ahí a veces no se puede abrir otra (ni llegan avisos). «app»: no
+ *  se sabe cuál. La web instalada en el iPhone tampoco dice «Safari», y no es el caso. */
+export function insideApp(ua = navigator.userAgent, installed = isStandalone()): "Instagram" | "Facebook" | "TikTok" | "app" | null {
+  if (installed) return null;
+  if (/Instagram/i.test(ua)) return "Instagram";
+  if (/FBAN|FBAV|FB_IAB/.test(ua)) return "Facebook";
+  if (/musical_ly|trill_|Bytedance/i.test(ua)) return "TikTok";
+  return /; wv\)|Snapchat/.test(ua) || (/iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua)) ? "app" : null;
+}
+
 export const pushSupported = () =>
   typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 

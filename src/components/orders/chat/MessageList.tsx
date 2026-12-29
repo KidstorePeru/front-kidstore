@@ -15,6 +15,10 @@ interface Day { key: string; at: string; blocks: Block[] }
 const GROUP_MS = 3 * 60_000;
 
 /** Días → grupos de la misma persona (menos de 3 minutos entre mensajes) y avisos de estado. */
+/** Lo que ya dice la tarjeta de arriba (y el saludo automático) no se repite aquí: cada intento con TikTok serían tres avisos más. */
+const UNSAID = ["payment_review", "tt_ready", "tt_qr", "tt_ok", "tt_code", "tt_code_sent", "tt_again", "tt_other"];
+export const unsaid = (m: ChatMessage) => m.kind === "status" && UNSAID.includes(m.status ?? "");
+
 function arrange(messages: ChatMessage[], pending: OutItem[], keyOf: (m: ChatMessage) => string): Day[] {
   const days: Day[] = [];
   let prevAt: string | undefined;
@@ -32,7 +36,7 @@ function arrange(messages: ChatMessage[], pending: OutItem[], keyOf: (m: ChatMes
   };
   for (const m of messages) {
     if (m.kind === "status") {
-      if (m.status === "payment_review") continue; // ya lo dicen el paso de arriba y el saludo automático
+      if (unsaid(m)) continue;
       dayFor(m.at, String(m.id)).blocks.push({ type: "status", key: String(m.id), m });
       prevAt = m.at;
     } else add({ key: keyOf(m), mine: m.from === "customer", auto: !!m.auto, at: m.at, m });
@@ -123,6 +127,7 @@ function StatusRow({ m, EN }: { m: ChatMessage; EN: boolean }) {
     : m.status === "problem" ? (EN ? "You reported a problem" : "Reportaste un problema")
     : m.status === "club_code" ? (EN ? "You chose to activate it yourself with a code" : "Elegiste activarlo tú mismo con un código")
     : m.status === "club_access" ? (EN ? "You chose that we activate it with your account" : "Elegiste que lo activemos con tu cuenta")
+    : m.status === "tt_open" ? (EN ? "We're loading your coins" : "Estamos cargando tus monedas")
     : s.text;
   const t: Tone = m.status === "refunded" ? "pink" : m.status === "problem" ? "warn" : s.tone === "ok" ? "ok" : s.tone === "bad" ? "danger" : "gray";
   return (

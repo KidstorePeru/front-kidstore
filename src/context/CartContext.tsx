@@ -40,6 +40,7 @@ export interface OrderData {
   uid?:        string;   // UID / ID de jugador (recargas sin acceso a la cuenta)
   server?:     string;   // servidor de la cuenta (América, Europa…)
   link?:       string;   // enlace de invitación del servidor de Discord (mejoras)
+  terms?:      string;   // versión del aviso que aceptó (monedas de TikTok: lib/tiktok.ts)
 }
 // NOTA DE SEGURIDAD: nunca se recogen contraseñas de cuentas de juego en la web.
 // El acceso a la cuenta se envía después de pagar, desde el chat del pedido con el botón seguro.

@@ -3,6 +3,7 @@
 import { GAMES, fnRegion, gameOf, idNameOf, productGroup, usesZone } from "@/lib/paymentProof";
 import { cleanText, hasReversedText, realItem } from "./chat/catalog";
 import { amountText } from "@/lib/money";
+import { tiktokCoins } from "@/lib/tiktok";
 
 export { cleanText, hasReversedText };
 
@@ -98,6 +99,7 @@ const GROUP_LABEL: Record<string, string> = {
   rbxusuario: "Robux · solo con su usuario", rbxpass: "Robux · comprando su Gamepass",
   rbxrobux: "Robux · con su cuenta", rbxplus: "Roblox Plus", rbxgrupo: "Robux · desde el grupo",
   dcnitro: "Nitro · con su cuenta", dcprueba: "Nitro de prueba 3 meses · se envía un link", dcmejoras: "Mejoras del servidor",
+  ttmonedas: "Monedas · aprueba un QR",
 };
 
 /** «Fortnite · Pavos (V-Bucks) · Región Global»: juego, tipo y región del producto (`region: false` = sin la región,
@@ -121,12 +123,18 @@ function nameLabel(slug?: string): string {
   const game = gameOf(slug);
   if (game === "pokemongo") return "Nombre de entrenador";
   if (game === "roblox") return "Usuario de Roblox";
+  if (game === "tiktok") return "Usuario de TikTok";
   if (!game && productGroup(slug)) return "Epic ID"; // Fortnite
   return "Nombre en el juego";
 }
 
 /** En un regalo de la tienda de Fortnite, «Epic Games» es lo normal: solo se dice si el usuario es de PlayStation o Xbox. */
 const epicGift = (key: string, value: string, slug?: string) => key === "platform" && value === "Epic Games" && !!slug && productGroup(slug) === "fntienda";
+
+/** Su aceptación del aviso de TikTok se guarda con el pedido (lib/tiktok.ts), pero no es un dato para entregar. */
+export const isSilent = (key: string) => key === "terms";
+/** El usuario de TikTok se guarda sin @ y se muestra con ella: así se ve en la app y se compara de un vistazo. */
+const shown = (key: string, value: string, slug?: string) => (key === "gameName" && tiktokCoins(slug ?? "") ? `@${value.replace(/^@+/, "")}` : value);
 
 /** Nombre de un dato de cuenta de un producto (order_items.details). */
 export function detailLabel(key: string, slug?: string): string {
@@ -184,15 +192,15 @@ export function accountClashes(o: { formData?: Record<string, string>; items: In
 export function deliveryFields(o: Pick<InfoOrder, "formData" | "items">): { key: string; label: string; value: string }[] {
   const wrong = new Map(accountClashes(o).map((c) => [c.key, c.items[0]]));
   const list = Object.entries(o.formData || {})
-    .filter(([k, v]) => !CONTACT.includes(k) && typeof v === "string" && cleanText(v))
-    .map(([k, v]) => { const value = wrong.get(k) ?? cleanText(v); return { key: k, label: formFieldLabel(k, value, o.items), value }; });
+    .filter(([k, v]) => !CONTACT.includes(k) && !isSilent(k) && typeof v === "string" && cleanText(v))
+    .map(([k, v]) => { const value = wrong.get(k) ?? cleanText(v); return { key: k, label: formFieldLabel(k, value, o.items), value: shown(FORM_TO_DETAIL[k] ?? k, value, o.items[0]?.slug) }; });
   // Lo que solo viene en el producto también hace falta para entregar (si son cuentas distintas, va en cada producto).
   if (!differentAccounts(o.items)) {
     const known = new Set(Object.keys(o.formData || {}).map((k) => FORM_TO_DETAIL[k] ?? k));
     for (const i of o.items) for (const [dk, v] of Object.entries(i.details ?? {})) {
-      if (known.has(dk) || typeof v !== "string" || !cleanText(v) || epicGift(dk, v, i.slug)) continue;
+      if (known.has(dk) || isSilent(dk) || typeof v !== "string" || !cleanText(v) || epicGift(dk, v, i.slug)) continue;
       known.add(dk);
-      list.push({ key: dk, label: detailLabel(dk, i.slug), value: cleanText(v) });
+      list.push({ key: dk, label: detailLabel(dk, i.slug), value: shown(dk, cleanText(v), i.slug) });
     }
   }
   const at = (k: string) => { const n = FORM_ORDER.indexOf(k); return n < 0 ? 99 : n; };
@@ -202,8 +210,8 @@ export function deliveryFields(o: Pick<InfoOrder, "formData" | "items">): { key:
 /** Datos de cuenta de un producto en una línea ("Epic ID: Juan · Inicia sesión con: Xbox"). */
 export function itemDetailsLine(item: InfoItem): string {
   return Object.entries(item.details ?? {})
-    .filter(([k, v]) => typeof v === "string" && cleanText(v) && !epicGift(k, v, item.slug))
-    .map(([k, v]) => `${detailLabel(k, item.slug)}: ${cleanText(v)}`)
+    .filter(([k, v]) => !isSilent(k) && typeof v === "string" && cleanText(v) && !epicGift(k, v, item.slug))
+    .map(([k, v]) => `${detailLabel(k, item.slug)}: ${shown(k, cleanText(v), item.slug)}`)
     .join(" · ");
 }
 

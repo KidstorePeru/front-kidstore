@@ -17,8 +17,10 @@ const { onSale, tabDescription } = await loadPage("lib/gamePages.ts");
 const { TAB_SCHEMA, gameSchema } = await loadPage("lib/gameSchema.ts");
 const { similarTopUps, SUB_TABS } = await loadPage("lib/gameLinks.ts");
 const { storeProducts, productHref } = await loadPage("lib/storeProducts.ts");
-const { tabKey, productKey } = await loadPage("config/visibility.ts");
+const { gameKey, isVisible, tabKey, productKey } = await loadPage("config/visibility.ts");
 const { games } = await loadPage("data/index.ts");
+/** Sin los apagados en el código (TikTok): esos los prueba tests/tiktokTienda.test.mjs, ocultos y encendidos. */
+const SHOWN = games.filter((g) => isVisible(gameKey(g.slug)));
 const { SITE_URL } = await loadPage("config/site.ts");
 const APP = new URL("../src/app/", import.meta.url);
 
@@ -96,7 +98,7 @@ test("sitemap: están todos los juegos y pestañas que se venden, y nada más", 
   const urls = async (o) => { config = o; return (await sitemap()).map((e) => { assert.deepEqual(Object.keys(e), ["url"]); return e.url.replace(SITE_URL, ""); }); };
   const all = await urls({});
   assert.equal(new Set(all).size, all.length);
-  for (const g of games) assert.ok(all.includes(`/games/${g.slug}`), g.slug);
+  for (const g of games) assert.equal(all.includes(`/games/${g.slug}`), SHOWN.includes(g), g.slug);
   for (const { game, tab, path } of TABS_ON_SALE) assert.ok(all.includes(path), `${game}/${tab}`);
   for (const path of ["/", "/games", "/faq", "/games/rocket-league", "/games/roblox/grupo", "/games/fortnite/pavos"]) assert.ok(all.includes(path), path);
   for (const p of storeProducts()) assert.ok(!all.includes(productHref(p)), productHref(p));
@@ -250,7 +252,7 @@ test("lo que el panel oculta no llega a Google: la página ya sale así del serv
   const at = async (path, file = path, props) => html(path, await (await loadPage(`app${file}/page.tsx`)).default(props));
   const faq = await html("/faq", await (await loadPage("app/faq/layout.tsx")).default({ children: h((await loadPage("app/faq/page.tsx")).default) }));
   const answers = JSON.stringify(jsonLd(faq)[0].mainEntity);
-  assert.match(answers, new RegExp(`\\b${games.length - 1} juegos`));
+  assert.match(answers, new RegExp(`\\b${SHOWN.length - 1} juegos`));
   for (const text of [answers, faq]) assert.doesNotMatch(text, /Rocket League|vía Xbox|vía grupo|Nitro de 1 mes/);
   const all = await at("/games");
   assert.doesNotMatch(all, /rocket-league|roblox\/grupo/);

@@ -58,6 +58,7 @@ export const GAME_TITLES: Record<string, Record<string, string>> = {
     mejoras: "Mejoras de servidor Discord x14 en Perú | KidStore",
   },
   "rocket-league": { creditos: "Comprar créditos de Rocket League en Perú | KidStore" },
+  "tiktok": { monedas: "Comprar monedas de TikTok en Perú con Yape | KidStore" },
 };
 
 /** Lo que dice la pestaña del navegador: la opción elegida o, sin nada elegido, el título de la página. */

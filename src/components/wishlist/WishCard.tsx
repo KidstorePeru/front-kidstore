@@ -12,7 +12,7 @@ import { discountOf, productHref } from "@/lib/storeProducts";
 import { useT } from "@/i18n";
 
 const REGION_EN: Record<string, string> = {
-  "Turquía": "Turkey", "Ucrania": "Ukraine", "Global": "Global", "América": "America", "Latinoamérica": "Latin America", "LAN / LAS": "LAN / LAS",
+  "Turquía": "Turkey", "Ucrania": "Ukraine", "Global": "Global", "América": "America", "Latinoamérica": "Latin America", "LAN / LAS": "LAN / LAS", "Perú": "Peru",
 };
 const TABLABEL_EN: Record<string, string> = {
   "Recarga de Pavos": "V-Bucks Recharge", "Paquetes": "Bundles", "Pases": "Passes",
@@ -23,7 +23,7 @@ const TABLABEL_EN: Record<string, string> = {
   "Solo tu usuario": "Username only", "Vía Gamepass": "Via Gamepass",
   "Bendición Welkin": "Welkin Blessing",
   "Créditos": "Credits",
-  "Diamantes": "Diamonds", "Oro": "Gold", "Pase Semanal": "Weekly Pass", "Gemas": "Gems", "Pases y tarjetas": "Passes & memberships",
+  "Diamantes": "Diamonds", "Oro": "Gold", "Pase Semanal": "Weekly Pass", "Gemas": "Gems", "Monedas": "Coins", "Pases y tarjetas": "Passes & memberships",
 };
 
 /** Tarjeta de un deseo: la misma en /wishlist y en el perfil. */
@@ -56,8 +56,8 @@ export default function WishCard({ item, onRemove, as: Name = "h2" }: { item: Wi
         {(item.format || region) && <p className="mt-1 text-xs text-subtle">{[item.format, region].filter(Boolean).join(" · ")}</p>}
         <p className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-2.5">
           {gone ? <span className="text-sm font-semibold text-muted">{EN ? "Not available right now" : "No disponible por ahora"}</span> : <>
-            <strong className="text-lg font-extrabold leading-tight text-ink sm:text-xl">{formatPrice(item.price)}</strong>
-            {off > 0 && <s className="text-[13px] text-subtle">{formatPrice(item.priceOld)}</s>}
+            <strong className="text-lg font-extrabold leading-tight text-ink sm:text-xl">{formatPrice(item.price, item.gameSlug === "tiktok")}</strong>
+            {off > 0 && <s className="text-[13px] text-subtle">{formatPrice(item.priceOld, item.gameSlug === "tiktok")}</s>}
           </>}
         </p>
         <Link href={href} className={`btn mt-3 min-h-11 px-3 text-sm ${gone ? "btn-secondary" : inCart ? "btn-soft" : "btn-primary"}`}>

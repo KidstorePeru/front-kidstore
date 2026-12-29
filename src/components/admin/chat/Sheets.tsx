@@ -1,7 +1,7 @@
 "use client";
 // Ventanas para lo que cambia el pedido: confirmar el pago, entregar, reembolsar, rechazar y enviar el código del Club.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ClipboardPaste, Gift, Loader2, PackageCheck, ShieldCheck, Ticket, TriangleAlert, Undo2, XCircle } from "lucide-react";
+import { ClipboardPaste, CreditCard, Gift, ImageUp, Loader2, LogOut, PackageCheck, QrCode, RotateCw, ShieldCheck, Ticket, TriangleAlert, Undo2, UserCheck, UserX, XCircle } from "lucide-react";
 import { ClubCard } from "@/components/orders/chat/CodeCards";
 import Dialog from "@/components/ui/Dialog";
 import { parseActivationLink } from "@/lib/activationLink";
@@ -12,15 +12,18 @@ import { newClientId } from "@/lib/orderChat";
 import { lookGifts, stopGifts } from "../giftActions";
 import { isKnownMethod, limaDateTime, money, paymentLabel } from "../orderFields";
 import { hasDanger, type OrderWarning } from "../priceCheck";
-import { ErrorLine, Note } from "./bits";
+import { CopyButton, ErrorLine, Note } from "./bits";
 import { What } from "./Products";
 import { ShotPicker } from "./shots";
 import { CODE_USED, MAX_SHOTS, postMessage, readShots, type Sent, type Shot } from "./store";
-import { REFUND_REASONS, refunded, REJECT_REASONS, type ChatOrder, type StatusOpts } from "./types";
+import { canSendQr, clock, CLOSE_TIKTOK, CLOSED_TIKTOK, isTiktok, leftNow, QR_IN_CHAT, SAW_MONEY, stepNow, TIKTOK_TAG, type TiktokLive, tiktokUserOf } from "./tiktok";
+import { readTiktokQr } from "./tiktokSend";
+import { REFUND_REASONS, refunded, REJECT_REASONS, TIKTOK_REFUND, UNPAID, type ChatOrder, type StatusOpts } from "./types";
+import { type TiktokDesk, useNow } from "./useTiktok";
 import { WarningList } from "./Warnings";
 import type { Delivery } from "./what";
 
-export type SheetKind = "confirm" | "deliver" | "refund" | "reject" | "club";
+export type SheetKind = "confirm" | "deliver" | "refund" | "reject" | "club" | "qr";
 
 /** Capturas de la ventana abierta. Se comparten con el chat para que Ctrl+V y arrastrar lleguen aquí. */
 export function useShots() {
@@ -30,10 +33,14 @@ export function useShots() {
     shots, error, setError,
     reset: () => { setShots([]); setError(""); },
     remove: (id: number) => setShots((p) => p.filter((s) => s.id !== id)),
-    add: async (files: File[]) => {
-      const { shots: add, error: e } = await readShots(files, MAX_SHOTS - shots.length);
+    /** `fresh`: la ventana se acaba de abrir, sin ninguna. */
+    add: async (files: File[], fresh = false) => {
+      // Como en el mensaje (Composer): el QR para entrar a TikTok no se manda, tampoco como captura de la entrega.
+      const send: File[] = [];
+      for (const f of files) if (!(await readTiktokQr(f)).url) send.push(f);
+      const { shots: add, error: e } = await readShots(send, MAX_SHOTS - (fresh ? 0 : shots.length));
       setShots((prev) => [...prev, ...add].slice(0, MAX_SHOTS));
-      setError(e);
+      setError(send.length < files.length ? QR_IN_CHAT : e);
     },
   };
 }
@@ -92,7 +99,7 @@ function Doubts({ list, checked, onCheck, onOpen }: { list: OrderWarning[]; chec
   );
 }
 
-/** Antes de confirmar un pago: solo sale si algo no cuadra o si se va a comprar algo solo (no se puede deshacer). */
+/** Antes de confirmar un pago: solo sale si algo no cuadra, si se va a comprar algo solo o en TikTok (no se puede deshacer). */
 export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, auto, autoOk, what, onOpen }: Base & {
   warnings: OrderWarning[];
   /** Compra automática: qué se comprará y para quién. */
@@ -102,12 +109,13 @@ export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, 
   onOpen?: (dbId: string) => void;
 }) {
   const red = hasDanger(warnings), n = warnings.filter((w) => w.tone === "danger").length;
-  const [checked, setChecked] = useState(false);
+  const [checked, setChecked] = useState(false), [saw, setSaw] = useState(false);
+  const tiktok = isTiktok(order), hold = (red && !checked) || (tiktok && !saw);
   return (
     <Shell title={`${red ? "Revisa el pago" : "Confirmar el pago"} · #${order.id}`} small busy={busy} onClose={onClose}
       main={(
-        <button type="button" disabled={busy || (red && !checked)} onClick={() => onStatus("procesando")} className={`btn ${red ? "btn-danger" : "btn-success"}`}>
-          <Busy on={busy} Icon={ShieldCheck} /> {busy ? "Confirmando…" : !red ? "Confirmar pago" : checked ? "Confirmar de todos modos" : "Marca la casilla para seguir"}
+        <button type="button" disabled={busy || hold} onClick={() => onStatus("procesando")} className={`btn ${red ? "btn-danger" : "btn-success"}`}>
+          <Busy on={busy} Icon={ShieldCheck} /> {busy ? "Confirmando…" : hold ? "Marca la casilla para seguir" : red ? "Confirmar de todos modos" : "Confirmar pago"}
         </button>
       )}>
       {!auto && <What list={what} />}
@@ -120,6 +128,7 @@ export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, 
       )}
       {auto && <p className={`whitespace-pre-line break-words rounded-xl px-3.5 py-3 text-[13px] text-ink ${autoOk ? "bg-info-soft" : "bg-warn-soft"}`}>{auto}</p>}
       {red && <MustCheck checked={checked} onChange={setChecked}>Ya lo revisé con el cliente o con mi cuenta y quiero confirmarlo igual.</MustCheck>}
+      {tiktok && <MustCheck checked={saw} onChange={setSaw}>{SAW_MONEY}. <span className="font-normal text-muted">Las monedas cargadas no se pueden quitar.</span></MustCheck>}
       {error && <ErrorLine>{error}</ErrorLine>}
     </Shell>
   );
@@ -136,17 +145,20 @@ export function DeliverSheet({ order, busy, error, onClose, onStatus, what, shot
   const [input, setInput] = useState("");
   const link = parseActivationLink(input), bad = !!input.trim() && !link, n = shots.shots.length, id = useId();
   const withShots = n === 1 ? "1 captura" : `${n} capturas`;
-  const [checked, setChecked] = useState(false), hold = hasDanger(warnings) && !checked;
+  const [checked, setChecked] = useState(false), tiktok = isTiktok(order), user = tiktokUserOf(order);
+  const [closed, setClosed] = useState({ account: false, card: false, session: false }), tick = (k: keyof typeof closed) => (v: boolean) => setClosed((c) => ({ ...c, [k]: v }));
+  const left = tiktok ? Object.values(closed).filter((v) => !v).length : 0, hold = (hasDanger(warnings) && !checked) || left > 0;
+  const picker = <ShotPicker shots={shots.shots} onAdd={shots.add} onRemove={shots.remove} disabled={busy} dragging={dragging} wide={wide} mainLabel="En la reseña" hint="Subir capturas de la entrega" />;
   return (
     <Shell title={`Entregar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!input.trim()}
       main={(
         <button type="button" disabled={busy || hold || (isLink && (input.trim() ? !link : !linkSent))}
-          onClick={() => onStatus("entregado", { images: shots.shots.map((s) => ({ data: s.data })), link: link ?? undefined })} className={`btn ${hasDanger(warnings) ? "btn-danger" : "btn-success"}`}>
+          onClick={() => onStatus("entregado", { images: shots.shots.map((s) => ({ data: s.data })), link: link ?? undefined, ...(tiktok ? { tiktok: closed } : {}) })} className={`btn ${hasDanger(warnings) ? "btn-danger" : "btn-success"}`}>
           <Busy on={busy} Icon={PackageCheck} />
           {busy ? (n ? `Subiendo ${n === 1 ? "la captura" : withShots}…` : "Entregando…")
             : link && !hold ? (n ? `Entregar con el link y ${withShots}` : "Entregar con el link")
             : isLink && !linkSent ? "Pega el link para entregar"
-            : hold ? "Marca la casilla para entregar"
+            : hold ? (left > 1 ? "Marca las casillas para entregar" : "Marca la casilla para entregar")
             : n ? `Entregar con ${withShots}` : "Entregar sin captura"}
         </button>
       )}>
@@ -154,7 +166,17 @@ export function DeliverSheet({ order, busy, error, onClose, onStatus, what, shot
       <Doubts list={warnings} checked={checked} onCheck={setChecked} onOpen={onOpen} />
       {byCode ? <p>Ya tiene su <b>código del Club</b> en el chat. Al marcarlo Entregado le llega el aviso para canjearlo; la captura es opcional.</p>
         : isLink ? <p>Pega el <b>link de activación</b> del Nitro. Las capturas son opcionales; si subes alguna, que no se vean correos ni datos de su cuenta.</p>
+        : tiktok ? <p>Primero, <b>con la cuenta todavía abierta</b>, haz una captura donde se vean <b>{user ? `@${user}` : "el @ de la cuenta"}</b> y <b>su saldo de monedas</b>: es tu prueba de la recarga. El cliente la verá en el chat y puede ir en su reseña pública: <b>que no se vea tu tarjeta ni sus mensajes</b>. Después quita tu tarjeta y cierra la sesión.</p>
         : <p>Sube las capturas de la entrega (el saldo, la recarga hecha…). El cliente las verá en el chat y la primera puede ir en su reseña pública: <b>que no se vean correos ni datos de su cuenta</b>.</p>}
+      {tiktok && picker}
+      {tiktok && (
+        <section className="space-y-2">
+          <h3 className="text-sm font-bold text-ink">Antes de entregar, confirma</h3>
+          <MustCheck checked={closed.account} onChange={tick("account")}><UserCheck size={16} aria-hidden className="mr-1.5 inline text-subtle" />La cuenta que se abrió es <span className="[overflow-wrap:anywhere]" translate="no">{user ? `@${user}` : "la del pedido"}</span></MustCheck>
+          <MustCheck checked={closed.card} onChange={tick("card")}><CreditCard size={16} aria-hidden className="mr-1.5 inline text-subtle" />Quité mi tarjeta de esa cuenta</MustCheck>
+          <MustCheck checked={closed.session} onChange={tick("session")}><LogOut size={16} aria-hidden className="mr-1.5 inline text-subtle" />Cerré la sesión de TikTok</MustCheck>
+        </section>
+      )}
       {clubWarning && <Note note={{ id: "club", tone: "warn", Icon: TriangleAlert, text: clubWarning }} />}
       {isLink && (
         <div>
@@ -165,7 +187,7 @@ export function DeliverSheet({ order, busy, error, onClose, onStatus, what, shot
             : <p id={`${id}-h`} className="field-help">Al cliente le llega con el botón «Activar mi Nitro» y los pasos (inicia sesión y agrega un método de pago activo: Discord cobra 0.99 US$ y los reembolsa de inmediato). El link vale 24 horas.</p>}
         </div>
       )}
-      <ShotPicker shots={shots.shots} onAdd={shots.add} onRemove={shots.remove} disabled={busy} dragging={dragging} wide={wide} mainLabel="En la reseña" hint="Subir capturas de la entrega" />
+      {!tiktok && picker}
       {(error || shots.error) && <ErrorLine>{error || shots.error}</ErrorLine>}
     </Shell>
   );
@@ -226,8 +248,8 @@ function useGiftGuard(order: ChatOrder) {
   };
 }
 
-export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, codes, linkSent }: Base & {
-  shots: ShotsState; wide: boolean; dragging: boolean;
+export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide, dragging, codes, linkSent, entered }: Base & {
+  entered: boolean; shots: ShotsState; wide: boolean; dragging: boolean;
   /** Códigos del Club que ya se le enviaron: seguirían sirviendo después del reembolso. */
   codes: string[]; linkSent: boolean;
 }) {
@@ -240,16 +262,17 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
   const must = codes.length > 0 || linkSent;
   // El aviso cuenta TODO lo devuelto: con dos reembolsos, el último solo dice una parte.
   const back = refunded(order), over = !!back && ok && back.amount + num > order.total + 0.005;
-  const gift = useGiftGuard(order);
+  const gift = useGiftGuard(order), tiktok = useCloseTiktok(order, entered);
   return (
     <Shell title={`Reembolsar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!reason}
       main={(
-        <button type="button" disabled={busy || gift.hold || gift.busy || !n || !ok || (must && !checked)} className="btn btn-danger"
-          onClick={() => onStatus("reembolsado", { note: reason.trim() || undefined, images: shots.shots.map((s) => ({ data: s.data })), amount: num, ...(gift.accept ? { accept: gift.accept } : {}) })}>
-          <Busy on={busy} Icon={Undo2} /> {busy ? "Guardando el reembolso…" : gift.label ? gift.label : !ok ? "Confirmar reembolso" : !n ? "Falta la captura" : must && !checked ? "Falta marcar la casilla" : `Confirmar reembolso de ${money(num, order.currency)}`}
+        <button type="button" disabled={busy || gift.hold || gift.busy || !n || !ok || (must && !checked) || tiktok.hold} className="btn btn-danger"
+          onClick={() => onStatus("reembolsado", { note: reason.trim() || undefined, images: shots.shots.map((s) => ({ data: s.data })), amount: num, ...(gift.accept ? { accept: gift.accept } : {}), ...tiktok.sent })}>
+          <Busy on={busy} Icon={Undo2} /> {busy ? "Guardando el reembolso…" : gift.label ? gift.label : !ok ? "Confirmar reembolso" : !n ? "Falta la captura" : (must && !checked) || tiktok.hold ? "Falta marcar la casilla" : `Confirmar reembolso de ${money(num, order.currency)}`}
         </button>
       )}>
       {gift.node}
+      {tiktok.node}
       <p>{gift.hold ? "Después devuélvele" : "Primero devuélvele"} el dinero{isKnownMethod(order.paymentMethod) ? ` (pagó por ${paymentLabel(order.paymentMethod)})` : " desde tu app"} y luego sube aquí la captura. El cliente verá en el chat el monto y la captura, y le llega un correo. El pedido queda como <b>Reembolsado</b>.</p>
       {order.refundedAt && (
         <Note note={{ id: "again", tone: "danger", Icon: TriangleAlert, text: `Ya le devolviste ${back ? money(back.amount, order.currency) : "dinero"}${back && back.times > 1 ? ` en ${back.times} veces, la última` : ""} el ${limaDateTime(order.refundedAt)}: sigue solo si es otro reembolso.${over ? ` Con este serían ${money(back.amount + num, order.currency)}, más que el pedido (${money(order.total, order.currency)}).` : ""}` }} />
@@ -275,7 +298,7 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
       </div>
       <div className="space-y-2.5">
         <p className="text-[13px] font-semibold text-ink">Motivo <span className="font-normal text-subtle">(opcional · el cliente lo verá)</span></p>
-        <Reasons list={REFUND_REASONS} value={reason} onPick={setReason} disabled={busy} />
+        <Reasons list={isTiktok(order) ? [TIKTOK_REFUND, ...REFUND_REASONS] : REFUND_REASONS} value={reason} onPick={setReason} disabled={busy} />
         <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} disabled={busy} aria-label="Motivo del reembolso" placeholder="O escribe el motivo…" className="field" />
       </div>
       <div className="space-y-2.5">
@@ -287,15 +310,61 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
   );
 }
 
-export function RejectSheet({ order, busy, error, onClose, onStatus, initial = "" }: Base & { initial?: string }) {
-  const [reason, setReason] = useState(initial);
+export function RejectSheet({ order, busy, error, onClose, onStatus, entered, initial = "" }: Base & { entered: boolean; initial?: string }) {
+  const [reason, setReason] = useState(initial), tiktok = useCloseTiktok(order, entered);
   return (
     <Shell title={`Rechazar el pago · #${order.id}`} small busy={busy} onClose={onClose} dirty={!!reason && reason !== initial}
-      main={<button type="button" disabled={busy || !reason.trim()} onClick={() => onStatus("rechazado", { note: reason.trim() })} className="btn btn-danger"><Busy on={busy} Icon={XCircle} /> {busy ? "Rechazando…" : reason.trim() ? "Rechazar y avisar al cliente" : "Elige un motivo"}</button>}>
+      main={<button type="button" disabled={busy || !reason.trim() || tiktok.hold} onClick={() => onStatus("rechazado", { note: reason.trim(), ...tiktok.sent })} className="btn btn-danger"><Busy on={busy} Icon={XCircle} /> {busy ? "Rechazando…" : !reason.trim() ? "Elige un motivo" : tiktok.hold ? "Falta marcar la casilla" : "Rechazar y avisar al cliente"}</button>}>
+      {tiktok.node}
       <p><b>¿Por qué lo rechazas?</b> El cliente lo verá en el chat y en el correo que le llega.</p>
       <Reasons list={REJECT_REASONS} value={reason} onPick={setReason} disabled={busy} />
       <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} disabled={busy} aria-label="Motivo del rechazo" placeholder="O escribe el motivo…" className="field" />
       {error && <ErrorLine>{error}</ErrorLine>}
+    </Shell>
+  );
+}
+
+/** El pedido se corta a medias: que no queden su cuenta abierta ni tu tarjeta guardada en ella. `entered`: ya se marcó que se
+ *  entró; entonces no basta con recordarlo. */
+export function useCloseTiktok(order: Pick<ChatOrder, "items" | "status">, entered: boolean): { hold: boolean; sent: Pick<StatusOpts, "tiktok">; node: ReactNode } {
+  const [closed, setClosed] = useState(false);
+  return entered
+    ? { hold: !closed, sent: { tiktok: { card: true, session: true } }, node: <MustCheck checked={closed} onChange={setClosed}>{CLOSED_TIKTOK}. <span className="font-normal text-muted">Ya entraste a su cuenta de TikTok: no dejes ahí tu tarjeta ni la sesión abierta.</span></MustCheck> }
+    : { hold: false, sent: {}, node: isTiktok(order) && !UNPAID.includes(order.status) && <Note note={{ id: "tiktok", tone: "warn", Icon: LogOut, text: CLOSE_TIKTOK }} /> };
+}
+
+const LOGIN_QR = "tiktok.com/login/qrcode";
+/** El QR de TikTok: se pega la captura, se lee en este equipo y sale solo. Al servidor viaja su enlace, nunca la imagen. */
+export function QrSheet({ order, t, online, desk, dragging, onTake, onRetry, onClose }: {
+  order: ChatOrder; t: TiktokLive | null; online: boolean; desk: TiktokDesk; dragging: boolean; onClose: () => void;
+  /** Imágenes elegidas aquí (las pegadas y arrastradas llegan por ChatPanel). */
+  onTake: (files: File[]) => void; onRetry: () => void;
+}) {
+  const file = useRef<HTMLInputElement>(null), drop = useRef<HTMLButtonElement>(null);
+  const now = useNow(t?.until != null), step = t && stepNow(t, now), can = canSendQr(step), user = t?.user ?? tiktokUserOf(order);
+  const { busy, error } = desk, Icon = busy ? Loader2 : ImageUp, doing = busy === "read" ? "Leyendo el QR…" : busy ? "Enviando el QR…" : "";
+  return (
+    <Shell title={`Enviar QR · #${order.id}`} small busy={!!busy} onClose={onClose} focus={drop}
+      main={error?.retry && <button type="button" disabled={!!busy || !can} onClick={onRetry} className="btn btn-primary"><Busy on={busy === "qr"} Icon={RotateCw} /> Reintentar</button>}>
+      {can ? <Note note={online ? { id: "on", tone: "ok", Icon: UserCheck, text: `Está en la página de su pedido.${step === "waiting" ? ` Su «Estoy listo» vale ${clock(leftNow(t!, now))} más.` : ""}` }
+        : { id: "off", tone: "warn", Icon: UserX, text: "Ahora no está en la página de su pedido. El QR dura menos de 2 minutos: es mejor esperar a que vuelva." }} />
+        : <Note note={{ id: "wait", tone: "warn", Icon: TriangleAlert, text: `Ahora no hace falta un QR. ${step ? `${TIKTOK_TAG[step].title}.` : ""}` }} />}
+      {step === "qr" && <Note note={{ id: "has", tone: "warn", Icon: QrCode, text: "Ya tiene un QR en pantalla: si mandas otro, el anterior deja de servir." }} />}
+      <ol className="list-decimal space-y-1.5 pl-5 marker:font-bold marker:text-ink">
+        <li>En una <b>ventana de incógnito</b> abre <span className="inline-flex items-center gap-1 align-middle"><b className="font-mono text-[13px]" translate="no">{LOGIN_QR}</b><CopyButton text={`https://www.${LOGIN_QR}`} what="la dirección" /></span></li>
+        <li>Si ya la tenías abierta, recárgala con <b>F5</b>: así el QR está recién hecho.</li>
+        <li>Clic derecho en el QR → <b>Copiar imagen</b>, y aquí <b>Ctrl + V</b>.</li>
+      </ol>
+      <input ref={file} type="file" accept="image/*" hidden aria-label="Captura con el QR de TikTok" onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) onTake(fs); }} />
+      <button ref={drop} type="button" disabled={!!busy || !can} onClick={() => file.current?.click()}
+        className={`flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-colors ${dragging ? "border-primary bg-primary-soft" : "border-line-strong bg-sunken hover:border-primary"} ${can ? "" : "opacity-60"}`}>
+        <Icon size={24} aria-hidden className={busy ? "animate-spin text-primary" : "text-primary"} />
+        <span className="font-bold text-ink">{doing || (dragging ? "Suelta la imagen" : "Pega aquí el QR (Ctrl + V)")}</span>
+        {!busy && <span className="text-[13px]">Sale solo. También sirve una captura: pégala, arrástrala o toca para elegirla.</span>}
+      </button>
+      <p role="status" className="sr-only">{doing}</p>
+      {error && <ErrorLine>{error.text}{error.code === "TOTP_NEEDED" && <> <a href="/admin?tab=seguridad" className="underline underline-offset-2">Abrir Seguridad</a></>}</ErrorLine>}
+      <p className="flex items-start gap-2 text-[13px]"><QrCode size={16} aria-hidden className="mt-0.5 flex-shrink-0 text-subtle" /><span>La imagen se lee en este equipo y no se sube. {user && <>Cuando se abra la cuenta, comprueba que sea <b className="[overflow-wrap:anywhere]" translate="no">@{user}</b>.</>}</span></p>
     </Shell>
   );
 }

@@ -37,6 +37,14 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
     case "user_email":        return { kind: "account", text: `Un cliente cambió el correo de su cuenta${s("username") ? ` (${s("username")})` : ""}`,
       note: [s("from") && s("to") && `De ${s("from")} a ${s("to")}`, Number(d.orders) > 0 && `${d.orders} ${Number(d.orders) === 1 ? "pedido pasó" : "pedidos pasaron"} al correo nuevo`].filter(Boolean).join(" · ") || undefined };
     case "chat_access_view":  return { kind: "access", text: `Se vieron los datos de acceso${of}` };
+    // Monedas de TikTok: solo se anota el paso, nunca el QR.
+    case "tiktok.qr": case "tiktok_qr":       return { kind: "order", text: `Se mandó un QR de TikTok al cliente${of}` };
+    case "tiktok.code":                       return { kind: "access", text: `Se le pidió al cliente el código que le mandó TikTok${of}` };
+    case "tiktok.code_view":                  return { kind: "access", text: `Se vio el código de TikTok que escribió el cliente${of}` };
+    case "tiktok.open": case "tiktok_open":   return { kind: "access", text: `Se entró a la cuenta de TikTok del cliente${of}` };
+    case "tiktok.user":                       return { kind: "order", text: `Se corrigió el usuario de TikTok del cliente${of}` };
+    case "tiktok.other": case "tiktok_other": return { kind: "access", text: `Se abrió otra cuenta de TikTok, no la del cliente${of}` };
+    case "tiktok.again": case "tiktok_again": return d.other === true ? auditText({ action: "tiktok.other", detail }) : { kind: "order", text: `Se le pidió repetir el QR de TikTok al cliente${of}` };
     case "chat_state":        return { kind: "chat", ...inOrder(s("state") === "open" ? "Se reabrió el chat" : "Se cerró el chat") };
     case "review_status":     return { kind: "review", text: `${REVIEW[s("status")] ?? "Se cambió"} la reseña n.º ${s("reviewId") || "?"}` };
     case "review_featured":   return { kind: "review", text: `${d.featured === true ? "Se destacó" : "Se dejó de destacar"} la reseña n.º ${s("reviewId") || "?"}` };

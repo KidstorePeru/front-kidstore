@@ -2,6 +2,7 @@
 import type { Paying } from "@/lib/checkoutDraft";
 import { gameNameOf } from "@/lib/cartVisibility";
 import { fnRegion, usesZone } from "@/lib/paymentProof";
+import { tiktokCoins } from "@/lib/tiktok";
 import { isShopGift, platformLabel, serverLabel } from "./itemDetails";
 import { methodLabel, money, paysInUsd, type PaymentId } from "./payment";
 import { amountText } from "@/lib/money";
@@ -31,7 +32,7 @@ export function whatsappOrderText(paying: Paying, EN: boolean): string {
     let line = `\u00B7 ${item.name}${game && !item.name.includes(game) ? ` (${game})` : ""} x${item.quantity} - S/ ${amountText(item.price * item.quantity)}`;
     const region = fnRegion(item.slug); // pavos y paquetes de Fortnite: Global o Ucrania
     if (region)       line += `\n   \uD83C\uDF0D ${EN ? "Region" : "Regi\u00F3n"}: ${region === "ua" ? (EN ? "Ukraine" : "Ucrania") : "Global"}`;
-    if (od?.gameName) line += `\n   \uD83D\uDC64 ${L.ign}: ${od.gameName}`;
+    if (od?.gameName) line += `\n   \uD83D\uDC64 ${tiktokCoins(item.slug) ? (EN ? "TikTok username" : "Usuario de TikTok") : L.ign}: ${od.gameName}`;
     if (od?.user)     line += `\n   \uD83C\uDFAE ${isShopGift(item) ? L.epic : item.tabLabel === "Lattices" ? "UID" : L.account}: ${od.user}`; // Lattices: UID de Marvel Rivals
     if (od?.platform) line += `\n   \uD83D\uDCF1 ${L.platform}: ${platformLabel(od.platform, EN)}`;
     if (od?.months)   line += `\n   \uD83D\uDCC5 ${L.duration}: ${od.months} ${od.months === 1 ? L.month : L.months}`;

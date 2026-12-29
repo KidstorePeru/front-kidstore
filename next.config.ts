@@ -66,7 +66,8 @@ const nextConfig: NextConfig = {
         has: [{ type: "header" as const, key: "x-forwarded-proto", value: "https" }],
         headers: [{ key: "Content-Security-Policy", value: `${CSP}; upgrade-insecure-requests` }],
       }]),
-      { source: "/mi-pedido", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // La página es estática y Next la mandaría como guardable un año; una cabecera puesta aquí manda sobre la suya.
+      { source: "/mi-pedido", headers: [{ key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "private, no-store" }] },
       { source: "/api/:path*", headers: [{ key: "Cross-Origin-Resource-Policy", value: "same-origin" }] },
       // Nada del panel se guarda en el navegador ni por el camino, tampoco los errores («no autorizado», «no existe»).
       { source: "/api/:panel(admin-.*)", headers: [{ key: "Cache-Control", value: "no-store" }] },

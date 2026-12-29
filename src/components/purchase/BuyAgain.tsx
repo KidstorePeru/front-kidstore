@@ -14,6 +14,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
 import { gameNameOf } from "@/lib/cartVisibility";
+import { tiktokCoins } from "@/lib/tiktok";
 import { type AgainLine, canBuyAgain, keepAgain, type PastItem, planAgain } from "./again";
 
 type ToPage = Extract<AgainLine, { kind: "page" }>;
@@ -115,7 +116,7 @@ function AgainDialog({ EN, lines, open, onClose }: { EN: boolean; lines: AgainLi
         {ready.length > 0 && <h3 className="mt-4 border-t border-line pt-4 text-[15px] font-bold text-ink">{EN ? "Not included" : "No van incluidos"}</h3>}
         <ul className="divide-y divide-line">
           {rest.map((l, i) => l.kind === "page" ? (
-            <Row key={i} img={l.product.img} name={EN ? l.product.nameEN : l.product.name} price={formatPrice(l.price)} where={gameNameOf({ slug: l.item.id, tabLabel: "" })}>
+            <Row key={i} img={l.product.img} name={EN ? l.product.nameEN : l.product.name} price={formatPrice(l.price, tiktokCoins(l.product.slug) > 0)} where={gameNameOf({ slug: l.item.id, tabLabel: "" })}>
               {go(`r${i}`, l.href, EN ? "Buy it from its page" : "Comprarlo desde su página", EN ? l.product.nameEN : l.product.name, () => keepAgain(l.href, l.data))}
             </Row>
           ) : (

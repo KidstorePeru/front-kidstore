@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, Ban, Bell, CheckCircle, ClipboardCheck, Coins, CreditCard, MessageCircle, XCircle } from "lucide-react";
+import { AlertTriangle, Ban, Bell, CheckCircle, ClipboardCheck, Coins, CreditCard, MessageCircle, QrCode, XCircle } from "lucide-react";
 import LegalPage, { Cases, Chips, P, Section } from "@/components/legal/LegalPage";
+import { gameKey } from "@/config/visibility";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useVisibility } from "@/context/VisibilityContext";
 import { toneBox } from "@/lib/tones";
 
 export default function RefundsPage() {
   const isEN = usePreferences().lang === "EN";
+  const tiktok = useVisibility().isVisible(gameKey("tiktok"));
   return (
-    <LegalPage EN={isEN} title={isEN ? "Refund Policy" : "Política de Reembolsos"} updated={isEN ? "Last updated: December 23, 2026" : "Última actualización: 23 de diciembre de 2026"}
+    <LegalPage EN={isEN} title={isEN ? "Refund Policy" : "Política de Reembolsos"} updated={tiktok ? (isEN ? "Last updated: December 29, 2026" : "Última actualización: 29 de diciembre de 2026") : isEN ? "Last updated: December 23, 2026" : "Última actualización: 23 de diciembre de 2026"}
       related={{
         title: isEN ? "See also:" : "Ver también:",
         links: [{ href: "/terms", label: isEN ? "Terms" : "Términos" }, { href: "/privacy", label: isEN ? "Privacy" : "Privacidad" }],
@@ -90,14 +93,14 @@ export default function RefundsPage() {
           ? [
               "The order appears as delivered in your game account",
               "You gave us a wrong detail (ID, UID, Zone ID, server, username…) or chose the wrong product, and we already delivered with it",
-              "The game developer restricted or sanctioned your account after we delivered",
+              tiktok ? "The game developer restricted or sanctioned your account after we delivered (except TikTok: see section 8)" : "The game developer restricted or sanctioned your account after we delivered",
               "You change your mind once the order has been processed",
               "The product has already been used or consumed in-game",
             ]
           : [
               "El pedido figura como entregado en tu cuenta del juego",
               "Nos diste un dato equivocado (ID, UID, Zone ID, servidor, usuario…) o elegiste otro producto por error, y ya entregamos con eso",
-              "El desarrollador del juego restringió o sancionó tu cuenta después de la entrega",
+              tiktok ? "El desarrollador del juego restringió o sancionó tu cuenta después de la entrega (salvo TikTok: mira la sección 8)" : "El desarrollador del juego restringió o sancionó tu cuenta después de la entrega",
               "Cambias de opinión cuando el pedido ya fue procesado",
               "El producto ya fue usado o consumido dentro del juego",
             ]
@@ -125,8 +128,33 @@ export default function RefundsPage() {
         )}/>
       </Section>
 
-      {/* 8. Notifications */}
-      <Section icon={<Bell size={18}/>} title={isEN ? "8. Notifications" : "8. Notificaciones"}>
+      {/* 8: solo con el juego encendido en el panel. */}
+      {tiktok && (
+        <Section id="tiktok" icon={<QrCode size={18}/>} title={isEN ? "8. TikTok Coins" : "8. Monedas de TikTok"}>
+          <P>
+            {isEN
+              ? <>TikTok has no relationship with KidStore and its rules don&rsquo;t allow this kind of top-up. That&rsquo;s why these Coins have their own rules:</>
+              : <>TikTok no tiene relaci&oacute;n con KidStore y sus reglas no permiten este tipo de recarga. Por eso estas Monedas tienen sus propias reglas:</>}
+          </P>
+          <Cases items={(isEN
+            ? [
+                { label: "We couldn’t load them", desc: "If TikTok doesn’t let us load your Coins, we refund everything you paid. If we could only load part of them, we refund the rest." },
+                { label: "TikTok limited your Coins or your account because of our top-up", desc: "We refund what you paid for that order, even if we had already delivered it. Message us in your order chat with a screenshot of TikTok’s notice." },
+                { label: "You approved with another account", desc: "Coins loaded to the account that approved can’t be recovered. If the username you gave us was wrong and you approved from that other account, there is no refund. If we notice the difference before loading them, we stop and ask you." },
+                { label: "You can’t or don’t want to approve", desc: "If we haven’t loaded the Coins yet, you can cancel and we refund everything you paid." },
+              ]
+            : [
+                { label: "No pudimos cargarlas", desc: "Si TikTok no nos deja cargar tus Monedas, te devolvemos todo lo que pagaste. Si solo pudimos cargar una parte, te devolvemos el resto." },
+                { label: "TikTok limitó tus Monedas o tu cuenta por nuestra recarga", desc: "Te devolvemos lo que pagaste por ese pedido, aunque ya lo hayamos entregado. Escríbenos por el chat de tu pedido con una captura del aviso de TikTok." },
+                { label: "Aprobaste con otra cuenta", desc: "Las Monedas cargadas en la cuenta que aprobó no se pueden recuperar. Si el usuario que nos diste estaba mal y aprobaste desde esa otra cuenta, no hay reembolso. Si notamos la diferencia antes de cargarlas, nos detenemos y te preguntamos." },
+                { label: "No puedes o no quieres aprobar", desc: "Si todavía no cargamos las Monedas, puedes cancelar y te devolvemos todo lo que pagaste." },
+              ]
+          )}/>
+        </Section>
+      )}
+
+      {/* 9. Notifications (8 sin TikTok) */}
+      <Section icon={<Bell size={18}/>} title={`${tiktok ? 9 : 8}. ${isEN ? "Notifications" : "Notificaciones"}`}>
         <P>
           {isEN
             ? <>You will receive an <strong>email notification</strong> when your payment is approved and another when your order is delivered. You can also follow your order and talk to our team in its chat on <Link href="/mi-pedido">&ldquo;Track my order&rdquo;</Link>.</>
@@ -134,8 +162,8 @@ export default function RefundsPage() {
         </P>
       </Section>
 
-      {/* 9. How to request */}
-      <Section icon={<MessageCircle size={18}/>} title={isEN ? "9. How to request a refund" : "9. Cómo solicitar un reembolso"}>
+      {/* 10. How to request (9 sin TikTok) */}
+      <Section icon={<MessageCircle size={18}/>} title={`${tiktok ? 10 : 9}. ${isEN ? "How to request a refund" : "Cómo solicitar un reembolso"}`}>
         <P>
           {isEN
             ? <>Write to us first in your <strong>order chat</strong> on <Link href="/mi-pedido">&ldquo;Track my order&rdquo;</Link>: our team already has your order details there. If you can&rsquo;t open it, <Link href="/contact">contact us</Link> through our support channels and include:</>

@@ -10,6 +10,7 @@ import { ClubCodes, clubReady } from "./chat/CodeCards";
 import type { OrderChatData } from "./chat/useOrderChat";
 import ReviewForm from "./ReviewForm";
 import StepCard, { TAGS, TextLink } from "./StepCard";
+import { SessionCheck } from "./TiktokStep";
 
 /** Hasta cuándo puede avisar de un problema desde aquí si nunca confirmó que lo recibió (back: lib/chat.js → PROBLEM_DAYS). */
 const PROBLEM_MS = 7 * 24 * 3600_000;
@@ -18,8 +19,10 @@ const PROBLEM_MS = 7 * 24 * 3600_000;
  * Pedido entregado. Las estrellas salen de una vez, junto con lo que tenga que activar: enviarlas confirma que lo recibió
  * (con 1 o 2 no: puede que no le haya llegado). Si no quiere dejar reseña, solo confirma; o avisa de un problema.
  */
-export default function DeliveredStep({ EN, pass, club, base, token, chat, later, onLater, stars, onStars, onSent, onProblem, problemBusy, problemError, helpHref }: {
+export default function DeliveredStep({ EN, tiktok = false, pass, club, base, token, chat, later, onLater, stars, onStars, onSent, onProblem, problemBusy, problemError, helpHref }: {
   EN: boolean;
+  /** Monedas de TikTok: se le dice cómo comprobar que la sesión que abrimos ya no está. */
+  tiktok?: boolean;
   /** Robux por Gamepass (solos o con otros productos): al entregar quedan pendientes; llegan en unos 5 días. */
   pass: "only" | "some" | null;
   /** Club con código: lo canjea él, así que el código va antes que las estrellas. «some»: el pedido lleva también otras cosas. */
@@ -70,6 +73,7 @@ export default function DeliveredStep({ EN, pass, club, base, token, chat, later
   );
   const doneTag = EN ? "Order completed" : "Pedido completado", turn = EN ? TAGS.turn.en : TAGS.turn.es;
   const spin = <Loader2 size={17} aria-hidden className="animate-spin" />;
+  const check = tiktok && <SessionCheck EN={EN} />;
   const problem = (
     <button type="button" onClick={() => onProblem()} disabled={busy} className="btn btn-secondary">
       {problemBusy ? spin : <MessageCircleWarning size={17} aria-hidden />} {EN ? "I have a problem" : "Tengo un problema"}
@@ -86,7 +90,7 @@ export default function DeliveredStep({ EN, pass, club, base, token, chat, later
       <StepCard icon={CircleCheck} tone="ok" tag={doneTag} title={EN ? "Thanks for your review!" : "¡Gracias por tu reseña!"} text={<>
         <Stars value={review.rating} size={16} EN={EN} />
         <span className="mt-1 block">{reviewState(review, EN)}</span>
-      </>}>{(reopen || err) && <>{reopen}{err}</>}</StepCard>
+      </>}>{(check || reopen || err) && <>{check}{reopen}{err}</>}</StepCard>
     );
   }
 
@@ -103,7 +107,7 @@ export default function DeliveredStep({ EN, pass, club, base, token, chat, later
     );
   }
 
-  const step = askStep({ EN, pass, club: club && clubCodes.length ? club : null, codes: clubCodes, link: activationLink, expired: linkExpired(activationAt, now) });
+  const step = askStep({ EN, tiktok, pass, club: club && clubCodes.length ? club : null, codes: clubCodes, link: activationLink, expired: linkExpired(activationAt, now) });
 
   // 1c) Dejó 1 o 2 estrellas, o se lo entregamos otra vez: falta saber si lo recibió (con su código o su link a la mano).
   if (review && !received) {
@@ -118,7 +122,7 @@ export default function DeliveredStep({ EN, pass, club, base, token, chat, later
           <button type="button" onClick={() => markReceived()} disabled={busy} className={`btn ${step.top ? "btn-secondary" : "btn-success"}`}>{saving ? spin : <CircleCheck size={17} aria-hidden />} {step.yes}</button>
           {problem}
         </div>
-        {err}
+        {check}{err}
       </StepCard>
     );
   }
@@ -146,7 +150,7 @@ export default function DeliveredStep({ EN, pass, club, base, token, chat, later
           <TextLink onClick={() => markReceived(true)} disabled={busy}>{step.skip}</TextLink>
           {stars > 2 && <TextLink onClick={() => onProblem()} disabled={busy}>{EN ? "I have a problem" : "Tengo un problema"}</TextLink>}
         </div>}
-        {err}
+        {check}{err}
       </StepCard>
     );
   }
@@ -156,7 +160,7 @@ export default function DeliveredStep({ EN, pass, club, base, token, chat, later
     return (
       <StepCard icon={CircleCheck} tone="ok" tag={doneTag} title={EN ? "Enjoy your purchase!" : "¡Que lo disfrutes!"}>
         <button type="button" onClick={() => onLater(false)} className="btn btn-secondary w-full"><Star size={17} aria-hidden className="text-star" /> {EN ? "Leave a review" : "Dejar una reseña"}</button>
-        {reopen}{err}
+        {check}{reopen}{err}
       </StepCard>
     );
   }
@@ -165,7 +169,7 @@ export default function DeliveredStep({ EN, pass, club, base, token, chat, later
       text={EN ? "Your review helps other gamers buy with confidence." : "Tu reseña ayuda a otros gamers a comprar con confianza."}>
       {form({ children: <button type="button" onClick={notNow} disabled={busy} className="btn btn-ghost btn-sm -ml-3.5 -mt-2 min-h-11">{EN ? "Not now" : "Ahora no"}</button> })}
       {stars > 0 && <div><TextLink onClick={notNow} disabled={busy}>{EN ? "Not now" : "Ahora no"}</TextLink></div>}
-      {reopen}{err}
+      {check}{reopen}{err}
     </StepCard>
   );
 }
@@ -177,8 +181,8 @@ const reviewState = (r: OrderReview, EN: boolean) =>
     : (EN ? "We'll review it before publishing it." : "La revisamos antes de publicarla.");
 
 /** Qué se dice encima de las estrellas según lo que compró: a veces antes tiene que activar algo. */
-function askStep({ EN, pass, club, codes, link, expired }: {
-  EN: boolean; pass: "only" | "some" | null; club: "only" | "some" | null; codes: string[]; link: string | null; expired: boolean;
+function askStep({ EN, tiktok, pass, club, codes, link, expired }: {
+  EN: boolean; tiktok: boolean; pass: "only" | "some" | null; club: "only" | "some" | null; codes: string[]; link: string | null; expired: boolean;
 }): { icon: LucideIcon; title: string; text: string; top?: ReactNode; ask?: string; skip: string;
   /** Si ya dejó su reseña y falta confirmar: el título (si cambia), el botón y lo que aún está en camino. */
   again?: string; yes: string; note?: string } {
@@ -209,6 +213,12 @@ function askStep({ EN, pass, club, codes, link, expired }: {
     skip: EN ? "I see them, no review" : "Ya los veo, sin reseña",
     again: EN ? "Can you see your pending Robux?" : "¿Ya ves tus Robux pendientes?", yes: EN ? "Yes, I see them" : "Sí, ya los veo",
     note: EN ? "They show on Roblox (Transactions) and are credited in about 5 days." : "Salen en Roblox (Transacciones) y se acreditan en unos 5 días.",
+  };
+  if (tiktok) return {
+    icon: PartyPopper, title: EN ? "Coins loaded! How did it go?" : "¡Monedas cargadas! ¿Qué tal te fue?",
+    text: EN ? "Check your balance on TikTok and tap the stars." : "Revisa tu saldo en TikTok y toca las estrellas.",
+    skip: EN ? "I got them, no review" : "Ya las tengo, sin reseña",
+    again: EN ? "Did you get your coins?" : "¿Ya tienes tus monedas?", yes: EN ? "Yes, I got them" : "Sí, ya las tengo",
   };
   return {
     icon: PartyPopper, title: EN ? "Order delivered! How did it go?" : "¡Pedido entregado! ¿Qué tal te fue?",

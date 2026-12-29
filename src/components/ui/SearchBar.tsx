@@ -143,7 +143,7 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
           <Image src={g.image} alt="" width={44} height={44} className={`h-11 w-11 flex-shrink-0 rounded-xl object-cover ${coverCrop(g)}`} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-bold text-ink">{g.name}</span>
-            <span className="block text-[13px] text-muted">{EN ? "From" : "Desde"} {formatPrice(gamePrices(g, isVisible).from)}</span>
+            <span className="block text-[13px] text-muted">{EN ? "From" : "Desde"} {formatPrice(gamePrices(g, isVisible).from, g.slug === "tiktok")}</span>
           </span>
           <ArrowRight size={16} className="flex-shrink-0 text-subtle" aria-hidden />
         </Link>
@@ -164,7 +164,7 @@ export default function SearchBar({ variant = "bar", onGo, replace = false, inpu
               <span className="block truncate text-[13px] text-muted">{[games.find((g) => g.slug === p.game)?.name, EN ? p.kindEN : p.kind].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="flex-shrink-0 text-right">
-              <span className="block text-sm font-bold text-ink">{formatPrice(p.price)}</span>
+              <span className="block text-sm font-bold text-ink">{formatPrice(p.price, p.game === "tiktok")}</span>
               {off >= 5 && <span className="block text-xs font-bold text-ok">−{off} %</span>}
             </span>
           </Link>

@@ -5,13 +5,14 @@ import { gameNameOf } from "@/lib/cartVisibility";
 import { giftPlatformLabel } from "@/lib/giftCheck";
 import { PLATFORM_LABELS, platformLabel } from "@/lib/signIn";
 import { directModes, fnRegion, idNameOf, productGroup, usesZone } from "@/lib/paymentProof";
+import { TIKTOK_TERMS, tiktokCoins, tiktokUser } from "@/lib/tiktok";
 
 export { PLATFORM_LABELS, platformLabel };
 const SERVER_EN: Record<string, string> = { "América": "America", "Europa": "Europe", "Asia": "Asia", "SEA": "SEA", "TW/HK/MO": "TW/HK/MO" };
 export const serverLabel = (v: string, EN: boolean) => (EN && SERVER_EN[v]) || v;
 
 const REGION_EN: Record<string, string> = {
-  "Turquía": "Turkey", "Ucrania": "Ukraine", "Global": "Global", "América": "America", "Latinoamérica": "Latin America", "LAN / LAS": "LAN / LAS",
+  "Turquía": "Turkey", "Ucrania": "Ukraine", "Global": "Global", "América": "America", "Latinoamérica": "Latin America", "LAN / LAS": "LAN / LAS", "Perú": "Peru",
 };
 /** Región del producto; en pavos y paquetes de Fortnite manda la que eligió (decide a qué cuenta le sirve). */
 export function regionLabel(item: Pick<CartItem, "slug" | "region">, EN: boolean): string {
@@ -48,6 +49,9 @@ export const hasDetails = (item: CartItem) => !!item.orderData && Object.values(
  *  así que solo se revisa que haya alguno. "" = todo bien. */
 export function missingData(item: CartItem, EN: boolean): string {
   const od = item.orderData, [mode] = directModes([item.slug]);
+  // Sin haber aceptado el aviso de hoy, el servidor no lo recibe: se vuelve a leer y aceptar en su página.
+  if (tiktokCoins(item.slug)) return !tiktokUser(od?.gameName) ? (EN ? "your TikTok username" : "tu usuario de TikTok")
+    : od?.terms !== TIKTOK_TERMS ? (EN ? "your acceptance of its conditions" : "que aceptes sus condiciones") : "";
   const gift = isShopGift(item) || ["pases", "fntienda"].includes(productGroup(item.slug) ?? "");
   if (!(gift || (mode && mode !== "key"))) return "";
   if (!(od?.uid || od?.user || od?.gameName || od?.link)) {

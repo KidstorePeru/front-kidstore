@@ -7,7 +7,9 @@ import {
 import { CLUB_CODE_PRODUCT, type DeliveryKind, type DirectMode, type DirectWay } from "@/lib/paymentProof";
 import { type ClubState, lastCodes } from "@/lib/club";
 import type { GiftForCustomer } from "@/lib/giftCheck";
+import type { TiktokState } from "@/lib/tiktok";
 import { accessState, accountKind } from "../access";
+import { readNow, type TiktokRead } from "../tiktokQr";
 
 /** Lo que devuelve el servidor al leer el chat. */
 interface ChatResponse extends ChatDeliveryState {
@@ -35,6 +37,8 @@ interface ChatResponse extends ChatDeliveryState {
   gift?: GiftForCustomer[] | null;
   /** Pago en revisión: puede haber algo que decirle del regalo, pero hay que preguntarlo aparte (GiftCard). */
   giftAsk?: boolean;
+  /** Monedas de TikTok con el pago confirmado: en qué va el QR (null = no lleva). El enlace del QR nunca viene aquí. */
+  tiktok?: TiktokState | null;
 }
 
 export interface ChatSnapshot extends ChatDeliveryState {
@@ -53,6 +57,7 @@ export interface ChatSnapshot extends ChatDeliveryState {
   club: ClubState | null;
   gift: GiftForCustomer[] | null;
   giftAsk: boolean;
+  tiktok: TiktokRead | null;
   seenByAdmin: number;
   canWrite: boolean;
   canSendAccess: boolean;
@@ -62,11 +67,12 @@ export interface ChatSnapshot extends ChatDeliveryState {
 
 const START: ChatSnapshot = {
   messages: [], loaded: false, gone: false, offline: false, openedAt: 0, order: null, info: CHAT_OPEN, kind: "access", mode: null, modes: [],
-  club: null, gift: null, giftAsk: false, seenByAdmin: 0, canWrite: false, canSendAccess: false, canReopen: false, received: false, review: null, deliveryShot: null,
+  club: null, gift: null, giftAsk: false, tiktok: null, seenByAdmin: 0, canWrite: false, canSendAccess: false, canReopen: false, received: false, review: null, deliveryShot: null,
 };
 
 // Con la pestaña oculta no se mantiene la espera abierta (datos, batería). En la computadora se mira cada minuto para el
 // aviso del título y, tras un rato fuera, se deja: desde ahí avisan el correo y las notificaciones. En el celular, nada.
+// Salvo esperando un QR de TikTok en la computadora: dura 100 s, así que se sigue mirando (ese paso se acaba solo a los 15 minutos).
 const AWAY_EVERY = 60_000;
 const AWAY_FOR = 10 * 60_000;
 
@@ -85,7 +91,7 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
     if (!enabled) return;
     const base = `/orders/track/${encodeURIComponent(token)}/messages`;
     const touch = window.matchMedia("(pointer: coarse)").matches;
-    let alive = true, loaded = false, quick = true, since = "";
+    let alive = true, loaded = false, quick = true, live = false, since = "";
     let ctrl: AbortController | null = null;
     let wake: (() => void) | null = null;
     let hiddenAt = Date.now();
@@ -103,7 +109,7 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
     (async () => {
       let fails = 0;
       while (alive) {
-        if (loaded && hidden()) {
+        if (loaded && hidden() && (touch || !live)) {
           await pause(!touch && Date.now() - hiddenAt < AWAY_FOR ? AWAY_EVERY : null);
           if (!alive) return;
           quick = true;
@@ -120,6 +126,7 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
         if (data?.success) {
           fails = 0;
           quick = false;
+          live = data.tiktok?.step === "waiting";
           since = data.order.updatedAt;
           last.current = Math.max(last.current, lastId(data.messages));
           const first = !loaded;
@@ -131,7 +138,7 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
             order: data.order,
             info: data.chat ?? CHAT_OPEN,
             kind: data.kind ?? "access", mode: data.mode ?? null, modes: data.modes ?? [],
-            club: data.club ?? null, gift: data.gift ?? null, giftAsk: data.giftAsk === true,
+            club: data.club ?? null, gift: data.gift ?? null, giftAsk: data.giftAsk === true, tiktok: readNow(data.tiktok),
             seenByAdmin: data.seenByAdmin,
             canWrite: data.canWrite, canSendAccess: data.canSendAccess, canReopen: data.canReopen === true, proofAgain: data.newProof,
             received: data.received, review: data.review, deliveryShot: data.deliveryShot, reviewName: data.reviewName, noReview: data.noReview === true,
@@ -188,6 +195,8 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
       activationAt: last((m) => m.activationLink)?.at ?? "",
       /** Tras el rechazo ya mandó otra captura: se le dice que llegó, no que envíe otra. */
       newProof: snap.order?.status === "rejected" && (snap.proofAgain ?? !!last((m) => m.kind === "image" && m.from === "customer" && m.id > (rejected?.id ?? Infinity))),
+      /** Monedas de TikTok: cuándo entramos a su cuenta. */
+      tiktokAt: statusAt("tt_open")?.at,
       confirmedAt: statusAt("processing")?.at,
       deliveredAt: statusAt("delivered")?.at,
       rejectedAt: rejected?.at,

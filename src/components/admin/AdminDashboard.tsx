@@ -207,7 +207,7 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
           {tab === "reclamos" && <TabReclamos drafts={drafts} setDrafts={setDrafts} onOpenChat={openChat} onChanged={loadComplaints}
             findOrder={(ref, email) => orders.find((o) => o.hasProof && o.id === ref && o.email.toLowerCase() === email.toLowerCase())?.dbId ?? null} />}
           {tab === "clientes" && <TabClientes clientes={clientes} orders={orders} now={now} synced={synced && (usersReady || usersFailed)} failed={failed} history={history} view={clientsView} setView={patchClients} onGo={goTo} onRetry={retry} />}
-          {tab === "visibilidad" && <TabProductos />}
+          {tab === "visibilidad" && <TabProductos onSecurity={() => go("seguridad")} />}
           {tab === "temporada" && <TabTemporada />}
           {tab === "flujo" && <TabFlujo />}
           {tab === "auto" && <TabEntregas onOpenChat={openChat} />}

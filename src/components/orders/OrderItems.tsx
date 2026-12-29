@@ -16,7 +16,7 @@ const METHOD_LABEL: Record<string, [string, string]> = {
 const COVER: Record<GameKey | "fortnite", string> = {
   fortnite: "fortnite", wildrift: "wild-rift", marvelrivals: "marvel-rivals", pokemongo: "pokemon-go", genshin: "genshin-impact", hsr: "honkai-star-rail",
   zzz: "zenless-zone-zero", wuwa: "wuthering-waves", hok: "honor-of-kings", freefire: "free-fire", bloodstrike: "blood-strike", mlbb: "mobile-legends",
-  stumbleguys: "stumble-guys", tft: "team-fight-tactics", lol: "league-of-legends", brawl: "brawl-stars", rocketleague: "rocket-league", roblox: "roblox", discord: "discord",
+  stumbleguys: "stumble-guys", tft: "team-fight-tactics", lol: "league-of-legends", brawl: "brawl-stars", rocketleague: "rocket-league", roblox: "roblox", discord: "discord", tiktok: "tiktok",
 };
 export const orderDate = (iso: string, EN: boolean) => new Date(iso).toLocaleString(EN ? "en-US" : "es-PE", { dateStyle: "medium", timeStyle: "short" });
 export const money = (n: number, currency: string) => `${currency === "USD" ? "$" : "S/"} ${amountText(n)}`;
@@ -34,6 +34,7 @@ function account(item: Item, EN: boolean): string {
   const user = gameOf(item.id) === "roblox" ? (EN ? "Roblox username" : "Usuario de Roblox") : !gameOf(item.id) && productGroup(item.id) ? (EN ? "Epic username" : "Usuario de Epic")
     : gameOf(item.id) === "pokemongo" ? (EN ? "Trainer name" : "Nombre de entrenador") : (EN ? "Username" : "Usuario");
   const id = idNameOf(item.id);
+  if (gameOf(item.id) === "tiktok") return d.gameName && `${EN ? "TikTok username" : "Usuario de TikTok"}: @${d.gameName.replace(/^@/, "")}`;
   // Regalo de la tienda de Fortnite: la plataforma dice de dónde es ese nombre.
   if (productGroup(item.id) === "fntienda" && d.platform) return d.gameName && `${EN ? `${d.platform} username` : `Usuario de ${d.platform}`}: ${d.gameName}`;
   return [

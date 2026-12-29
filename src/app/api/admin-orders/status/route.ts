@@ -12,7 +12,11 @@ export async function PATCH(request: Request) {
   if (!body || !isId(body.id)) return badRequest();
   // `from`, `again`, `confirm` y `accept` (lo que se veía y lo que ya se aceptó) van tal cual. No avisar al cliente
   // (notify:false) solo vale al cancelar: de un pago confirmado, una entrega o un reembolso siempre se entera.
-  const { notify, ...change } = body;
+  const { notify, tiktok, ...change } = body;
   const quiet = notify === false && body.status === "cancelled" ? { notify: false } : {};
-  return proxyToBackend("/admin/orders/status", { method: "PATCH", body: { ...change, ...quiet }, admin: true, timeoutMs: 60_000 });
+  // Monedas de TikTok, al entregarlas o al cortar el pedido: lo que el equipo marcó (su cuenta, sin tu tarjeta, sesión cerrada),
+  // y nada más.
+  const t = tiktok && typeof tiktok === "object" ? (tiktok as Record<string, unknown>) : null;
+  const checks = t ? { tiktok: { account: t.account === true, card: t.card === true, session: t.session === true } } : {};
+  return proxyToBackend("/admin/orders/status", { method: "PATCH", body: { ...change, ...quiet, ...checks }, admin: true, timeoutMs: 60_000 });
 }

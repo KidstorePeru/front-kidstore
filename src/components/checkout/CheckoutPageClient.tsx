@@ -30,6 +30,7 @@ import { missingData } from "./itemDetails";
 import PaymentSheet from "./PaymentSheet";
 import { isPaymentId, methodsFor, money, payLabel, paysInUsd, payTotal, type PaymentId } from "./payment";
 import { saveOrder, saveProblem } from "./saveOrder";
+import { hasTiktok, TIKTOK_TEXT, tiktokIssue } from "./tiktokCart";
 
 /** Tiempo en que se respeta el precio que vio al abrir la ventana de pago (el mismo margen que usa el panel). */
 const PRICE_HOLD_MS = 30 * 60_000;
@@ -100,7 +101,7 @@ function Checkout() {
 
   // ── Método y total ──
   const [picked, setPicked] = useState<PaymentId | null>(() => { const m = readDraft().method; return isPaymentId(m) ? m : null; });
-  const options = methodsFor(currency);
+  const options = methodsFor(currency, hasTiktok(items));
   const method = picked && options.includes(picked) ? picked : options[0];
   const onMethod = (m: PaymentId) => { setPicked(m); saveDraft({ method: m }); };
   const total = payTotal(totalPrice, method, rates);
@@ -157,6 +158,8 @@ function Checkout() {
     if (hidden) return (EN ? `"${hidden.name}" is not available right now.` : `«${hidden.name}» no está disponible por ahora.`) + todo;
     const gone = list.find((i) => i.expiresAt && realNow() >= i.expiresAt);
     if (gone) return (EN ? `"${gone.name}" already left the Fortnite shop.` : `«${gone.name}» ya salió de la tienda de Fortnite.`) + todo;
+    const issue = tiktokIssue(list);
+    if (issue) return TIKTOK_TEXT[issue].full[EN ? 1 : 0];
     const half = list.find((i) => missingData(i, EN));
     if (half) return EN
       ? `"${half.name}" is missing ${missingData(half, EN)}. Remove it and add it again from its page.`

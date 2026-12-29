@@ -2,6 +2,7 @@
 import type { ClubState } from "@/lib/club";
 import type { ChatDeliveryState, ChatInfo, OrderRefund } from "@/lib/orderChat";
 import type { AutoRow, AutoTarget } from "@/lib/autoOrders";
+import type { TiktokLive, TiktokStep } from "./tiktok";
 
 /** Lo que el chat necesita de un pedido del panel. */
 export interface ChatOrder {
@@ -39,6 +40,8 @@ export interface ChatOrder {
   proofSeenIn?: { id: string; orderId: string }[]; // la misma captura ya se usó en estos pedidos
   sameNumber?: boolean;      // otro pedido lleva el mismo número visible
   guest?: boolean;           // hecho sin iniciar sesión con un correo que sí tiene cuenta
+  tiktokStep?: TiktokStep | null; // monedas de TikTok ya pagadas: en qué paso va el QR
+  tiktokInside?: boolean;         // y su cuenta sigue abierta en nuestra computadora
 }
 
 /** Opciones del cambio de estado: motivo, capturas (de la entrega o del reembolso, hasta 6), monto devuelto, el link de
@@ -46,7 +49,10 @@ export interface ChatOrder {
  *  ya lo cambió, el servidor no lo pisa). */
 export interface StatusOpts { note?: string; images?: { data: string }[]; amount?: number; link?: string; from?: string;
   /** Avisos del servidor ya aceptados en la propia ventana (un regalo que ya llegó, etc.). */
-  accept?: string[] }
+  accept?: string[];
+  /** Monedas de TikTok. Al entregar, el servidor exige las tres: era su cuenta, sin tu tarjeta y con la sesión cerrada. Al cortar
+   *  un pedido en el que ya se había entrado, las dos últimas. */
+  tiktok?: { account?: boolean; card: boolean; session: boolean } }
 export type SetStatus = (dbId: string, ui: string, opts?: StatusOpts) => Promise<true | string>;
 
 /** Lo último que dijo el servidor de esta conversación. */
@@ -60,6 +66,8 @@ export interface LiveState {
   note: string | null;
   refund: OrderRefund | null;
   club: ClubState | null;
+  /** Monedas de TikTok con el pago confirmado: en qué paso va el QR (chat/tiktok.ts). */
+  tiktok: TiktokLive | null;
   /** Con el pago rechazado, el cliente mandó otra captura: falta mirarla. */
   newProof: boolean;
   after: ChatDeliveryState;
@@ -89,3 +97,5 @@ export const REFUND_REASONS = [
   "Pago duplicado",
   "Lo pediste por error",
 ];
+/** El que más va a pasar con las monedas de TikTok: va primero en su ventana de reembolso. */
+export const TIKTOK_REFUND = "TikTok no permitió la recarga";

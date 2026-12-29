@@ -1,7 +1,7 @@
 "use client";
 // La lista de conversaciones: quién espera, por qué producto y qué quedó a medio escribir.
 import { useMemo, useState } from "react";
-import { ArrowRight, Globe, MessageCircle, MessageCircleWarning, Pencil, Search, SearchX, Ticket, TriangleAlert, X, Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, Globe, MessageCircle, MessageCircleWarning, Pencil, QrCode, Search, SearchX, Ticket, TriangleAlert, X, Zap, type LucideIcon } from "lucide-react";
 import { autoTag } from "@/lib/autoOrders";
 import { fnRegion } from "@/lib/paymentProof";
 import { tone, type Tone } from "@/lib/tones";
@@ -12,6 +12,7 @@ import type { RealItem } from "./catalog";
 import { shownName } from "./claims";
 import { type NextChat, waited, waiting } from "./next";
 import { useDrafts } from "./store";
+import { TIKTOK_TAG } from "./tiktok";
 import type { ChatOrder } from "./types";
 
 const STEP = 60;
@@ -35,6 +36,7 @@ function State({ o, now }: { o: ChatOrder; now: number }) {
   const auto = autoTag(o, now), s = statusOf(o.status);
   if (auto) return <Tag t={auto.tone} Icon={Zap} title={auto.title}>{auto.short ?? auto.text}</Tag>;
   if (o.status === "procesando" && o.clubChoice === "code" && !o.clubCodeSent) return <Tag t="warn" Icon={Ticket} title="Pagado: eligió activar el Club con un código, envíaselo">Enviar código</Tag>;
+  if (o.status === "procesando" && o.tiktokStep) { const tt = TIKTOK_TAG[o.tiktokStep]; return <Tag t={tt.tone} Icon={QrCode} title={tt.title}>{tt.text}</Tag>; }
   return <Tag t={s.tone} Icon={s.Icon} title={`${s.label}. ${s.help}`}>{SHORT[o.status] ?? s.label}</Tag>;
 }
 /** Región de los pavos y paquetes, solo con su icono (el nombre, al pasar el ratón y para el lector de pantalla). */
