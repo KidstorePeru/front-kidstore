@@ -1,7 +1,7 @@
 "use client";
 // Aviso de la web automática de Fortnite (kidstoreperu.net), antes de comprar. `strip`: regalos de la tienda, en una
-// tira corta (inmediatos solo si ya tiene a uno de nuestros bots hace 48 h; las dos webs comparten los bots). `card`: pavos y
-// paquetes, que van directo a su cuenta sin bot (no se muestra con Región Ucrania: esa web no dice si la atiende).
+// tira corta (inmediatos solo si ya tiene a uno de nuestros bots hace 48 h; las dos webs comparten los bots). `card`: pavos,
+// paquetes y Club, que van directo a su cuenta sin bot (no se muestra con Región Ucrania: esa web no dice si la atiende).
 // Los enlaces llevan utm_* para ver en las estadísticas de .net cuántos llegan desde aquí.
 import { ArrowUpRight, Zap } from "lucide-react";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -16,8 +16,10 @@ export function netUrl(path: string, campaign: string): string {
 
 type Variant = "strip" | "card";
 
-export default function NetPromo({ variant = "strip", path = "/", campaign }: {
+export default function NetPromo({ variant = "strip", path = "/", campaign, club = false }: {
   variant?: Variant; path?: string; campaign: string;
+  /** La del Club: quien compra otro con uno activo pierde el nuevo, así que se avisa. */
+  club?: boolean;
 }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
@@ -33,8 +35,11 @@ export default function NetPromo({ variant = "strip", path = "/", campaign }: {
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-bold text-ink">{EN ? "Automatic delivery 24/7" : "Entrega automática 24/7"}</span>
           <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">
-            {EN ? "On KidStorePeru.net, once your balance is loaded, you can buy at any hour without giving your password."
-                : "En KidStorePeru.net, con saldo cargado, compras a cualquier hora y sin dar tu contraseña."}
+            {club
+              ? (EN ? "On KidStorePeru.net, once your balance is loaded, you activate the Crew at any hour without giving your password. If you already have one, wait until it ends."
+                    : "En KidStorePeru.net, con saldo cargado, activas el Club a cualquier hora y sin dar tu contraseña. Si ya tienes uno activo, espera a que termine.")
+              : (EN ? "On KidStorePeru.net, once your balance is loaded, you can buy at any hour without giving your password."
+                    : "En KidStorePeru.net, con saldo cargado, compras a cualquier hora y sin dar tu contraseña.")}
           </span>
           <span className="mt-2 inline-flex items-center gap-1 text-[13px] font-bold text-primary group-hover:underline">
             {cta} <ArrowUpRight size={15} aria-hidden />

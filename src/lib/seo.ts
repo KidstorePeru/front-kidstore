@@ -10,13 +10,16 @@ export const HOME_TITLE = "Recarga de juegos en Perú con Yape y Plin | KidStore
 export const HOME_DESCRIPTION =
   "Robux, Diamantes de Free Fire, RP de League of Legends y más juegos en soles. También pavos de Fortnite. Paga con Yape, Plin, transferencia o PayPal.";
 
-const OG_IMAGE = { url: "/opengraph-image.png", width: 1200, height: 630, alt: "KidStore" };
+const SHARE = { width: 1200, height: 630 };
+const OG_IMAGE = { url: "/opengraph-image.png", ...SHARE, alt: "KidStore" };
 
-export function pageMetadata({ title, description, path, noIndex = false }: {
+export function pageMetadata({ title, description, path, game, noIndex = false }: {
   title: string;
   description: string;
   /** Ruta canónica, p. ej. "/faq" o "/games/fortnite/pavos". */
   path: string;
+  /** Juego de la página: al compartir el enlace sale su imagen (public/og, scripts/gen-og-images.mjs). */
+  game?: string;
   /** Páginas privadas o sin contenido propio para buscadores. */
   noIndex?: boolean;
 }): Metadata {
@@ -26,7 +29,7 @@ export function pageMetadata({ title, description, path, noIndex = false }: {
     alternates: { canonical: path },
     openGraph: {
       type: "website", locale: "es_PE", siteName: "KidStore",
-      title, description, url: path, images: [OG_IMAGE],
+      title, description, url: path, images: [game ? { url: `/og/${game}.jpg`, ...SHARE, alt: title } : OG_IMAGE],
     },
     ...(noIndex ? { robots: { index: false, follow: true } } : {}),
   };

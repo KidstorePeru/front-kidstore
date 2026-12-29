@@ -10,6 +10,7 @@ export const metadata = pageMetadata({
   title: "Paquetes — Fortnite — KidStore",
   description: "Compra paquetes de Fortnite en soles. Directo a tu cuenta, entrega en 5–10 minutos y pago seguro.",
   path: "/games/fortnite/paquetes",
+  game: "fortnite",
 });
 
 export default function FortnitePaquetesPage() {

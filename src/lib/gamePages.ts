@@ -135,7 +135,7 @@ export function tabDescription(game: string, tab: string, overrides: VisibilityO
 export async function tabMetadata(game: string, tab: string) {
   const overrides = await siteConfig();
   return pageMetadata({
-    title: GAME_TITLES[game][tab], description: tabDescription(game, tab, overrides), path: groupPath(game, tab),
+    title: GAME_TITLES[game][tab], description: tabDescription(game, tab, overrides), path: groupPath(game, tab), game,
     noIndex: !onSale(game, tab, overrides).length,
   });
 }
@@ -147,5 +147,5 @@ export async function tabMetadata(game: string, tab: string) {
 export async function productMetadata(game: string, tab: string | undefined, title: string, description: string) {
   const overrides = await siteConfig();
   const hidden = !isVisible(gameKey(game), overrides) || (!!tab && !isVisible(tabKey(game, tab), overrides));
-  return pageMetadata({ title, description, path: groupPath(game, tab), noIndex: hidden });
+  return pageMetadata({ title, description, path: groupPath(game, tab), game, noIndex: hidden });
 }

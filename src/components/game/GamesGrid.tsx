@@ -1,12 +1,17 @@
 "use client";
 // Lista de juegos (portada, /games y categorías): misma cuadrícula, mismos filtros y una tarjeta final que cierra la fila.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import type { Category, Game } from "@/types";
 import GameCard from "@/components/ui/GameCard";
 import CategoryIcon from "@/components/ui/CategoryIcon";
 import { usePreferences } from "@/context/PreferencesContext";
+import { useVisibility } from "@/context/VisibilityContext";
 import { whatsappLink } from "@/config/site";
+import { SUB_TABS } from "@/lib/gameLinks";
+import { groupPath } from "@/lib/seo";
+import { productShown, storeProducts } from "@/lib/storeProducts";
 
 /** Forma de una pastilla de filtro (botón o enlace). */
 export const chipClass = (on: boolean) =>
@@ -75,12 +80,35 @@ function AskTile({ n }: { n: number }) {
   );
 }
 
-export default function GamesGrid({ games, ask = true, eager = 0, className = "" }: {
-  games: Game[]; ask?: boolean; eager?: number; className?: string;
+/** Enlaces a las otras pestañas del juego, debajo de su tarjeta (solo las que tienen algo a la venta). */
+function SubTabs({ game }: { game: Game }) {
+  const EN = usePreferences().lang === "EN";
+  const { isVisible } = useVisibility();
+  const tabs = Object.entries(SUB_TABS[game.slug] ?? {}).filter(([id]) =>
+    storeProducts().some((p) => p.game === game.slug && p.tab === id && productShown(p, isVisible)));
+  if (!tabs.length) return null;
+  return (
+    <ul className="mt-1 px-1">
+      {tabs.map(([id, text]) => (
+        <li key={id}>
+          <Link href={groupPath(game.slug, id)} prefetch={false} className="block py-1.5 text-xs leading-tight text-muted hover:text-ink hover:underline sm:text-[13px]">
+            {EN ? text[1] : text[0]}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function GamesGrid({ games, ask = true, eager = 0, tabs = false, className = "" }: {
+  games: Game[]; ask?: boolean; eager?: number; /** Con los enlaces a sus pestañas debajo. */ tabs?: boolean; className?: string;
 }) {
   return (
-    <div className={`grid grid-cols-3 gap-2.5 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 ${className}`}>
-      {games.map((game, i) => <GameCard key={game.id} game={game} eager={i < eager} />)}
+    // Con pestañas, cada juego ocupa dos filas (tarjeta y enlaces): así las tarjetas de una fila miden lo mismo.
+    <div className={`grid grid-cols-3 ${tabs ? "gap-x-2.5 sm:gap-x-4" : "gap-2.5 sm:gap-4"} md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 ${className}`}>
+      {games.map((game, i) => tabs
+        ? <div key={game.id} className="row-span-2 grid grid-rows-subgrid pb-2.5 sm:pb-4"><GameCard game={game} eager={i < eager} /><SubTabs game={game} /></div>
+        : <GameCard key={game.id} game={game} eager={i < eager} />)}
       {ask && <AskTile n={games.length} />}
     </div>
   );

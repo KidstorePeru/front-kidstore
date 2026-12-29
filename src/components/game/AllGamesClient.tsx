@@ -103,7 +103,7 @@ export default function AllGamesClient() {
               {count > 0 && (
                 <section aria-labelledby={query ? "found-games" : undefined} aria-label={query ? undefined : (EN ? "Games" : "Juegos")} className="season-section season-grid">
                   {query && <h2 id="found-games" className="section-title mb-4">{EN ? "Games" : "Juegos"}</h2>}
-                  <GamesGrid games={found} eager={12} />
+                  <GamesGrid games={found} eager={12} tabs />
                 </section>
               )}
             </>

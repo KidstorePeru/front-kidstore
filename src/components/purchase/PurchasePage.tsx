@@ -14,6 +14,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { games } from "@/data";
 import { introLine } from "@/lib/gameIntro";
 import { hoursText } from "@/lib/serviceHours";
+import OtherTopUps from "./OtherTopUps";
 import { PurchaseTabs, type PurchaseTab } from "./PurchaseKit";
 
 const ICONS = { fast: Zap, safe: ShieldCheck, lock: Lock, region: Globe2, gift: Gift, user: UserRound, pay: CreditCard, game: Gamepad2 } satisfies Record<string, LucideIcon>;
@@ -118,6 +119,7 @@ export default function PurchasePage({ game, section, title, facts, tabs = [], a
               {below}
             </div>
           </div>
+          <OtherTopUps game={game.slug} className="mt-8 lg:mt-10" />
         </div>
       </main>
       <Footer />

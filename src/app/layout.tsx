@@ -44,7 +44,7 @@ export const metadata: Metadata = {
     siteName: "KidStore",
   },
   twitter: { card: "summary_large_image" },
-  robots: { index: true, follow: true },
+  // Sin «robots»: lo normal ya es «index, follow», y en la página 404 chocaba con el «noindex» que pone Next.
 };
 
 // Datos estructurados de la tienda (solo lo que se ve en la web; sin calificaciones).

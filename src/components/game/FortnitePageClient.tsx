@@ -10,6 +10,7 @@ import { Check, Clock, Copy, ShoppingBag } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import NetPromo from "@/components/purchase/NetPromo";
+import OtherTopUps from "@/components/purchase/OtherTopUps";
 import { GameHeader } from "@/components/purchase/PurchasePage";
 import { NoticeBox, PurchaseTabs, StepNumber } from "@/components/purchase/PurchaseKit";
 import FortniteShop from "@/components/game/fortnite-shop/FortniteShop";
@@ -118,6 +119,7 @@ export default function FortnitePageClient({ initial }: { initial: SlimShop | nu
             promo={<NetPromo path="/store" campaign="fortnite-tienda" />}
           />
         )}
+        <div className="mx-auto max-w-[1200px] px-3 pb-8 sm:px-4 lg:px-8"><OtherTopUps game="fortnite" /></div>
       </main>
       <Footer />
     </>

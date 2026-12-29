@@ -24,6 +24,7 @@ import { useBadge } from "@/i18n";
 import {
   FORTNITE, getTabs, AccessNotice, BotList, GiftNotice, InfoList,
 } from "@/components/game/FortnitePurchaseParts";
+import NetPromo from "@/components/purchase/NetPromo";
 import PurchasePage, { Unavailable } from "@/components/purchase/PurchasePage";
 import {
   HowItWorks, MobileBuyBar, NoticeBox, OptionGrid, OrderSummary, Step, StepError, goTo, TextField,
@@ -360,6 +361,7 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
           accessSlugs={p ? [p.slug] : all.map((o) => o.slug)}
         />
       }
+      below={(!p || !gift) && <NetPromo variant="card" club path="/club" campaign="fortnite-club-ficha" />}
       bar={<MobileBuyBar title={p ? title : chooseText} price={p ? price : null} state={state} onBuy={onBuy} />}
     />
   );

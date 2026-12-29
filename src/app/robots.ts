@@ -6,8 +6,9 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      // Páginas privadas o sin contenido para buscadores.
-      disallow: ["/admin", "/api/", "/checkout", "/profile", "/reset-password", "/mi-pedido", "/login", "/register", "/forgot-password"],
+      // El panel y las rutas internas. Las páginas privadas (/mi-pedido, /checkout, /profile, /login…) no van aquí: llevan
+      // «noindex», y Google solo lo respeta si puede leerlas.
+      disallow: ["/admin", "/api/"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

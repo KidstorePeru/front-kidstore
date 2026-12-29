@@ -6,6 +6,7 @@ export const metadata = pageMetadata({
   title: "Pases y Club — Fortnite — KidStore",
   description: "Pases de Fortnite como regalo en el juego y el Club de Fortnite en soles. Pago seguro.",
   path: "/games/fortnite/pases",
+  game: "fortnite",
 });
 
 export default function FortnitePasesPage() {

@@ -20,7 +20,7 @@ register(
 const read = (p) => readFileSync(new URL(p, SRC), "utf8");
 
 // Esto corre en el servidor (Node), no en el teléfono.
-const SERVER = /^(app\/api\/|app\/sitemap\.ts$|proxy\.ts$|lib\/(backend|reviewsServer|usdRate)\.ts$|components\/game\/fortnite-shop\/initialShop\.ts$)/;
+const SERVER = /^(app\/api\/|app\/sitemap\.ts$|proxy\.ts$|lib\/(backend|reviewsServer|siteConfig|usdRate)\.ts$|components\/game\/fortnite-shop\/initialShop\.ts$)/;
 const files = readdirSync(new URL(SRC), { recursive: true }).map((f) => String(f).replaceAll("\\", "/"))
   .filter((f) => /\.tsx?$/.test(f) && !SERVER.test(f));
 
@@ -39,11 +39,9 @@ test("nada que rompa la web en un iPhone con iOS 15.4", () => {
 
 test("preguntas frecuentes: la etiqueta en negrita es la misma que con (?<!Honkai)", async () => {
   const { faqList } = await import("../src/app/faq/questions.ts");
-  const { games } = await import("../src/data/index.ts");
   const now = new RegExp(/const label = \/(.+)\/\.exec\(l\)/.exec(read("app/faq/page.tsx"))[1]);
   const before = /^.{2,90}?(?<!Honkai):(?= )/;
-  const slugs = games.map((g) => g.slug);
-  const lines = [true, false].flatMap((en) => faqList(en, slugs)).flatMap((f) => f.a.split("\n")).map((l) => l.replace(/^(• |\d+\. )/, ""));
+  const lines = [true, false].flatMap((en) => faqList(en, () => true)).flatMap((f) => f.a.split("\n")).map((l) => l.replace(/^(• |\d+\. )/, ""));
   lines.push("Honkai: Star Rail", "Honkai: Star Rail: con tu UID", "Genshin y Honkai: Star Rail: tu UID", "Honkai Impact: algo", "Yape: 9", "a: b", "ab: c", "sin nada", "hora 10:30 y más: sí");
   assert.ok(lines.length > 60 && lines.filter((l) => before.test(l)).length > 8);
   for (const l of lines) assert.equal(now.exec(l)?.[0], before.exec(l)?.[0], l);

@@ -8,8 +8,6 @@ import Footer from "@/components/layout/Footer";
 import PageHeader from "@/components/layout/PageHeader";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useVisibility } from "@/context/VisibilityContext";
-import { gameKey } from "@/config/visibility";
-import { games } from "@/data";
 import { normalizeText } from "@/lib/search";
 import { faqList, type Faq } from "./questions";
 
@@ -30,7 +28,7 @@ export default function FaqPage() {
   const [group, setGroup] = useState("all");
   const [query, setQuery] = useState("");
 
-  const faqs = useMemo(() => faqList(EN, games.filter((g) => isVisible(gameKey(g.slug))).map((g) => g.slug)), [EN, isVisible]);
+  const faqs = useMemo(() => faqList(EN, isVisible), [EN, isVisible]);
   // Datos estructurados FAQPage: las mismas preguntas y respuestas que se ven en la página.
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
