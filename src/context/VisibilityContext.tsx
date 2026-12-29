@@ -118,4 +118,16 @@ export function VisibilityProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Lo mismo que VisibilityProvider, pero la página ya sale del servidor sin lo que el panel oculta (`initial`, de
+ * lib/siteConfig.ts): si no, Google recibe productos apagados, porque no puede leer /api/site-config. En el navegador sigue
+ * mandando lo que diga el panel.
+ */
+export function VisibilityFromServer({ initial, children }: { initial: VisibilityOverrides; children: ReactNode }) {
+  const parent = useContext(Ctx);
+  const overrides = useSyncExternalStore(subscribe, () => (current === EMPTY ? initial : current), () => initial);
+  const isVisible = useCallback((key: string) => isVisibleBase(key, overrides), [overrides]);
+  return <Ctx.Provider value={{ ...parent, overrides, isVisible }}>{children}</Ctx.Provider>;
+}
+
 export const useVisibility = () => useContext(Ctx);

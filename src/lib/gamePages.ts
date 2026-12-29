@@ -1,6 +1,6 @@
 // Páginas de juego para Google: qué pestañas están a la venta y con qué descripción. Lo usan el sitemap, los metadatos y
 // los datos estructurados, así nunca dicen cosas distintas. Los precios y cantidades salen de src/data, nunca a mano.
-import { gameKey, isVisible, tabKey, type VisibilityOverrides } from "@/config/visibility";
+import { gameKey, isVisible, productKey, tabKey, type VisibilityOverrides } from "@/config/visibility";
 import { CATALOG } from "@/config/catalog";
 import { GAME_TITLES } from "@/lib/gameTitles";
 import { amountText } from "@/lib/money";
@@ -52,7 +52,10 @@ const DESCRIPTIONS: Record<string, Record<string, (s: Sale) => string>> = {
   "roblox": {
     usuario: (s) => `${cap(s.range)} Robux en soles con solo tu usuario, sin contraseña. Para cuentas de 18+ con verificación en dos pasos. Paga con Yape, Plin o PayPal.`,
     cuenta: (s) => `Entramos a tu cuenta de Roblox y cargamos ${s.range} Robux. El acceso va cifrado y se borra al terminar. Paga con Yape, Plin o transferencia.`,
-    plus: (s) => `Roblox Plus por 1 mes ${s.from}, solo o con Robux incluidos. Lo activamos entrando a tu cuenta, con acceso cifrado. Paga con Yape, Plin o PayPal.`,
+    plus: (s) => {
+      const robux = s.names({ "roblox-plus-500": "500", "roblox-plus-1000": "1.000", "roblox-plus-2000": "2.000" }).replace(" y ", " o ");
+      return `Roblox Plus por 1 mes ${s.from}${robux && `, solo o con ${robux} Robux`}. Lo activamos entrando a tu cuenta, con acceso cifrado. Paga con Yape o Plin.`;
+    },
     grupo: (s) => `${s.prices({ "grupo-1000-robux": "1.000 Robux por grupo" })}, solo con tu usuario y sin contraseña. Requisito: llevar 14 días o más dentro del grupo. Paga con Yape, Plin o PayPal.`,
     gamepass: () => "Robux por Gamepass: creas un pase en Roblox, lo compramos y recibes tus Robux. Sin contraseña. Paga con Yape, Plin o transferencia.",
   },
@@ -144,8 +147,11 @@ export async function tabMetadata(game: string, tab: string) {
  * Página de un producto (/games/<juego>/<slug>): muestra lo mismo que la página de su pestaña con el producto ya elegido,
  * así que su dirección canónica es la de la pestaña.
  */
-export async function productMetadata(game: string, tab: string | undefined, title: string, description: string) {
+export async function productMetadata(game: string, tab: string | undefined, title: string, description: string, slug?: string) {
   const overrides = await siteConfig();
   const hidden = !isVisible(gameKey(game), overrides) || (!!tab && !isVisible(tabKey(game, tab), overrides));
+  // Producto oculto: los textos de su pestaña. Fortnite no está en GAME_TITLES: sus títulos no se tocan.
+  const own = tab ? GAME_TITLES[game]?.[tab] : undefined;
+  if (slug && tab && own && !isVisible(productKey(game, slug), overrides)) { title = own; description = tabDescription(game, tab, overrides); }
   return pageMetadata({ title, description, path: groupPath(game, tab), game, noIndex: hidden });
 }

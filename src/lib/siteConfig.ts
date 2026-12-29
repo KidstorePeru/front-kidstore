@@ -17,12 +17,17 @@ export async function backendJson<T>(path: string, headers: Record<string, strin
   }
 }
 
-let last: VisibilityOverrides = {};
+let last: VisibilityOverrides | null = null;
 
 /** Lo que el admin ocultó en el panel (la misma fuente que VisibilityContext vía /api/site-config). Si el backend no
- *  responde, lo último que dijo: así una caída no le muestra a Google lo que está oculto. */
+ *  responde, lo último que dijo: así una caída no le muestra a Google lo que está oculto. Recién arrancada y sin nada
+ *  todavía, falla a propósito: Next sigue sirviendo la última página buena y vuelve a intentarlo. Por eso no se usa en
+ *  páginas que se arman en cada visita (la tienda de Fortnite) ni en app/layout.tsx. Al construir no hay página anterior:
+ *  vale lo del código. */
 export async function siteConfig(): Promise<VisibilityOverrides> {
   const json = await backendJson<{ success?: boolean; config?: VisibilityOverrides }>("/site-config", { "x-api-key": API_KEY });
   if (json?.success && json.config && typeof json.config === "object") last = json.config;
-  return last;
+  if (!last && API_URL && process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build")
+    throw new Error("El panel no respondió qué está oculto");
+  return last ?? {};
 }

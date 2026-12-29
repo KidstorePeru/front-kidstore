@@ -140,7 +140,8 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     );
     const login = kind in LOGIN_WITH ? LOGIN_WITH[kind as GameKey] : undefined;
     if (login) game.push({ id: "acc-loginwith", label: "❓ ¿Con qué inicias sesión?", text: `¿Con qué inicias sesión en ${own}: ${login}?` });
-    if (kind === "wildrift" || kind === "lol") game.push({ id: "wr-region", label: "🌎 Región LAN/LAS", text: `Tu cuenta de ${own} debe ser de *LAN o LAS*. ¿Nos confirmas que es de una de esas regiones?` });
+    if (kind === "wildrift") game.push({ id: "wr-region", label: "🌎 Región Latinoamérica", text: `Tu cuenta de ${own} debe ser de la región *Latinoamérica*. ¿Nos confirmas que es de esa región?` });
+    if (kind === "lol") game.push({ id: "wr-region", label: "🌎 Región LAN/LAS", text: `Tu cuenta de ${own} debe ser de *LAN o LAS*. ¿Nos confirmas que es de una de esas regiones?` });
     if (slugs.some(isUkraineItem)) game.push({ id: "ua-region", label: "🇺🇦 Región Ucrania", text: "Tu pedido es para una cuenta de Epic Games con *región Ucrania*. ¿Nos confirmas que tu cuenta tiene esa región?" });
   }
 

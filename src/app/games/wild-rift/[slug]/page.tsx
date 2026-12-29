@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_WILDRIFT_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("wild-rift", product.tab, `${product.name} — Wild Rift — KidStore`, `Compra ${product.name} para Wild Rift en soles. Cuentas de Latinoamérica, entrega en 5–10 minutos.`);
+  return productMetadata("wild-rift", product.tab, `${product.name} — Wild Rift — KidStore`, `Compra ${product.name} para Wild Rift en soles. Cuentas de Latinoamérica, entrega en 5–10 minutos.`, product.slug);
 }
 
 // Cada grupo (Wild Cores / Paquetes) es una sola página; el producto del enlace llega ya elegido.

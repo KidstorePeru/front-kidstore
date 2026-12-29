@@ -32,6 +32,9 @@ export const yape = (q: L2 = ["¿Puedo pagar con Yape sin usar un código?", "Ca
       "Yes. You send us the amount of your order with Yape and upload the screenshot on the website. You don't use Yape Gaming or redeem any code."],
 });
 
+/** La misma, para las páginas de Fortnite, que escriben sus preguntas en su propio componente. */
+export const yapeFaq = (EN: boolean) => { const { q, a } = yape(); return { q: q[EN ? 1 : 0], a: a[EN ? 1 : 0] }; };
+
 /** Lo mismo que /faq: qué pasa con un ID mal escrito. */
 export const wrongId = (q: L2, id: L2 = ["ID", "ID"]): PageFaq => ({
   q,

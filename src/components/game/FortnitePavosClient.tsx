@@ -20,6 +20,7 @@ import {
   ALL_PLATFORMS, FORTNITE, getTabs, AccessNotice, PlatformChips,
   RegionPicker, regionName, regionPrice, type FnRegion,
 } from "@/components/game/FortnitePurchaseParts";
+import { yapeFaq } from "./faqs/types";
 import NetPromo from "@/components/purchase/NetPromo";
 import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/PurchasePage";
 import {
@@ -203,10 +204,12 @@ export default function FortnitePavosClient({ slug }: { slug: string | null }) {
             { q:"Is there any requirement?", a:"No. We only need access to your Epic Games account, or to the account you use to sign in to Fortnite (PlayStation, Xbox, Google…)." },
             { q:"Why will you ask me for a code?", a:`Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the top-up.` },
             { q:"Which platforms are supported?", a:"V-Bucks work on all platforms except Nintendo." },
+            yapeFaq(EN),
           ] : [
             { q:"¿Hay algún requisito?", a:"No. Solo necesitamos acceso a tu cuenta de Epic Games o a la cuenta con la que inicias sesión en Fortnite (PlayStation, Xbox, Google…)." },
             { q:"¿Por qué me pedirán un código?", a:`Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos la recarga.` },
             { q:"¿En qué plataformas sirven?", a:"Los pavos sirven en todas las plataformas excepto Nintendo." },
+            yapeFaq(EN),
           ]}
         />}
       summary={

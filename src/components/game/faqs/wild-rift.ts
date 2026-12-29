@@ -23,7 +23,7 @@ export const wildRiftFaqs = (): GameFaqs => ({
   ],
   bundles: [
     { q: ["¿Qué trae la Bendición Celestial y cuántos días dura?", "What's in Celestial Blessing and how many days does it last?"],
-      a: ["Dura 30 días. Trae un regalo al comprarla, recompensas diarias por entrar, 10 % de descuento en campeones, 50 % más de experiencia, 10 pruebas de aspectos (ARAM y URF), adornos exclusivos y 2 cofres extra por semana que puedes comprar.",
+      a: ["Dura 30 días. Trae un regalo al comprarla, recompensas diarias por entrar, 10 % de descuento en campeones, 50 % más de experiencia, 10 pruebas de aspectos (ARAM y URF), adornos exclusivos y 2 cofres extra por semana que compras en el juego.",
           "It lasts 30 days. It has a gift on purchase, daily login rewards, 10% off champions, 50% more XP, 10 skin trials (ARAM and URF), exclusive decorations and 2 extra chests per week you can buy in the game."],
       needs: [BLESSING] },
     { q: ["¿Qué trae el Regalo de Estelacornio y cuántos días dura?", "What's in Stellacorn's Gift and how many days does it last?"],

@@ -64,8 +64,8 @@ export const robloxFaqs = (): GameFaqs => {
             "Because the amount can vary with that option: you get between 800 and 1,000 Robux. If you want an exact amount, buy with «Username only», which needs an 18+ account with 2-step verification."],
         needs: ["product:cuenta-1000-robux", "tab:usuario"] },
       { q: ["¿Desde cuándo cuentan los 10 minutos a 7 horas?", "When do the 10 minutes to 7 hours start counting?"],
-        a: ["El tiempo corre desde que verificamos tu pago (fuera del horario de atención, desde que abrimos). Necesitamos tu acceso: envíalo pronto con el botón seguro del chat de tu pedido. Si te llega un código, mándalo por el mismo chat.",
-            "The time runs from when we verify your payment (outside our hours, from when we open). We need your access: send it soon with the secure button in your order chat. If you get a code, send it in the same chat."] },
+        a: ["El tiempo corre desde que verificamos tu pago y tenemos el acceso a tu cuenta (fuera del horario de atención, desde que abrimos). Envíalo pronto con el botón seguro del chat de tu pedido. Si te llega un código, mándalo por el mismo chat.",
+            "The time runs from when we verify your payment and have access to your account (outside our hours, from when we open). Send it soon with the secure button in your order chat. If you get a code, send it in the same chat."] },
       yape(),
     ],
     plus: [

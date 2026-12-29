@@ -237,20 +237,19 @@ export function AllAmounts({ options, selected, onSelect, title, hint, open: ini
         </span>
         <ChevronDown size={18} aria-hidden className={`flex-shrink-0 text-subtle transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
-      {open && (
-        <div role="group" aria-label={title} className="grid grid-cols-3 gap-2 border-t border-line p-3 sm:grid-cols-5 lg:grid-cols-6">
-          {options.map((o) => {
-            const active = o.id === selected;
-            return (
-              <button key={o.id} type="button" aria-pressed={active} aria-label={`${o.name}, ${formatPrice(o.price)}`} onClick={() => onSelect(o.id)}
-                className={`rounded-lg px-1.5 py-2.5 text-center transition-colors ${active ? "bg-primary-soft ring-2 ring-primary" : "bg-card ring-1 ring-line hover:ring-primary"}`}>
-                <span className={`block text-[15px] font-bold leading-tight tabular-nums ${active ? "text-primary" : "text-ink"}`}>{o.label}</span>
-                <span className="mt-0.5 block whitespace-nowrap text-xs tabular-nums text-muted">{formatPrice(o.price)}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {/* Plegadas también están en la página: Google lee sus precios y no pulsa botones. */}
+      <div hidden={!open} role="group" aria-label={title} className="grid grid-cols-3 gap-2 border-t border-line p-3 sm:grid-cols-5 lg:grid-cols-6">
+        {options.map((o) => {
+          const active = o.id === selected;
+          return (
+            <button key={o.id} type="button" aria-pressed={active} aria-label={`${o.name}, ${formatPrice(o.price)}`} onClick={() => onSelect(o.id)}
+              className={`rounded-lg px-1.5 py-2.5 text-center transition-colors ${active ? "bg-primary-soft ring-2 ring-primary" : "bg-card ring-1 ring-line hover:ring-primary"}`}>
+              <span className={`block text-[15px] font-bold leading-tight tabular-nums ${active ? "text-primary" : "text-ink"}`}>{o.label}</span>
+              <span className="mt-0.5 block whitespace-nowrap text-xs tabular-nums text-muted">{formatPrice(o.price)}</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

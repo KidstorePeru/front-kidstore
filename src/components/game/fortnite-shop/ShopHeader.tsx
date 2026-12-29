@@ -4,6 +4,8 @@ import { ClockIcon, CloseIcon, InfoIcon, RefreshIcon, SearchIcon } from "./Icons
 import { formatCountdown, isToday, nextShopReset, useNow } from "./hooks";
 import { SHOP_LANGS, type ShopLangKey, type ShopText } from "./i18n";
 import Slanted from "./Slanted";
+import { introLine } from "@/lib/gameIntro";
+import { hoursText } from "@/lib/serviceHours";
 
 // Encabezado centrado sobre el fondo de la tienda (sin recuadro):
 // objetos disponibles → "TIENDA DE OBJETOS" → fecha y lotes → contador → buscador, idioma y actualizar.
@@ -31,6 +33,7 @@ export default function ShopHeader({
   rating?: ReactNode;
 }) {
   const now = useNow();
+  const EN = langKey === "en";
   const [showInfo, setShowInfo] = useState(false);
   // `date` de la API es la medianoche UTC del día de la tienda: se formatea en UTC.
   // now === 0 en el servidor: sin fecha del catálogo, no se pone ninguna.
@@ -63,6 +66,10 @@ export default function ShopHeader({
         {rating && <span data-theme="dark" className="fns-header__rating">{rating}</span>}
       </div>
       {showInfo && <p className="fns-header__note">{t.giftText}</p>}
+      <p className="fns-header__intro">
+        <span>{introLine("fortnite", "tienda", EN)}</span>{" "}
+        <span>{EN ? `Deliveries: ${hoursText(true)}.` : `Entregas: ${hoursText(false)}.`}</span>
+      </p>
 
       <div className="fns-countdown" role="timer" aria-live="off">
         <ClockIcon />

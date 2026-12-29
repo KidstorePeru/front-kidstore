@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ROBLOX_CATALOG.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("roblox", product.tab, `${product.name} — Roblox — KidStore`, `Compra ${product.name} para Roblox en soles. Pago seguro.`);
+  return productMetadata("roblox", product.tab, `${product.name} — Roblox — KidStore`, `Compra ${product.name} para Roblox en soles. Pago seguro.`, product.slug);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

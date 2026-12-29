@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_MARVEL_RIVALS_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("marvel-rivals", "lattices", `${product.name} — Marvel Rivals — KidStore`, `Compra ${product.name} para Marvel Rivals solo con tu UID, sin contraseña. Entrega en minutos.`);
+  return productMetadata("marvel-rivals", "lattices", `${product.name} — Marvel Rivals — KidStore`, `Compra ${product.name} para Marvel Rivals solo con tu UID, sin contraseña. Entrega en minutos.`, product.slug);
 }
 
 // Todos los Lattices son una sola página; la cantidad del enlace llega ya elegida.

@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_HOK_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("honor-of-kings", product.tab, `${product.name} — Honor of Kings — KidStore`, `Compra ${product.name} para Honor of Kings con tu ID de jugador, sin contraseña. Entrega en minutos.`);
+  return productMetadata("honor-of-kings", product.tab, `${product.name} — Honor of Kings — KidStore`, `Compra ${product.name} para Honor of Kings con tu ID de jugador, sin contraseña. Entrega en minutos.`, product.slug);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

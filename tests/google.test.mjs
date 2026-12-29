@@ -8,7 +8,7 @@ import { Writable } from "node:stream";
 import { createElement as h } from "react";
 import { renderToPipeableStream } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime.js";
-import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
+import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime.js";
 import { loadPage } from "./paginas.mjs";
 
 const { GAME_TITLES, pageTitle } = await loadPage("lib/gameTitles.ts");
@@ -22,6 +22,18 @@ const { games } = await loadPage("data/index.ts");
 const { SITE_URL } = await loadPage("config/site.ts");
 const APP = new URL("../src/app/", import.meta.url);
 
+test("recién arrancada y sin respuesta del panel: falla, para que siga la última página buena; al construir, vale lo del código", async () => {
+  const { siteConfig } = await loadPage("lib/siteConfig.ts"); // antes de cualquier respuesta buena: por eso va primero
+  const before = { ...process.env };
+  globalThis.fetch = async () => { throw new Error("sin red"); };
+  process.env.NODE_ENV = "production";
+  await assert.rejects(siteConfig());
+  process.env.NEXT_PHASE = "phase-production-build";
+  assert.deepEqual(await siteConfig(), {});
+  for (const k of ["NODE_ENV", "NEXT_PHASE"]) if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k];
+  globalThis.fetch = panel;
+});
+
 /** Lo que el panel tiene oculto hoy (28 dic 2026). */
 const TODAY = {
   "rocket-league:bulk-credits": false, "discord:product:discord-nitro-boost-1-ano": false, "discord:product:discord-nitro-boost-mensual": false,
@@ -29,11 +41,12 @@ const TODAY = {
 };
 /** El panel responde esto en las páginas que lo consultan. */
 let config = {};
-globalThis.fetch = async (url) => {
+globalThis.fetch = panel;
+async function panel(url) {
   const path = new URL(url).pathname;
-  const body = path.endsWith("/site-config") ? { success: true, config } : path.endsWith("/reviews") ? { success: true, total: 3 } : { success: false };
+  const body = path.endsWith("/site-config") ? { success: true, config } : path.endsWith("/reviews") ? { success: true, total: 3, items: [], stats: { count: 0, average: 0 } } : { success: false };
   return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
-};
+}
 
 const TABS = Object.entries(GROUP_PAGES).filter(([g]) => g !== "fortnite").flatMap(([g, tabs]) => Object.entries(tabs).map(([t, path]) => ({ game: g, tab: t, path })));
 const TABS_ON_SALE = TABS.filter(({ game, tab }) => onSale(game, tab).length); // sin las ocultas en el código
@@ -95,7 +108,7 @@ test("sitemap: están todos los juegos y pestañas que se venden, y nada más", 
   config = {};
 });
 
-const Router = ({ path, children }) => h(AppRouterContext.Provider, { value: { push() {}, replace() {}, prefetch() {}, refresh() {}, back() {}, forward() {} } }, h(PathnameContext.Provider, { value: path }, children));
+const Router = ({ path, children }) => h(AppRouterContext.Provider, { value: { push() {}, replace() {}, prefetch() {}, refresh() {}, back() {}, forward() {} } }, h(PathnameContext.Provider, { value: path }, h(SearchParamsContext.Provider, { value: new URLSearchParams() }, children)));
 const providers = await Promise.all([["PreferencesContext", "PreferencesProvider"], ["VisibilityContext", "VisibilityProvider"], ["AuthContext", "AuthProvider"],
   ["WishlistContext", "WishlistProvider"], ["CartContext", "CartProvider"]].map(async ([file, name]) => (await loadPage(`context/${file}.tsx`))[name]));
 const html = (path, page) => new Promise((resolve, reject) => {
@@ -128,7 +141,7 @@ test("cada página responde, con su título, su ruta, sus precios y enlaces a ot
     assert.deepEqual([crumbs.itemListElement[1].item, crumbs.itemListElement[2].item], [`${SITE_URL}/games/${game}`, `${SITE_URL}${path}`]);
     // Los precios de los datos son los que se ven al abrir la página.
     const shown = main.replace(/<!-- -->/g, "").replace(/&nbsp;| /g, " ");
-    for (const p of item?.hasVariant ?? (item ? [item] : [])) if (game !== "roblox" || tab !== "usuario") assert.ok(shown.includes(`S/ ${Number(p.offers.price).toLocaleString("en-US", { minimumFractionDigits: 2 })}`), `${path}: ${p.name} ${p.offers.price}`);
+    for (const p of item?.hasVariant ?? (item ? [item] : [])) assert.ok(shown.includes(`S/ ${Number(p.offers.price).toLocaleString("en-US", { minimumFractionDigits: 2 })}`), `${path}: ${p.name} ${p.offers.price}`);
     // «Otras recargas»: de 4 a 6 juegos, sin repetir ni enlazarse a sí mismo.
     const others = similarTopUps(game).map((o) => o.href);
     assert.ok(others.length >= 4 && others.length <= 6 && new Set(others).size === others.length && !others.some((o) => o.startsWith(`/games/${game}`)), game);
@@ -232,6 +245,32 @@ test("preguntas de cada página: cortas, en los dos idiomas, con lo que existe y
   assert.ok(roblox.includes(`${SOLO_USUARIO.filter((p) => p.price <= 20).sort((a, b) => b.robux - a.robux)[0].name}, a S/`));
 });
 
+test("lo que el panel oculta no llega a Google: la página ya sale así del servidor", async () => {
+  config = TODAY;
+  const at = async (path, file = path, props) => html(path, await (await loadPage(`app${file}/page.tsx`)).default(props));
+  const faq = await html("/faq", await (await loadPage("app/faq/layout.tsx")).default({ children: h((await loadPage("app/faq/page.tsx")).default) }));
+  const answers = JSON.stringify(jsonLd(faq)[0].mainEntity);
+  assert.match(answers, new RegExp(`\\b${games.length - 1} juegos`));
+  for (const text of [answers, faq]) assert.doesNotMatch(text, /Rocket League|vía Xbox|vía grupo|Nitro de 1 mes/);
+  const all = await at("/games");
+  assert.doesNotMatch(all, /rocket-league|roblox\/grupo/);
+  assert.match(all, /free-fire\/pases/);
+  assert.doesNotMatch(await at("/", ""), /games\/rocket-league|nitro-boost-(1-ano|mensual)/);
+  const discord = await at("/games/discord");
+  assert.doesNotMatch(discord, /1 Año|Boost Mensual|El acceso a tu cuenta/);
+  assert.match(discord, /Sin contraseña/);
+  assert.doesNotMatch(await at("/games/roblox"), /Vía Grupo/);
+  assert.doesNotMatch(await at("/games/fortnite/pases"), /vía Xbox/i);
+  // La dirección de un producto oculto: los textos de su pestaña, sin quitarle la canónica.
+  const { generateMetadata } = await loadPage("app/games/discord/[slug]/page.tsx");
+  const meta = await generateMetadata({ params: Promise.resolve({ slug: "discord-nitro-boost-1-ano" }) });
+  assert.equal(meta.title, GAME_TITLES.discord.nitro);
+  assert.equal(meta.description, tabDescription("discord", "nitro", TODAY));
+  assert.equal(meta.robots, undefined);
+  config = {};
+  assert.match((await generateMetadata({ params: Promise.resolve({ slug: "discord-nitro-boost-1-ano" }) })).title, /1 Año/);
+});
+
 test("robots.txt, páginas privadas, categorías y 404", async () => {
   const robots = (await loadPage("app/robots.ts")).default();
   assert.deepEqual(robots.rules.disallow, ["/admin", "/api/"]);
@@ -252,10 +291,16 @@ test("Fortnite: la .net tiene su enlace en pavos, paquetes, pases y tienda, con 
   const { netUrl } = await loadPage("components/purchase/NetPromo.tsx");
   assert.equal(netUrl("/club", "fortnite-club-ficha"), "https://www.kidstoreperu.net/club?utm_source=kidstoreperu.com&utm_medium=referral&utm_campaign=fortnite-club-ficha");
   const page = (await loadPage("app/games/fortnite/pases/page.tsx")).default;
-  assert.match(await html("/games/fortnite/pases", page()), /href="https:\/\/www\.kidstoreperu\.net\/club\?utm_source=kidstoreperu\.com&amp;utm_medium=referral&amp;utm_campaign=fortnite-club-ficha"/);
+  assert.match(await html("/games/fortnite/pases", await page()), /href="https:\/\/www\.kidstoreperu\.net\/club\?utm_source=kidstoreperu\.com&amp;utm_medium=referral&amp;utm_campaign=fortnite-club-ficha"/);
   // Sus títulos no se tocan: una de sus páginas ya sale entre los primeros resultados.
   const title = (p) => /title: "(.+?)"/.exec(readFileSync(new URL(`games/fortnite${p}/page.tsx`, APP), "utf8"))[1];
   assert.deepEqual(["", "/pavos", "/paquetes", "/pases"].map(title),
     ["Tienda de Fortnite de hoy, pavos y pases — KidStore", "Recarga de pavos — Fortnite — KidStore", "Paquetes — Fortnite — KidStore", "Pases y Club — Fortnite — KidStore"]);
-  assert.deepEqual(jsonLd(await html("/games/fortnite/pases", page())), []);
+  assert.deepEqual(jsonLd(await html("/games/fortnite/pases", await page())), []);
+  // Como los demás juegos: paga en soles, horario y la pregunta de Yape.
+  for (const p of ["/pavos", "/paquetes", "/pases"]) {
+    const text = await html(`/games/fortnite${p}`, await (await loadPage(`app/games/fortnite${p}/page.tsx`)).default());
+    assert.match(text, /¿Puedo pagar con Yape sin usar un código\?/, p);
+    assert.match(text, /espera a la apertura/, p);
+  }
 });

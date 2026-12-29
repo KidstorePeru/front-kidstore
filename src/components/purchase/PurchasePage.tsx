@@ -102,7 +102,7 @@ export default function PurchasePage({ game, section, title, facts, tabs = [], a
             <p className="text-ink">{introLine(game.slug, activeTab, EN)}</p>
             <p className="flex items-start gap-1.5 text-muted">
               <Clock size={15} aria-hidden className="mt-px flex-shrink-0" />
-              <span>{EN ? `Deliveries: ${hoursText(true)}. Outside those hours, your order is delivered when we open.`
+              <span>{EN ? `Deliveries: ${hoursText(true)}. Outside those hours, your order waits until we open.`
                 : `Entregas: ${hoursText(false)}. Fuera de ese horario, tu pedido espera a la apertura.`}</span>
             </p>
           </div>

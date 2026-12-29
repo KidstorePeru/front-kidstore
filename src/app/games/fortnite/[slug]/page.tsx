@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 import FortnitePavosClient from "@/components/game/FortnitePavosClient";
 import FortnitePaquetesClient from "@/components/game/FortnitePaquetesClient";
 import FortnitePasesClient from "@/components/game/FortnitePasesClient";
+import { VisibilityFromServer } from "@/context/VisibilityContext";
 import { ALL_FORTNITE_PRODUCTS, fortniteClock, urlSlug } from "@/data/fortnite";
 import { productMetadata } from "@/lib/gamePages";
+import { siteConfig } from "@/lib/siteConfig";
 
 // Se regenera cada hora: así los paquetes salen ya con las ofertas y los retiros del momento.
 export const revalidate = 3600;
@@ -36,7 +38,11 @@ export default async function FortniteProductPage({ params }: Props) {
   // el producto del enlace llega ya elegido.
   const product = productOf(slug);
   if (!product) notFound();
-  if (product.productType === "pavos") return <FortnitePavosClient slug={product.slug} />;
-  if (product.productType === "paquete") return <FortnitePaquetesClient slug={product.slug} clock={fortniteClock()} />;
-  return <FortnitePasesClient slug={product.slug} />;
+  return (
+    <VisibilityFromServer initial={await siteConfig()}>
+      {product.productType === "pavos" ? <FortnitePavosClient slug={product.slug} />
+        : product.productType === "paquete" ? <FortnitePaquetesClient slug={product.slug} clock={fortniteClock()} />
+        : <FortnitePasesClient slug={product.slug} />}
+    </VisibilityFromServer>
+  );
 }

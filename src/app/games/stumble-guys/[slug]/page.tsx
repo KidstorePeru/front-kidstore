@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ALL_STUMBLE_GUYS_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return productMetadata("stumble-guys", product.tab, `${product.name} — Stumble Guys — KidStore`, `Compra ${product.name} para Stumble Guys con tu ID de usuario, sin contraseña. Entrega en minutos.`);
+  return productMetadata("stumble-guys", product.tab, `${product.name} — Stumble Guys — KidStore`, `Compra ${product.name} para Stumble Guys con tu ID de usuario, sin contraseña. Entrega en minutos.`, product.slug);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).

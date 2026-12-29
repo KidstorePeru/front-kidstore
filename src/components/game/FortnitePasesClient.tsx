@@ -24,6 +24,7 @@ import { useBadge } from "@/i18n";
 import {
   FORTNITE, getTabs, AccessNotice, BotList, GiftNotice, InfoList,
 } from "@/components/game/FortnitePurchaseParts";
+import { yapeFaq } from "./faqs/types";
 import NetPromo from "@/components/purchase/NetPromo";
 import PurchasePage, { Unavailable } from "@/components/purchase/PurchasePage";
 import {
@@ -199,7 +200,8 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
   const byCode = EN ? `as soon as we verify your payment. If you want the code, we send it ${viaChat ? "in your order chat" : "on WhatsApp"}; if we activate it, it's ready in 5–10 minutes.`
     : `apenas verificamos tu pago. Si quieres el código, te lo enviamos ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"}; si lo activamos nosotros, queda listo en 5–10 minutos.`;
   const byXbox = EN ? "5–10 minutes after we verify your payment and get your Xbox account access." : "5–10 minutos después de verificar tu pago y recibir el acceso a tu cuenta de Xbox.";
-  const clubTime = (type === "club-xbox" ? byXbox : type === "club-turquia" ? byCode[0].toUpperCase() + byCode.slice(1) : `Global: ${byCode} ${EN ? "Through Xbox" : "Vía Xbox"}: ${byXbox}`)
+  const withXbox = club.some((o) => o.productType === "club-xbox"); // apagado en el panel: ni se nombra
+  const clubTime = (type === "club-xbox" ? byXbox : type === "club-turquia" || !withXbox ? byCode[0].toUpperCase() + byCode.slice(1) : `Global: ${byCode} ${EN ? "Through Xbox" : "Vía Xbox"}: ${byXbox}`)
     + (EN ? " You don't have to add any bot." : " No tienes que agregar a ningún bot.");
 
   return (
@@ -339,18 +341,18 @@ export default function FortnitePasesClient({ slug }: { slug: string | null }) {
             { title:"Eliges y pagas", text:`Elige el pase, escribe tu Epic ID y paga con Yape, Plin, transferencia, PayPal o Binance Pay${viaChat ? "; luego subes la captura" : ""}.` },
             { title:"Recibes tu regalo", text:"Cumplidas las 48 h, te enviamos el pase como regalo. Acéptalo cuando te aparezca la notificación en Fortnite." },
           ])}
-          // Las dos primeras son de los pases y las otras, del Club: con algo elegido se ven solo las suyas.
+          // Las dos primeras son de los pases y las otras, del Club: con algo elegido se ven solo las suyas. La de Yape sale siempre.
           faqs={(EN ? [
             { q:"How does the pass arrive?", a:"As a gift inside Fortnite. We don't need your password: just add our bots and give us your Epic ID." },
             { q:"Why 48 hours?", a:"Epic Games only allows gifts between friends of at least 48 hours, counted from when you add our bot. If you added it longer ago, we send the gift as soon as we confirm your payment." },
-            { q:"What do I need for the Crew?", a:"Global: nothing when you buy it. After we verify your payment you choose: a code to activate it yourself at kidstoreperu.net (without giving us your account), or we activate it with your Epic Games account access. Through Xbox: an Xbox account linked to Epic Games, with no parental controls (18+)." },
+            { q:"What do I need for the Crew?", a:`${withXbox ? "Global: nothing" : "Nothing"} when you buy it. After we verify your payment you choose: a code to activate it yourself at kidstoreperu.net (without giving us your account), or we activate it with your Epic Games account access.${withXbox ? " Through Xbox: an Xbox account linked to Epic Games, with no parental controls (18+)." : ""}` },
             { q:"How long does the Crew take?", a:clubTime },
           ] : [
             { q:"¿Cómo llega el pase?", a:"Como regalo dentro de Fortnite. No necesitamos tu contraseña: solo agregas a nuestros bots y nos das tu Epic ID." },
             { q:"¿Por qué 48 horas?", a:"Epic Games solo permite regalos entre amigos de al menos 48 horas, contadas desde que agregas a nuestro bot. Si lo agregaste hace más tiempo, te enviamos el regalo apenas confirmemos tu pago." },
-            { q:"¿Qué necesito para el Club?", a:"Global: nada al comprarlo. Cuando verificamos tu pago eliges: un código para activarlo tú mismo en kidstoreperu.net (sin darnos tu cuenta), o que lo activemos nosotros con el acceso a tu cuenta de Epic Games. Vía Xbox: una cuenta de Xbox vinculada a Epic Games, sin controles parentales (18+)." },
+            { q:"¿Qué necesito para el Club?", a:`${withXbox ? "Global: nada" : "Nada"} al comprarlo. Cuando verificamos tu pago eliges: un código para activarlo tú mismo en kidstoreperu.net (sin darnos tu cuenta), o que lo activemos nosotros con el acceso a tu cuenta de Epic Games.${withXbox ? " Vía Xbox: una cuenta de Xbox vinculada a Epic Games, sin controles parentales (18+)." : ""}` },
             { q:"¿Cuánto demora el Club?", a:clubTime },
-          ]).filter((_, i) => !p || (i < 2) === gift)}
+          ]).filter((_, i) => !p || (i < 2) === gift).concat(yapeFaq(EN))}
         />}
       summary={
         <OrderSummary

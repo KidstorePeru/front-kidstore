@@ -107,7 +107,7 @@ export default function GamesGrid({ games, ask = true, eager = 0, tabs = false, 
     // Con pestañas, cada juego ocupa dos filas (tarjeta y enlaces): así las tarjetas de una fila miden lo mismo.
     <div className={`grid grid-cols-3 ${tabs ? "gap-x-2.5 sm:gap-x-4" : "gap-2.5 sm:gap-4"} md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 ${className}`}>
       {games.map((game, i) => tabs
-        ? <div key={game.id} className="row-span-2 grid grid-rows-subgrid pb-2.5 sm:pb-4"><GameCard game={game} eager={i < eager} /><SubTabs game={game} /></div>
+        ? <div key={game.id} className="row-span-2 grid grid-rows-subgrid content-start pb-2.5 sm:pb-4"><GameCard game={game} eager={i < eager} /><SubTabs game={game} /></div>
         : <GameCard key={game.id} game={game} eager={i < eager} />)}
       {ask && <AskTile n={games.length} />}
     </div>

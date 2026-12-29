@@ -1,5 +1,7 @@
 import FortnitePasesClient from "@/components/game/FortnitePasesClient";
+import { VisibilityFromServer } from "@/context/VisibilityContext";
 import { pageMetadata } from "@/lib/seo";
+import { siteConfig } from "@/lib/siteConfig";
 
 // Página de la pestaña "Pases": pases de temporada (regalo) y Club de Fortnite, sin nada elegido.
 export const metadata = pageMetadata({
@@ -9,6 +11,6 @@ export const metadata = pageMetadata({
   game: "fortnite",
 });
 
-export default function FortnitePasesPage() {
-  return <FortnitePasesClient slug={null} />;
+export default async function FortnitePasesPage() {
+  return <VisibilityFromServer initial={await siteConfig()}><FortnitePasesClient slug={null} /></VisibilityFromServer>;
 }

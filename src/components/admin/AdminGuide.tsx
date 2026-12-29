@@ -38,7 +38,7 @@ const STEPS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
 const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   {
     Icon: KeyRound, t: "info", title: "Entrando a su cuenta",
-    body: <>Pavos, paquetes, Club vía Xbox y la mayoría de juegos. El cliente envía el acceso con el <b>botón seguro</b> del chat. Si llega un código de verificación, usa el atajo <b>«Pedir código»</b> (ya dice de dónde llega: Epic, Riot, HoYoverse…); mientras estás dentro, <b>«No inicies sesión»</b>. En <b>Brawl Stars</b> no hay contraseña: te envía el correo de su Supercell ID; pregúntale <b>«¿Estás atento?»</b>, entra y pídele el código que le llega. En Wild Rift y League of Legends la cuenta debe ser de <b>LAN o LAS</b>; los pedidos <b>«Región Ucrania»</b> se compran en grivnas desde la PC, en su cuenta con esa región.</>,
+    body: <>Pavos, paquetes, Club vía Xbox y la mayoría de juegos. El cliente envía el acceso con el <b>botón seguro</b> del chat. Si llega un código de verificación, usa el atajo <b>«Pedir código»</b> (ya dice de dónde llega: Epic, Riot, HoYoverse…); mientras estás dentro, <b>«No inicies sesión»</b>. En <b>Brawl Stars</b> no hay contraseña: te envía el correo de su Supercell ID; pregúntale <b>«¿Estás atento?»</b>, entra y pídele el código que le llega. En League of Legends la cuenta debe ser de <b>LAN o LAS</b> y en Wild Rift, de <b>Latinoamérica</b>; los pedidos <b>«Región Ucrania»</b> se compran en grivnas desde la PC, en su cuenta con esa región.</>,
   },
   {
     Icon: Ticket, t: "cyan", title: "Club de Fortnite Global: con código o con su cuenta",

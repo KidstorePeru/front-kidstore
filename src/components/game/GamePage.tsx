@@ -5,6 +5,7 @@ import MarvelRivalsBuyClient from "./MarvelRivalsBuyClient";
 import PokemonGoBuyClient, { type PokemonGoGroup } from "./PokemonGoBuyClient";
 import WildRiftBuyClient, { type WildRiftGroup } from "./WildRiftBuyClient";
 import type { BuyGameId } from "./gameBuyConfigs";
+import { VisibilityFromServer } from "@/context/VisibilityContext";
 import { gameSchema } from "@/lib/gameSchema";
 import { siteConfig } from "@/lib/siteConfig";
 import { pageFaqs } from "./faqs";
@@ -20,12 +21,13 @@ const COMMON: Record<string, BuyGameId> = {
 interface Props { game: string; tab: string; slug?: string | null }
 
 export default async function GamePage(props: Props) {
-  const schema = gameSchema(props.game, props.tab, await siteConfig());
+  const overrides = await siteConfig();
+  const schema = gameSchema(props.game, props.tab, overrides);
   return (
-    <>
+    <VisibilityFromServer initial={overrides}>
       {schema.map((s, i) => <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(s).replace(/</g, "\\u003c") }} />)}
       <Page {...props} />
-    </>
+    </VisibilityFromServer>
   );
 }
 
