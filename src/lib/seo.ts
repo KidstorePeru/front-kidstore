@@ -5,6 +5,11 @@ import type { Metadata } from "next";
 // Si una página define su `openGraph`, Next reemplaza ENTERO el del layout raíz: por eso aquí se
 // repiten el tipo, el idioma, el nombre del sitio y la imagen (app/opengraph-image.png).
 
+// La portada (y las páginas sin título propio). Primero los juegos que esta web quiere mostrar en Google; Fortnite, después.
+export const HOME_TITLE = "Recarga de juegos en Perú con Yape y Plin | KidStore";
+export const HOME_DESCRIPTION =
+  "Robux, Diamantes de Free Fire, RP de League of Legends y más juegos en soles. También pavos de Fortnite. Paga con Yape, Plin, transferencia o PayPal.";
+
 const OG_IMAGE = { url: "/opengraph-image.png", width: 1200, height: 630, alt: "KidStore" };
 
 export function pageMetadata({ title, description, path, noIndex = false }: {
@@ -57,10 +62,3 @@ export const GROUP_PAGES: Record<string, Record<string, string>> = {
 /** Ruta de la página de una pestaña (si no tiene página propia, la del juego). */
 export const groupPath = (game: string, tab: string | undefined) =>
   (tab && GROUP_PAGES[game]?.[tab]) || `/games/${game}`;
-
-/**
- * Página de un producto (/games/<juego>/<slug>): muestra lo mismo que la página de su pestaña con
- * el producto ya elegido, así que su dirección canónica es la de la pestaña.
- */
-export const productMetadata = (game: string, tab: string | undefined, title: string, description: string) =>
-  pageMetadata({ title, description, path: groupPath(game, tab) });

@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Página de Genshin Impact: primera pestaña, en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Cristales de Génesis — Genshin Impact — KidStore",
-  description: "Recarga Cristales de Génesis de Genshin Impact en soles. Todos los servidores, entrega en minutos y pago seguro.",
-  path: "/games/genshin-impact",
-});
+export const generateMetadata = () => tabMetadata("genshin-impact", "cristales");
 
 export default function GenshinImpactPage() {
-  return <GameBuyClient game="genshin" group="cristales" slug={null} />;
+  return <GamePage game="genshin-impact" tab="cristales" />;
 }

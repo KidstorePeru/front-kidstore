@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Página de League of Legends: primera pestaña, en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "RP — League of Legends — KidStore",
-  description: "Recarga RP de League of Legends en soles para cuentas de LAN y LAS. Entrega en minutos y pago seguro.",
-  path: "/games/league-of-legends",
-});
+export const generateMetadata = () => tabMetadata("league-of-legends", "rp");
 
 export default function LeagueOfLegendsPage() {
-  return <GameBuyClient game="lol" group="rp" slug={null} />;
+  return <GamePage game="league-of-legends" tab="rp" />;
 }

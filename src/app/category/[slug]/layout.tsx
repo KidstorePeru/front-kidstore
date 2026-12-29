@@ -13,8 +13,9 @@ export async function generateMetadata({ params }: Omit<Props, "children">): Pro
   if (!cat) return { title: "Categoría — KidStore" };
   return pageMetadata({
     title: `${cat.name} — KidStore`,
-    description: `${cat.name}: recargas al mejor precio en Perú. Entrega rápida y pago seguro.`,
+    description: `Recargas de juegos en soles: ${cat.name}. Paga con Yape, Plin o transferencia.`,
     path: `/category/${cat.slug}`,
+    noIndex: true, // sirven para navegar, pero repiten /games: Google no las guarda y sí sigue sus enlaces
   });
 }
 

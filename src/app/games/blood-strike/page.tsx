@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Página de Blood Strike: primera pestaña, en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Oro — Blood Strike — KidStore",
-  description: "Recarga Oro de Blood Strike con tu ID de jugador, sin contraseña. Entrega en minutos y pago seguro.",
-  path: "/games/blood-strike",
-});
+export const generateMetadata = () => tabMetadata("blood-strike", "oro");
 
 export default function BloodStrikePage() {
-  return <GameBuyClient game="bloodstrike" group="oro" slug={null} />;
+  return <GamePage game="blood-strike" tab="oro" />;
 }

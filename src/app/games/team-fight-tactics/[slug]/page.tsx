@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import GameBuyClient from "@/components/game/GameBuyClient";
+import GamePage from "@/components/game/GamePage";
 import { ALL_TFT_PRODUCTS } from "@/data/tft";
-import { productMetadata } from "@/lib/seo";
+import { productMetadata } from "@/lib/gamePages";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -25,5 +25,5 @@ export default async function TeamfightTacticsProductPage({ params }: Props) {
   const { slug } = await params;
   const product = ALL_TFT_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
-  return <GameBuyClient game="tft" group={product.tab} slug={slug} />;
+  return <GamePage game="team-fight-tactics" tab={product.tab} slug={slug} />;
 }

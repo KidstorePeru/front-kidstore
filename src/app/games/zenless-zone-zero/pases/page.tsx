@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Pestaña "pases", en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Inter-Knot Membership — Zenless Zone Zero — KidStore",
-  description: "Inter-Knot Membership de Zenless Zone Zero en soles. Entrega en minutos.",
-  path: "/games/zenless-zone-zero/pases",
-});
+export const generateMetadata = () => tabMetadata("zenless-zone-zero", "pases");
 
 export default function ZenlessZoneZeroPasesPage() {
-  return <GameBuyClient game="zzz" group="pases" slug={null} />;
+  return <GamePage game="zenless-zone-zero" tab="pases" />;
 }

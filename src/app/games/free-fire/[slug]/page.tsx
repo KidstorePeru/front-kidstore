@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import GameBuyClient from "@/components/game/GameBuyClient";
+import GamePage from "@/components/game/GamePage";
 import { ALL_FREE_FIRE_PRODUCTS } from "@/data/freefire";
-import { productMetadata } from "@/lib/seo";
+import { productMetadata } from "@/lib/gamePages";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -25,5 +25,5 @@ export default async function FreeFireProductPage({ params }: Props) {
   const { slug } = await params;
   const product = ALL_FREE_FIRE_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
-  return <GameBuyClient game="freefire" group={product.tab} slug={slug} />;
+  return <GamePage game="free-fire" tab={product.tab} slug={slug} />;
 }

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import GameBuyClient from "@/components/game/GameBuyClient";
+import GamePage from "@/components/game/GamePage";
 import { ALL_HOK_PRODUCTS } from "@/data/honorofkings";
-import { productMetadata } from "@/lib/seo";
+import { productMetadata } from "@/lib/gamePages";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -25,5 +25,5 @@ export default async function HonorofKingsProductPage({ params }: Props) {
   const { slug } = await params;
   const product = ALL_HOK_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
-  return <GameBuyClient game="hok" group={product.tab} slug={slug} />;
+  return <GamePage game="honor-of-kings" tab={product.tab} slug={slug} />;
 }

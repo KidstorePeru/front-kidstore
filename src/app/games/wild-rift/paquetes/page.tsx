@@ -1,13 +1,9 @@
-import WildRiftBuyClient from "@/components/game/WildRiftBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Pestaña "Paquetes": todos los paquetes en una página, sin ninguno elegido.
-export const metadata = pageMetadata({
-  title: "Paquetes — Wild Rift — KidStore",
-  description: "Paquetes de League of Legends: Wild Rift en soles. Cuentas LAN y LAS, entrega en 5–10 minutos y pago seguro.",
-  path: "/games/wild-rift/paquetes",
-});
+export const generateMetadata = () => tabMetadata("wild-rift", "bundles");
 
 export default function WildRiftPaquetesPage() {
-  return <WildRiftBuyClient group="bundles" slug={null} />;
+  return <GamePage game="wild-rift" tab="bundles" />;
 }

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import GameBuyClient from "@/components/game/GameBuyClient";
+import GamePage from "@/components/game/GamePage";
 import { ALL_ROCKET_LEAGUE_PRODUCTS } from "@/data/rocketleague";
-import { productMetadata } from "@/lib/seo";
+import { productMetadata } from "@/lib/gamePages";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -25,5 +25,5 @@ export default async function RocketLeagueProductPage({ params }: Props) {
   const { slug } = await params;
   const product = ALL_ROCKET_LEAGUE_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
-  return <GameBuyClient game="rocketleague" group={product.tab} slug={slug} />;
+  return <GamePage game="rocket-league" tab={product.tab} slug={slug} />;
 }

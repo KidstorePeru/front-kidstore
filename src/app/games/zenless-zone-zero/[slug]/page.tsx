@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import GameBuyClient from "@/components/game/GameBuyClient";
+import GamePage from "@/components/game/GamePage";
 import { ALL_ZZZ_PRODUCTS } from "@/data/zenlesszonezero";
-import { productMetadata } from "@/lib/seo";
+import { productMetadata } from "@/lib/gamePages";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -25,5 +25,5 @@ export default async function ZenlessZoneZeroProductPage({ params }: Props) {
   const { slug } = await params;
   const product = ALL_ZZZ_PRODUCTS.find((p) => p.slug === slug);
   if (!product) notFound();
-  return <GameBuyClient game="zzz" group={product.tab} slug={slug} />;
+  return <GamePage game="zenless-zone-zero" tab={product.tab} slug={slug} />;
 }

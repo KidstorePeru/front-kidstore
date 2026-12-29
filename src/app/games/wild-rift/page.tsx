@@ -1,13 +1,9 @@
-import WildRiftBuyClient from "@/components/game/WildRiftBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Pestaña "Wild Cores": todas las cantidades en una página, sin ninguna elegida.
-export const metadata = pageMetadata({
-  title: "Wild Cores — Wild Rift — KidStore",
-  description: "Recarga Wild Cores de League of Legends: Wild Rift en soles. Cuentas LAN y LAS, entrega en 5–10 minutos y pago seguro.",
-  path: "/games/wild-rift",
-});
+export const generateMetadata = () => tabMetadata("wild-rift", "cores");
 
 export default function WildRiftPage() {
-  return <WildRiftBuyClient group="cores" slug={null} />;
+  return <GamePage game="wild-rift" tab="cores" />;
 }

@@ -696,9 +696,6 @@ export const GAME_DEFS = {
                 "According to Garena, you can recover that day's Diamonds within the next 7 days by paying with in-game Gold."] },
           { q: ["¿Las tarjetas cuentan para la recarga acumulada?", "Do memberships count towards accumulated top-up events?"],
             a: ["No. Garena no cuenta las tarjetas en esos eventos.", "No. Garena doesn't count memberships in those events."] },
-          { q: ["¿El Pase Booyah trae niveles?", "Does the Booyah Pass include levels?"],
-            a: ["No. Desbloquea las recompensas premium de la temporada y los niveles los subes jugando. Los 50 niveles al instante son del Premium Plus, que es otro producto.",
-                "No. It unlocks the season's premium rewards and you level up by playing. The 50 instant levels come with Premium Plus, which is a different product."] },
         ] })
       : directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu ID de jugador", " and enter your Player ID"],
         work: ["Revisamos la captura y cargamos tus Diamantes con tu ID de jugador.", "We check the screenshot and load your Diamonds with your Player ID."],

@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ChevronRight, CreditCard, Gamepad2, Gift, Globe2, Lock, PauseCircle, ShieldCheck, UserRound, Zap, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Clock, CreditCard, Gamepad2, Gift, Globe2, Lock, PauseCircle, ShieldCheck, UserRound, Zap, type LucideIcon } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import CustomerReviews from "@/components/reviews/CustomerReviews";
@@ -12,6 +12,8 @@ import ReviewBadge from "@/components/reviews/ReviewBadge";
 import { coverCrop } from "@/components/ui/GameCard";
 import { usePreferences } from "@/context/PreferencesContext";
 import { games } from "@/data";
+import { introLine } from "@/lib/gameIntro";
+import { hoursText } from "@/lib/serviceHours";
 import { PurchaseTabs, type PurchaseTab } from "./PurchaseKit";
 
 const ICONS = { fast: Zap, safe: ShieldCheck, lock: Lock, region: Globe2, gift: Gift, user: UserRound, pay: CreditCard, game: Gamepad2 } satisfies Record<string, LucideIcon>;
@@ -94,7 +96,16 @@ export default function PurchasePage({ game, section, title, facts, tabs = [], a
       <Navbar />
       <main style={{ background:"var(--bg)", minHeight:"100vh" }}>
         {withTabs && <PurchaseTabs tabs={tabs} active={activeTab ?? ""} />}
-        <GameHeader EN={EN} game={game} section={section} title={title} facts={facts} />
+        <GameHeader EN={EN} game={game} section={section} title={title} facts={facts}>
+          <div className="mt-3 space-y-1.5 text-[13px] leading-snug sm:pl-[116px] sm:text-sm">
+            <p className="text-ink">{introLine(game.slug, activeTab, EN)}</p>
+            <p className="flex items-start gap-1.5 text-muted">
+              <Clock size={15} aria-hidden className="mt-px flex-shrink-0" />
+              <span>{EN ? `Deliveries: ${hoursText(true)}. Outside those hours, your order is delivered when we open.`
+                : `Entregas: ${hoursText(false)}. Fuera de ese horario, tu pedido espera a la apertura.`}</span>
+            </p>
+          </div>
+        </GameHeader>
         <div className="mx-auto max-w-[1200px] px-3 py-4 sm:px-4 lg:px-8 lg:py-8">
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_368px] lg:gap-6">
             <div className="contents lg:flex lg:flex-col lg:gap-6">

@@ -14,6 +14,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
+import { pageTitle } from "@/lib/gameTitles";
 import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import PurchasePage, { Unavailable, accessFact } from "@/components/purchase/PurchasePage";
@@ -23,11 +24,13 @@ import {
 import { isPlayerId } from "@/components/purchase/typed";
 import { PlayerCheck, lookNotice, playerCheckError, regionError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 import { useKeptChoice } from "@/components/purchase/useKeptChoice";
+import { usePageFaqs } from "./faqs/usePageFaqs";
+import type { PageFaq } from "./faqs/types";
 
 const SLUG = "marvel-rivals";
 const GAME = { slug: SLUG, name: "Marvel Rivals" };
 
-export default function MarvelRivalsBuyClient({ slug }: { slug: string | null }) {
+export default function MarvelRivalsBuyClient({ slug, faqs }: { slug: string | null; faqs: PageFaq[] }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
   const badge = useBadge();
@@ -36,6 +39,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   const { toggle: toggleWish, isWished } = useWishlist();
 
   const vis = useGameVisibility(SLUG);
+  const pageFaqs = usePageFaqs(SLUG, faqs);
   const { overrides } = useVisibility();
   const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.marvelrivals); // pedido con captura + chat en la web
   const options = vis.filterProducts(LATTICES);
@@ -56,9 +60,8 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
   const uidRef = useRef<HTMLDivElement>(null);
 
   const title = p ? (EN ? p.nameEN || p.name : p.name) : "";
-  useEffect(() => {
-    document.title = `${p ? p.name : "Lattices"} — Marvel Rivals — KidStore`;
-  }, [p]);
+  const browserTitle = pageTitle(GAME, "lattices", p);
+  useEffect(() => { document.title = browserTitle; }, [browserTitle]);
   if (hidden) return <Unavailable game={GAME} />;
 
   const state: BuyState = !p ? "choose" : isPlayerId(uid) ? "ready" : "data";
@@ -141,7 +144,7 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
 
   return (
     <PurchasePage
-      game={GAME} section="Lattices"
+      game={GAME} section="Lattices" activeTab="lattices"
       title={EN ? "Marvel Rivals Lattices top-up" : "Recarga de Lattices de Marvel Rivals"}
       facts={[
         { icon: "fast", text: EN ? "In minutes" : "En minutos" },
@@ -199,13 +202,13 @@ export default function MarvelRivalsBuyClient({ slug }: { slug: string | null })
               : { title:"Los cargamos", text:"Recargamos tu cuenta con tu UID. No tienes que darnos ningún acceso." },
             { title:"Recibes tus Lattices", text:"Llegan a tu cuenta en pocos minutos." },
           ]}
-          faqs={EN ? [
+          faqs={[...(EN ? [
             { q:"Which regions does it work for?", a:"Accounts from any region (Global)." },
             { q:"What if I typed the wrong UID?", a:`Lattices are loaded to the UID you enter, so check it before paying. If you notice a mistake, message us right away ${viaChat ? "in your order chat" : "on WhatsApp"}: once loaded to another UID, they can't be recovered.` },
           ] : [
             { q:"¿Para qué regiones sirve?", a:"Para cuentas de cualquier región (Global)." },
             { q:"¿Y si escribí mal mi UID?", a:`Los Lattices se cargan al UID que escribas, así que revísalo antes de pagar. Si notas un error, escríbenos de inmediato ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"}: si ya se cargaron a otro UID, no se pueden recuperar.` },
-          ]}
+          ]), ...pageFaqs]}
         />}
       summary={
         <OrderSummary

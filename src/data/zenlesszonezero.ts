@@ -43,7 +43,7 @@ export const FOTOGRAMAS: ZZZProduct[] = [
 ];
 
 export const PASES: ZZZProduct[] = [
-  { id:"zzp1", name:"Inter-Knot Membership", nameEN:"Inter-Knot Membership", subtitle:"30 días · 300 Polychromes + 150 diarios", subtitleEN:"30 days · 300 Polychromes + 150 daily", priceOld:22.99, price:17.99, badge:"Popular", img:"/zenless-zone-zero/inter-knot-membership-v2.webp", description:"La suscripción más rentable de ZZZ. Recibes 300 Polychromes al activar y 150 adicionales cada día.", descriptionEN:"The most cost-effective ZZZ subscription. Receive 300 Polychromes on activation and 150 additional each day.", slug:"inter-knot-membership", format:"Digital", region:"América", tab:"pases", tabLabel:"Pases", tabLabelEN:"Passes", productType:"pase" },
+  { id:"zzp1", name:"Inter-Knot Membership", nameEN:"Inter-Knot Membership", subtitle:"30 días · 300 Polychromes + 150 diarios", subtitleEN:"30 days · 300 Polychromes + 150 daily", priceOld:22.99, price:17.99, badge:"Popular", img:"/zenless-zone-zero/inter-knot-membership-v2.webp", description:"300 Fotogramas al activarse y 90 Películas cada día que entres, durante 30 días.", descriptionEN:"300 Monochrome on activation and 90 Polychrome each day you log in, for 30 days.", slug:"inter-knot-membership", format:"Digital", region:"América", tab:"pases", tabLabel:"Pases", tabLabelEN:"Passes", productType:"pase" },
 ];
 
 export const ALL_ZZZ_PRODUCTS: ZZZProduct[] = [...FOTOGRAMAS, ...PASES];

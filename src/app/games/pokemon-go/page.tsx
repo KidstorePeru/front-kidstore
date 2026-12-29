@@ -1,12 +1,8 @@
-import PokemonGoBuyClient from "@/components/game/PokemonGoBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
-export const metadata = pageMetadata({
-  title: "Pokémonedas — Pokémon GO — KidStore",
-  description: "Recarga Pokémonedas de Pokémon GO en soles. Cuentas de cualquier región, entrega en minutos y pago seguro.",
-  path: "/games/pokemon-go",
-});
+export const generateMetadata = () => tabMetadata("pokemon-go", "coins");
 
 export default function PokemonGoPage() {
-  return <PokemonGoBuyClient group="coins" slug={null} />;
+  return <GamePage game="pokemon-go" tab="coins" />;
 }

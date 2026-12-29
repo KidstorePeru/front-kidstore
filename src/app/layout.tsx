@@ -16,6 +16,7 @@ import { themeBootScript } from "@/lib/themeBoot";
 import { breakBootScript, nextBreak } from "@/lib/breakBoot";
 import BreakBar from "@/components/layout/BreakBar";
 import { CONTACT_EMAIL, SITE_URL, SOCIAL } from "@/config/site";
+import { HOME_DESCRIPTION, HOME_TITLE } from "@/lib/seo";
 
 // Versión de las hojas de temporada (public/seasons/*.css) según su contenido, para que el
 // navegador no use una copia vieja tras publicar cambios.
@@ -32,14 +33,8 @@ const BREAK = nextBreak();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "KidStore — Recarga tus juegos favoritos al mejor precio",
-  description:
-    "Recarga V-Bucks, Robux, Cristales de Génesis, Wild Cores y más al mejor precio de Perú. " +
-    "Entrega rápida y pago 100% seguro con Yape, Plin, BCP, PayPal y Binance.",
-  keywords: [
-    "recarga juegos", "V-Bucks", "Robux", "Cristales de Génesis", "Wild Rift",
-    "Fortnite Perú", "recargas gaming", "KidStore",
-  ],
+  title: HOME_TITLE,
+  description: HOME_DESCRIPTION,
   applicationName: "KidStore",
   // Sin título, descripción ni url: cada página pone los suyos (lib/seo.ts → pageMetadata) y, si
   // no, Next usa su `title`/`description`. Antes todas las páginas compartían los de la portada.

@@ -3,7 +3,7 @@ import FortnitePavosClient from "@/components/game/FortnitePavosClient";
 import FortnitePaquetesClient from "@/components/game/FortnitePaquetesClient";
 import FortnitePasesClient from "@/components/game/FortnitePasesClient";
 import { ALL_FORTNITE_PRODUCTS, fortniteClock, urlSlug } from "@/data/fortnite";
-import { productMetadata } from "@/lib/seo";
+import { productMetadata } from "@/lib/gamePages";
 
 // Se regenera cada hora: así los paquetes salen ya con las ofertas y los retiros del momento.
 export const revalidate = 3600;

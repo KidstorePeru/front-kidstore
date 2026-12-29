@@ -2,10 +2,10 @@ import AllGamesClient from "@/components/game/AllGamesClient";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Todos los juegos — KidStore",
+  title: "Todos los juegos para recargar en soles | KidStore",
   description:
-    "Explora el catálogo completo de recargas de KidStore: Fortnite, Roblox, Genshin Impact, " +
-    "Wild Rift, Marvel Rivals y más. Entrega rápida y pago seguro.",
+    "Elige tu juego y recarga en soles: Roblox, Free Fire, Mobile Legends, League of Legends, " +
+    "Genshin Impact, Fortnite y más. Paga con Yape, Plin o transferencia.",
   path: "/games",
 });
 

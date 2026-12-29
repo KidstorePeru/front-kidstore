@@ -7,7 +7,7 @@
 // Solo se pregunta con qué inicia sesión: el acceso a la cuenta se pide DESPUÉS de pagar (muchas
 // cuentas tienen verificación en dos pasos). Con el interruptor "Wild Rift" del panel encendido se
 // envía con el botón seguro del chat del pedido (cifrado, se borra al terminar); apagado, por
-// WhatsApp. Solo cuentas LAN y LAS.
+// WhatsApp. Solo cuentas de Latinoamérica: en Wild Rift no hay LAN y LAS (eso es de League of Legends en PC).
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Coins, Globe2, Package } from "lucide-react";
@@ -17,6 +17,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
+import { pageTitle } from "@/lib/gameTitles";
 import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
@@ -26,6 +27,8 @@ import {
 } from "@/components/purchase/PurchaseKit";
 import { oneOf } from "@/components/purchase/again";
 import { useKeptChoice } from "@/components/purchase/useKeptChoice";
+import { usePageFaqs } from "./faqs/usePageFaqs";
+import type { PageFaq } from "./faqs/types";
 
 const SLUG = "wild-rift";
 const GAME = { slug: SLUG, name: "Wild Rift" };
@@ -45,7 +48,7 @@ function topUps(p: WildRiftProduct | null): number {
   return n > 10000 ? Math.round(n / 10000) : 0;
 }
 
-export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGroup; slug: string | null }) {
+export default function WildRiftBuyClient({ group, slug, faqs }: { group: WildRiftGroup; slug: string | null; faqs: PageFaq[] }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
   const badge = useBadge();
@@ -55,6 +58,7 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
   const cores = group === "cores";
 
   const vis = useGameVisibility(SLUG);
+  const pageFaqs = usePageFaqs(SLUG, faqs);
   const { overrides } = useVisibility();
   const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.wildrift); // acceso por el chat del pedido (no WhatsApp)
   const TABS = vis.filterTabs([
@@ -85,9 +89,8 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
 
   const title = p ? (EN ? p.nameEN || p.name : p.name) : "";
   const sectionLabel = cores ? "Wild Cores" : (EN ? "Bundles" : "Paquetes");
-  useEffect(() => {
-    document.title = `${p ? p.name : sectionLabel} — Wild Rift — KidStore`;
-  }, [p, sectionLabel]);
+  const browserTitle = pageTitle(GAME, group, p);
+  useEffect(() => { document.title = browserTitle; }, [browserTitle]);
   if (hidden) return <Unavailable game={GAME} others={TABS.filter((t) => t.id !== group)} />;
 
   const state: BuyState = !p ? "choose" : platform ? "ready" : "data";
@@ -164,7 +167,7 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
       facts={[
         { icon: "fast", text: EN ? "In 5–10 minutes" : "En 5–10 minutos" },
         accessFact(EN, viaChat, true),
-        { icon: "region", text: EN ? "LAN and LAS accounts only" : "Solo cuentas LAN y LAS" },
+        { icon: "region", text: EN ? "Latin America accounts only" : "Solo cuentas de Latinoamérica" },
       ]}
       steps={<>
         <Step ref={optionRef} n={1} title={cores ? (EN ? "Choose the amount" : "Elige la cantidad") : (EN ? "Choose the bundle" : "Elige el paquete")} done={!!p}>
@@ -191,9 +194,9 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
               options={PLATFORMS.map((pl) => ({ id: pl.id, label: pl.label, icon: <PlatformIcon id={pl.id} size={18} /> }))}
             />
             <NoticeBox tone="warn" icon={<Globe2 size={19} />}
-              title={EN ? "LAN and LAS accounts only" : "Solo cuentas LAN y LAS"}>
-              {EN ? "Your account must be on the Latin America North (LAN) or South (LAS) server. We can't top up accounts from other regions."
-                  : "Tu cuenta debe ser del servidor Latinoamérica Norte (LAN) o Sur (LAS). No podemos recargar cuentas de otras regiones."}
+              title={EN ? "Latin America accounts only" : "Solo cuentas de Latinoamérica"}>
+              {EN ? "Your account must be from the Latin America region. We can't top up accounts from other regions."
+                  : "Tu cuenta debe ser de la región Latinoamérica. No podemos recargar cuentas de otras regiones."}
             </NoticeBox>
             <AccessNotice viaChat={viaChat} EN={EN} account="Wild Rift" />
           </div>
@@ -213,21 +216,21 @@ export default function WildRiftBuyClient({ group, slug }: { group: WildRiftGrou
               : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
             { title: cores ? "Recibes tus Wild Cores" : "Recibes tu paquete", text: cores ? "Llegan a tu cuenta en 5–10 minutos." : "Llega a tu cuenta en 5–10 minutos." },
           ]}
-          faqs={EN ? [
-            { q:"Is there any requirement?", a:"Your account must be on LAN or LAS, and we need access to the account you use to sign in to Wild Rift (Riot, Google, Facebook or Xbox)." },
+          faqs={[...(EN ? [
+            { q:"Is there any requirement?", a:"Your account must be from Latin America, and we need access to the account you use to sign in to Wild Rift (Riot, Google, Facebook or Xbox)." },
             { q:"Why will you ask me for a code?", a:`Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the top-up.` },
             ...(cores ? [{ q:"How are 20,000 or more delivered?", a:"In several top-ups of 10,000. For example, 30,000 = 3 top-ups of 10,000." }] : []),
           ] : [
-            { q:"¿Hay algún requisito?", a:"Que tu cuenta sea de LAN o LAS y darnos acceso a la cuenta con la que inicias sesión en Wild Rift (Riot, Google, Facebook o Xbox)." },
+            { q:"¿Hay algún requisito?", a:"Que tu cuenta sea de Latinoamérica y darnos acceso a la cuenta con la que inicias sesión en Wild Rift (Riot, Google, Facebook o Xbox)." },
             { q:"¿Por qué me pedirán un código?", a:`Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos la recarga.` },
             ...(cores ? [{ q:"¿Cómo se entregan 20.000 o más?", a:"En varias recargas de 10.000. Por ejemplo, 30.000 = 3 recargas de 10.000." }] : []),
-          ]}
+          ]), ...pageFaqs]}
         />}
       summary={
         <OrderSummary
           img={p?.img} title={p ? title : chooseText} state={state}
           rows={p ? [
-            { label: EN ? "Region" : "Región", value: "LAN / LAS" },
+            { label: EN ? "Region" : "Región", value: EN ? "Latin America" : "Latinoamérica" },
             ...(parts ? [{ label: EN ? "Delivered as" : "Se entrega en", value: EN ? `${parts} top-ups of 10,000` : `${parts} recargas de 10.000` }] : []),
             { label: EN ? "Delivery" : "Entrega", value: EN ? "5–10 minutes" : "5–10 minutos" },
           ] : []}

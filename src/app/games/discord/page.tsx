@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Página de Discord: primera pestaña, en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Discord Nitro — KidStore",
-  description: "Discord Nitro en soles. Entrega de 1 a 12 horas y pago seguro.",
-  path: "/games/discord",
-});
+export const generateMetadata = () => tabMetadata("discord", "nitro");
 
 export default function DiscordPage() {
-  return <GameBuyClient game="discord" group="nitro" slug={null} />;
+  return <GamePage game="discord" tab="nitro" />;
 }

@@ -15,6 +15,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
+import { pageTitle } from "@/lib/gameTitles";
 import { PROOF_FLOW_KEYS, cleanZone, codeLogin, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
@@ -26,9 +27,11 @@ import {
 import { MAX_LINK, isBlank } from "@/components/purchase/typed";
 import { PlayerCheck, lookNotice, playerCheckError, regionError, usePlayerCheck } from "@/components/purchase/PlayerCheck";
 import { useKeptChoice } from "@/components/purchase/useKeptChoice";
+import { usePageFaqs } from "./faqs/usePageFaqs";
+import type { PageFaq } from "./faqs/types";
 import { GAME_DEFS, type BuyGameId, type GameDef, type Sel, fromOrder, groupHref } from "./gameBuyConfigs";
 
-export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; group: string; slug: string | null }) {
+export default function GameBuyClient({ game, group, slug, faqs }: { game: BuyGameId; group: string; slug: string | null; faqs: PageFaq[] }) {
   const def: GameDef = GAME_DEFS[game];
   const { lang } = usePreferences();
   const EN = lang === "EN";
@@ -39,6 +42,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   const { toggle: toggleWish, isWished } = useWishlist();
 
   const vis = useGameVisibility(def.slug);
+  const pageFaqs = usePageFaqs(def.slug, faqs);
   const { overrides } = useVisibility();
   const viaChat = flowOn(overrides, PROOF_FLOW_KEYS[def.flow]); // pedido con captura + chat en la web
   const TABS = vis.filterTabs(def.groups.map((g) => ({ id: g.id, label: L(g.tab), icon: g.icon })))
@@ -74,9 +78,8 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
   const confirmRef = useRef<HTMLLabelElement>(null);
 
   const title = p ? (EN ? p.nameEN || p.name : p.name) : "";
-  useEffect(() => {
-    document.title = `${p ? p.name : g.section[0]} — ${def.name} — KidStore`;
-  }, [p, g, def.name]);
+  const browserTitle = pageTitle(def, g.id, p);
+  useEffect(() => { document.title = browserTitle; }, [browserTitle]);
 
   const tabs = TABS.map((t) => t.id);
   const plan = def.plan({ group: g.id, item: p, sel, EN, viaChat, tabs });
@@ -323,7 +326,7 @@ export default function GameBuyClient({ game, group, slug }: { game: BuyGameId; 
           </Step>
         )}
       </>}
-      how={<HowItWorks steps={plan.how.steps} faqs={plan.how.faqs} />}
+      how={<HowItWorks steps={plan.how.steps} faqs={[...plan.how.faqs, ...pageFaqs]} />}
       summary={
         <OrderSummary
           img={p?.img} imgFit={def.imgFit} title={p ? title : chooseText}

@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Página de Brawl Stars: primera pestaña, en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Gemas — Brawl Stars — KidStore",
-  description: "Recarga Gemas de Brawl Stars en soles. Entramos a tu cuenta con un código, sin contraseña. Entrega en minutos y pago seguro.",
-  path: "/games/brawl-stars",
-});
+export const generateMetadata = () => tabMetadata("brawl-stars", "gemas");
 
 export default function BrawlStarsPage() {
-  return <GameBuyClient game="brawl" group="gemas" slug={null} />;
+  return <GamePage game="brawl-stars" tab="gemas" />;
 }

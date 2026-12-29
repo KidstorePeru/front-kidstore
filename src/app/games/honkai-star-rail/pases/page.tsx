@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Pestaña "pases", en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Pase del Expreso — Honkai: Star Rail — KidStore",
-  description: "Pase de Suministros del Expreso de Honkai: Star Rail en soles. Entrega en minutos.",
-  path: "/games/honkai-star-rail/pases",
-});
+export const generateMetadata = () => tabMetadata("honkai-star-rail", "pases");
 
 export default function HonkaiStarRailPasesPage() {
-  return <GameBuyClient game="hsr" group="pases" slug={null} />;
+  return <GamePage game="honkai-star-rail" tab="pases" />;
 }

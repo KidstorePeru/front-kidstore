@@ -43,7 +43,7 @@ export const ESQUIRLAS: HSRProduct[] = [
 ];
 
 export const PASES: HSRProduct[] = [
-  { id:"hsrp1", name:"Pase de Suministros del Expreso", nameEN:"Express Supply Pass", subtitle:"30 días · 300 Jades + 90 diarios", subtitleEN:"30 days · 300 Jade + 90 daily", priceOld:22.99, price:17.99, badge:"Popular", img:"/honkai-star-rail/pase-de-suministros-del-expresoo-v2.webp", description:"La suscripción más rentable de HSR. Recibe 300 Jades Estelares al activar y 90 adicionales cada día durante 30 días.", descriptionEN:"The most cost-effective HSR subscription. Receive 300 Stellar Jade on activation and 90 additional each day for 30 days.", slug:"pase-expreso", format:"Digital", region:"Global", tab:"pases", tabLabel:"Pase del Expreso", tabLabelEN:"Express Pass", productType:"pase" },
+  { id:"hsrp1", name:"Pase de Suministros del Expreso", nameEN:"Express Supply Pass", subtitle:"30 días · 300 Jades + 90 diarios", subtitleEN:"30 days · 300 Jade + 90 daily", priceOld:22.99, price:17.99, badge:"Popular", img:"/honkai-star-rail/pase-de-suministros-del-expresoo-v2.webp", description:"300 Esquirlas oníricas al activarse y 90 Jades estelares cada día que entres, durante 30 días.", descriptionEN:"300 Oneiric Shards on activation and 90 Stellar Jade each day you log in, for 30 days.", slug:"pase-expreso", format:"Digital", region:"Global", tab:"pases", tabLabel:"Pase del Expreso", tabLabelEN:"Express Pass", productType:"pase" },
 ];
 
 export const ALL_HSR_PRODUCTS: HSRProduct[] = [...ESQUIRLAS, ...PASES];

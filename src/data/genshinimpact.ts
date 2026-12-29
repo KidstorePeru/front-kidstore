@@ -50,7 +50,7 @@ export const CRONONUCLEOS: GenshinProduct[] = CRISTALES.map((c, i) => {
 });
 
 export const BENDICION: GenshinProduct[] = [
-  { id:"gb1", name:"Bendición de la Luna Welkin", nameEN:"Welkin Moon Blessing", subtitle:"90 días · 2.700 Gemas del Destino + 90 Primo diarios", subtitleEN:"90 days · 2,700 Intertwined Fate + 90 daily Primogems", priceOld:17.90, price:16.99, badge:"Popular", img:"/genshin-impact/bendicion-lunar-v2.webp", description:"La suscripción más rentable. Recibes 90 Primogemmas gratis cada día que inicies sesión, más 2.700 Gemas del Destino al activar.", descriptionEN:"The most cost-effective subscription. Receive 90 free Primogems every day you log in, plus 2,700 Intertwined Fate on activation.", slug:"bendicion-welkin", format:"Digital", region:"Global", tab:"bendicion", tabLabel:"Bendición Welkin", tabLabelEN:"Welkin Blessing", productType:"bendicion" },
+  { id:"gb1", name:"Bendición de la Luna Welkin", nameEN:"Welkin Moon Blessing", subtitle:"90 días · 2.700 Gemas del Destino + 90 Primo diarios", subtitleEN:"90 days · 2,700 Intertwined Fate + 90 daily Primogems", priceOld:17.90, price:16.99, badge:"Popular", img:"/genshin-impact/bendicion-lunar-v2.webp", description:"300 Cristales génesis al activarse y 90 Protogemas cada día que entres, durante 30 días.", descriptionEN:"300 Genesis Crystals on activation and 90 Primogems each day you log in, for 30 days.", slug:"bendicion-welkin", format:"Digital", region:"Global", tab:"bendicion", tabLabel:"Bendición Welkin", tabLabelEN:"Welkin Blessing", productType:"bendicion" },
 ];
 
 export const ALL_GENSHIN_PRODUCTS: GenshinProduct[] = [...CRISTALES, ...CRONONUCLEOS, ...BENDICION];

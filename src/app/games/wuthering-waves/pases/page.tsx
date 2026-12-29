@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Pestaña "pases", en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Suscripción Mensual — Wuthering Waves — KidStore",
-  description: "Suscripción Mensual de Wuthering Waves en soles. Entrega en minutos.",
-  path: "/games/wuthering-waves/pases",
-});
+export const generateMetadata = () => tabMetadata("wuthering-waves", "pases");
 
 export default function WutheringWavesPasesPage() {
-  return <GameBuyClient game="wuwa" group="pases" slug={null} />;
+  return <GamePage game="wuthering-waves" tab="pases" />;
 }

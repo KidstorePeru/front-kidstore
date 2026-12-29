@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import MarvelRivalsBuyClient from "@/components/game/MarvelRivalsBuyClient";
+import GamePage from "@/components/game/GamePage";
 import { ALL_MARVEL_RIVALS_PRODUCTS } from "@/data/marvelrivals";
-import { productMetadata } from "@/lib/seo";
+import { productMetadata } from "@/lib/gamePages";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -24,5 +24,5 @@ export async function generateMetadata({ params }: Props) {
 export default async function MarvelRivalsProductPage({ params }: Props) {
   const { slug } = await params;
   if (!ALL_MARVEL_RIVALS_PRODUCTS.some((p) => p.slug === slug)) notFound();
-  return <MarvelRivalsBuyClient slug={slug} />;
+  return <GamePage game="marvel-rivals" tab="lattices" slug={slug} />;
 }

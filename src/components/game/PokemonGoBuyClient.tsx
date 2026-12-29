@@ -17,6 +17,7 @@ import { useWishlist } from "@/context/WishlistContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useGameVisibility } from "@/hooks/useGameVisibility";
 import { useVisibility } from "@/context/VisibilityContext";
+import { pageTitle } from "@/lib/gameTitles";
 import { PROOF_FLOW_KEYS, flowOn } from "@/lib/paymentProof";
 import { useBadge } from "@/i18n";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
@@ -27,6 +28,8 @@ import {
 import { isBlank } from "@/components/purchase/typed";
 import { oneOf } from "@/components/purchase/again";
 import { useKeptChoice } from "@/components/purchase/useKeptChoice";
+import { usePageFaqs } from "./faqs/usePageFaqs";
+import type { PageFaq } from "./faqs/types";
 
 const SLUG = "pokemon-go";
 const GAME = { slug: SLUG, name: "Pokémon GO" };
@@ -41,7 +44,7 @@ const PLATFORMS = [
 ];
 const LISTS: Record<PokemonGoGroup, PokemonGoProduct[]> = { coins: POKECOINS, pases: PASES, entradas: ENTRADAS };
 
-export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGroup; slug: string | null }) {
+export default function PokemonGoBuyClient({ group, slug, faqs }: { group: PokemonGoGroup; slug: string | null; faqs: PageFaq[] }) {
   const { lang } = usePreferences();
   const EN = lang === "EN";
   const badge = useBadge();
@@ -50,6 +53,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
   const { toggle: toggleWish, isWished } = useWishlist();
 
   const vis = useGameVisibility(SLUG);
+  const pageFaqs = usePageFaqs(SLUG, faqs);
   const { overrides, ready } = useVisibility();
   const viaChat = flowOn(overrides, PROOF_FLOW_KEYS.pokemongo); // acceso por el chat del pedido (no WhatsApp)
   const TABS = vis.filterTabs([
@@ -91,9 +95,8 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
   const coins = group === "coins";
   const title = p ? (EN ? p.nameEN || p.name : p.name) : "";
   const sectionLabel = coins ? (EN ? "PokéCoins" : "Pokémonedas") : group === "pases" ? (EN ? "Passes" : "Pases") : (EN ? "Tickets" : "Entradas");
-  useEffect(() => {
-    document.title = `${p ? p.name : sectionLabel} — Pokémon GO — KidStore`;
-  }, [p, sectionLabel]);
+  const browserTitle = pageTitle(GAME, group, p);
+  useEffect(() => { document.title = browserTitle; }, [browserTitle]);
   if (hidden) return <Unavailable game={GAME} others={TABS.filter((t) => t.id !== group)} />;
 
   const state: BuyState = !p ? "choose" : platform && !isBlank(trainer) ? "ready" : "data";
@@ -234,7 +237,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
               : { title:"Te escribimos", text:"Te contactamos por WhatsApp para entrar a tu cuenta de forma segura y, si hace falta, te pedimos el código de verificación." },
             { title: coins ? "Recibes tus Pokémonedas" : group === "pases" ? "Recibes tu pase" : "Recibes tu entrada", text: coins ? "Llegan a tu cuenta en pocos minutos." : "Llega a tu cuenta en pocos minutos." },
           ]}
-          faqs={EN ? [
+          faqs={[...(EN ? [
             { q:"What do you need from my account?", a:"Your trainer name and the account you sign in with (Pokémon Trainer Club, Facebook or Google). Accounts from any region." },
             { q:"Why will you ask me for a code?", a:`Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the delivery.` },
             ...(coins ? [{ q:"What is the bonus?", a:"Some amounts come with extra PokéCoins: for example, 1,300 + 100 bonus PokéCoins." }] : []),
@@ -242,7 +245,7 @@ export default function PokemonGoBuyClient({ group, slug }: { group: PokemonGoGr
             { q:"¿Qué necesitan de mi cuenta?", a:"Tu nombre de entrenador y la cuenta con la que inicias sesión (Central de Entrenadores Pokémon, Facebook o Google). Sirve para cuentas de cualquier región." },
             { q:"¿Por qué me pedirán un código?", a:`Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos la entrega.` },
             ...(coins ? [{ q:"¿Qué es el bono?", a:"Algunas cantidades traen Pokémonedas extra: por ejemplo, 1.300 + 100 Pokémonedas de bono." }] : []),
-          ]}
+          ]), ...pageFaqs]}
         />}
       summary={
         <OrderSummary

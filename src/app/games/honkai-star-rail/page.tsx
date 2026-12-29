@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Página de Honkai: Star Rail: primera pestaña, en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Esquirlas Oníricas — Honkai: Star Rail — KidStore",
-  description: "Recarga Esquirlas Oníricas de Honkai: Star Rail en soles. Todos los servidores, entrega en minutos.",
-  path: "/games/honkai-star-rail",
-});
+export const generateMetadata = () => tabMetadata("honkai-star-rail", "esquirla");
 
 export default function HonkaiStarRailPage() {
-  return <GameBuyClient game="hsr" group="esquirla" slug={null} />;
+  return <GamePage game="honkai-star-rail" tab="esquirla" />;
 }

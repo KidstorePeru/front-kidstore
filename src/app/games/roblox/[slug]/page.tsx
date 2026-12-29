@@ -1,8 +1,7 @@
 import { notFound } from "next/navigation";
-import GameBuyClient from "@/components/game/GameBuyClient";
+import GamePage from "@/components/game/GamePage";
 import { ROBLOX_CATALOG } from "@/data/roblox";
-import { isVisible, tabKey } from "@/config/visibility";
-import { productMetadata } from "@/lib/seo";
+import { productMetadata } from "@/lib/gamePages";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -18,11 +17,7 @@ export async function generateMetadata({ params }: Props) {
   const product = ROBLOX_CATALOG.find((p) => p.slug === slug);
   if (!product) notFound();
   // Misma página que su pestaña con el producto ya elegido: la canónica es la de la pestaña.
-  return {
-    ...productMetadata("roblox", product.tab, `${product.name} — Roblox — KidStore`, `Compra ${product.name} para Roblox en soles. Pago seguro.`),
-    // Pestaña en pausa (Gamepass): Google no guarda sus productos.
-    ...(product.tab && !isVisible(tabKey("roblox", product.tab)) ? { robots: { index: false, follow: true } } : {}),
-  };
+  return productMetadata("roblox", product.tab, `${product.name} — Roblox — KidStore`, `Compra ${product.name} para Roblox en soles. Pago seguro.`);
 }
 
 // Cada pestaña es una sola página; el producto del enlace llega ya elegido (su pestaña = product.tab).
@@ -30,5 +25,5 @@ export default async function RobloxProductPage({ params }: Props) {
   const { slug } = await params;
   const product = ROBLOX_CATALOG.find((p) => p.slug === slug);
   if (!product) notFound();
-  return <GameBuyClient game="roblox" group={product.tab} slug={slug} />;
+  return <GamePage game="roblox" tab={product.tab} slug={slug} />;
 }

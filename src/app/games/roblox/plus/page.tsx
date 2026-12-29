@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Pestaña "plus", en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Roblox Plus — Roblox — KidStore",
-  description: "Roblox Plus para tu cuenta en soles. Activación en 10 min – 2 horas.",
-  path: "/games/roblox/plus",
-});
+export const generateMetadata = () => tabMetadata("roblox", "plus");
 
 export default function RobloxPlusPage() {
-  return <GameBuyClient game="roblox" group="plus" slug={null} />;
+  return <GamePage game="roblox" tab="plus" />;
 }

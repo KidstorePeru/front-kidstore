@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Página de Rocket League: primera pestaña, en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Créditos — Rocket League — KidStore",
-  description: "Créditos de Rocket League en soles (región Turquía). Entrega en minutos y pago seguro.",
-  path: "/games/rocket-league",
-});
+export const generateMetadata = () => tabMetadata("rocket-league", "creditos");
 
 export default function RocketLeaguePage() {
-  return <GameBuyClient game="rocketleague" group="creditos" slug={null} />;
+  return <GamePage game="rocket-league" tab="creditos" />;
 }

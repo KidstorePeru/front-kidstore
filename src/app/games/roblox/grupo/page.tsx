@@ -1,13 +1,9 @@
-import GameBuyClient from "@/components/game/GameBuyClient";
-import { pageMetadata } from "@/lib/seo";
+import GamePage from "@/components/game/GamePage";
+import { tabMetadata } from "@/lib/gamePages";
 
 // Pestaña "grupo", en una página y sin nada elegido (plantilla de compra).
-export const metadata = pageMetadata({
-  title: "Robux vía grupo — Roblox — KidStore",
-  description: "Robux vía grupo, sin contraseña: solo tu usuario de Roblox (requisito: 14 días en el grupo).",
-  path: "/games/roblox/grupo",
-});
+export const generateMetadata = () => tabMetadata("roblox", "grupo");
 
 export default function RobloxGrupoPage() {
-  return <GameBuyClient game="roblox" group="grupo" slug={null} />;
+  return <GamePage game="roblox" tab="grupo" />;
 }
