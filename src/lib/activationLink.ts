@@ -40,10 +40,12 @@ export const NITRO_RULES = {
     "El link vale 24 horas: actívalo apenas lo recibas.",
     "Tu cuenta debe tener al menos 1 mes de creada y nunca haber tenido una suscripción activa de Nitro.",
     "Solo se puede activar una vez por dirección IP o método de pago.",
+    "Al terminar los 3 meses, Discord lo renueva a su precio normal. Si no quieres seguir, cancela antes en Ajustes de Discord.",
   ],
   EN: [
     "The link is valid for 24 hours: activate it as soon as you get it.",
     "Your account must be at least 1 month old and must never have had an active Nitro subscription.",
     "It can only be activated once per IP address or payment method.",
+    "When the 3 months end, Discord renews it at its regular price. If you don't want to continue, cancel before then in Discord Settings.",
   ],
 } as const;

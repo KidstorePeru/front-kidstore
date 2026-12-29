@@ -8,7 +8,8 @@ import type { L2, PageFaq } from "./types";
 export function usePageFaqs(game: string, faqs: PageFaq[]): { q: string; a: ReactNode }[] {
   const EN = usePreferences().lang === "EN";
   const { isVisible } = useVisibility();
-  const T = (t: L2) => (EN ? t[1] : t[0]);
+  // «S/ 29.90» y «10 %» no se parten entre dos líneas.
+  const T = (t: L2) => (EN ? t[1] : t[0]).replace(/S\/ (?=\d)/g, "S/\u00a0").replace(/(\d) %/g, "$1\u00a0%");
   const shown = (o: { needs?: string[] }) => (o.needs ?? []).every((key) => isVisible(`${game}:${key}`));
   return faqs.filter(shown).map((f) => ({
     q: T(f.q),

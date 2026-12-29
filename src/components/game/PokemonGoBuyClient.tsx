@@ -240,11 +240,9 @@ export default function PokemonGoBuyClient({ group, slug, faqs }: { group: Pokem
           faqs={[...(EN ? [
             { q:"What do you need from my account?", a:"Your trainer name and the account you sign in with (Pokémon Trainer Club, Facebook or Google). Accounts from any region." },
             { q:"Why will you ask me for a code?", a:`Many accounts have two-step verification: when we sign in, a code is sent to your email or phone. You send it to us ${viaChat ? "in your order chat" : "on WhatsApp"} and we finish the delivery.` },
-            ...(coins ? [{ q:"What is the bonus?", a:"Some amounts come with extra PokéCoins: for example, 1,300 + 100 bonus PokéCoins." }] : []),
           ] : [
             { q:"¿Qué necesitan de mi cuenta?", a:"Tu nombre de entrenador y la cuenta con la que inicias sesión (Central de Entrenadores Pokémon, Facebook o Google). Sirve para cuentas de cualquier región." },
             { q:"¿Por qué me pedirán un código?", a:`Muchas cuentas tienen verificación en dos pasos: al entrar, te llega un código a tu correo o celular. Nos lo pasas ${viaChat ? "por el chat de tu pedido" : "por WhatsApp"} y terminamos la entrega.` },
-            ...(coins ? [{ q:"¿Qué es el bono?", a:"Algunas cantidades traen Pokémonedas extra: por ejemplo, 1.300 + 100 Pokémonedas de bono." }] : []),
           ]), ...pageFaqs]}
         />}
       summary={

@@ -28,7 +28,7 @@ export interface ReplyGroup { id: string; title: string; tone: Tone; replies: Qu
 const ACCOUNT: Record<string, string> = {
   access: "tu cuenta de Epic Games (la que usas en Fortnite)",
   xbox: "tu cuenta de Xbox (la vinculada a Epic Games)",
-  wildrift: "tu cuenta de Wild Rift (la que usas para iniciar sesión: Riot, Google, Facebook o Xbox; debe ser de LAN o LAS)",
+  wildrift: "tu cuenta de Wild Rift (la que usas para iniciar sesión: Riot, Google, Facebook o Xbox; debe ser de Latinoamérica)",
   pokemongo: "tu cuenta de Pokémon GO (la que usas para iniciar sesión: Central de Entrenadores Pokémon, Facebook o Google)",
   genshin: "tu cuenta de HoYoverse (la que usas en Genshin Impact)",
   hsr: "tu cuenta de HoYoverse (la que usas en Honkai: Star Rail)",

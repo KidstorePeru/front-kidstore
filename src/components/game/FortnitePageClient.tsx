@@ -119,7 +119,10 @@ export default function FortnitePageClient({ initial }: { initial: SlimShop | nu
             promo={<NetPromo path="/store" campaign="fortnite-tienda" />}
           />
         )}
-        <div className="mx-auto max-w-[1200px] px-3 pb-8 sm:px-4 lg:px-8"><OtherTopUps game="fortnite" /></div>
+        {/* Con su propio fondo y por delante del de la tienda, que sigue pegado a la pantalla hasta el pie. */}
+        <div className="relative" style={{ background:"var(--bg)" }}>
+          <div className={`mx-auto max-w-[1200px] px-3 pb-8 sm:px-4 lg:px-8 ${shownTab === "bots" ? "" : "pt-8"}`}><OtherTopUps game="fortnite" /></div>
+        </div>
       </main>
       <Footer />
     </>

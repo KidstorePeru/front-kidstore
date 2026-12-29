@@ -190,6 +190,48 @@ test("preguntas frecuentes: todos los juegos del catálogo, y el número sale de
   }
 });
 
+test("preguntas de cada página: cortas, en los dos idiomas, con lo que existe y sin repetir las que ya tenía", async () => {
+  const { pageFaqs } = await loadPage("components/game/faqs/index.ts");
+  const slugs = new Set(storeProducts().map((p) => `${p.game}:product:${p.slug}`));
+  const keys = (o) => o.needs ?? [];
+  for (const { game, tab, path } of TABS) {
+    const id = `${game}/${tab}`, list = pageFaqs(game, tab);
+    if (tab === "entradas" || tab === "gamepass") { assert.deepEqual(list, [], id); continue; } // sin preguntas pedidas y ocultas en el código
+    assert.ok(list.length >= 3, id);
+    // Una sola de Yape por página, y siempre visible: no depende de ningún producto (salvo la del Brawl Pass, que lo nombra).
+    assert.equal(list.filter((f) => /Yape/.test(f.q[0])).length, 1, id);
+    for (const f of list) {
+      for (const key of [...keys(f), ...(f.table?.rows ?? []).flatMap(keys)]) {
+        const [kind, name] = key.split(":");
+        assert.ok(kind === "tab" ? GROUP_PAGES[game][name] : slugs.has(`${game}:${key}`), `${id}: ${key}`);
+      }
+      for (const row of f.table?.rows ?? []) assert.equal(row.cells.length, f.table.head.length, `${id}: ${f.q[0]}`);
+      assert.match(f.q[0], /^¿.+\?$/); assert.match(f.q[1], /^[A-Z].+\?$/);
+      for (const [i, a] of f.a.entries()) assert.ok(a.length <= 245, `${id} (${a.length}): ${f.q[i]}`);
+      const all = JSON.stringify([f.q, f.a, f.table]);
+      assert.doesNotMatch(all, /undefined|NaN|\$\{/, id);
+      assert.doesNotMatch(all, BANNED, `${id}: ${f.q[0]}`);
+      if (game === "stumble-guys") assert.doesNotMatch(all, /ficha|token/i); // sin confirmar: el dueño no sabe si llegan
+      // Donde entramos con contraseña no se promete lo contrario. (Roblox sí compara con las opciones que no la piden.)
+      if (ACCESS.includes(id)) assert.doesNotMatch(f.a[0], /sin contraseña|no (te )?pedimos (tu|ninguna) contraseña|solo con tu U?ID/i, `${id}: ${f.q[0]}`);
+    }
+    if (!onSale(game, tab).length) continue;
+    const text = await html(path, await (await loadPage(`app${path}/page.tsx`)).default());
+    const seen = [...text.matchAll(/<details class="group"><summary[^>]*>(.*?)<svg/g)].map((m) => m[1]);
+    assert.equal(new Set(seen).size, seen.length, `${id}: preguntas repetidas`);
+    for (const f of list) assert.ok(seen.includes(f.q[0]), `${id}: ${f.q[0]}`);
+  }
+  // Los precios de las respuestas son los de hoy.
+  const roblox = JSON.stringify(pageFaqs("roblox", "usuario"));
+  for (const slug of ["usuario-400-robux", "usuario-1000-robux", "usuario-2000-robux"]) {
+    const { price } = storeProducts().find((p) => p.slug === slug);
+    assert.ok(roblox.includes(`S/ ${price.toFixed(2)}`), slug);
+  }
+  // «¿Cuántos Robux por 20 soles?»: la mayor que no pasa de 20.
+  const { SOLO_USUARIO } = await loadPage("data/roblox.ts");
+  assert.ok(roblox.includes(`${SOLO_USUARIO.filter((p) => p.price <= 20).sort((a, b) => b.robux - a.robux)[0].name}, a S/`));
+});
+
 test("robots.txt, páginas privadas, categorías y 404", async () => {
   const robots = (await loadPage("app/robots.ts")).default();
   assert.deepEqual(robots.rules.disallow, ["/admin", "/api/"]);

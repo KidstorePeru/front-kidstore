@@ -31,8 +31,8 @@ export interface RobloxProduct {
 const IMG      = "/roblox/robux-v2.webp";
 const DT_ES    = "10 min – 7 horas";
 const DT_EN    = "10 min – 7 hours";
-const PLUS_DT_ES = "Activación en 10 min – 2 horas";
-const PLUS_DT_EN = "Activation in 10 min – 2 hours";
+const PLUS_DT_ES = "Hasta 15 minutos";
+const PLUS_DT_EN = "Up to 15 minutes";
 
 /** «1.429» en español, como el resto de la página de Roblox (es-ES no pone punto con cuatro cifras). */
 export const robuxNumber = (n: number, EN: boolean) => n.toLocaleString(EN ? "en-US" : "de-DE");
@@ -100,23 +100,23 @@ export const VIA_CUENTA: RobloxProduct[] = [
     price:369.90, priceOld:489.90, format:"Digital", region:"Global", tab:"cuenta", tabLabel:"Vía Cuenta", tabLabelEN:"Via Account", productType:"cuenta", deliveryTime:DT_ES, deliveryTimeEN:DT_EN },
 ];
 
-// ── ROBLOX PLUS — pestaña propia (suscripción Premium aplicada a tu cuenta) ──
+// ── ROBLOX PLUS — pestaña propia (1 mes, no se renueva; no es Roblox Premium) ──
 export const ROBLOX_PLUS: RobloxProduct[] = [
   { id:"rp0", slug:"roblox-plus",      name:"Roblox Plus",             nameEN:"Roblox Plus",             robux:0, plusTier:0,    badge:"Nuevo",   img:IMG,
     description:"Suscripción Roblox Plus: 10 % de descuento en objetos, servidores privados gratis y envío de Robux gratis.",
     descriptionEN:"Roblox Plus subscription: 10% off items, free private servers and free Robux sending.",
     price:24.99, priceOld:32.99, format:"Digital", region:"Global", tab:"plus", tabLabel:"Roblox Plus", tabLabelEN:"Roblox Plus", productType:"plus", deliveryTime:PLUS_DT_ES, deliveryTimeEN:PLUS_DT_EN },
   { id:"rp1", slug:"roblox-plus-500",  name:"Roblox Plus + 500 Robux",  nameEN:"Roblox Plus + 500 Robux",  robux:0, plusTier:500,  badge:"",        img:IMG,
-    description:"Todo lo de Roblox Plus más 500 Robux o más al mes.",
-    descriptionEN:"Everything in Roblox Plus plus 500 Robux or more per month.",
+    description:"Todo lo de Roblox Plus por 1 mes, más 500 Robux una sola vez.",
+    descriptionEN:"Everything in Roblox Plus for 1 month, plus 500 Robux only once.",
     price:44.99, priceOld:58.99, format:"Digital", region:"Global", tab:"plus", tabLabel:"Roblox Plus", tabLabelEN:"Roblox Plus", productType:"plus", deliveryTime:PLUS_DT_ES, deliveryTimeEN:PLUS_DT_EN },
   { id:"rp2", slug:"roblox-plus-1000", name:"Roblox Plus + 1000 Robux", nameEN:"Roblox Plus + 1000 Robux", robux:0, plusTier:1000, badge:"Popular", img:IMG,
-    description:"Todo lo de Roblox Plus más 1000 Robux o más al mes.",
-    descriptionEN:"Everything in Roblox Plus plus 1000 Robux or more per month.",
+    description:"Todo lo de Roblox Plus por 1 mes, más 1.000 Robux una sola vez.",
+    descriptionEN:"Everything in Roblox Plus for 1 month, plus 1,000 Robux only once.",
     price:58.99, priceOld:76.99, format:"Digital", region:"Global", tab:"plus", tabLabel:"Roblox Plus", tabLabelEN:"Roblox Plus", productType:"plus", deliveryTime:PLUS_DT_ES, deliveryTimeEN:PLUS_DT_EN },
   { id:"rp3", slug:"roblox-plus-2000", name:"Roblox Plus + 2000 Robux", nameEN:"Roblox Plus + 2000 Robux", robux:0, plusTier:2000, badge:"",        img:IMG,
-    description:"Todo lo de Roblox Plus más 2000 Robux o más al mes.",
-    descriptionEN:"Everything in Roblox Plus plus 2000 Robux or more per month.",
+    description:"Todo lo de Roblox Plus por 1 mes, más 2.000 Robux una sola vez.",
+    descriptionEN:"Everything in Roblox Plus for 1 month, plus 2,000 Robux only once.",
     price:94.99, priceOld:123.99, format:"Digital", region:"Global", tab:"plus", tabLabel:"Roblox Plus", tabLabelEN:"Roblox Plus", productType:"plus", deliveryTime:PLUS_DT_ES, deliveryTimeEN:PLUS_DT_EN },
 ];
 
@@ -125,12 +125,12 @@ export const PLUS_BASE_BENEFITS = {
   es: [
     "10 % de descuento en objetos dentro del juego, avatares y más",
     "Servidores privados gratis",
-    "Enviar Robux gratis",
+    "Enviar Robux sin comisión",
   ],
   en: [
     "10% off in-game items, avatars and more",
     "Free private servers",
-    "Send Robux for free",
+    "Send Robux with no fee",
   ],
 };
 
@@ -138,8 +138,8 @@ export const PLUS_BASE_BENEFITS = {
 export function plusTierBenefits(tier: number, lang: "es" | "en"): string[] {
   if (!tier) return PLUS_BASE_BENEFITS[lang];
   return lang === "en"
-    ? ["Everything in Plus", `${robuxNumber(tier, true)} Robux or more per month`]
-    : ["Todo en Plus", `${robuxNumber(tier, false)} Robux o más al mes`];
+    ? ["Everything in Plus", `${robuxNumber(tier, true)} Robux, only once`]
+    : ["Todo en Plus", `${robuxNumber(tier, false)} Robux, una sola vez`];
 }
 
 // ── VÍA GRUPO ──────────────────────────────────────────────────

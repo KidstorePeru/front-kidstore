@@ -281,14 +281,21 @@ function directHow(EN: boolean, viaChat: boolean, o: { what: L2; ask: L2; work: 
   };
 }
 
-const FIRST_DOUBLE = (what: L2): { q: L2; a: L2 } => ({
+/** `after`: qué pasa en las compras siguientes. Cambia por juego: solo lo confirmado. */
+const FIRST_DOUBLE = (what: L2, after: L2): { q: L2; a: L2 } => ({
   q: ["¿Qué es el doble de la primera recarga?", "What is the first top-up bonus?"],
-  a: [`La primera vez que compras cada cantidad recibes el doble de ${what[0]} (por ejemplo, 60 + 60). Si ya la compraste antes, recibes la cantidad normal.`,
-      `The first time you buy each amount you get double ${what[1]} (for example, 60 + 60). If you bought it before, you get the regular amount.`],
+  a: [`La primera vez que compras cada cantidad recibes el doble de ${what[0]} (por ejemplo, 60 + 60). ${after[0]}`,
+      `The first time you buy each amount you get double ${what[1]} (for example, 60 + 60). ${after[1]}`],
 });
+/** Genshin, Honkai: Star Rail y Wuthering Waves. Zenless no: el juego no publica cuánto extra da. */
+const EXTRA_AFTER: L2 = ["Después recibes la cantidad más un extra (por ejemplo, 300 + 30), salvo en la de 60.",
+  "After that, you get the amount plus an extra (for example, 300 + 30), except on the 60 pack."];
+/** Genshin (Cristales) y Honkai: Star Rail, donde el juego ya reinició el doble alguna vez. */
+const EXTRA_AND_RESET: L2 = [`${EXTRA_AFTER[0]} A veces el juego reinicia el doble: míralo en su tienda.`,
+  `${EXTRA_AFTER[1]} The game sometimes resets this bonus: check its shop.`];
 
 // ── HoYoverse (Genshin, Honkai: Star Rail, Zenless Zone Zero) ────────────────
-function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; name: L2; namePh: L2; currency: L2; done: L2; doneText: L2; passDone: L2; note?: (EN: boolean, tabs: string[]) => ReactNode }) {
+function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; name: L2; namePh: L2; currency: L2; after: L2; done: L2; doneText: L2; passDone: L2; note?: (EN: boolean, tabs: string[]) => ReactNode }) {
   return ({ group, sel, EN, viaChat, tabs }: Ctx, firstGroup: string): Plan => {
     const chip = o.servers ? serverChip(o.servers) : null;
     const coins = group === firstGroup;
@@ -312,7 +319,7 @@ function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; nam
         done: coins ? o.done : o.passDone, doneText: coins ? o.doneText : undefined,
         account: [`${o.servers ? "El servidor de tu cuenta y t" : "T"}u ${o.name[0].replace(/^Tu /, "")}. El acceso a tu cuenta de HoYoverse nos lo envías después de pagar.`,
                   `${o.servers ? "Your account server and y" : "Y"}our ${o.name[1].replace(/^Your /, "")}. You send us your HoYoverse account access after paying.`],
-        faqs: coins ? [FIRST_DOUBLE(o.currency)] : [],
+        faqs: coins ? [FIRST_DOUBLE(o.currency, o.after)] : [],
       }),
     };
   };
@@ -325,13 +332,14 @@ const GENSHIN: { game: string; servers: L2[]; name: L2; namePh: L2 } = {
 };
 const genshinPlan = hoyoPlan({
   ...GENSHIN,
-  currency: ["Cristales", "Crystals"],
+  currency: ["Cristales", "Crystals"], after: EXTRA_AND_RESET,
   done: ["Recibes tus Cristales", "Get your Crystals"], doneText: THEY_ARRIVE, passDone: ["Recibes tu Bendición", "Get your Blessing"],
 });
 // Crononúcleos: mismo proceso que los Cristales. Se avisa para qué son, porque es fácil confundirlos.
 const nexusPlan = hoyoPlan({
   ...GENSHIN,
   currency: ["Crononúcleos", "Chronal Nexus"],
+  after: [`La mitad extra es especial: no sirve para regalar. ${EXTRA_AFTER[0]}`, `The extra half is special: it can't be used for gifts. ${EXTRA_AFTER[1]}`],
   done: ["Recibes tus Crononúcleos", "Get your Chronal Nexus"], doneText: IT_ARRIVES, passDone: ["Recibes tus Crononúcleos", "Get your Chronal Nexus"],
   note: (EN, tabs) => (
     <InfoList title={T(EN, ["¿Para qué sirven los Crononúcleos?", "What is Chronal Nexus for?"])} items={EN
@@ -345,13 +353,15 @@ const hsrPlan = hoyoPlan({
   game: "Honkai: Star Rail",
   servers: [["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["HK/MO/TW", "HK/MO/TW"]],
   name: ["Tu nombre de Trailblazer", "Your Trailblazer name"], namePh: ["Tu nombre en Honkai: Star Rail", "Your name in Honkai: Star Rail"],
-  currency: ["Esquirlas", "Shards"],
+  currency: ["Esquirlas", "Shards"], after: EXTRA_AND_RESET,
   done: ["Recibes tus Esquirlas", "Get your Shards"], doneText: THEY_ARRIVE, passDone: ["Recibes tu pase", "Get your pass"],
 });
 const zzzPlan = hoyoPlan({
   game: "Zenless Zone Zero", servers: null, fixedServer: ["América", "America"],
   name: ["Tu nombre en el juego", "Your in-game name"], namePh: ["Tu nombre en Zenless Zone Zero", "Your name in Zenless Zone Zero"],
   currency: ["Fotogramas", "Monochrome"],
+  after: ["Si ya la compraste, no vuelves a recibir el doble, salvo que el juego lo reinicie: míralo en su tienda.",
+    "If you already bought it, you don't get double again unless the game resets it: check its shop."],
   done: ["Recibes tus Fotogramas", "Get your Monochrome"], doneText: IT_ARRIVES, passDone: ["Recibes tu membresía", "Get your membership"],
 });
 
@@ -398,6 +408,7 @@ const ROBLOX_DELIVERY = (p: { deliveryTime?: string; deliveryTimeEN?: string }):
 
 const GROUP_TIME: L2 = ["Al confirmar tu pago (con 14 días en el grupo)", "Once we confirm payment (14 days in the group)"];
 const ACCOUNT_TIME: L2 = ["10 min – 7 horas", "10 min – 7 hours"];
+const PLUS_TIME: L2 = ["Hasta 15 minutos", "Up to 15 minutes"];
 
 /** Robux con solo el usuario (dic 2026): los requisitos y tiempos son los del proveedor. */
 function robloxUserPlan(EN: boolean, viaChat: boolean, item: BuyItem | null, tabs: string[]): Plan {
@@ -589,9 +600,9 @@ export const GAME_DEFS = {
       const method = WW_METHOD.options.find((o) => o.id === sel.method);
       const faqs = [
         { q: ["¿Por cuenta o por UID?", "Account or UID?"] as L2,
-          a: ["Por cuenta entramos a tu cuenta (el acceso nos lo envías después de pagar) y cuesta un poco menos. Por UID no necesitamos tu contraseña: solo tu UID y servidor.",
-              "With account access we sign in to your account (you send us the access after paying) and it costs a bit less. With your UID we don't need your password: just your UID and server."] as L2 },
-        ...(coins ? [FIRST_DOUBLE(["Lunita", "Lunite"])] : []),
+          a: [`Por cuenta entramos a tu cuenta (el acceso nos lo envías después de pagar) y ${coins ? "casi todas las cantidades cuestan menos" : "cuesta un poco menos"}. Por UID no necesitamos tu contraseña: solo tu UID y servidor.`,
+              `With account access we sign in to your account (you send us the access after paying) and ${coins ? "most amounts cost less" : "it costs a bit less"}. With your UID we don't need your password: just your UID and server.`] as L2 },
+        ...(coins ? [FIRST_DOUBLE(["Lunitas", "Lunite"], EXTRA_AFTER)] : []),
       ];
       return {
         chips: uid ? [WW_METHOD, WW_SERVER] : [WW_METHOD, WW_LOGIN],
@@ -649,9 +660,7 @@ export const GAME_DEFS = {
       rows: [row(EN, REGION, "Global"), row(EN, DELIVERY, MINUTES)],
       how: directHow(EN, viaChat, { what: ["la cantidad", "the amount"], ask: [" y escribe tu ID de jugador", " and enter your Player ID"],
         work: ["Revisamos la captura y cargamos tus Tokens con tu ID de jugador.", "We check the screenshot and load your Tokens with your Player ID."],
-        done: ["Recibes tus Tokens", "Get your Tokens"], doneText: ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."],
-        faqs: [{ q: ["¿Qué son los Tokens de regalo?", "What are the bonus Tokens?"],
-          a: ["Desde 800 Tokens, la recarga trae Tokens extra de regalo (por ejemplo, 800 + 30).", "From 800 Tokens up, the top-up comes with extra bonus Tokens (for example, 800 + 30)."] }] }),
+        done: ["Recibes tus Tokens", "Get your Tokens"], doneText: ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."] }),
     }),
   },
   freefire: {
@@ -775,10 +784,7 @@ export const GAME_DEFS = {
           done: pass ? ["Recibes tu pase", "Get your pass"] : ["Recibes tus Diamantes", "Get your Diamonds"],
           doneText: pass ? ["Los primeros 80 Diamantes llegan en pocos minutos; después, entra al juego cada día para recibir 20 más.", "The first 80 Diamonds arrive within minutes; then log in every day to get 20 more."]
             : ["Llegan a tu cuenta en pocos minutos.", "They arrive in your account within minutes."],
-          faqs: [{ q: ["¿Sirve para mi cuenta?", "Does it work for my account?"],
-              a: ["Es para cuentas de la región Global de Mobile Legends. Algunas cuentas de otras regiones no aceptan esta recarga: si no estás seguro, escríbenos con tu ID y tu Zone ID antes de comprar y lo revisamos.",
-                  "It's for Mobile Legends accounts on the Global region. Some accounts from other regions don't accept this top-up: if you're not sure, message us with your User ID and Zone ID before buying and we'll check."] },
-            pass ? { q: ["¿Cuántos Diamantes recibo en total?", "How many Diamonds do I get in total?"],
+          faqs: [pass ? { q: ["¿Cuántos Diamantes recibo en total?", "How many Diamonds do I get in total?"],
               a: ["220: 80 al activarse el pase y 20 cada día que entres al juego durante 7 días.", "220: 80 when the pass is activated and 20 each day you log in, for 7 days."] }
             : BONUS(["Diamantes", "Diamonds"], [234, 23])] }),
       };
@@ -877,8 +883,9 @@ export const GAME_DEFS = {
         title: ["Brawl Pass y Pro Pass de Brawl Stars", "Brawl Stars Brawl Pass and Pro Pass"],
         step1: ["Elige el pase", "Choose the pass"], choose: ["Elige un pase", "Choose a pass"] },
     ],
-    plan: ({ group, EN, viaChat }) => {
+    plan: ({ group, item, EN, viaChat }) => {
       const pass = group === "pases";
+      const pro = !item || item.slug === "brawl-cup-pro-pass"; // solo ese pase pide trofeos
       return {
         chips: [],
         access: "Brawl Stars",
@@ -887,6 +894,8 @@ export const GAME_DEFS = {
           <NoticeBox tone="warn" icon={<CalendarDays size={19} />} title={T(EN, ["El pase es para la temporada actual", "The pass is for the current season"])}>
             {T(EN, ["Mira en el juego cuántos días le quedan. Si ya tienes ese pase en esta temporada, no lo compres. El Brawl Pass Plus ya incluye todo lo del Brawl Pass: elige solo uno de los dos.",
                     "Check in the game how many days are left. If you already have that pass this season, don't buy it. Brawl Pass Plus already includes everything in Brawl Pass: choose only one of the two."])}
+            {pro && T(EN, [" Para el Pro Pass, la tienda de Supercell pide 5.000 trofeos o más: si tienes menos, escríbenos antes de pagar.",
+                           " For the Pro Pass, Supercell's store requires 5,000 trophies or more: if you have fewer, message us before paying."])}
           </NoticeBox>
         ) : undefined,
         rows: [row(EN, REGION, "Global"), row(EN, DELIVERY, MINUTES)],
@@ -971,7 +980,7 @@ export const GAME_DEFS = {
                                 : ["Para comprobar que entramos a la cuenta correcta.", "So we can check it's the right account."],
         error: ["Escribe tu usuario de Roblox", "Enter your Roblox username"],
       };
-      const deliveryRow = row(EN, DELIVERY, item?.delivery ?? (group === "grupo" ? GROUP_TIME : ACCOUNT_TIME));
+      const deliveryRow = row(EN, DELIVERY, item?.delivery ?? (group === "grupo" ? GROUP_TIME : group === "plus" ? PLUS_TIME : ACCOUNT_TIME));
       if (group === "grupo") {
         return {
           chips: [], access: null, facts: [["fast", ...(item?.delivery ?? GROUP_TIME)], ["pay", "Pago seguro", "Secure payment"]],
@@ -988,7 +997,7 @@ export const GAME_DEFS = {
       }
       const plus = group === "plus";
       return {
-        chips: [], access: "Roblox", facts: [["fast", ...(item?.delivery ?? ACCOUNT_TIME)], ["pay", "Pago seguro", "Secure payment"]],
+        chips: [], access: "Roblox", facts: [["fast", ...(item?.delivery ?? (plus ? PLUS_TIME : ACCOUNT_TIME))], ["pay", "Pago seguro", "Secure payment"]],
         notices: plus && item?.bullets ? (
           <InfoList title={T(EN, ["Qué incluye", "What's included"])} items={EN ? item.bullets.en : item.bullets.es} />
         ) : undefined,
@@ -1051,10 +1060,12 @@ export const GAME_DEFS = {
             <InfoList tone="warn" title={T(EN, ["Revisa esto antes de comprar", "Check this before you buy"])} items={EN
               ? ["Your Discord account must be at least 1 month old.", "Your account must never have had an active Nitro subscription.",
                  "You need an active payment method: Discord charges US$0.99 and refunds it right away.",
+                 "When the 3 months end, Discord renews it at its regular price. If you don't want to continue, cancel before then in Discord Settings.",
                  "It can only be activated once per IP address or payment method.",
                  `We send you an activation link ${where[1]}. It's valid for 24 hours: activate it as soon as you get it. We don't need your account or your password.`]
               : ["Tu cuenta de Discord debe tener al menos 1 mes de creada.", "Tu cuenta nunca debe haber tenido una suscripción activa de Nitro.",
                  "Necesitas un método de pago activo: Discord te cobra 0.99 US$ y te los reembolsa de inmediato.",
+                 "Al terminar los 3 meses, Discord lo renueva a su precio normal. Si no quieres seguir, cancela antes en Ajustes de Discord.",
                  "Solo se puede activar una vez por dirección IP o método de pago.",
                  `Te enviamos un link de activación ${where[0]}. Vale 24 horas: actívalo apenas lo recibas. No necesitamos tu cuenta ni tu contraseña.`]} />
           ),
@@ -1070,9 +1081,6 @@ export const GAME_DEFS = {
             doneText: ["Abres el link (vale 24 horas), inicias sesión con tu cuenta de Discord y agregas un método de pago activo (Discord te cobra 0.99 US$ y te los reembolsa de inmediato). Disfrutas 3 meses de Nitro.",
                        "Open the link (valid for 24 hours), sign in with your Discord account and add an active payment method (Discord charges US$0.99 and refunds it right away). Enjoy 3 months of Nitro."],
             faqs: [
-              { q: ["¿Mi cuenta sirve?", "Does my account qualify?"],
-                a: ["Sirve si tiene al menos 1 mes de creada y nunca tuvo una suscripción activa de Nitro. Además, solo se puede activar una vez por dirección IP o método de pago. Si no cumple estos requisitos, Discord no te dejará activarlo.",
-                    "It does if it's at least 1 month old and has never had an active Nitro subscription. Also, it can only be activated once per IP address or payment method. If it doesn't meet these requirements, Discord won't let you activate it."] },
               { q: ["¿Por qué me piden un método de pago?", "Why do they ask for a payment method?"],
                 a: ["Discord pide un método de pago activo para activar la prueba: te cobra 0.99 US$ y te los reembolsa de inmediato. Tus datos de pago los pones tú en Discord; nosotros no los vemos.",
                     "Discord requires an active payment method to activate the trial: it charges US$0.99 and refunds it right away. You enter your payment details on Discord; we never see them."] },

@@ -82,7 +82,8 @@ export default function GameBuyClient({ game, group, slug, faqs }: { game: BuyGa
   useEffect(() => { document.title = browserTitle; }, [browserTitle]);
 
   const tabs = TABS.map((t) => t.id);
-  const plan = def.plan({ group: g.id, item: p, sel, EN, viaChat, tabs });
+  // Con una sola opción a la venta, la página ya habla de esa aunque no la haya elegido (la prueba de Nitro no pide la cuenta).
+  const plan = def.plan({ group: g.id, item: p ?? (options.length === 1 ? options[0] : null), sel, EN, viaChat, tabs });
   const field = plan.field ? fields[plan.field.key] ?? "" : "";
   const cartSlug = p ? def.cart?.(p, sel, EN).slug ?? p.slug : null;
   const chipLabel = (key: string) => {

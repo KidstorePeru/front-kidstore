@@ -76,7 +76,7 @@ const DESCRIPTIONS: Record<string, Record<string, (s: Sale) => string>> = {
   },
   "genshin-impact": {
     cristales: () => "Compra Cristales Génesis en soles y paga con Yape o Plin. Servidores América, Europa, Asia y HK/MO/TW. La recarga se hace con acceso a tu cuenta.",
-    crononucleos: () => "Crononúcleos para Miliastra Wonderland, en soles y con Yape o Plin. No sirven para Protogemas. Se recargan con acceso a tu cuenta de HoYoverse.",
+    crononucleos: () => "Crononúcleos para Miliastra Wonderland, en soles y con Yape o Plin. Se recargan con acceso a tu cuenta de HoYoverse. Para Protogemas, elige Cristales.",
     bendicion: () => "Compra la Bendición Lunar (Welkin) de Genshin Impact en soles y paga con Yape o Plin. Todos los servidores. Se activa con acceso a tu cuenta.",
   },
   "honkai-star-rail": {
