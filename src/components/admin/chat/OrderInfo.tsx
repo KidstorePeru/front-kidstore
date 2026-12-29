@@ -2,6 +2,7 @@
 // Todo lo del pedido para entregarlo sin salir del chat. Primero lo que hace falta para la entrega; el contacto, al final.
 import { type ReactNode, useState } from "react";
 import { MessageCircle, TriangleAlert } from "lucide-react";
+import { urlSlug } from "@/data/fortnite";
 import { tone } from "@/lib/tones";
 import { cleanText, deliveryFields, differentAccounts, isKnownMethod, itemDetailsLine, limaDateTime, money, orderInfoText, paymentLabel, productKind, safeItemImg, waPhone } from "../orderFields";
 import { statusOf } from "../panel/status";
@@ -99,7 +100,7 @@ export function OrderInfo({ order, status, real, notes, auto, customer, usd, onO
                   </p>
                   <p className="mt-0.5 break-words text-subtle">
                     {i.quantity > 1 ? <><b className="text-warn">{i.quantity} unidades</b> de {i.price != null ? money(i.price) : "—"} c/u</> : "1 unidad"}
-                    {gift ? i.price ? ` · ${r.vbucks != null ? `${r.vbucks.toLocaleString("de-DE")} pavos` : `pagó por ${giftVbucks(i.price).toLocaleString("de-DE")} pavos`}` : "" : i.slug ? <span title="Código del producto"> · {i.slug}</span> : null}
+                    {gift ? i.price ? ` · ${r.vbucks != null ? `${r.vbucks.toLocaleString("de-DE")} pavos` : `pagó por ${giftVbucks(i.price).toLocaleString("de-DE")} pavos`}` : "" : i.slug ? <span title="Código del producto"> · {urlSlug(i.slug)}</span> : null}
                   </p>
                   {details && (
                     <p className="mt-1.5 flex items-center gap-1 rounded-lg bg-warn-soft py-0.5 pl-2.5 font-semibold text-ink">

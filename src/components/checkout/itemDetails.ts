@@ -3,17 +3,10 @@
 import type { CartItem } from "@/context/CartContext";
 import { gameNameOf } from "@/lib/cartVisibility";
 import { giftPlatformLabel } from "@/lib/giftCheck";
+import { PLATFORM_LABELS, platformLabel } from "@/lib/signIn";
 import { directModes, fnRegion, idNameOf, productGroup, usesZone } from "@/lib/paymentProof";
 
-export const PLATFORM_LABELS: Record<string, string> = {
-  epic:"Epic Games", xbox:"Xbox", facebook:"Facebook",
-  google:"Google", playstation:"PlayStation", steam:"Steam",
-  apple:"Apple", lego:"LEGO", riot:"Riot", ptc:"Central de Entrenadores Pokémon",
-  kuro:"Kuro Games", email:"Correo", gmail:"Gmail",
-};
-// Se guarda en español (lo lee el equipo); al cliente en inglés se le muestra traducido.
-const PLATFORM_LABELS_EN: Record<string, string> = { ptc: "Pokémon Trainer Club", email: "Email" };
-export const platformLabel = (id: string, EN: boolean) => (EN && PLATFORM_LABELS_EN[id]) || PLATFORM_LABELS[id] || id;
+export { PLATFORM_LABELS, platformLabel };
 const SERVER_EN: Record<string, string> = { "América": "America", "Europa": "Europe", "Asia": "Asia", "SEA": "SEA", "TW/HK/MO": "TW/HK/MO" };
 export const serverLabel = (v: string, EN: boolean) => (EN && SERVER_EN[v]) || v;
 
@@ -44,7 +37,7 @@ export function itemDetails(item: CartItem, EN: boolean): Detail[] {
   });
   if (od.uid)      out.push({ label: "ID", value: od.uid });
   if (od.server)   out.push({ label: usesZone(item.slug) ? "Zone ID" : EN ? "Server" : "Servidor", value: serverLabel(od.server, EN) });
-  if (od.platform && !isShopGift(item)) out.push({ label: EN ? "Platform" : "Plataforma", value: platformLabel(od.platform, EN) });
+  if (od.platform && !isShopGift(item)) out.push({ label: EN ? "You sign in with" : "Inicias sesión con", value: platformLabel(od.platform, EN) });
   if (od.months)   out.push({ label: EN ? "Duration" : "Duración", value: `${od.months} ${od.months === 1 ? (EN ? "month" : "mes") : (EN ? "months" : "meses")}` });
   if (od.link)     out.push({ label: item.slug.startsWith("gamepass-") ? "Gamepass" : "Discord", value: od.link });
   return out;

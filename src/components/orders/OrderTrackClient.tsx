@@ -61,6 +61,11 @@ function OrderPage({ token }: { token: string }) {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", now); window.removeEventListener("online", now); };
   }, [poll, load]);
 
+  // Mandó su acceso y dijo con qué inicia sesión: «Tu compra» y «Comprar de nuevo»
+  // también tienen que decirlo.
+  const fixed = chat.messages.findLast((m) => m.kind === "access")?.id ?? 0;
+  useEffect(() => { if (!fixed) return; const again = setTimeout(load, 0); return () => clearTimeout(again); }, [fixed, load]);
+
   useEffect(() => { void syncClock(); }, []);
 
   // Quien llega recién de comprar ve "¡Listo!" una vez; la dirección queda limpia para guardarla.

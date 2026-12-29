@@ -10,6 +10,7 @@ import { BOT_COUNT, FIRST_BOT, LAST_BOT } from "@/data/fortniteBots";
 import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
 import { plainChat } from "@/lib/chatFormat";
 import { hoursText } from "@/lib/serviceHours";
+import { loginKind, platformId } from "@/lib/signIn";
 import type { Tone } from "@/lib/tones";
 import { type InfoOrder, deliveryFields, money } from "./orderFields";
 
@@ -131,11 +132,17 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
       { id: "acc-wrong", label: "✉️ Correo incorrecto", text: `*Con ese correo no nos aparece tu cuenta* de ${own} 😕 Míralo en el juego (Ajustes → Supercell ID) y vuelve a enviarlo con «Volver a enviar el acceso» (arriba del chat).` },
       { id: "acc-nologin", label: "⏳ No inicies sesión", text: `Estamos dentro de tu cuenta cargando tu pedido. Por favor *no inicies sesión* en ${own} hasta que te avisemos 🙏` },
     );
-    else game.push(
+    // En Fortnite y Rocket League el código puede llegar de con lo que inicia sesión: «Google o Epic Games».
+    const epic = kind === "access" || kind === "rocketleague";
+    const ways = new Set(order.items.filter((i) => [undefined, "rocketleague"].includes(gameOf(i.slug ?? "")) && deliveryKind([i.slug ?? ""]) !== "gift").map((i) => i.details?.platform).filter((v) => platformId(v)));
+    const from = epic && ways.size === 1 && !ways.has("Epic Games") ? `${[...ways][0]} o Epic Games` : CODE_FROM[kind] ?? CODE_FROM.access;
+    const byUser = ways.size === 1 && ["user", "any"].includes(loginKind("fortnite", platformId([...ways][0]))); // Steam y LEGO: el usuario vale
+    if (!codeLogin(kind)) game.push(
       { id: "acc-button", label: "🔐 Botón seguro", text: `Para cargar tu pedido necesitamos entrar a ${account}.${two}${aside}\n\n👉 Toca el botón verde *«Enviar acceso de forma segura»* (arriba del chat). Tu contraseña viaja cifrada y se borra sola al terminar.\n\n⚠️ *Nunca escribas tu contraseña en un mensaje del chat.*` },
       ...(aside ? [{ id: "acc-ready", label: "📱 ¿Estás atento?", text: "Vamos a entrar a tu cuenta de Brawl Stars *ahora*. ¿Estás atento a tu correo? Te llegará *un código de Supercell*: pásanoslo aquí apenas lo recibas." }] : []),
-      { id: "acc-code", label: "🔢 Pedir código", text: `Te acaba de llegar *un código de verificación* de ${CODE_FROM[kind] ?? CODE_FROM.access} a tu correo o celular. ¿Nos lo escribes aquí, por favor?` },
+      { id: "acc-code", label: "🔢 Pedir código", text: `Te acaba de llegar *un código de verificación* de ${from} a tu correo o celular. ¿Nos lo escribes aquí, por favor?` },
       { id: "acc-wrong", label: "🔑 Acceso incorrecto", text: "*El correo o la contraseña no funcionaron* 😕 Revísalos y vuelve a enviarlos con «Volver a enviar el acceso» (arriba del chat)." },
+      ...((epic && !byUser) || kind === "xbox" ? [{ id: "acc-mail", label: "✉️ Falta el correo", text: `Nos llegó tu *usuario*, pero para entrar necesitamos *el correo* de tu cuenta${kind === "xbox" ? " de Xbox" : ""} 😕 Toca «Volver a enviar el acceso» (arriba del chat)${kind === "xbox" ? "" : ", elige *con qué inicias sesión*"} y escribe ahí tu correo y tu contraseña.` }] : []),
       { id: "acc-nologin", label: "⏳ No inicies sesión", text: `Estamos dentro de tu cuenta cargando tu pedido. Por favor *no inicies sesión* en ${own} ni cambies tu contraseña hasta que te avisemos 🙏` },
     );
     const login = kind in LOGIN_WITH ? LOGIN_WITH[kind as GameKey] : undefined;

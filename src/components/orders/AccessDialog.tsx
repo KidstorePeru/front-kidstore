@@ -1,10 +1,12 @@
 "use client";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Eye, EyeOff, Loader2, Lock, ShieldCheck } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { api } from "@/lib/api";
+import PlatformIcon from "@/components/purchase/PlatformIcon";
 import { accessGameName, codeLogin } from "@/lib/paymentProof";
-import { type AccessState, type Account, accountGame, accountKind, accountLogin, accountProducts, sharersOf } from "./access";
+import { isEmail, type LoginKind, loginKind, loginOk, platformLabel } from "@/lib/signIn";
+import { type AccessState, type Account, accountGame, accountKind, accountLogin, accountProducts, sharersOf, signInOptions, takesSignIn } from "./access";
 
 /**
  * Acceso a la cuenta por un canal aparte del chat: se guarda cifrado, solo lo ve el asesor y se borra solo al terminar el
@@ -28,6 +30,16 @@ export default function AccessDialog({ open, onClose, EN, base, state }: { open:
   );
 }
 
+/** Qué tiene que escribir, según con qué inicia sesión. */
+function loginLabel(byCode: boolean, kind: LoginKind, via: string | null, EN: boolean): string {
+  if (byCode) return EN ? "Your Supercell ID email" : "Correo de tu Supercell ID";
+  const name = via && via !== "email" ? platformLabel(via, EN) : "";
+  if (kind === "email") return name ? (EN ? `Your ${name} account email` : `Correo de tu cuenta de ${name}`) : EN ? "Your account email" : "Correo de tu cuenta";
+  if (kind === "phone") return EN ? `Your ${name} email or phone number` : `Correo o celular de tu ${name}`;
+  if (kind === "user") return EN ? `Your ${name} username` : `Usuario de tu cuenta de ${name}`;
+  return EN ? "Email or username" : "Correo o usuario";
+}
+
 function AccessForm({ EN, base, choices, account, onPick, onDone }: {
   EN: boolean; base: string; choices: Account[];
   /** La cuenta de la que es este acceso. */
@@ -40,21 +52,43 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
   const [same, setSame] = useState(false);
   // Con Supercell ID no hay contraseña: solo su correo (el código llega cuando entramos y va por el chat).
   const byCode = codeLogin(account?.game);
+  // Con qué inicia sesión en cada cuenta: lo que eligió al comprar ya viene puesto.
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [change, setChange] = useState(false);
+  const options = account ? signInOptions(account) : [];
+  const via = account ? chosen[account.key] ?? account.via ?? null : null;
+  const asks = options.length > 0 && (change || !account?.via);
+  const kind = account ? loginKind(account.game, via) : "any", mail = kind === "email";
   // Otras que faltan y suelen usar esa misma cuenta (los juegos de HoYoverse, los de Riot, los de Epic).
-  const others = account ? sharersOf(account, choices) : [];
+  const others = account && (via || !options.length) ? sharersOf(account, choices).filter((a) => takesSignIn(a, via)) : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Ya se le avisó de que con esa cuenta se suele entrar con el usuario: si insiste con su correo, se envía.
+  const told = useRef({ what: "", at: 0 });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!login.trim() || (!byCode && !password) || busy) return;
-    if (byCode && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login.trim())) { setError(EN ? "Check the email: it's the one you use for your Supercell ID." : "Revisa el correo: es el que usas en tu Supercell ID."); return; }
+    if (options.length && !via) { setError(EN ? "Choose how you sign in." : "Elige con qué inicias sesión."); return; }
+    if (!loginOk(kind, login)) {
+      setError(byCode ? (EN ? "Check the email: it's the one you use for your Supercell ID." : "Revisa el correo: es el que usas en tu Supercell ID.")
+        : mail ? (EN ? "Enter your full email (e.g. name@gmail.com), not your username." : "Escribe tu correo completo (ej.: nombre@gmail.com), no tu usuario.")
+          : EN ? "Enter your email or phone number, not your username." : "Escribe tu correo o tu celular, no tu usuario.");
+      return;
+    }
+    const what = `${via} ${login.trim()}`, again = told.current.what === what;
+    if (kind === "user" && via && isEmail(login) && (!again || e.timeStamp - told.current.at < 800)) { // un doble clic no es insistir
+      if (!again) told.current = { what, at: e.timeStamp };
+      const name = platformLabel(via, EN);
+      setError(EN ? `With ${name} you sign in with your username, not your email. If you're sure, tap the button again.` : `Con ${name} se entra con tu usuario, no con tu correo. Si estás seguro, toca el botón otra vez.`);
+      return;
+    }
     setBusy(true);
     setError("");
     // El servidor recibe qué producto es (su código) y anota el nombre que tiene en el pedido.
     const send = (items: string[]) => api<{ success: boolean; items?: string[] }>(`${base}/access`, {
       method: "POST",
-      body: JSON.stringify({ login: login.trim(), password: byCode ? "" : password, items }),
+      body: JSON.stringify({ login: login.trim(), password: byCode ? "" : password, items, ...(via ? { platform: via } : {}) }),
     });
     const items = [account, ...(same ? others : [])].flatMap((a) => a?.refs[0] ?? []);
     let { data, error: err, status } = await send(items);
@@ -81,7 +115,7 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
           <div className="space-y-2">
             {choices.map((a) => (
               <label key={a.key} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-line px-3.5 py-2 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary-soft">
-                <input type="radio" name={`${id}-a`} checked={a === account} onChange={() => { onPick(a.key); setSame(false); }} className="h-[18px] w-[18px] flex-shrink-0 accent-[var(--primary)]" />
+                <input type="radio" name={`${id}-a`} checked={a === account} onChange={() => { onPick(a.key); setSame(false); setChange(false); setError(""); }} className="h-[18px] w-[18px] flex-shrink-0 accent-[var(--primary)]" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold leading-snug text-ink [overflow-wrap:anywhere]">{accountProducts(a, EN)}</span>
                   <span className="block text-[13px] text-muted">{accountGame(a)}</span>
@@ -93,10 +127,32 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
       ) : (
         <p className="text-sm leading-snug text-muted [overflow-wrap:anywhere]">{EN ? "For" : "Para"} <b className="font-semibold text-ink">{accountProducts(account, EN)}</b> · {accountGame(account)}</p>
       ))}
+      {asks && account ? (
+        <fieldset>
+          <legend className="field-label">{EN ? `How do you sign in to ${accountGame(account)}?` : `¿Con qué inicias sesión en ${accountGame(account)}?`}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {options.map((o) => (
+              <label key={o} className={`relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-line px-3 py-1.5 text-sm font-semibold leading-tight text-ink transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary-soft has-[:checked]:text-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary ${o === "ptc" ? "col-span-2" : ""}`}>
+                <input type="radio" name={`${id}-v`} checked={o === via} onChange={() => { setChosen({ ...chosen, [account.key]: o }); setSame(false); setError(""); }}
+                  autoFocus={change && o === via} className="sr-only" />
+                <span aria-hidden className="flex-shrink-0"><PlatformIcon id={o} size={18} /></span>
+                <span className="min-w-0">{platformLabel(o, EN)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : options.length > 0 && via && (
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <span aria-hidden className="flex-shrink-0 text-ink"><PlatformIcon id={via} size={18} /></span>
+          <span className="min-w-0 flex-1">{EN ? "You sign in with" : "Inicias sesión con"} <b className="font-semibold text-ink">{platformLabel(via, EN)}</b></span>
+          <button type="button" onClick={() => setChange(true)} className="btn btn-ghost btn-sm -mr-2 min-h-11">{EN ? "Change" : "Cambiar"}</button>
+        </p>
+      )}
       <div>
-        <label htmlFor={`${id}-l`} className="field-label">{byCode ? (EN ? "Your Supercell ID email" : "Correo de tu Supercell ID") : EN ? "Email or username" : "Correo o usuario"}</label>
-        <input id={`${id}-l`} value={login} onChange={(e) => { setLogin(e.target.value); setError(""); }} maxLength={200} inputMode={byCode ? "email" : undefined} autoComplete="off" autoCapitalize="none" spellCheck={false} required
-          name="ks-account-login" className="field" />
+        <label htmlFor={`${id}-l`} className="field-label">{loginLabel(byCode, kind, via, EN)}</label>
+        <input id={`${id}-l`} value={login} onChange={(e) => { setLogin(e.target.value); setError(""); }} maxLength={200} inputMode={mail ? "email" : undefined} autoComplete="off" autoCapitalize="none" spellCheck={false} required
+          name="ks-account-login" aria-describedby={mail && !byCode ? `${id}-h` : undefined} className="field" />
+        {mail && !byCode && <p id={`${id}-h`} className="mt-1 text-[13px] text-muted">{EN ? "Your email, not your username: we can't sign in with the username." : "Tu correo, no tu nombre de usuario: con el usuario no podemos entrar."}</p>}
       </div>
       {!byCode && <div>
         <label htmlFor={`${id}-p`} className="field-label">{EN ? "Password" : "Contraseña"}</label>

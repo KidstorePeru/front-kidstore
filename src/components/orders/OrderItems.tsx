@@ -40,7 +40,7 @@ function account(item: Item, EN: boolean): string {
     d.gameName && `${user}: ${d.gameName}`,
     d.uid && `${EN ? (id === "UID" ? "UID" : id === "ID de jugador" ? "Player ID" : "User ID") : id}: ${d.uid}`,
     d.server && `${usesZone(item.id) ? "Zone ID" : EN ? "Server" : "Servidor"}: ${d.server}`,
-    d.platform && `${EN ? "Platform" : "Plataforma"}: ${d.platform}`,
+    d.platform && `${EN ? "You sign in with" : "Inicias sesión con"}: ${d.platform}`,
   ].filter(Boolean).join(" · ");
 }
 

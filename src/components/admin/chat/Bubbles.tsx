@@ -9,12 +9,16 @@ import { ClubCard } from "@/components/orders/chat/CodeCards";
 import ChatStatusIcon from "@/components/orders/ChatStatusIcon";
 import TeamText from "@/components/orders/chat/TeamText";
 import { chatDay, type ChatMessage, chatTime, isNewDay, refundMoney, statusLine } from "@/lib/orderChat";
+import { loginName } from "@/lib/signIn";
 import { tone, type Tone } from "@/lib/tones";
 import { cleanText } from "../orderFields";
 import { CopyButton } from "./bits";
 import { oddHosts, posing, quote } from "./claims";
 import { call } from "./net";
 import type { OutMessage } from "./store";
+
+/** Lo que mandó con el botón seguro. `platform`: con qué inicia sesión (los de antes no lo dicen). */
+interface Access { login: string; password: string; platform?: string }
 
 /** Mensajes seguidos de la misma persona en menos de 5 minutos: van juntos y la hora sale solo en el último. */
 const together = (a: ChatMessage | undefined, b: ChatMessage | undefined) => !!a && !!b && a.kind !== "status" && b.kind !== "status"
@@ -219,7 +223,7 @@ function Outgoing({ m, onRetry, onDiscard }: { m: OutMessage; onRetry: (id: stri
 }
 
 function AccessCard({ m, dbId, guard }: { m: ChatMessage; dbId: string; guard: () => Promise<boolean> }) {
-  const [data, setData] = useState<{ login: string; password: string } | null>(null);
+  const [data, setData] = useState<Access | null>(null);
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -236,7 +240,7 @@ function AccessCard({ m, dbId, guard }: { m: ChatMessage; dbId: string; guard: (
     setLoading(true); setError("");
     const { ok, status, json } = await call(`/api/admin-orders/${dbId}/messages/${m.id}/access`, { cache: "no-store" });
     setLoading(false);
-    if (ok && json.access) setData(json.access as { login: string; password: string });
+    if (ok && json.access) setData(json.access as Access);
     else setError(!status ? "No se pudo conectar con el servidor. Inténtalo de nuevo." : typeof json.error === "string" ? json.error : "No se pudo abrir.");
   }
   // De qué producto es (cuando el pedido pide más de una cuenta).
@@ -249,7 +253,8 @@ function AccessCard({ m, dbId, guard }: { m: ChatMessage; dbId: string; guard: (
         : data ? (
           <div className="mt-2">
             <div className="divide-y divide-line-soft">
-              <Secret label={data.password ? "Correo o usuario" : "Correo"} value={data.login} visible />
+              {data.platform && <div className="py-1.5"><p className="text-xs text-subtle">Inicia sesión con</p><p className="text-sm font-semibold">{data.platform}</p></div>}
+              <Secret label={loginName(data.login, data.platform)} value={data.login} visible />
               {data.password ? <Secret label="Contraseña" value={data.password} visible={show} onToggle={() => setShow((v) => !v)} />
                 : <p className="py-2 text-[13px] leading-snug">Sin contraseña: se entra con un código que le llega al cliente. Pídeselo con el atajo <b>«Pedir código»</b>.</p>}
             </div>

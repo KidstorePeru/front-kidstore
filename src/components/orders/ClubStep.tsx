@@ -59,8 +59,8 @@ export default function ClubStep({ EN, choice, codes, units, busy, error, canSen
           EN ? "We send you a code here and you redeem it at kidstoreperu.net. You don't give us your account."
              : "Te enviamos un código aquí y lo canjeas en kidstoreperu.net. No nos das tu cuenta.")}
         {option("access", Lock, EN ? "You activate it for me" : "Actívenlo ustedes",
-          EN ? "You send us your Epic Games account access securely (encrypted, deleted when we finish)."
-             : "Nos envías el acceso a tu cuenta de Epic Games de forma segura (cifrado y se borra al terminar).")}
+          EN ? "You choose how you sign in (Epic Games, Xbox, Google…) and send us your email and password securely: encrypted, deleted when we finish."
+             : "Eliges con qué inicias sesión (Epic Games, Xbox, Google…) y nos envías tu correo y contraseña de forma segura: va cifrado y se borra al terminar.")}
       </div>
       {err}
     </StepCard>

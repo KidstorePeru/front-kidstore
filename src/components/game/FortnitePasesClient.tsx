@@ -387,8 +387,8 @@ function ClubActivation({ EN, viaChat }: { EN: boolean; viaChat: boolean }) {
         </NoticeBox>
         <NoticeBox tone="info" icon={<Lock size={19} />} title={EN ? "We activate it for you" : "Lo activamos nosotros"}>
           {viaChat
-            ? (EN ? "You send us your Epic Games account access with the secure button in the chat (encrypted, deleted when we finish)."
-                  : "Nos envías el acceso a tu cuenta de Epic Games con el botón seguro del chat (va cifrado y se borra al terminar).")
+            ? (EN ? "In the chat you choose how you sign in (Epic Games, Xbox, PlayStation, Google…) and send us your email and password with the secure button (encrypted, deleted when we finish)."
+                  : "En el chat eliges con qué inicias sesión (Epic Games, Xbox, PlayStation, Google…) y nos envías tu correo y contraseña con el botón seguro (va cifrado y se borra al terminar).")
             : (EN ? "We access your Epic Games account safely and ask for the verification code if needed."
                   : "Entramos a tu cuenta de Epic Games de forma segura y, si hace falta, te pedimos el código de verificación.")}
         </NoticeBox>

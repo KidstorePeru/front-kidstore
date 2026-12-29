@@ -2,6 +2,7 @@
 // Piezas pequeñas que comparten las pestañas del panel.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, CheckCheck, Copy, CloudOff, History as HistoryIcon, Loader2, MessageCircle, RefreshCw, Search, X, type LucideIcon } from "lucide-react";
+import { clubCodeOption, deliveryKind, needsAccess } from "@/lib/paymentProof";
 import { orderInfoText } from "../orderFields";
 import { money1, waLink } from "./format";
 import { paymentName, statusOf } from "./status";
@@ -56,8 +57,16 @@ function waText(order: Order): string {
       ? "¿Me confirmas el comprobante de pago para procesarlo? 🎮"
       : order.status === "verificar"
       ? "Recibimos tu comprobante y lo estamos verificando. En unos minutos te confirmo. 🙌"
+      : order.status === "procesando" && order.hasProof && order.clubChoice !== "access" && clubCodeOption(order.items.map((i) => i.slug ?? ""))
+      // El Club con código no pide su cuenta; y si aún no elige, en su página no está el botón del acceso.
+      ? order.clubCodeSent ? "¡Tu código del Club de Fortnite ya está listo! ✅ Lo tienes en el chat, en la página de tu pedido. 🎮"
+        : order.clubChoice === "code" ? "¡Tu pago está confirmado! ✅ Estamos preparando tu código del Club de Fortnite: te llega por el chat, en la página de tu pedido. 🎮"
+        : "¡Tu pago está confirmado! ✅ Abre la página de tu pedido y elige cómo activar tu Club de Fortnite: con un código o que lo activemos nosotros. 🎮"
+      : order.status === "procesando" && order.hasProof && needsAccess(deliveryKind(order.items.map((i) => i.slug ?? "")))
+      // El acceso va siempre por el botón seguro de su pedido, no por WhatsApp.
+      ? "¡Tu pago está confirmado! ✅ Para la entrega necesito entrar a tu cuenta: en la página de tu pedido toca «Enviar acceso de forma segura» y completa lo que te pide. Si te llega un código de verificación, envíamelo. 🎮"
       : order.status === "procesando" && order.hasProof
-      ? "¡Tu pago está confirmado! ✅ Para la entrega necesito entrar a tu cuenta: ¿me pasas el correo o usuario? Si te llega un código de verificación, envíamelo por aquí. 🎮"
+      ? "¡Tu pago está confirmado! ✅ Ya estoy con tu entrega: te aviso apenas esté lista. 🎮"
       : order.status === "entregado"
       ? "¡Listo, tu pedido fue entregado! ✅ Gracias por comprar en KidStore. 💜"
       : order.status === "rechazado"

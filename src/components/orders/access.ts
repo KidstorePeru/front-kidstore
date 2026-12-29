@@ -1,5 +1,6 @@
 // Cuentas que pide el pedido y cuáles ya mandó. Igual en el back: lib/chat.js (accountsOf y accountsLeft).
 import type { ChatMessage } from "@/lib/orderChat";
+import { platformId, SIGN_IN } from "@/lib/signIn";
 import { accessGameName, CLUB_CODE_PRODUCT, deliveryKind, type GameKey, gameOf, GAMES, needsAccess } from "@/lib/paymentProof";
 
 export interface Account {
@@ -11,6 +12,9 @@ export interface Account {
   refs: string[];
   /** Productos del pedido que se cargan en ella. */
   names: string[];
+  /** Con qué inicia sesión, si ya lo dijo («google»). Si en dos productos dijo cosas distintas, se le vuelve a preguntar. Con
+   *  el Club vía Xbox siempre es la de Xbox. */
+  via?: string;
 }
 export interface AccessState {
   /** Todas las que pide el pedido: una por juego (o servidor), no por producto ni por unidad. */
@@ -26,9 +30,12 @@ type Item = { id: string; name: string; details?: Record<string, string> | null 
 /** Una cuenta de League of Legends es de LAN o de LAS: con las dos en el pedido, son dos cuentas. */
 const serverOf = (id: string, d: Item["details"]) => (gameOf(id) === "lol" && (d?.server === "LAN" || d?.server === "LAS") ? d.server : undefined);
 
+/** El Club vía Xbox se activa entrando con la cuenta de Xbox: no hay nada que elegir, aunque lleve también pavos. */
+const onlyXbox = (a: Account) => a.refs.includes("club-xbox");
+
 /** `moved`: los Robux con solo el usuario pasaron a «Vía Cuenta» y esta página aún tiene los productos de antes. */
 export function accountsOf(items: Item[], moved = false): Account[] {
-  const out = new Map<string, Account>();
+  const out = new Map<string, Account>(), said = new Map<string, Set<string>>();
   for (const it of items) {
     const id = moved ? it.id.replace(/^usuario-(?=\d+-robux$)/, "cuenta-") : it.id;
     if (!needsAccess(deliveryKind([id]))) continue; // regalos y lo que va sin acceso
@@ -38,7 +45,13 @@ export function accountsOf(items: Item[], moved = false): Account[] {
     if (!a.refs.includes(ref)) a.refs.push(ref);
     if (name && !a.names.includes(name)) a.names.push(name);
     out.set(key, a);
+    const via = platformId(it.details?.platform);
+    if (!via || !SIGN_IN[game]?.includes(via)) continue;
+    const all = said.get(key) ?? said.set(key, new Set()).get(key)!;
+    if (all.add(via).size === 1) a.via = via;
+    else delete a.via;
   }
+  for (const a of out.values()) if (onlyXbox(a)) a.via = "xbox";
   return [...out.values()];
 }
 
@@ -57,6 +70,10 @@ export function accessState(items: Item[], messages: AccessMessage[]): AccessSta
   return { accounts, open: left ? open : [], left };
 }
 
+/** Con qué puede iniciar sesión; vacío si no hay nada que elegir. */
+export const signInOptions = (a: Account): string[] => (onlyXbox(a) ? [] : SIGN_IN[a.game] ?? []);
+/** ¿A esa cuenta también se entra así? (TFT no deja entrar con Google; el Club vía Xbox, solo con Xbox). */
+export const takesSignIn = (a: Account, via: string | null) => (onlyXbox(a) ? via === "xbox" : !via || !SIGN_IN[a.game] || SIGN_IN[a.game]!.includes(via));
 export const accountKind = (a: Account) => deliveryKind(a.refs.map((r) => r.split("@")[0]));
 export const accountGame = (a: Account) => (a.game === "fortnite" ? "Fortnite" : GAMES[a.game]);
 /** Con qué se entra: «HoYoverse», «Riot Games», «Fortnite»… */
