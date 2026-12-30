@@ -112,6 +112,13 @@ export function mergeMessages(prev: ChatMessage[], next: ChatMessage[]): ChatMes
   return endedAt ? all.map((m) => (m.kind === "access" && m.accessAvailable && m.id < endedAt ? { ...m, accessAvailable: false } : m)) : all;
 }
 
+/** Accesos que el servidor ya borró (le entregamos esa parte o pasaron 24 h): los mensajes de antes no se vuelven a pedir, así
+ *  que se marcan aquí. `ids`: los que siguen guardados. */
+export function onlyStored(list: ChatMessage[], ids?: number[]): ChatMessage[] {
+  const gone = (m: ChatMessage) => !!m.accessAvailable && !ids!.includes(m.id);
+  return ids && list.some(gone) ? list.map((m) => (gone(m) ? { ...m, accessAvailable: false } : m)) : list;
+}
+
 export const CHAT_FINAL_STATUSES = ["delivered", "rejected", "cancelled", "refunded"];
 
 export const lastId = (list: ChatMessage[]) => (list.length ? list[list.length - 1].id : 0);

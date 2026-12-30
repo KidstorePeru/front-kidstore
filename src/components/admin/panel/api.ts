@@ -43,7 +43,7 @@ interface ApiOrder extends OrderRow {
   userEmail?: string;
   total?: number | string; currency?: string; paymentMethod?: string; status: string;
   formData?: Record<string, string>; createdAt: string; updatedAt?: string;
-  items?: { id: string; itemId?: number; name: string; price: number; quantity: number; image?: string; details?: Record<string, string> | null }[];
+  items?: { id: string; itemId?: number; name: string; price: number; quantity: number; image?: string; details?: Record<string, string> | null; done?: boolean }[];
   hasProof?: boolean; statusNote?: string | null; trackUrl?: string | null;
   chatUnread?: number; chatLastAt?: string | null;
   reviewStatus?: "pending" | "approved" | "hidden" | null; receivedAt?: string | null;
@@ -84,7 +84,7 @@ export function toOrder(row: OrderRow, twin = false): Order {
     formData: fd,
     items: (o.items || []).map((i): OrderItem => {
       const price = Number(i.price) || 0, quantity = Number(i.quantity) || 0;
-      return { itemId: i.itemId, slug: String(i.id ?? ""), name: i.name, img: i.image || "", price, quantity, total: `${price * quantity}`, details: i.details ?? null };
+      return { itemId: i.itemId, slug: String(i.id ?? ""), name: i.name, img: i.image || "", price, quantity, total: `${price * quantity}`, details: i.details ?? null, ...(i.done === true ? { done: true } : {}) };
     }),
     hasProof: !!o.hasProof,
     statusNote: o.statusNote || undefined,

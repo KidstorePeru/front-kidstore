@@ -249,7 +249,7 @@ function AccessCard({ m, dbId, guard }: { m: ChatMessage; dbId: string; guard: (
   return (
     <div className="min-w-[230px]">
       <p className="flex items-start gap-1.5 font-bold"><Lock size={16} aria-hidden className="mt-[3px] flex-shrink-0 text-ok" /> <span className="min-w-0 break-words">Acceso a la cuenta{product && ` · ${product}`}</span></p>
-      {!m.accessAvailable ? <p className="mt-0.5 text-[13px] text-muted">Ya se borró (pedido terminado o pasaron 24 h).</p>
+      {!m.accessAvailable ? <p className="mt-0.5 text-[13px] text-muted">Ya se borró (lo entregaste, terminó el pedido o pasaron 24 h).</p>
         : data ? (
           <div className="mt-2">
             <div className="divide-y divide-line-soft">

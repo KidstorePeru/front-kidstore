@@ -1,20 +1,21 @@
 "use client";
 // Un pedido en la lista: lo justo para reconocerlo y, al abrirlo, todo para revisarlo y moverlo de estado.
 import { memo, useMemo, useState } from "react";
-import { Ban, ChevronDown, ExternalLink, Info, MessageCircle, MessageCircleWarning, QrCode, Receipt, TriangleAlert, Undo2, Zap } from "lucide-react";
-import { autoTag } from "@/lib/autoOrders";
+import { Ban, CheckCheck, ChevronDown, ExternalLink, Info, MessageCircle, MessageCircleWarning, QrCode, Receipt, TriangleAlert, Undo2, Zap } from "lucide-react";
+import { autoTag, isMixed, partsOf } from "@/lib/autoOrders";
 import { tone, toneBox } from "@/lib/tones";
 import AutoBox from "../AutoBox";
 import { useShopIndex, useUsdRate } from "../chat/shop";
 import { TIKTOK_TAG } from "../chat/tiktok";
 import { refunded } from "../chat/types";
+import { handOver, wantHandOver } from "../handOver";
 import { deliveryFields, differentAccounts, itemDetailsLine, productKind } from "../orderFields";
 import { orderWarnings, realItems } from "../priceCheck";
 import { ProductThumb } from "../ProductThumb";
 import { RegionTags } from "../RegionTag";
 import ProofPanel from "./ProofPanel";
 import { inDoubt, pushStatus } from "./api";
-import { snack } from "./ask";
+import { ask, snack } from "./ask";
 import { askStatusChange } from "./askStatus";
 import { formatDate, itemsText, money1, relativeTime } from "./format";
 import { NEXT_STATUS, nextLabel, PayTag, paymentName, STATUS_ORDER, StatusPill, statusOf, STEP, Tag } from "./status";
@@ -73,6 +74,17 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
     else { setError(r); setDoubt(inDoubt(r) && to !== o.status ? to : null); }
   }
 
+  // «Ya lo entregué»: con chat, allí mismo se añaden las capturas; un pedido de WhatsApp no tiene dónde ponerlas.
+  async function hand() {
+    if (o.hasProof) { wantHandOver(o.dbId); onOpenChat(o.dbId); return; }
+    const list = partsOf({ auto: o.auto, items: o.items.map((i, n) => ({ ...i, name: real[n]?.name ?? i.name })) }).flatMap((p) => (p.state === "hand" && p.item.itemId != null ? [p.item] : []));
+    if (!(await ask({ title: `¿Ya entregaste ${list.map((i) => i.name).join(", ")}?`, confirm: "Sí, ya lo entregué", tone: "success", body: "El resto del pedido sale solo: cuando salga, pasa a Entregado." }))) return;
+    setBusy(true); setError("");
+    const r = await handOver(o.dbId, list.map((i) => i.itemId!));
+    setBusy(false);
+    if (r.error) setError(r.error); else snack({ text: `Pedido #${o.id}: anotado como entregado`, ok: true });
+  }
+
   return (
     <div className="border-t border-line-soft px-4 py-5 lg:px-5">
       {(warnings.length > 0 || signals.length > 0) && (
@@ -94,7 +106,7 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-7 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 max-xl:contents xl:space-y-7">
           {o.hasProof && <ProofPanel order={o} now={now} ctx={ctx} onOpenChat={onOpenChat} />}
-          <AutoBox order={o} status={o.status} now={now} />
+          <AutoBox order={o} status={o.status} now={now} onHand={() => void hand()} />
           <section>
             <SectionTitle>{o.items.length === 1 ? "Producto" : `${o.items.length} productos`}</SectionTitle>
             <ul className="divide-y divide-line-soft">
@@ -110,6 +122,7 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
                         {/* Los precios de los productos siempre se guardan en soles (también en pedidos en dólares). */}
                         <span className="tabular-nums">{item.quantity} × {money1(item.price, "PEN")}</span>
                       </p>
+                      {item.done && <p className="mt-0.5 flex items-center gap-1 text-[13px] font-bold text-ok"><CheckCheck size={15} aria-hidden className="flex-shrink-0" /> Ya lo entregaste</p>}
                       {perItem && itemDetailsLine(item) && <p className="mt-1 break-words text-[13px] font-semibold text-ink [overflow-wrap:anywhere]">{itemDetailsLine(item)}</p>}
                     </div>
                     <p className="flex-shrink-0 text-sm font-bold tabular-nums text-ink">{money1(item.price * item.quantity, "PEN")}</p>
@@ -147,7 +160,7 @@ function Detail({ order: o, now, known, onOpenChat, onFind, onSearch }: Omit<Car
                 </div>
               ) : <button type="button" aria-expanded={false} onClick={() => setMore(true)} className="btn btn-ghost btn-sm min-h-11 w-full">Cambiar el estado a mano</button>)}
               {error && <p role="alert" className="flex gap-2 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] font-semibold text-danger"><TriangleAlert size={16} aria-hidden className="mt-0.5 flex-shrink-0" /> {error}</p>}
-              {o.hasProof && o.status === "procesando" && <p className="text-[13px] leading-relaxed text-muted">{o.tiktokStep ? <>El QR de TikTok y <b className="text-ink">Marcar entregado</b> están dentro del chat.</> : <>Para entregarlo usa <b className="text-ink">Marcar entregado</b> dentro del chat: así le llegan el aviso y las capturas.</>}</p>}
+              {o.hasProof && o.status === "procesando" && <p className="text-[13px] leading-relaxed text-muted">{o.tiktokStep ? <>El QR de TikTok y <b className="text-ink">Marcar entregado</b> están dentro del chat.</> : isMixed(partsOf(o)) ? <>Una parte va a mano: al terminarla pulsa <b className="text-ink">Ya lo entregué</b> y añade las capturas. El resto sale solo.</> : <>Para entregarlo usa <b className="text-ink">Marcar entregado</b> dentro del chat: así le llegan el aviso y las capturas.</>}</p>}
               {o.status === "reembolsado" ? (
                 <p className="rounded-xl px-3 py-2.5 text-[13px]" style={tone("pink")}><b>Reembolsado{given ? `: ${money1(given.amount, o.currency)}${given.times > 1 ? ` en ${given.times} veces` : ""}` : ""}</b>{o.refundedAt ? `${given && given.times > 1 ? ", la última" : ""} el ${formatDate(o.refundedAt)}` : ""}{o.statusNote ? ` · Motivo: ${o.statusNote}` : ""}</p>
               ) : o.hasProof && ["verificar", "procesando", "entregado"].includes(o.status) && (

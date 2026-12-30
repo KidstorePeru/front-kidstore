@@ -1,7 +1,7 @@
 "use client";
 // Todo lo del pedido para entregarlo sin salir del chat. Primero lo que hace falta para la entrega; el contacto, al final.
 import { type ReactNode, useState } from "react";
-import { MessageCircle, TriangleAlert } from "lucide-react";
+import { CheckCheck, MessageCircle, TriangleAlert } from "lucide-react";
 import { urlSlug } from "@/data/fortnite";
 import { tone } from "@/lib/tones";
 import { cleanText, deliveryFields, differentAccounts, isKnownMethod, itemDetailsLine, limaDateTime, money, orderInfoText, paymentLabel, productKind, safeItemImg, waPhone } from "../orderFields";
@@ -95,6 +95,7 @@ export function OrderInfo({ order, status, real, notes, auto, customer, usd, onO
                     <p className="mt-0.5 flex items-start gap-1 font-semibold text-danger"><TriangleAlert size={14} aria-hidden className="mt-0.5 flex-shrink-0" />
                       <span className="min-w-0 break-words">El cliente mandó otro nombre: «{quote(r.received)}»</span></p>
                   )}
+                  {i.done && <p className="mt-0.5 flex items-center gap-1 font-bold text-ok"><CheckCheck size={15} aria-hidden className="flex-shrink-0" /> Ya lo entregaste</p>}
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted">
                     {kind && <span>{kind}</span>}<RegionTags items={[i]} />
                   </p>

@@ -1,6 +1,6 @@
 // Qué hay que saber para entregar este pedido, según lo que lleva y el paso en que va.
 import { CheckCheck, Hourglass, KeyRound, Link2, MonitorCheck, PackageCheck, QrCode, Star, Ticket, Undo2, Users, Zap } from "lucide-react";
-import { autoIsGift, autoReadyText, autoStage, autoValid, isGiftRow, isStuck, noTimeLeft, ownerTurn } from "@/lib/autoOrders";
+import { autoIsGift, autoReadyText, autoStage, autoValid, isGiftRow, isStuck, noTimeLeft, ownerTurn, undone } from "@/lib/autoOrders";
 import { refundMoney } from "@/lib/orderChat";
 import { CLUB_CODE_PRODUCT, directModes, fnRegion } from "@/lib/paymentProof";
 import { differentAccounts, limaDateTime, twoAccounts } from "../orderFields";
@@ -8,9 +8,9 @@ import type { NoteInfo } from "./bits";
 import { isTiktok } from "./tiktok";
 import { type ChatOrder, type LiveState, UNPAID } from "./types";
 
-export const hasClub = (o: ChatOrder, live: LiveState) => !!live.club || o.items.some((i) => i.slug === CLUB_CODE_PRODUCT);
+export const hasClub = (o: ChatOrder, live: LiveState) => !!live.club || undone(o.items).some((i) => i.slug === CLUB_CODE_PRODUCT);
 /** Prueba de Discord Nitro: se entrega con un link de activación (se pega al marcar Entregado). */
-export const isLinkOrder = (o: ChatOrder) => directModes(o.items.map((i) => i.slug ?? "")).includes("key");
+export const isLinkOrder = (o: Pick<ChatOrder, "items">) => directModes(undone(o.items).map((i) => i.slug ?? "")).includes("key");
 
 /** `access`: ver fortniteAccess en what.ts. */
 export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSent: boolean, access = false): NoteInfo[] {
@@ -20,9 +20,9 @@ export function orderNotes(o: ChatOrder, status: string, live: LiveState, linkSe
     const what = `Reembolsado${live.refund ? ` ${refundMoney(live.refund)}` : ""}${live.refund?.at ? ` el ${limaDateTime(live.refund.at)}` : ""}`;
     out.push({ id: "refund", tone: "pink", Icon: Undo2, text: `${what.replace(/\.$/, "")}.${live.note ? ` Motivo: ${live.note}` : ""}` });
   }
-  if (o.items.some((i) => fnRegion(i.slug) === "ua")) {
+  if (undone(o.items).some((i) => fnRegion(i.slug) === "ua")) {
     out.push({ id: "ua", tone: "warn", Icon: MonitorCheck, act: status === "procesando",
-      text: `Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.${o.items.some((i) => fnRegion(i.slug) === "global") ? " Ojo: este pedido también lleva productos de Región Global, mira la etiqueta de cada uno." : ""}` });
+      text: `Región Ucrania: se compra en grivnas (UAH) desde la PC, en su cuenta con región Ucrania.${undone(o.items).some((i) => fnRegion(i.slug) === "global") ? " Ojo: este pedido también lleva productos de Región Global, mira la etiqueta de cada uno." : ""}` });
   }
   if (differentAccounts(o.items)) {
     const two = twoAccounts(o.items);

@@ -24,7 +24,7 @@ export interface InfoOrder {
   currency: string;
   paymentMethod: string;
   createdAt: string;
-  items: InfoItem[];
+  items: (InfoItem & { done?: boolean })[];
   formData: Record<string, string>;
 }
 

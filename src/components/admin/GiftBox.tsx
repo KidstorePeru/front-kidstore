@@ -14,6 +14,7 @@ import {
 import { itemName } from "./chat/catalog";
 import { inTime, recheck } from "./chat/net";
 import { sendGift, stopGifts } from "./giftActions";
+import HandPart from "./HandPart";
 import { ask } from "./panel/ask";
 
 /** El servidor puede tardar: antes de tocar un regalo le pregunta a tu panel cómo va. */
@@ -24,7 +25,7 @@ const CLOSED = "Este pedido ya se había entregado o reembolsado antes: envíalo
 const platformOf = (id: string | null) => GIFT_PLATFORMS.find((p) => p.id === id);
 const who = (uid: string, server: string | null) => <><b className="inline-block max-w-full break-all text-ink">{uid}</b>{server && server !== "epic" ? ` (${platformOf(server)?.label})` : ""}</>;
 
-export default function GiftBox({ order, status, now }: { order: ChatOrder; status: string; now: number }) {
+export default function GiftBox({ order, status, now, onHand }: { order: ChatOrder; status: string; now: number; onHand?: () => void }) {
   const rows = (order.auto ?? []).filter(isGiftRow), targets = (order.autoTargets ?? []).filter(isGiftRow);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null), [note, setNote] = useState<string | null>(null); // note: se hizo, pero hay algo que saber
@@ -40,7 +41,7 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
   if (!rows.length && !awaiting && !missing) return null;
 
   const nameOf = (item: number) => items.find((i) => i.itemId === item)?.name ?? "Regalo";
-  const byHand = paid && rows.length && !(order.auto ?? []).some((r) => !isGiftRow(r)) ? items.filter((i) => i.itemId != null && !rows.some((r) => r.item === i.itemId)) : [];
+  const withRest = paid && rows.length > 0 && !(order.auto ?? []).some((r) => !isGiftRow(r)); // si además lleva recargas, lo que va a mano se dice en su caja
   const several = items.length > 1;
   const orphan = !!order.giftOff && running.length > 0;
   const groups = new Map<string, AutoTarget[]>(); // los que van al mismo jugador se ven (y se corrigen) juntos
@@ -106,7 +107,7 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
 
   /** Lo que hay que saber de ese regalo, en una o dos frases. */
   const detail = (r: AutoRow) => {
-    const g = r.gift ?? {}, few = g.added && g.added < ENOUGH_BOTS ? `Solo tiene agregado${g.added > 1 ? "s" : ""} ${g.added} de los ${BOT_COUNT} bots.` : "", when = [g.goes ? null : g.readyAt, g.next].find((t) => t && Date.parse(t) > now), soon = g.leaves && isRunning(r) && Date.parse(g.leaves) - now < 48 * 3600_000;
+    const g = r.gift ?? {}, few = g.added && g.added < ENOUGH_BOTS ? `Solo tiene agregado${g.added > 1 ? "s" : ""} ${g.added} de los ${BOT_COUNT} bots.` : "", ahead = (t?: string | null) => (t && Date.parse(t) > now ? t : null), soon = g.leaves && isRunning(r) && Date.parse(g.leaves) - now < 48 * 3600_000;
     if (r.status === "completed") return g.sentAt || g.from ? `${g.byHand ? "A mano desde tu panel de regalos" : g.from ? `Desde ${g.from}` : "Enviado"}${g.sentAt ? ` · ${limaWhen(g.sentAt)}` : ""}` : null;
     if (r.status === "sending") return g.lostAt ? `${r.reason ?? "Tu panel de regalos no responde."} No lo envíes a mano todavía: podría llegar dos veces.` : "Está saliendo ahora: espera un minuto. No lo envíes a mano.";
     if (noSlotInTime(r)) return `Sus bots no ${g.readyAt ? `pueden enviarlo hasta ${limaWhen(g.readyAt)} y sale de la tienda ${limaWhen(g.leaves!)}` : `tendrán un envío libre antes de que salga de la tienda (${limaWhen(g.leaves!)})`}: envíalo desde otra cuenta amiga, ofrécele otro o devuélvele su dinero.`;
@@ -114,10 +115,15 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
     if (noTimeLeft(r, now)) return "No nos agregó a tiempo: el objeto sale de la tienda antes de cumplir las 48 h de amistad. Ofrécele otro o devuélvele su dinero.";
     if (!giftWaits(r)) return r.reason;
     if (ownerTurn(r)) return [g.readyAt && Date.parse(g.readyAt) > now ? `Sale solo ${limaWhen(g.readyAt)}, pero antes te toca ${dot(g.owner!)}` : `Te toca ${dot(g.owner!)} Sale solo ${g.code === "no_slots" ? "cuando se libere un envío" : "apenas lo hagas"}: no lo envíes a mano.`, soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`)].filter(Boolean).join(" ");
+    // `next` es cuándo tu panel lo vuelve a mirar: solo es la hora de salida si ya puede salir. Mientras no nos agregue no hay hora,
+    // solo hasta cuándo puede hacerlo.
+    const alone = !g.goes && (g.friend === "not_added" || g.friend === "pending_acceptance"), when = alone ? null : (!g.goes && ahead(g.readyAt)) || (g.goes || g.friend === "ready" ? ahead(g.next) : null);
+    const until = alone && g.leaves ? Date.parse(g.leaves) - 48 * 3600_000 : NaN;
     return [
       g.friend === "pending_acceptance" && g.accounts?.length ? `La cuenta que agregó tiene la lista de amigos llena: tiene que agregar a ${g.accounts.slice(0, 3).join(", ")}. Ya se lo dijimos en el chat.`
       : g.friend === "not_added" ? `Tiene que agregar a ${g.accounts?.length ? g.accounts.slice(0, 3).join(", ") : "una de tus cuentas"}: ya se lo dijimos en el chat.` : r.reason,
-      when && dot(`Sale solo ${limaWhen(when)}`),
+      when ? dot(`Sale solo ${limaWhen(when)}`) : alone && "Sale solo a las 48 h de que nos agregue.",
+      until > now && dot(`Para que alcance, tiene hasta ${limaWhen(until)}`),
       g.owner && `Antes te toca ${dot(g.owner)}`,
       soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`),
       few,
@@ -182,7 +188,7 @@ export default function GiftBox({ order, status, now }: { order: ChatOrder; stat
       })}
       {paid && stuck.some(closed) && <p className="font-semibold text-warn">Este pedido ya se había entregado o reembolsado antes: revisa si el regalo ya se envió a mano.</p>}
       {paid && stuck.length > 0 && !several && !stuck[0].gift?.check && <p>También puedes enviarlo a mano y marcar el pedido como Entregado.</p>}
-      {byHand.length > 0 && <p>No sale solo, va a mano: <b className="text-ink">{byHand.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}</b>.</p>}
+      {withRest && <HandPart order={order} items={items} lead="No sale solo, va a mano" onHand={onHand} />}
       {note && <p role="status" className="font-semibold text-warn">{note}</p>}
       {error && <p role="alert" className="flex items-start gap-1.5 font-semibold text-danger"><TriangleAlert size={15} className="mt-0.5 flex-shrink-0" aria-hidden /> {error}</p>}
     </div>

@@ -32,6 +32,10 @@ export function auditText({ action, detail }: Pick<AuditEntry, "action" | "detai
       return { kind: "order", text: `Pedido #${order || "?"}: ${from ? `de «${from}» a ` : "pasó a "}«${to}»`,
         note: [d.auto === true && "Lo hizo la entrega automática", d.silent === true && "Sin avisar al cliente", d.again === true && "También se rechazó la captura nueva", s("amount") && `Monto devuelto: ${s("amount")}`].filter(Boolean).join(" · ") || undefined };
     }
+    case "items_done": case "items_undone": {
+      const what = Array.isArray(d.items) ? d.items.map(String).join(", ").slice(0, 160) : "una parte", n = Number(d.images) || 0;
+      return { kind: "order", text: `Pedido #${order || "?"}: ${action === "items_done" ? "se marcó como ya entregado" : "se deshizo la entrega de"} ${what}`, note: n ? `Con ${n} ${n === 1 ? "captura" : "capturas"}` : undefined };
+    }
     case "order_via_account": return { kind: "order", text: `El pedido #${order || "?"} pasó a entregarse entrando a la cuenta del cliente` };
     // Un cliente cambió su correo: si no fue él, aquí queda cuál tenía.
     case "user_email":        return { kind: "account", text: `Un cliente cambió el correo de su cuenta${s("username") ? ` (${s("username")})` : ""}`,

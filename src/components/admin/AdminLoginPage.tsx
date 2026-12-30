@@ -174,7 +174,7 @@ export default function AdminLoginPage() {
                   </summary>
                   <p className="pb-4 leading-relaxed">
                     Si alguien está probando contraseñas, esta espera puede repetirse. Entra desde un celular o una computadora donde ya hayas usado el panel:
-                    ahí no afecta. Si no tienes otro a mano, reinicia el servicio de la web en Railway.
+                    ahí no afecta. Si no tienes otro a mano, reinicia el servicio front-kidstore en Railway.
                   </p>
                 </details>
               )}
@@ -203,7 +203,7 @@ export default function AdminLoginPage() {
               <details className="mt-6 rounded-xl border border-line-soft bg-card px-4 text-sm text-muted">
                 <summary className="flex min-h-11 items-center font-semibold text-ink">¿Perdiste el celular?</summary>
                 <p className="pb-4 leading-relaxed">
-                  En Railway, abre el servicio de la web, entra a <strong className="text-ink">Variables</strong> y borra <strong className="break-all text-ink">ADMIN_TOTP_SECRET</strong>.
+                  En Railway, abre el servicio front-kidstore (el de la página), entra a <strong className="text-ink">Variables</strong> y borra <strong className="break-all text-ink">ADMIN_TOTP_SECRET</strong>.
                   Cuando termine de reiniciar, entrarás solo con tu contraseña.
                 </p>
               </details>

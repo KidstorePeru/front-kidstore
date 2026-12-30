@@ -1,5 +1,5 @@
 // Quién espera algo de nosotros y desde cuándo (Inicio, menú y avisos del panel).
-import { autoIsGift, autoStage, isStuck, needsHands, noSlotInTime, noTimeLeft, ownerTurn } from "@/lib/autoOrders";
+import { autoIsGift, autoStage, isStuck, needsHands, noSlotInTime, noTimeLeft, ownerTurn, undone } from "@/lib/autoOrders";
 import { deliveryKind } from "@/lib/paymentProof";
 import { BREAKS, HOURS, isOpenAt } from "@/lib/serviceHours";
 import { TIKTOK_CODE_KEEP_SECONDS } from "@/lib/tiktok";
@@ -41,7 +41,7 @@ export interface Waiting { order: Order; reason: Reason; reasons: Reason[]; sinc
 
 /** Los regalos de Fortnite exigen 48 h de amistad con el bot: mientras tanto no es una demora nuestra. */
 const GIFT_MS = 48 * HOUR;
-const onlyGifts = (o: Order) => deliveryKind(o.items.map((i) => i.slug)) === "gift";
+const onlyGifts = (o: Order) => deliveryKind(undone(o.items).map((i) => i.slug)) === "gift";
 
 /** Está ahora mismo delante de su pantalla. */
 const live = (r: Reason) => r === "qr" || r === "aprobo" || r === "clave";

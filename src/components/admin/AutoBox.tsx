@@ -10,6 +10,7 @@ import { tone, toneBox, type Tone } from "@/lib/tones";
 import { itemName } from "./chat/catalog";
 import { inTime, recheck, SHORT_MS } from "./chat/net";
 import GiftBox from "./GiftBox";
+import HandPart from "./HandPart";
 import { ask } from "./panel/ask";
 import { AUTO_LABEL, AUTO_SERVERS, AUTO_ZONES, autoIdName, autoReadyText, autoTargetLines, autoValid, correctTarget, isGiftRow, isRunning, isStuck, markAutoManual, moveToAccount, retryAuto, type AutoReply, type AutoRow, type AutoStatus, type AutoTarget } from "@/lib/autoOrders";
 
@@ -21,12 +22,13 @@ const LATE: AutoReply = { error: "No hubo respuesta a tiempo: no sabemos si se h
 const CLOSED = "Este pedido ya se había entregado o reembolsado antes: cómprala solo si de verdad falta.";
 const CLOSED_ROBUX = "Este pedido ya se había entregado o reembolsado antes: revisa primero si los Robux de verdad faltan.";
 
-interface Props { order: ChatOrder; status: string; now: number }
+/** `onHand`: «Ya lo entregué», para lo que ese pedido lleva a mano. */
+interface Props { order: ChatOrder; status: string; now: number; onHand?: () => void }
 export default function AutoBox(props: Props) {
   return <><GiftBox {...props} /><RechargeBox {...props} /></>;
 }
 
-function RechargeBox({ order, status, now }: Props) {
+function RechargeBox({ order, status, now, onHand }: Props) {
   const rows = (order.auto ?? []).filter((r) => !isGiftRow(r)), gifts = (order.auto ?? []).filter(isGiftRow);
   const targets = (order.autoTargets ?? []).filter((t) => !isGiftRow(t)), mine = { autoTargets: targets };
   // El nombre sale del catálogo, no del que mandó el cliente: aquí se decide qué se compra.
@@ -51,12 +53,10 @@ function RechargeBox({ order, status, now }: Props) {
   // Recién confirmado aún no se sabe: la recarga se está pidiendo y llega con la siguiente lectura de los pedidos.
   const missing = paid && order.status === "procesando" && ready > 0 && !rows.length
     && now - Date.parse(order.updatedAt ?? order.createdAt) > 10_000;
-  // El resto del pedido, que no se compra solo.
-  const byHand = paid && rows.length ? items.filter((i) => i.itemId != null && !gifts.some((r) => r.item === i.itemId) && !rows.some((r) => r.item === i.itemId && !moved(r))) : [];
   // Robux con solo el usuario que faltan y no se están comprando: se puede ofrecer cargarlos entrando a su cuenta.
   // (Recién confirmado, sin ninguna pedida todavía, no: la compra está por salir.)
   const movable = paid && order.status === "procesando" && (rows.length > 0 || !ready) ? items.filter((i) => {
-    if (!/^usuario-\d+-robux$/.test(i.slug ?? "")) return false;
+    if (i.done || !/^usuario-\d+-robux$/.test(i.slug ?? "")) return false;
     const mine = rows.filter((r) => r.item === i.itemId);
     return !mine.some(isRunning) && (!mine.length || mine.some((r) => isStuck(r) || r.status === "cancelled"));
   }) : [];
@@ -220,7 +220,7 @@ function RechargeBox({ order, status, now }: Props) {
       )}
       {paid && stuck.some(closed) && <p className="font-semibold text-warn">Este pedido ya se había entregado o reembolsado antes: revisa si la recarga ya se hizo a mano.</p>}
       {paid && stuck.length > 0 && !several && <p>También puedes hacerla a mano y marcar el pedido como Entregado.</p>}
-      {byHand.length > 0 && <p>No se compra solo, va a mano: <b className={strong}>{byHand.map((i) => `${i.name}${i.quantity > 1 ? ` ×${i.quantity}` : ""}`).join(", ")}</b>.</p>}
+      {paid && rows.length > 0 && <HandPart order={order} items={items} lead="No se compra solo, va a mano" onHand={onHand} />}
       {note && <p role="status" className="font-semibold text-warn">{note}</p>}
       {error && <p role="alert" className="flex items-start gap-1.5 font-semibold text-danger"><TriangleAlert size={15} className="mt-0.5 flex-shrink-0" aria-hidden /> {error}</p>}
     </div>

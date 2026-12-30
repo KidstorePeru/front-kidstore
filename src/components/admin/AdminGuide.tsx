@@ -45,7 +45,7 @@ const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
     Icon: Ticket, t: "cyan", title: "Club de Fortnite Global: con código o con su cuenta",
     body: <>Al comprarlo el cliente <b>no da datos</b>. Cuando confirmas el pago, elige en su chat: <b>«Lo activo yo mismo»</b> o <b>«Actívenlo ustedes»</b> (te llega un aviso y el chat lo dice arriba).
       Si eligió el código, el botón principal del chat es <b>«Enviar código del Club»</b>: púlsalo y pega el código de kidstoreperu.net (solo el código, el enlace o el mensaje completo; también puedes pegarlo directo en la caja del chat).
-      Le llega con botones para <b>copiarlo y canjearlo</b>, y el pedido pasa <b>solo a Entregado</b> (si lleva algo más, márcalo tú al terminar). Si necesitas mandarle otro, está en <b>Más → Enviar un código del Club</b>. Si eligió que lo actives tú, es como «Entrando a su cuenta».
+      Le llega con botones para <b>copiarlo y canjearlo</b>, y el pedido pasa <b>solo a Entregado</b> (si lleva algo más, ese queda por entregar). Si necesitas mandarle otro, está en <b>Más → Enviar un código del Club</b>. Si eligió que lo actives tú, es como «Entrando a su cuenta».
       En <b>Inicio</b> también dice «Enviar código del Club» y, en la lista de chats, lleva la etiqueta del código.</>,
   },
   {
@@ -55,7 +55,8 @@ const KINDS: { Icon: LucideIcon; t: Tone; title: string; body: ReactNode }[] = [
   {
     Icon: Gift, t: "info", title: "Regalos de la tienda que se envían solos",
     body: <>Con los regalos encendidos en <b>Entregas automáticas</b>, la web comprueba al cliente <b>antes de cobrarle</b> (si su usuario existe, si ya es amigo de una de tus cuentas y si el objeto alcanza a llegarle). Al pulsar <b>Confirmar pago</b>, el regalo se pide a tu panel de regalos y sale en cuanto Fortnite lo permite; el pedido pasa solo a <b>Entregado</b>. Los pases siguen a mano.
-      <br /><br />Mientras espera las 48 h verás <b>«Sale solo»</b>: <b>no lo envíes a mano</b>, le llegaría dos veces. Si el cliente se equivocó de usuario, pulsa <b>Corregir el usuario</b>. Si dice <b>«Puede que haya llegado»</b>, pregúntale antes de volver a enviarlo. Para devolver el dinero, abre <b>Reembolsar</b>: ahí mismo te dice si el regalo ya llegó o te deja detenerlo primero.</>,
+      <br /><br />Mientras espera las 48 h verás <b>«Sale solo»</b>: <b>no lo envíes a mano</b>, le llegaría dos veces. Si el cliente se equivocó de usuario, pulsa <b>Corregir el usuario</b>. Si dice <b>«Puede que haya llegado»</b>, pregúntale antes de volver a enviarlo. Para devolver el dinero, abre <b>Reembolsar</b>: ahí mismo te dice si el regalo ya llegó o te deja detenerlo primero.
+      <br /><br />Si el pedido lleva además <b>algo a mano</b> (por ejemplo, pavos), entrégalo y pulsa <b>Ya lo entregué</b>: añade las capturas y al cliente le llega el aviso. El pedido deja de pedirte nada y pasa solo a <b>Entregado</b> cuando sale el regalo. ¿Lo marcaste por error? Pulsa <b>Deshacer</b>.</>,
   },
   {
     Icon: Zap, t: "info", title: "Recargas que se entregan solas",

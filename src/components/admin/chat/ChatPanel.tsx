@@ -8,11 +8,12 @@ import {
 import AutoBox from "@/components/admin/AutoBox";
 import Dialog from "@/components/ui/Dialog";
 import { parseActivationLink } from "@/lib/activationLink";
-import { autoConfirmNote, autoValid, isGiftRow, needsHands } from "@/lib/autoOrders";
-import { clubMessageCode, clubPlan } from "@/lib/club";
+import { autoConfirmNote, autoValid, isGiftRow, isMixed, needsHands, noSlotInTime, noTimeLeft, partsOf, undone } from "@/lib/autoOrders";
+import { clubGoesByCode, clubMessageCode, clubPlan } from "@/lib/club";
 import type { ChatMessage } from "@/lib/orderChat";
-import { CLUB_CODE_PRODUCT } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, directModes } from "@/lib/paymentProof";
 import { useChatScroll } from "@/lib/useChatScroll";
+import { handOver, handOverSeen, handOverWanted, type HandOpts } from "../handOver";
 import { deliveryFields, isKnownMethod, money, orderInfoText, paymentLabel, waPhone } from "../orderFields";
 import { ask, snack } from "../panel/ask";
 import { StatusPill, statusOf } from "../panel/status";
@@ -28,7 +29,7 @@ import { Composer, type ComposerHandle } from "./Composer";
 import { customerCard, rejectedBefore } from "./customer";
 import { call, inDoubt, inTime, OFFLINE, PHOTOS_MS, recheck, SHORT_MS, UNSURE } from "./net";
 import { type NextChat, visitChat, waited } from "./next";
-import { autoNote, hasClub, isLinkOrder, orderNotes } from "./notes";
+import { autoNote, hasClub, orderNotes } from "./notes";
 import { OrderInfo } from "./OrderInfo";
 import { Products, Units, WHOLE } from "./Products";
 import { ClubSheet, ConfirmSheet, DeliverSheet, QrSheet, RefundSheet, RejectSheet, type SheetKind, useShots } from "./Sheets";
@@ -65,11 +66,13 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
 }) {
   const { messages, loaded, live, patch } = useAdminChat(order.dbId, onRead);
   const status = live.status || order.status, unpaid = UNPAID.includes(status), after = status === "entregado" || status === "reembolsado";
-  const club = live.club, withClub = hasClub(order, live), link = isLinkOrder(order);
+  // `withClub`: falta entregar el Club · `sold`: el pedido lo lleva, aunque ya se le haya enviado (puede necesitar otro código). Igual
+  // `link`, con el de la prueba de Nitro: vale 24 h y quizá necesite otro.
+  const club = live.club, withClub = hasClub(order, live), sold = withClub || order.items.some((i) => i.slug === CLUB_CODE_PRODUCT), link = directModes(order.items.map((i) => i.slug ?? "")).includes("key");
   useEffect(() => { visitChat(order, orders ?? [order], now); }, [order, orders, now]);
 
   // ── Envío ──
-  const [done, setDone] = useState<{ what: string; at: number } | null>(null); // lo que se acaba de resolver: ofrece el siguiente
+  const [done, setDone] = useState<{ what: string; at: number; items?: number[] } | null>(null); // lo que se acaba de resolver: ofrece el siguiente · `items`: solo esa parte
   // Le llegó un código del Club. Si con él el servidor pasó el pedido a Entregado, se ve al instante.
   const onCode = useCallback((r: Sent) => {
     patch((l) => ({ ...l, ...(r.delivered ? { status: "entregado", newProof: false } : {}), club: l.club && { ...l.club, codeSent: true } }));
@@ -81,7 +84,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const out = draft.out.filter((m) => !messages.some((x) => x.clientId === m.clientId || (m.id != null && x.id === m.id)));
   const toMessage = (text: string): Outgoing => {
     // Club Global: si pegas el mensaje del código (o solo el código), le llega como código con su botón.
-    const clubCode = withClub ? clubMessageCode(text) : null;
+    const clubCode = sold ? clubMessageCode(text) : null;
     if (clubCode) return { clubCode };
     // Prueba de Nitro: si mandas solo el link, le llega como tarjeta con «Activar mi Nitro» y los pasos.
     return link && parseActivationLink(text) === text ? { activationLink: text } : { text };
@@ -107,7 +110,8 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const notes = useMemo(() => orderNotes(order, status, live, linkSent, access), [order, status, live, linkSent, access]);
 
   // ── Cambios de estado ──
-  const [sheet, setSheet] = useState<SheetKind | null>(null);
+  const [sheet, setSheet] = useState<SheetKind | null>(() => (handOverWanted(order.dbId) && status === "procesando" ? "part" : null)); // desde Pedidos, con «Ya lo entregué»
+  useEffect(handOverSeen, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [doubt, setDoubt] = useState<string | null>(null); // el estado que se pidió, si no se sabe si se guardó
@@ -128,6 +132,23 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     setError(`Este pedido acaba de pasar a «${statusOf(status).label}». Revísalo antes de seguir.`);
   }
   if (sheet === "qr" && desk.arrived) setSheet(null);
+  // Lo que va a mano y lo que sale solo, cada uno por su lado: «Ya lo entregué» marca lo primero y el pedido sigue en curso.
+  const pieces = partsOf({ auto: order.auto, items: order.items.map((i, n) => ({ ...i, name: real[n].name })) }), mixed = status === "procesando" && isMixed(pieces);
+  const deliver = () => openSheet(mixed ? "part" : "deliver");
+  // Con la ventana abierta, otra persona ya lo marcó (o al final salió solo): no queda nada que marcar.
+  if (sheet === "part" && !busy && !pieces.some((p) => p.state !== "auto")) {
+    setSheet(null); setDoubt(null);
+    setError("Esa parte ya figura entregada. Revisa cómo quedó el pedido.");
+  }
+  async function handPart(items: number[], o: HandOpts) {
+    setBusy(true); setError("");
+    const r = await handOver(order.dbId, items, o);
+    setBusy(false);
+    if (r.error) { setError(r.error); return; }
+    setSheet(null); shots.reset();
+    if (r.delivered) { patch({ status: "entregado", newProof: false }); resolved("entregado"); }
+    else setDone({ what: r.left?.length ? `Entregado. Falta: ${r.left.join(", ")}` : "Entregado", at: messages.at(-1)?.id ?? 0, items });
+  }
   const closeSheet = () => { if (!busy) { setSheet(null); desk.clear(); } };
 
   // Se guardó pero la respuesta se perdió por el camino: el chat ya muestra el estado nuevo. Se dan 4 s por si aún llega.
@@ -232,14 +253,14 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const canWrite = status !== "cancelado";
   const [dragging, setDragging] = useState(false);
   const routeFiles = (files: File[]) => {
-    if (sheet === "deliver" || sheet === "refund") { if (!busy) void shots.add(files); }
+    if (sheet === "deliver" || sheet === "part" || sheet === "refund") { if (!busy) void shots.add(files); }
     else if (sheet === "qr") void desk.take(files).then(qrDone);
     else if (!sheet && canWrite && !document.querySelector("dialog[open]")) composer.current?.addFiles(files);
   };
   const onPasted = useEffectEvent(async (files: File[]) => {
     // Cargando monedas de TikTok, lo que se pega es la captura del saldo: abre la entrega con ella puesta, antes de cerrar la
     // sesión. Un QR sigue su camino: la caja avisa y no lo manda.
-    if (!sheet && !busy && tt?.step === "open" && !document.querySelector("dialog[open]") && !(await findTiktokQr(files)).url) { openSheet("deliver"); void shots.add(files, true); }
+    if (!sheet && !busy && tt?.step === "open" && !document.querySelector("dialog[open]") && !(await findTiktokQr(files)).url) { deliver(); void shots.add(files, true); }
     else routeFiles(files);
   });
   useEffect(() => {
@@ -289,19 +310,22 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     tt ? null // su botón está en la barra de TikTok
     : unpaid ? { label: "Confirmar pago", short: "Confirmar pago", Icon: ShieldCheck, run: confirmPayment, soft: status === "rechazado" && !seenShot }
     : sendCode ? { label: "Enviar código del Club", short: "Enviar código", Icon: Ticket, run: () => openSheet("club") }
+    : mixed ? { label: "Ya lo entregué", short: "Ya lo entregué", Icon: PackageCheck, run: deliver }
     : status === "procesando" ? { label: "Marcar entregado", short: "Marcar entregado", Icon: PackageCheck, run: () => openSheet("deliver"), soft: !needsHands({ ...order, status }, now) } : null; // se compra sola: no hay que hacer nada
   // Ya contestó y este pedido sigue pidiendo algo: ofrecer el siguiente solo tapa la conversación.
   const answered = (!!main || !!tt) && !!done && messages.some((m) => m.id > done.at && (m.from === "customer" || /^(club_|tt_)/.test(m.status ?? "")));
+  // Lo entregado por partes: si se deshizo, ya no lo está; y si después se cerró el pedido, no «falta» nada.
+  const closed = status === "entregado", stands = !done?.items || closed || done.items.every((id) => order.items.some((i) => i.itemId === id && i.done));
   const wa = waPhone(order.phone);
   const copy = async (text: string, ok: string) => snack(await copyText(text) ? { text: ok } : { text: "El navegador no dejó copiar: selecciónalo y cópialo a mano", ok: false });
   const more: MenuItem[] = [
-    ...(sendCode || (tt && tt.step !== "open") ? [{ label: "Marcar entregado", Icon: PackageCheck, run: () => openSheet("deliver") }] : []),
+    ...(sendCode || (tt && tt.step !== "open") ? [{ label: mixed ? "Ya lo entregué" : "Marcar entregado", Icon: PackageCheck, run: deliver }] : []),
     // Pudo aprobar el QR y tocar «Estoy listo» otra vez sin querer.
     ...(tt && ["late", "waiting"].includes(tt.step) ? [{ label: "Se abrió la cuenta del pedido", Icon: LogIn, run: () => void desk.move("open") }] : []),
     ...(tt && (["waiting", "open"].includes(tt.step) || (tt.inside && ["code", "code_sent"].includes(tt.step))) ? [{ label: "Se abrió otra cuenta", Icon: UserX, run: () => void askAgain(true) }] : []),
     ...(tt && loaded ? [{ label: "Corregir el usuario", Icon: UserPen, run: () => void fixUser() }] : []),
     ...(tt && ["qr", "expired", "code", "code_sent", "open"].includes(tt.step) ? [{ label: "Pedirle otro QR", Icon: RotateCw, run: () => void askAgain() }] : []),
-    ...(withClub && !sendCode && (status === "procesando" || status === "entregado") ? [{ label: "Enviar un código del Club", Icon: Ticket, run: () => openSheet("club") }] : []),
+    ...(sold && !sendCode && (status === "procesando" || status === "entregado") ? [{ label: "Enviar un código del Club", Icon: Ticket, run: () => openSheet("club") }] : []),
     { label: "Copiar todo el pedido", Icon: Copy, run: () => void copy(orderInfoText(order, statusOf(status).label), "Pedido copiado") },
     ...(wa ? [{ label: "Escribir por WhatsApp", Icon: MessageCircle, href: `https://wa.me/${wa}` }] : []),
     // Solo copiar: abrirla desde aquí marcaría los mensajes como vistos por el cliente.
@@ -316,9 +340,10 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   );
 
   const name = shownName(order.customerName), total = money(order.total, order.currency), fields = deliveryFields(order);
-  const what = deliveriesOf(order, real.map((r) => `${r.name}${r.kind === "unknown" ? " (código desconocido)" : ""}`)), lines = what.flatMap((w) => w.lines);
+  const names = real.map((r) => `${r.name}${r.kind === "unknown" ? " (código desconocido)" : ""}`), what = deliveriesOf(order, names), lines = what.flatMap((w) => w.lines);
   const products = lines.map((l) => `${l.name}${l.quantity > 1 ? ` ×${l.quantity}` : ""}`).join(", "), units = lines.reduce((a, l) => a + l.quantity, 0);
-  const auto = <AutoBox order={order} status={status} now={now} />;
+  const left = undone(order.items), rest = left.length < order.items.length ? deliveriesOf({ ...order, items: left }, left.map((i) => names[order.items.indexOf(i)])) : what; // sin lo ya entregado
+  const auto = <AutoBox order={order} status={status} now={now} onHand={deliver} />;
   const usd = expectedUsd(order, rate);
   const infoBox = <OrderInfo order={order} status={status} real={real} notes={notes} auto={auto} customer={customer} usd={usd} onOpen={onOpen && ((id) => { setInfo(false); onOpen(id); })} />;
   const short = wide ? [] : [autoNote(order, status, now), ...notes.filter((n) => n.act)].filter((n) => n !== null);
@@ -381,10 +406,10 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
               </button>
             </div>
           )}
-          {tt && loaded && <TiktokBar dbId={order.dbId} t={tt} wrote={wroteAfter(messages, tt.id)} sent={lastTt("tt_qr") > lastTt("processing", "tt_again", "tt_other")} late={now > ttReadyAt + TIKTOK_READY_SECONDS * 1000} online={live.online} desk={sheet === "qr" ? { ...desk, error: null } : desk} busy={busy} onQr={() => openSheet("qr")} onOther={() => askAgain(true)} onWrite={(id) => composer.current?.use(id)} onDeliver={() => openSheet("deliver")} />}
+          {tt && loaded && <TiktokBar dbId={order.dbId} t={tt} wrote={wroteAfter(messages, tt.id)} sent={lastTt("tt_qr") > lastTt("processing", "tt_again", "tt_other")} late={now > ttReadyAt + TIKTOK_READY_SECONDS * 1000} online={live.online} desk={sheet === "qr" ? { ...desk, error: null } : desk} busy={busy} onQr={() => openSheet("qr")} onOther={() => askAgain(true)} onWrite={(id) => composer.current?.use(id)} onDeliver={deliver} />}
           {lastShot && <NewProofBar count={again.length} seen={seenShot} busy={busy} onSee={() => openShot(lastShot)} onReview={() => void setStatus("verificar")} onReject={() => openSheet("reject")} />}
           {error && !sheet && <div className="flex-shrink-0 border-b border-line bg-danger-soft px-4 py-2.5"><ErrorLine>{error}</ErrorLine></div>}
-          {done && !answered && <DoneBar what={done.what} strong={!main && !(tt && tiktokTurn(tt.step))} next={next ?? null} now={now} onOpen={onOpen} onClose={() => setDone(null)} />}
+          {done && !answered && stands && <DoneBar what={done.items && closed ? DONE.entregado : done.what} strong={!main && !(tt && tiktokTurn(tt.step))} next={next ?? null} now={now} onOpen={onOpen} onClose={() => setDone(null)} />}
 
           {/* Mensajes */}
           <div className="relative flex min-h-0 flex-1 flex-col">
@@ -415,7 +440,9 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
       <Dialog open={info && !wide} onClose={() => setInfo(false)} title={`Datos del pedido #${order.id}`} variant="sheet" closeOnBack>{info && infoBox}</Dialog>
 
       {sheet === "confirm" && <ConfirmSheet {...base} warnings={check(true)} auto={autoText} autoOk={autoValid(order) > 0} what={what} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })} />}
-      {sheet === "deliver" && <DeliverSheet {...base} what={what} shots={shots} wide={wide} dragging={dragging} isLink={link} linkSent={linkSent} byCode={order.items.every((i) => i.slug === CLUB_CODE_PRODUCT) && club?.choice !== "access" && !!(club?.codeSent || codes.length)} warnings={toDeliver} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })}
+      {(sheet === "deliver" || sheet === "part") && <DeliverSheet key={sheet} {...base} what={rest} shots={shots} wide={wide} dragging={dragging} linkSent={linkSent}
+        pieces={sheet === "part" ? pieces : undefined} clubByCode={clubGoesByCode(order.items.map((i) => i.slug ?? ""), club?.choice ?? order.clubChoice)}
+        gone={new Set((order.auto ?? []).flatMap((r) => (noTimeLeft(r, now) || noSlotInTime(r) ? [r.item] : [])))} onPart={handPart} onAll={() => setSheet("deliver")} byCode={left.every((i) => i.slug === CLUB_CODE_PRODUCT) && club?.choice !== "access" && !!(club?.codeSent || codes.length)} warnings={toDeliver} onOpen={onOpen && ((id) => { setSheet(null); onOpen(id); })}
         clubWarning={withClub && club?.choice === "access" && (club.codeSent || codes.length) ? `Le enviaste ${codes.length ? `el código ${codes.join(", ")}` : "un código"} y pidió que lo actives con su cuenta. Si lo activaste tú, anula ese código en kidstoreperu.net: todavía sirve.` : null} />}
       {sheet === "refund" && <RefundSheet {...base} shots={shots} wide={wide} dragging={dragging} codes={codes} linkSent={linkSent} entered={!!tt?.inside} />}
       {sheet === "reject" && <RejectSheet {...base} entered={!!tt?.inside} initial={order.proofSeenIn?.length ? "Comprobante repetido o de otro pedido" : ""} />}

@@ -90,11 +90,11 @@ function OldVars({ used }: { used: boolean }) {
         <p className="font-bold">{used ? "Falta un cambio en Railway" : "Ya puedes borrar dos variables antiguas"}</p>
         {used ? (
           <p className="mt-1">
-            Tu correo y tu contraseña del panel siguen en variables antiguas, con un nombre que podría acabar publicado. En Railway, en el servicio de la web,
+            Tu correo y tu contraseña del panel siguen en variables antiguas, con un nombre que podría acabar publicado. En Railway, en el servicio front-kidstore (el de la página),
             crea <Var>ADMIN_EMAIL</Var> y <Var>ADMIN_PASSWORD</Var>. Comprueba que entras bien y, después, borra las antiguas (<Var>NEXT_PUBLIC_ADMIN_EMAIL</Var> y <Var>NEXT_PUBLIC_ADMIN_PASS</Var>).
           </p>
         ) : (
-          <p className="mt-1">Tu acceso ya usa las nuevas. En Railway, en el servicio de la web, borra <Var>NEXT_PUBLIC_ADMIN_EMAIL</Var> y <Var>NEXT_PUBLIC_ADMIN_PASS</Var>.</p>
+          <p className="mt-1">Tu acceso ya usa las nuevas. En Railway, en el servicio front-kidstore (el de la página), borra <Var>NEXT_PUBLIC_ADMIN_EMAIL</Var> y <Var>NEXT_PUBLIC_ADMIN_PASS</Var>.</p>
         )}
       </div>
     </div>
@@ -117,7 +117,7 @@ function TwoSteps({ status }: { status: Load<Status> }) {
         <div className="space-y-5">
           {on && (
             <div className="space-y-3">
-              <Note icon={Smartphone}><strong className="text-ink">Si pierdes el celular:</strong> en Railway, en el servicio de la web, abre <strong className="text-ink">Variables</strong> y borra <Var>ADMIN_TOTP_SECRET</Var>. Cuando reinicie, entras solo con tu contraseña y puedes activarla otra vez.</Note>
+              <Note icon={Smartphone}><strong className="text-ink">Si pierdes el celular:</strong> en Railway, en el servicio front-kidstore (el de la página), abre <strong className="text-ink">Variables</strong> y borra <Var>ADMIN_TOTP_SECRET</Var>. Cuando reinicie, entras solo con tu contraseña y puedes activarla otra vez.</Note>
               <Note icon={KeyRound}><strong className="text-ink">Si cambias de celular:</strong> crea una clave nueva aquí y reemplaza la de Railway.</Note>
             </div>
           )}
@@ -216,7 +216,7 @@ function Setup({ replacing, onClose }: { replacing: boolean; onClose: () => void
           {!ok ? <p>Primero prueba el código del paso 3: así no te quedas fuera del panel.</p> : (
             <>
               <ol className="list-decimal space-y-1.5 pl-5 marker:font-bold marker:text-subtle">
-                <li>Entra a Railway y abre el servicio de la web (no el de la base de datos).</li>
+                <li>Entra a Railway y abre el servicio <strong className="text-ink">front-kidstore</strong>: el de la página, con el dominio www.kidstoreperu.com. No es back-kidstore ni la base de datos.</li>
                 <li>En <strong className="text-ink">Variables</strong>, {replacing ? <>edita <Var>ADMIN_TOTP_SECRET</Var> y pega la clave nueva.</> : <>crea una llamada <Var>ADMIN_TOTP_SECRET</Var> y pega la clave como valor.</>}</li>
                 <li>Guarda y publica el cambio. Se cerrarán todas las sesiones y, al entrar, te pedirá el código.</li>
               </ol>

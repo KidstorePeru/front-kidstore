@@ -61,9 +61,9 @@ function OrderPage({ token }: { token: string }) {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", now); window.removeEventListener("online", now); };
   }, [poll, load]);
 
-  // El equipo corrigió su usuario de TikTok, o mandó su acceso y dijo con qué inicia sesión: «Tu compra» y «Comprar de nuevo»
-  // también tienen que decirlo.
-  const fixed = chat.messages.findLast((m) => m.kind === "access" || (m.kind === "status" && m.status === "tt_user"))?.id ?? 0;
+  // El equipo corrigió su usuario de TikTok, mandó su acceso y dijo con qué inicia sesión, o ya le entregamos una parte (o el
+  // pedido volvió a empezar y eso se borró): «Tu compra» y «Comprar de nuevo» también tienen que decirlo.
+  const fixed = chat.messages.findLast((m) => m.kind === "access" || m.auto === "hand_done" || m.clubCode || (m.kind === "status" && (m.status === "tt_user" || m.status === "processing")))?.id ?? 0;
   useEffect(() => { if (!fixed) return; const again = setTimeout(load, 0); return () => clearTimeout(again); }, [fixed, load]);
 
   useEffect(() => { void syncClock(); }, []);

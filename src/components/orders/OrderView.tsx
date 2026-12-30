@@ -18,7 +18,7 @@ import { useServiceHours } from "@/lib/useServiceHours";
 import { customerReplies } from "./chat/quickReplies";
 import type { OrderChatData } from "./chat/useOrderChat";
 import { useOutbox } from "./chat/useOutbox";
-import { accessState } from "./access";
+import { accessState, stillOpen } from "./access";
 import AccessDialog from "./AccessDialog";
 import ClubStep from "./ClubStep";
 import DeliveredStep from "./DeliveredStep";
@@ -54,6 +54,8 @@ export interface TrackedOrder {
     id: string; name: string; price: number; quantity: number; image: string;
     /** A qué cuenta va (usuario, UID, servidor), si el servidor lo manda. */
     details?: Record<string, string> | null;
+    /** En curso: este ya se lo entregamos y falta el resto. */
+    done?: boolean;
   }[];
 }
 
@@ -86,7 +88,7 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
   const refund = (chat?.order ? chat.order.refund : order.refund) ?? null;
   const loaded = chat?.loaded ?? false;
 
-  const ids = order.items.map((i) => i.id);
+  const ids = stillOpen(order.items, status).map((i) => i.id); // lo ya entregado no pide nada
   const kind = chat && loaded ? chat.accessKind : deliveryKind(ids);
   const mode = chat && loaded ? chat.mode : directMode(ids);
   const club = chat?.club ?? null;
@@ -305,7 +307,7 @@ export default function OrderView({ order, chat, token, isNew, fromMail, EN, ful
         <div className="panel">
           <Fold icon={ShoppingBag} title={EN ? "Your purchase" : "Tu compra"} startOpen={!chat}
             hint={`${count} ${count === 1 ? (EN ? "product" : "producto") : (EN ? "products" : "productos")} · ${money(order.total, order.currency)}`}>
-            <OrderItems order={order} EN={EN} />
+            <OrderItems order={order} status={status} EN={EN} />
           </Fold>
         </div>
         <div className="panel divide-y divide-line">

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 import type { ClubState } from "@/lib/club";
 import type { TiktokState } from "@/lib/tiktok";
 import { lostSession } from "../panel/api";
-import { CHAT_OPEN, type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, lastId, mergeMessages } from "@/lib/orderChat";
+import { CHAT_OPEN, type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, lastId, mergeMessages, onlyStored } from "@/lib/orderChat";
 import { softPing, useActive, watchChat } from "./activity";
 import { READ_MS } from "./net";
 import { settle } from "./store";
@@ -23,6 +23,7 @@ interface AdminChatResponse extends ChatDeliveryState {
   club?: ClubState | null; // Club de Fortnite Global: qué eligió y si ya tiene su código
   tiktok?: TiktokState | null; // monedas de TikTok: en qué paso va el QR (el enlace nunca viene aquí)
   reviewAsk?: LiveState["reviewAsk"];
+  accesses?: number[]; // mensajes con un acceso que sigue guardado
   error?: string;
 }
 
@@ -74,8 +75,8 @@ export function useAdminChat(dbId: string, onRead?: () => void) {
         if (data?.success) {
           const d = data;
           fails = 0; quick = false;
+          setMessages((prev) => onlyStored(mergeMessages(prev, d.messages), d.accesses));
           if (d.messages.length) {
-            setMessages((prev) => mergeMessages(prev, d.messages));
             settle(dbId, d.messages);
             conn.current.last = Math.max(conn.current.last, lastId(d.messages));
           }

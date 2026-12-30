@@ -67,10 +67,11 @@ export function buildStep({ EN, isNew, closed, status, note, kind, mode, access,
   }
   if (status === "processing" && kind === "gift" && gifts?.length) {
     const add = mustAdd(gifts), late = gifts.some(tooLate), turn = add || late, hands = late || gifts.some((g) => g.items.some((i) => i.state === "team"));
+    const crew = clubSent ? (EN ? "Your Crew code is in the chat: you can redeem it now. " : "Tu código del Club está en el chat: ya puedes canjearlo. ") : "";
     return { icon: add ? UserPlus : Gift, tone: turn ? "warn" : "info", turn, hours: hands, extra: giftNode, title: giftTitle(gifts, EN),
       text: late ? (EN ? "Message us in the chat and we'll sort it out right there." : "Escríbenos por el chat y lo resolvemos ahí mismo.")
-        : turn ? (EN ? "It's the only thing left. We'll let you know here and by email when your gift goes out." : "Es lo único que falta. Te avisamos aquí y por correo cuando salga tu regalo.")
-        : (EN ? "We'll let you know here and by email when it goes out. You can close this page." : "Te avisamos aquí y por correo cuando salga. Puedes cerrar esta página.") };
+        : turn ? (crew || (EN ? "It's the only thing left. " : "Es lo único que falta. ")) + (EN ? "We'll let you know here and by email when your gift goes out." : "Te avisamos aquí y por correo cuando salga tu regalo.")
+        : crew + (EN ? "We'll let you know here and by email when it goes out. You can close this page." : "Te avisamos aquí y por correo cuando salga. Puedes cerrar esta página.") };
   }
   if (status === "processing" && kind === "gift") {
     // Pases: regalo dentro del juego. Sin contraseña; el cliente agrega a un bot y Epic exige 48 h.

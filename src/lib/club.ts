@@ -4,7 +4,7 @@
 //   - "access" nosotros, con el acceso a su cuenta (botón seguro).
 // El código lo pega el equipo en el panel y el servidor arma el mensaje (back: lib/club.js, mismo formato).
 
-import { CLUB_CODE_PRODUCT } from "./paymentProof";
+import { CLUB_CODE_PRODUCT, clubCodeOption } from "./paymentProof";
 
 export const CLUB_REDEEM_URL = "https://www.kidstoreperu.net/club";
 
@@ -21,6 +21,10 @@ export interface ClubState {
   /** Se lo activa él con un código que ya le enviamos. */
   byCode?: boolean;
 }
+
+/** ¿El Club de ese pedido va con un código (lo eligió, o todavía puede elegirlo)? Junto a algo que pide su cuenta o a un regalo no
+ *  se puede elegir: se activa entrando a su cuenta. */
+export const clubGoesByCode = (slugs: string[], choice?: "code" | "access" | null) => choice === "code" || (choice !== "access" && clubCodeOption(slugs));
 
 // KS- y de 2 a 6 grupos de letras y números (hoy: KS-5P7P-KTCB-V0PQ).
 const CODE_RE = /\bKS(?:-[A-Z0-9]{2,12}){2,6}\b/;

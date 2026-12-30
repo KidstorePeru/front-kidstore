@@ -17,7 +17,9 @@ export interface ChatOrder {
   paymentMethod: string;
   createdAt: string;
   updatedAt?: string;
-  items: { itemId?: number; slug?: string; name: string; price?: number; quantity: number; img?: string; details?: Record<string, string> | null }[];
+  items: { itemId?: number; slug?: string; name: string; price?: number; quantity: number; img?: string; details?: Record<string, string> | null;
+    /** En curso: el equipo ya entregó este producto y falta el resto. */
+    done?: boolean }[];
   formData: Record<string, string>;
   hasProof: boolean;
   chatUnread: number;

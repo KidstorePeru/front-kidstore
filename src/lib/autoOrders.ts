@@ -65,7 +65,7 @@ export const isStuck = (r: AutoRow) => STUCK.includes(r.status);
 /** Necesita al equipo: no se compró o falló. */
 export const autoStuck = (rows?: AutoRow[]) => !!rows?.some(isStuck);
 
-interface WithAuto { status: string; auto?: AutoRow[]; autoOff?: boolean; giftOff?: boolean; items: { itemId?: number }[] }
+interface WithAuto { status: string; auto?: AutoRow[]; autoOff?: boolean; giftOff?: boolean; items: { itemId?: number; done?: boolean }[] }
 export type AutoStage = "stuck" | "slow" | "running" | "waiting";
 
 /** El regalo está en la cola del panel: falta la amistad de 48 h, o cupo. Sale solo. */
@@ -102,10 +102,33 @@ export function autoIsGift(o: WithAuto, now = Date.now()): boolean {
   return rows.length > 0 && rows.every(isGiftRow);
 }
 
-/** ¿El equipo tiene algo que hacer en este pedido pagado? Solo se descansa si TODO se está entregando solo y va a tiempo. */
+/** Lo que falta entregar: sin lo que el equipo ya marcó con «Ya lo entregué» (`done` solo viene con el pedido en curso). Si ya no
+ *  falta nada, todo, como en un pedido entregado (igual en el back: lib/chat.js → stillOpen). */
+export function undone<T extends { done?: boolean }>(items: T[]): T[] {
+  const left = items.filter((i) => !i.done);
+  return left.length ? left : items;
+}
+/** hand: va a mano · auto: sale solo · stuck: tenía que salir solo y no salió. */
+export interface Part<T> { item: T; state: "hand" | "auto" | "stuck" }
+/** Qué falta de un pedido pagado, producto por producto (back: lib/handDelivery.js). */
+export function partsOf<T extends { itemId?: number; slug?: string; done?: boolean }>(o: { auto?: AutoRow[]; items: T[] }): Part<T>[] {
+  return o.items.filter((i) => !i.done).flatMap((item): Part<T>[] => {
+    const rows = (o.auto ?? []).filter((r) => r.item === item.itemId), mine = rows.filter((r) => !item.slug || r.product === item.slug); // lo que pasó a «Vía Cuenta» ya es otro producto
+    if (rows.some(isRunning)) return [{ item, state: "auto" }];
+    if (!mine.length) return [{ item, state: "hand" }];
+    return mine.some((r) => isStuck(r) || r.status === "cancelled") ? [{ item, state: "stuck" }] : [];
+  });
+}
+/** Lleva algo a mano y algo automático que aún no sale: cada parte se entrega por su lado. */
+export function isMixed(parts: Part<unknown>[]): boolean {
+  const has = (s: Part<unknown>["state"]) => parts.some((p) => p.state === s);
+  return has("auto") ? has("hand") || has("stuck") : has("hand") && has("stuck");
+}
+
+/** ¿El equipo tiene algo que hacer en este pedido pagado? Solo se descansa si TODO se está entregando solo (o ya se entregó) y va a tiempo. */
 export function needsHands(o: WithAuto, now: number): boolean {
   return o.status === "procesando"
-    && !(["running", "waiting"].includes(autoStage(o, now) ?? "") && o.items.every((i) => o.auto?.some((r) => r.item === i.itemId && r.status !== "cancelled")));
+    && !(["running", "waiting"].includes(autoStage(o, now) ?? "") && o.items.every((i) => i.done || o.auto?.some((r) => r.item === i.itemId && r.status !== "cancelled")));
 }
 
 interface AutoTag { text: string; /** Donde hay poco sitio. */ short?: string; title: string; tone: Tone }

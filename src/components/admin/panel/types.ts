@@ -7,6 +7,7 @@ export interface OrderItem {
   slug: string; name: string; img: string;
   price: number; quantity: number; total: string;
   details?: Record<string, string> | null; // datos de cuenta de ese producto (UID, usuario, servidor…)
+  done?: boolean;        // pedido en curso: el equipo ya entregó este producto («Ya lo entregué») y falta el resto
 }
 
 export interface Refund { amount: number; currency: string; at: string }

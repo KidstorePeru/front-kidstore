@@ -8,6 +8,7 @@
 import { CLUB_CODE_PRODUCT, GAMES, type GameKey, askedKind, codeLogin, deliveryKind, directMode, directModes, gameOf, idNameOf, isUkraineItem, needsAccess, netInviteKind, type NetInviteKind, usesZone } from "@/lib/paymentProof";
 import { BOT_COUNT, FIRST_BOT, LAST_BOT } from "@/data/fortniteBots";
 import { VIA_CUENTA, robuxNumber } from "@/data/roblox";
+import { undone } from "@/lib/autoOrders";
 import { plainChat } from "@/lib/chatFormat";
 import { hoursText } from "@/lib/serviceHours";
 import { loginKind, platformId } from "@/lib/signIn";
@@ -76,7 +77,7 @@ function gamesOf(slugs: string[]): string[] {
  */
 export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access" | null }, status: string): ReplyGroup[] {
   const name = firstName(order.customerName);
-  const slugs = order.items.map((i) => i.slug ?? "").filter(Boolean);
+  const items = undone(order.items), slugs = items.map((i) => i.slug ?? "").filter(Boolean); // lo ya entregado no pide nada
   const kind = slugs.length ? askedKind(slugs) : "access";
   const modes = directModes(slugs);
   const games = gamesOf(slugs);
@@ -121,7 +122,7 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
       ? `las cuentas de cada juego de tu pedido (${own}). Envíanos el acceso de cada una por separado`
       : ACCOUNT[kind] ?? ACCOUNT.access;
     // Mismo aviso que el mensaje automático (back: lib/chatAuto.js).
-    const servers = order.items.filter((i) => gameOf(i.slug ?? "") === "lol").map((i) => i.details?.server);
+    const servers = items.filter((i) => gameOf(i.slug ?? "") === "lol").map((i) => i.details?.server);
     const two = servers.includes("LAN") && servers.includes("LAS") ? " En League of Legends son dos cuentas, una de LAN y otra de LAS: envíanos el acceso de cada una." : "";
     // Brawl Stars: se entra con el correo de su Supercell ID y un código; no hay contraseña.
     const aside = kind === "multi" && slugs.some((s) => codeLogin(gameOf(s))) ? " De Brawl Stars solo necesitamos el correo de tu Supercell ID, sin contraseña." : "";
@@ -135,7 +136,7 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     );
     // En Fortnite y Rocket League el código puede llegar de con lo que inicia sesión: «Google o Epic Games».
     const epic = kind === "access" || kind === "rocketleague";
-    const ways = new Set(order.items.filter((i) => [undefined, "rocketleague"].includes(gameOf(i.slug ?? "")) && deliveryKind([i.slug ?? ""]) !== "gift").map((i) => i.details?.platform).filter((v) => platformId(v)));
+    const ways = new Set(items.filter((i) => [undefined, "rocketleague"].includes(gameOf(i.slug ?? "")) && deliveryKind([i.slug ?? ""]) !== "gift").map((i) => i.details?.platform).filter((v) => platformId(v)));
     const from = epic && ways.size === 1 && !ways.has("Epic Games") ? `${[...ways][0]} o Epic Games` : CODE_FROM[kind] ?? CODE_FROM.access;
     const byUser = ways.size === 1 && ["user", "any"].includes(loginKind("fortnite", platformId([...ways][0]))); // Steam y LEGO: el usuario vale
     if (!codeLogin(kind)) game.push(

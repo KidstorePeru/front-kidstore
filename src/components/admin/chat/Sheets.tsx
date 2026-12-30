@@ -1,19 +1,22 @@
 "use client";
 // Ventanas para lo que cambia el pedido: confirmar el pago, entregar, reembolsar, rechazar y enviar el código del Club.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ClipboardPaste, CreditCard, Gift, ImageUp, Loader2, LogOut, PackageCheck, QrCode, RotateCw, ShieldCheck, Ticket, TriangleAlert, Undo2, UserCheck, UserX, XCircle } from "lucide-react";
+import { ClipboardPaste, CreditCard, Gift, Hourglass, ImageUp, Loader2, LogOut, PackageCheck, QrCode, RotateCw, ShieldCheck, Ticket, TriangleAlert, Undo2, UserCheck, UserX, XCircle } from "lucide-react";
 import { ClubCard } from "@/components/orders/chat/CodeCards";
 import Dialog from "@/components/ui/Dialog";
 import { parseActivationLink } from "@/lib/activationLink";
-import { isGiftRow } from "@/lib/autoOrders";
+import { isGiftRow, undone, type Part } from "@/lib/autoOrders";
 import { clubPlan, type ClubState, parseClubCode } from "@/lib/club";
 import { parseAmount } from "@/lib/complaints";
 import { newClientId } from "@/lib/orderChat";
+import { CLUB_CODE_PRODUCT } from "@/lib/paymentProof";
 import { lookGifts, stopGifts } from "../giftActions";
-import { isKnownMethod, limaDateTime, money, paymentLabel } from "../orderFields";
+import type { HandOpts } from "../handOver";
+import { differentAccounts, isKnownMethod, itemDetailsLine, limaDateTime, money, paymentLabel } from "../orderFields";
 import { hasDanger, type OrderWarning } from "../priceCheck";
 import { CopyButton, ErrorLine, Note } from "./bits";
-import { What } from "./Products";
+import { isLinkOrder } from "./notes";
+import { Units, What } from "./Products";
 import { ShotPicker } from "./shots";
 import { CODE_USED, MAX_SHOTS, postMessage, readShots, type Sent, type Shot } from "./store";
 import { canSendQr, clock, CLOSE_TIKTOK, CLOSED_TIKTOK, isTiktok, leftNow, QR_IN_CHAT, SAW_MONEY, stepNow, TIKTOK_TAG, type TiktokLive, tiktokUserOf } from "./tiktok";
@@ -23,7 +26,8 @@ import { type TiktokDesk, useNow } from "./useTiktok";
 import { WarningList } from "./Warnings";
 import type { Delivery } from "./what";
 
-export type SheetKind = "confirm" | "deliver" | "refund" | "reject" | "club" | "qr";
+/** part: «Ya lo entregué», lo que va a mano en un pedido que además lleva algo que sale solo. */
+export type SheetKind = "confirm" | "deliver" | "part" | "refund" | "reject" | "club" | "qr";
 
 /** Capturas de la ventana abierta. Se comparten con el chat para que Ctrl+V y arrastrar lleguen aquí. */
 export function useShots() {
@@ -134,35 +138,85 @@ export function ConfirmSheet({ order, busy, error, onClose, onStatus, warnings, 
   );
 }
 
-export function DeliverSheet({ order, busy, error, onClose, onStatus, what, shots, wide, dragging, isLink, linkSent, byCode, clubWarning, warnings, onOpen }: Base & {
+/** Un producto del pedido en «Ya lo entregué», con el nombre del catálogo. */
+export type HandPiece = Part<ChatOrder["items"][number]>;
+
+/** Qué ya se entregó a mano: lo que sale solo se ve, pero no se puede marcar. */
+function Pieces({ list, picked, onPick, disabled, club, gone }: { list: HandPiece[]; picked: ReadonlySet<number>; onPick: (id: number, on: boolean) => void; disabled: boolean; club: boolean; gone?: ReadonlySet<number> }) {
+  const own = differentAccounts(list.map((p) => p.item));
+  return (
+    <fieldset disabled={disabled} className="space-y-2">
+      <legend className="mb-2 text-sm font-bold text-ink">¿Qué ya le entregaste?</legend>
+      {list.map(({ item, state }) => {
+        const name = <span className="flex min-w-0 items-start gap-2 font-bold text-ink"><span className="min-w-0 break-words">{item.name}</span><Units n={item.quantity} /></span>;
+        if (state === "auto") return (
+          <div key={item.itemId} className="flex min-h-11 items-start gap-3 rounded-xl bg-sunken p-3 text-sm">
+            <Hourglass size={20} aria-hidden className="mt-px flex-shrink-0 text-subtle" />
+            <span className="min-w-0">{name}<span className="block text-[13px]">{gone?.has(item.itemId!) ? "Ya no llega a tiempo: ofrécele otro o devuélvele su dinero." : "Sale solo: no hay que marcarlo."}</span></span>
+          </div>
+        );
+        const to = own ? itemDetailsLine(item) : "", hint = state === "stuck" ? "No salió solo: márcalo si ya se lo diste tú." : club && item.slug === CLUB_CODE_PRODUCT ? "Se marca solo al enviarle su código." : "";
+        return (
+          <label key={item.itemId} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-line-strong bg-card p-3 text-sm">
+            <input type="checkbox" checked={picked.has(item.itemId!)} onChange={(e) => onPick(item.itemId!, e.target.checked)} className="h-5 w-5 flex-shrink-0 accent-[var(--primary)]" />
+            <span className="min-w-0">{name}{to && <span className="block text-[13px] font-semibold [overflow-wrap:anywhere]">{to}</span>}{hint && <span className="block text-[13px]">{hint}</span>}</span>
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** Entregar todo el pedido o, con `pieces`, solo lo que va a mano (el resto sale solo). */
+export function DeliverSheet({ order, busy, error, onClose, onStatus, what, shots, wide, dragging, linkSent, byCode, clubWarning, warnings, onOpen, pieces, clubByCode = false, gone, onPart, onAll }: Base & {
   what: Delivery[];
   /** Lo que no cuadra en el pedido (priceCheck → deliveryWarnings). */
   warnings: OrderWarning[]; onOpen?: (dbId: string) => void;
-  shots: ShotsState; wide: boolean; dragging: boolean; isLink: boolean; linkSent: boolean; clubWarning: string | null;
+  shots: ShotsState; wide: boolean; dragging: boolean; linkSent: boolean; clubWarning: string | null;
   /** Solo lleva el Club y ya tiene su código: no hay nada que fotografiar. */
   byCode: boolean;
+  /** «Ya lo entregué»: lo que falta del pedido, pieza por pieza. */
+  pieces?: HandPiece[];
+  /** El Club de este pedido va con código (o aún no elige): no se marca de entrada. */
+  clubByCode?: boolean;
+  /** Regalos en cola que ya no llegan a tiempo (por su línea del pedido). */
+  gone?: ReadonlySet<number>;
+  onPart?: (items: number[], o: HandOpts) => void;
+  /** Ya le entregó también lo que salía solo: pasa a la entrega completa, con las mismas capturas. */
+  onAll?: () => void;
 }) {
+  const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set(pieces?.flatMap((p) => (p.state === "hand" && !(clubByCode && p.item.slug === CLUB_CODE_PRODUCT) ? [p.item.itemId!] : []))));
+  // Mientras tanto otra persona pudo marcarlo, o salir solo: cuenta lo que sigue faltando.
+  const now = pieces ? pieces.flatMap((p) => (p.state !== "auto" && picked.has(p.item.itemId!) ? [p.item] : [])) : undone(order.items), none = !now.length, waits = !!pieces?.some((p) => p.state === "auto");
+  const isLink = !none && isLinkOrder({ items: now }), club = clubWarning && now.some((i) => i.slug === CLUB_CODE_PRODUCT) ? clubWarning : null;
   const [input, setInput] = useState("");
   const link = parseActivationLink(input), bad = !!input.trim() && !link, n = shots.shots.length, id = useId();
   const withShots = n === 1 ? "1 captura" : `${n} capturas`;
-  const [checked, setChecked] = useState(false), tiktok = isTiktok(order), user = tiktokUserOf(order);
+  const [checked, setChecked] = useState(false), tiktok = isTiktok({ items: now }), user = tiktokUserOf(order);
   const [closed, setClosed] = useState({ account: false, card: false, session: false }), tick = (k: keyof typeof closed) => (v: boolean) => setClosed((c) => ({ ...c, [k]: v }));
   const left = tiktok ? Object.values(closed).filter((v) => !v).length : 0, hold = (hasDanger(warnings) && !checked) || left > 0;
   const picker = <ShotPicker shots={shots.shots} onAdd={shots.add} onRemove={shots.remove} disabled={busy} dragging={dragging} wide={wide} mainLabel="En la reseña" hint="Subir capturas de la entrega" />;
   return (
-    <Shell title={`Entregar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!input.trim()}
+    <Shell title={pieces ? `Ya lo entregué · #${order.id}` : `Entregar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!input.trim()}
       main={(
-        <button type="button" disabled={busy || hold || (isLink && (input.trim() ? !link : !linkSent))}
-          onClick={() => onStatus("entregado", { images: shots.shots.map((s) => ({ data: s.data })), link: link ?? undefined, ...(tiktok ? { tiktok: closed } : {}) })} className={`btn ${hasDanger(warnings) ? "btn-danger" : "btn-success"}`}>
+        <button type="button" disabled={busy || none || hold || (isLink && (input.trim() ? !link : !linkSent))}
+          onClick={() => {
+            const o = { images: shots.shots.map((s) => ({ data: s.data })), link: (isLink && link) || undefined, ...(tiktok ? { tiktok: closed } : {}) };
+            if (pieces) onPart?.(now.map((i) => i.itemId!), o); else onStatus("entregado", o);
+          }} className={`btn ${hasDanger(warnings) ? "btn-danger" : "btn-success"}`}>
           <Busy on={busy} Icon={PackageCheck} />
           {busy ? (n ? `Subiendo ${n === 1 ? "la captura" : withShots}…` : "Entregando…")
-            : link && !hold ? (n ? `Entregar con el link y ${withShots}` : "Entregar con el link")
+            : none ? "Marca qué entregaste"
+            : isLink && link && !hold ? (n ? `Entregar con el link y ${withShots}` : "Entregar con el link")
             : isLink && !linkSent ? "Pega el link para entregar"
             : hold ? (left > 1 ? "Marca las casillas para entregar" : "Marca la casilla para entregar")
+            : pieces ? (n ? `Marcar entregado con ${withShots}` : "Marcar entregado sin captura")
             : n ? `Entregar con ${withShots}` : "Entregar sin captura"}
         </button>
       )}>
-      <What list={what} />
+      {pieces ? <Pieces list={pieces} picked={picked} disabled={busy} club={clubByCode} gone={gone} onPick={(id, on) => setPicked((p) => { const s = new Set(p); if (on) s.add(id); else s.delete(id); return s; })} /> : <What list={what} />}
+      {pieces && <p>Le avisamos al cliente de lo que ya tiene. {pieces.some((p) => p.state === "auto" && gone?.has(p.item.itemId!)) ? <>El pedido <b>sigue en curso</b>: lleva un regalo que ya no llega a tiempo y te toca resolverlo.</>
+        : waits ? <>El pedido <b>sigue en curso</b> y pasa solo a Entregado cuando salga lo que falta.</> : <>Si algo queda sin marcar, el pedido <b>sigue por entregar</b>.</>}</p>}
       <Doubts list={warnings} checked={checked} onCheck={setChecked} onOpen={onOpen} />
       {byCode ? <p>Ya tiene su <b>código del Club</b> en el chat. Al marcarlo Entregado le llega el aviso para canjearlo; la captura es opcional.</p>
         : isLink ? <p>Pega el <b>link de activación</b> del Nitro. Las capturas son opcionales; si subes alguna, que no se vean correos ni datos de su cuenta.</p>
@@ -177,7 +231,7 @@ export function DeliverSheet({ order, busy, error, onClose, onStatus, what, shot
           <MustCheck checked={closed.session} onChange={tick("session")}><LogOut size={16} aria-hidden className="mr-1.5 inline text-subtle" />Cerré la sesión de TikTok</MustCheck>
         </section>
       )}
-      {clubWarning && <Note note={{ id: "club", tone: "warn", Icon: TriangleAlert, text: clubWarning }} />}
+      {club && <Note note={{ id: "club", tone: "warn", Icon: TriangleAlert, text: club }} />}
       {isLink && (
         <div>
           <label htmlFor={id} className="field-label">Link de activación del Nitro {linkSent && <span className="font-normal text-subtle">(ya lo enviaste en el chat: opcional)</span>}</label>
@@ -188,6 +242,7 @@ export function DeliverSheet({ order, busy, error, onClose, onStatus, what, shot
         </div>
       )}
       {!tiktok && picker}
+      {pieces && onAll && waits && <p className="text-[13px]">¿También le diste a mano lo que sale solo? <button type="button" disabled={busy} onClick={onAll} className="min-h-10 font-bold text-primary underline underline-offset-2 lg:min-h-8">Entregar el pedido completo</button></p>}
       {(error || shots.error) && <ErrorLine>{error || shots.error}</ErrorLine>}
     </Shell>
   );
@@ -263,6 +318,10 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
   // El aviso cuenta TODO lo devuelto: con dos reembolsos, el último solo dice una parte.
   const back = refunded(order), over = !!back && ok && back.amount + num > order.total + 0.005;
   const gift = useGiftGuard(order), tiktok = useCloseTiktok(order, entered);
+  const given = order.items.filter((i) => i.done); // «Ya lo entregué»: eso el cliente ya lo tiene
+  // El precio de cada producto va siempre en soles: si pagó en dólares, se dice su parte de lo que pagó.
+  const pen = (i: ChatOrder["items"][number]) => (i.price ?? 0) * i.quantity, sum = order.items.reduce((n, i) => n + pen(i), 0);
+  const worth = (i: ChatOrder["items"][number]) => (!pen(i) ? "" : order.currency === "USD" ? ` (aprox. ${money((order.total * pen(i)) / sum, "USD")})` : ` (${money(pen(i))})`);
   return (
     <Shell title={`Reembolsar el pedido #${order.id}`} busy={busy} onClose={onClose} dirty={n > 0 || !!reason}
       main={(
@@ -283,6 +342,7 @@ export function RefundSheet({ order, busy, error, onClose, onStatus, shots, wide
       {!codes.length && linkSent && (
         <MustCheck checked={checked} onChange={setChecked}>Ya comprobé qué pasó con el link de activación que le envié. <span className="font-normal text-muted">Podría usarlo aunque le devuelvas el dinero.</span></MustCheck>
       )}
+      {given.length > 0 && <Note note={{ id: "given", tone: "warn", Icon: TriangleAlert, text: `Ya le entregaste ${given.map((i) => `${i.name}${worth(i)}`).join(", ")}. Si devuelves solo lo que falta, cambia el monto.` }} />}
       <div>
         <label htmlFor={id} className="field-label">¿Cuánto le devolviste?</label>
         <div className="flex flex-wrap items-center gap-2.5">

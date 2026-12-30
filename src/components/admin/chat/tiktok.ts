@@ -10,7 +10,8 @@ export type TiktokStep = TiktokState["step"] | "late";
 /** `until`: hasta cuándo valen el QR o su «Estoy listo», con el reloj de este equipo (el del servidor puede ir distinto). */
 export type TiktokLive = Omit<TiktokState, "step"> & { step: TiktokStep; until?: number };
 
-export const isTiktok = (o: { items: { slug?: string }[] }) => o.items.some((i) => tiktokCoins(i.slug ?? "") > 0);
+/** ¿Faltan cargar monedas? (las que ya se marcaron con «Ya lo entregué», no) */
+export const isTiktok = (o: { items: { slug?: string; done?: boolean }[] }) => o.items.some((i) => !i.done && tiktokCoins(i.slug ?? "") > 0);
 
 /** El usuario del pedido, sin la @ («» si falta o no puede ser uno). */
 export const tiktokUserOf = (o: { items: { slug?: string; details?: Record<string, string> | null }[] }) =>

@@ -2,13 +2,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import {
-  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, CHAT_OPEN, lastId, mergeMessages,
+  type ChatDeliveryState, type ChatInfo, type ChatMessage, type ChatOrderState, CHAT_OPEN, lastId, mergeMessages, onlyStored,
 } from "@/lib/orderChat";
 import { CLUB_CODE_PRODUCT, type DeliveryKind, type DirectMode, type DirectWay } from "@/lib/paymentProof";
 import { type ClubState, lastCodes } from "@/lib/club";
 import type { GiftForCustomer } from "@/lib/giftCheck";
 import type { TiktokState } from "@/lib/tiktok";
-import { accessState, accountKind } from "../access";
+import { accessState, accountKind, stillOpen } from "../access";
 import { readNow, type TiktokRead } from "../tiktokQr";
 
 /** Lo que devuelve el servidor al leer el chat. */
@@ -39,6 +39,8 @@ interface ChatResponse extends ChatDeliveryState {
   giftAsk?: boolean;
   /** Monedas de TikTok con el pago confirmado: en qué va el QR (null = no lleva). El enlace del QR nunca viene aquí. */
   tiktok?: TiktokState | null;
+  /** Mensajes con un acceso que sigue guardado. */
+  accesses?: number[];
 }
 
 export interface ChatSnapshot extends ChatDeliveryState {
@@ -80,7 +82,7 @@ const AWAY_FOR = 10 * 60_000;
  * Lee el chat del pedido. Los mensajes llegan al instante: la consulta espera en el servidor hasta que haya novedades
  * (máx. 25 s) y se repite. Trae también el estado del pedido, así que la página no necesita consultarlo aparte.
  */
-export function useOrderChat(token: string, enabled: boolean, items: { id: string; name: string; quantity: number; details?: Record<string, string> | null }[] | undefined) {
+export function useOrderChat(token: string, enabled: boolean, items: { id: string; name: string; quantity: number; details?: Record<string, string> | null; done?: boolean }[] | undefined) {
   const [snap, setSnap] = useState<ChatSnapshot>(START);
   const last = useRef(0);
 
@@ -132,7 +134,7 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
           const first = !loaded;
           loaded = true;
           setSnap((s) => ({
-            messages: mergeMessages(s.messages, data.messages),
+            messages: onlyStored(mergeMessages(s.messages, data.messages), data.accesses),
             loaded: true, gone: false, offline: false,
             openedAt: first ? last.current : s.openedAt,
             order: data.order,
@@ -175,7 +177,7 @@ export function useOrderChat(token: string, enabled: boolean, items: { id: strin
   const facts = useMemo(() => {
     const list = snap.messages;
     const last = (test: (m: ChatMessage) => unknown) => list.findLast(test);
-    const access = accessState(items ?? [], list), { accounts, open, left } = access;
+    const access = accessState(stillOpen(items ?? [], snap.order?.status), list, items), { accounts, open, left } = access;
     const accesses = list.filter((m) => m.kind === "access" && m.accessAvailable);
     const statusAt = (s: string) => last((m) => m.kind === "status" && m.status === s);
     const rejected = statusAt("rejected");

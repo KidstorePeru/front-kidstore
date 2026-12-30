@@ -55,16 +55,25 @@ export function accountsOf(items: Item[], moved = false): Account[] {
   return [...out.values()];
 }
 
-export function accessState(items: Item[], messages: AccessMessage[]): AccessState {
-  const accounts = accountsOf(items, messages.some((m) => m.auto?.startsWith("via_account")));
+/** Lo que falta del pedido: sin lo que el equipo ya entregó a mano mientras sale el resto (`done` se guarda de cuando estaba en
+ *  curso: ya entregado, cuenta todo). Igual en el back: lib/chat.js → stillOpen. */
+export function stillOpen<T extends { done?: boolean }>(items: T[], status?: string): T[] {
+  const left = status === "processing" ? items.filter((i) => !i.done) : items;
+  return left.length ? left : items;
+}
+
+/** `all`: el pedido entero, si `items` es solo lo que falta. Un acceso pudo quedar a nombre de algo ya entregado, y el de otra
+ *  cuenta no vale por esta. Igual en el back: lib/chat.js → accountsLeft. */
+export function accessState(items: Item[], messages: AccessMessage[], all: Item[] = items): AccessState {
+  const via = messages.some((m) => m.auto?.startsWith("via_account")), accounts = accountsOf(items, via), every = accountsOf(all, via);
   // Pasó a «Vía Cuenta»: lo que mandó antes sin decir de qué era es de otra cuenta, así que falta la de Roblox.
   const moved = messages.findLast((m) => m.auto === "via_account")?.id ?? 0;
   const sent = messages.filter((m) => m.kind === "access" && m.accessAvailable);
-  const is = (a: Account, m: AccessMessage) => !!m.item && a.names.includes(m.item);
+  const is = (a: Account, m: AccessMessage) => !!m.item && every.some((b) => b.key === a.key && b.names.includes(m.item!));
   let open = accounts.filter((a) => !sent.some((m) => is(a, m)));
   // El Club ya fue con un código: no hace falta su cuenta.
   if (accounts.length > 1 && messages.some((m) => m.clubCode)) open = open.filter((a) => a.refs.some((id) => id !== CLUB_CODE_PRODUCT));
-  const loose = sent.filter((m) => !accounts.some((a) => is(a, m)));
+  const loose = sent.filter((m) => !every.some((a) => is(a, m)));
   if (loose.some((m) => m.id < moved)) open = open.filter((a) => a.game === "roblox");
   const left = Math.max(0, open.length - loose.filter((m) => m.id > moved).length);
   return { accounts, open: left ? open : [], left };

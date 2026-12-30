@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { Gamepad2 } from "lucide-react";
+import { CheckCheck, Gamepad2 } from "lucide-react";
 import { type GameKey, gameOf, idNameOf, productGroup, usesZone } from "@/lib/paymentProof";
 import type { TrackedOrder } from "./OrderView";
 import { amountText } from "@/lib/money";
@@ -57,7 +57,7 @@ function Thumb({ item }: { item: Item }) {
   );
 }
 
-export default function OrderItems({ order, EN }: { order: TrackedOrder; EN: boolean }) {
+export default function OrderItems({ order, status, EN }: { order: TrackedOrder; status: string; EN: boolean }) {
   return (
     <>
       <ul className="space-y-3.5">
@@ -66,6 +66,7 @@ export default function OrderItems({ order, EN }: { order: TrackedOrder; EN: boo
             <Thumb item={it} />
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-sm font-bold leading-snug text-ink [overflow-wrap:anywhere]">{it.name}{it.quantity > 1 ? ` ×${it.quantity}` : ""}</p>
+              {it.done && status === "processing" && <p className="mt-0.5 flex items-center gap-1 text-[13px] font-bold text-ok"><CheckCheck size={15} aria-hidden className="flex-shrink-0" /> {EN ? "Delivered" : "Entregado"}</p>}
               {account(it, EN) && <p className="mt-0.5 text-[13px] leading-snug text-muted [overflow-wrap:anywhere]">{account(it, EN)}</p>}
             </div>
             <span className="flex-shrink-0 text-sm font-semibold text-muted">{money(it.price * it.quantity, "PEN")}</span>
