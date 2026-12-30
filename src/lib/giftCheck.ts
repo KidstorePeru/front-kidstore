@@ -25,7 +25,7 @@ export interface GiftAnswer {
   bots?: number;
   /** El objeto puede irse de la tienda antes de que se libere un envío. */
   slotLate?: true;
-  /** A esa hora ya habrá cumplido las 48 h, pero antes van otros regalos de la cola. */
+  /** A esa hora ya habrá cumplido las 48 h, pero recién ahí hay un envío libre. */
   behind?: true;
   /** Segundos para poder preguntarle otra vez a Fortnite. */
   wait?: number;
@@ -145,8 +145,9 @@ export function giftSays(a: Pick<GiftAnswer, "status" | "message" | "readyAt" | 
       more: when ? (EN ? cap(`${gift} can go out ${when} (Peru time).`) : cap(`${gift} puede salir ${when} (hora de Perú).`)) : undefined };
       if (/una parte/i.test(a.message ?? "")) return { text: EN ? "We can send part of your order now and the rest later, when Fortnite's 48 hours of friendship are up." : a.message!,
         more: when ? (EN ? cap(`the rest can go out from ${when.replace(/^on /, "")} (Peru time).`) : cap(`el resto puede salir desde ${when} (hora de Perú).`)) : undefined };
-      // La hora ya cuenta los regalos que van antes: es más tarde que las 48 horas.
-      return { text: a.behind && when ? (EN ? "Almost there: the 48 hours of friendship are up before that, but other gifts go first." : "Ya casi: las 48 horas de amistad se cumplen antes, pero hay otros regalos en la cola.")
+      // La hora ya cuenta los envíos que sus bots tienen usados y los regalos que van antes: es más tarde que las 48 horas.
+      return { text: a.behind && when ? (EN ? `Almost there: the 48 hours of friendship are up before that, but ${theBots(a, EN).bot} won't have a gift left to send yet. Fortnite allows 5 every 24 hours per account.`
+          : `Ya casi: las 48 horas de amistad se cumplen antes, pero ${theBots(a, EN).bot} todavía no ${theBots(a, EN).many ? "tendrán" : "tendrá"} un envío libre. Fortnite permite 5 regalos cada 24 horas por cuenta.`)
         : !EN && a.message ? a.message : EN ? "Almost there: Fortnite requires 48 hours of friendship before a gift." : "Ya casi: Fortnite exige 48 horas de amistad antes de regalar.",
       more: when ? (EN ? cap(`${gift} goes out on its own ${when} (Peru time).`) : cap(`${gift} sale solo ${when} (hora de Perú).`)) : undefined };
     case "pending_acceptance": if (needsAdd(a)) return { text: !EN && a.message ? a.message : EN ? "The account you added has a full friend list. Also add one of these: Fortnite requires 48 hours of friendship before a gift." : "La cuenta que agregaste tiene la lista de amigos llena. Agrega también a una de estas: Fortnite exige 48 horas de amistad antes de regalar.",
