@@ -26,6 +26,11 @@ test("Por UID se gana al menos 13 % con el dólar a 3.55 y nunca se cobra más q
   }
 });
 
+test("60 Lunitas va sin precio tachado: en el App Store de Perú cuesta S/ 4.90", () => {
+  const p = LUNITA.find((x) => x.slug === "lunita-60");
+  assert.deepEqual([p.priceOldUID, p.priceOldCuenta], [p.priceUID, p.priceCuenta]);
+});
+
 test("Por UID, cuanto más grande el paquete menos cuesta cada Lunita", () => {
   const each = LUNITA.map((p) => p.priceUID / Number(p.slug.split("-")[1]));
   for (let i = 1; i < each.length; i++) assert.ok(each[i] < each[i - 1], LUNITA[i].slug);
