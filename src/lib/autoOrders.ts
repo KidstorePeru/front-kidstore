@@ -44,6 +44,8 @@ export interface GiftInfo {
   byHand?: boolean;
   /** Desde cuándo el panel de regalos no contesta. */
   lostAt?: string | null;
+  /** Contesta, pero tiene detenidos los envíos y este ya tendría que haber salido. */
+  slowAt?: string | null;
 }
 export const GIFT_GAME = "fngift";
 export const isGiftRow = (r: { game: string }) => r.game === GIFT_GAME;
@@ -82,7 +84,7 @@ export const noSlotInTime = (r: AutoRow) => giftWaits(r) && !!r.gift?.slotLate;
  *  48 h no es una tarea urgente: solo se dice en el pedido. */
 export const ownerTurn = (r: AutoRow) => giftWaits(r) && !!r.gift?.owner && !["waiting_friendship", "pending_acceptance", "not_added"].includes(r.gift.friend ?? "");
 /** Para un regalo no cuenta cuándo se pidió (pudo esperar dos días), sino que no se pueda pedir o que nadie conteste. */
-const late = (r: AutoRow, now: number) => now - Date.parse((!isGiftRow(r) ? r.since : r.status === "queued" ? r.gift?.since ?? r.since : r.gift?.lostAt) ?? "") > SLOW_MS;
+const late = (r: AutoRow, now: number) => (isGiftRow(r) && !!r.gift?.slowAt) || now - Date.parse((!isGiftRow(r) ? r.since : r.status === "queued" ? r.gift?.lostAt ?? r.gift?.since ?? r.since : r.gift?.lostAt) ?? "") > SLOW_MS;
 
 /** En qué punto están las recargas y los regalos de un pedido pagado:
  *  "stuck" alguno no salió (o quedó enviado y, sin la clave, nadie lo consulta) · "slow" lleva más de 10 minutos ·
@@ -141,7 +143,7 @@ const AUTO_TAG: Record<AutoStage, AutoTag> = {
 };
 const GIFT_TAG: Record<AutoStage, AutoTag> = {
   running: { text: "Enviando regalo", title: "Se está enviando solo: no lo envíes a mano", tone: "info" },
-  slow: { text: "Está tardando", title: "Tu panel de regalos no responde: no lo envíes a mano todavía, podría llegar dos veces", tone: "warn" },
+  slow: { text: "Está tardando", title: "El regalo está tardando: abre el pedido para ver por qué y no lo envíes a mano todavía", tone: "warn" },
   stuck: { text: "Revisar regalo", short: "Ver regalo", title: "Un regalo no salió solo: abre el pedido para ver por qué", tone: "warn" },
   waiting: WAITING,
 };
@@ -170,9 +172,9 @@ const FRIEND_LABEL: Record<string, string> = {
 export function giftLabel(r: AutoRow): { text: string; tone: Tone } {
   const g = r.gift ?? {};
   switch (r.status) {
-    case "queued": return { text: "Pidiéndolo…", tone: "info" };
+    case "queued": return g.lostAt ? { text: "Esperando a tu panel", tone: "warn" } : { text: "Pidiéndolo…", tone: "info" };
     case "sending": return { text: g.cancelling ? "Cancelándolo…" : "Enviando…", tone: "info" };
-    case "processing": return ownerTurn(r) ? { text: "Te toca a ti", tone: "warn" } : noSlotInTime(r) ? { text: "Sin envíos a tiempo", tone: "warn" } : { text: g.cancelling ? "Cancelándolo…" : g.behind ? (g.code === "no_slots" ? FRIEND_LABEL.unavailable : "En la cola: van otros antes") : FRIEND_LABEL[g.friend ?? ""] ?? "En la cola: sale solo", tone: "info" };
+    case "processing": return ownerTurn(r) ? { text: "Te toca a ti", tone: "warn" } : noSlotInTime(r) ? { text: "Sin envíos a tiempo", tone: "warn" } : g.slowAt && !g.cancelling ? { text: "Envíos detenidos en tu panel", tone: "warn" } : { text: g.cancelling ? "Cancelándolo…" : g.behind ? (g.code === "no_slots" ? FRIEND_LABEL.unavailable : "En la cola: van otros antes") : FRIEND_LABEL[g.friend ?? ""] ?? "En la cola: sale solo", tone: "info" };
     case "completed": return { text: "Enviado", tone: "ok" };
     case "manual": return { text: "Enviado a mano", tone: "ok" };
     case "failed": return { text: "No salió", tone: "danger" };

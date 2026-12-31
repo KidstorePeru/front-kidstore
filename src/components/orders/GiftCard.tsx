@@ -45,6 +45,7 @@ const STATE = {
   waiting: { Icon: Clock, color: "text-muted", ES: "En espera", EN: "Waiting" }, late: { Icon: TriangleAlert, color: "text-danger", ES: "Ya no da tiempo", EN: "No time left" }, team: { Icon: Users, color: "text-muted", ES: "Lo enviamos nosotros", EN: "We're on it" },
 } as const;
 
+const SLOW: GiftFacts = { status: "unknown", slow: true };
 /** «» si ya pasó. */
 const addBy = (at: string | null, EN: boolean) => (at && Date.parse(at) > realNow() ? limaWhen(at, EN) : "");
 
@@ -59,7 +60,9 @@ export function GiftPlayers({ gift, EN, paid }: { gift: OrderGift; EN: boolean; 
         return (
           <div key={`${g.platform}|${g.player}`} className="space-y-2.5">
             {(gifts.length > 1 || g.platform !== "epic") && <p className="text-[13px] text-muted">{EN ? "For " : "Para "}<b className="text-ink [overflow-wrap:anywhere]">{g.player}</b> · {giftPlatformLabel(g.platform)}</p>}
-            {waiting && (g.status === "checking"
+            {waiting && (g.slow && !late && !needsAdd(g as GiftFacts) // primero, lo que le toca a él
+              ? <GiftNotice answer={SLOW} EN={EN} busy={false} paid />
+              : g.status === "checking"
               ? <GiftBoxed tone="gray" Icon={Loader2} spin>{EN ? "Checking your friendship in Fortnite…" : "Mirando tu amistad en Fortnite…"}</GiftBoxed>
               : <GiftNotice answer={g as GiftFacts} EN={EN} busy={gift.busy} onRefresh={gift.refresh} paid first={each}
                   late={!late ? undefined : EN ? "The item leaves the shop before Fortnite's 48 hours of friendship are up. Message us in the chat: we'll choose another one or give you your money back."

@@ -57,6 +57,18 @@ test("la cuenta que agregó está llena: ve a cuáles agregar, y no «la aceptam
   assert.ok(G.mustAdd([g])); assert.match(G.giftTitle([g], false), /Agrega a una/);
 });
 
+test("los envíos detenidos: se le dice que va a tardar, sin frenar la compra ni contarle por qué", () => {
+  for (const EN of [false, true]) {
+    const buy = G.giftSays({ status: "unavailable_api", slow: true }, EN), paid = G.giftSays({ status: "unknown", slow: true }, EN, true);
+    assert.match(buy.text + buy.more, EN ? /longer than usual.*buy anyway/ : /más de lo normal.*Puedes comprar igual/); assert.match(paid.text, EN ? /payment is confirmed/ : /pago está confirmado/);
+    assert.doesNotMatch(Object.values({ ...buy, ...paid }).join(" "), /panel|servidor|server|pavos/i);
+    const g = { player: "Ana", platform: "epic", status: "checking", message: "", readyAt: null, accounts: [], addBefore: null, items: [{ name: "Pico", state: "waiting" }] };
+    assert.match(G.giftTitle([{ ...g, slow: true }], EN), EN ? /longer than usual/ : /va a tardar/); assert.match(G.giftTitle([g], EN), EN ? /We're sending/ : /Estamos enviando/);
+  }
+  assert.ok(!G.mustRead({ status: "unavailable_api", slow: true }));
+  assert.match(G.giftSays({ status: "unavailable_api" }, false).text, /no pudimos comprobar/);
+});
+
 test("volver a comprobar sin respuesta no borra lo que se sabía, pero sí cuenta que ya acepta regalos", () => {
   const v = (id, reason) => ({ id, name: id, ok: !reason, reason, leavesAt: null, from: null }), had = { status: "ready", items: [v("a", "off"), v("b", "owned")] };
   const lost = G.keepKnown(had, { status: "unavailable_api" }, true);
@@ -231,6 +243,13 @@ test("sin respuesta del panel, o sin tiempo para la amistad, el pedido vuelve a 
   const o = (r) => ({ status: "procesando", auto: [row(r)], items: [{ itemId: 1 }] });
   assert.equal(A.autoStage(o({ status: "sending", gift: { lostAt: iso(-1) } }), NOW), "slow");
   assert.equal(A.autoStage(o({ status: "sending", gift: { lostAt: null } }), NOW), "running");
+  // Tu panel caído: aún no se pudo pedir. `since` se renueva en cada intento; cuenta desde cuándo no contesta.
+  const down = (h) => ({ status: "queued", since: iso(-3), gift: { since: iso(0), lostAt: iso(h) } });
+  assert.deepEqual([A.autoStage(o(down(-1)), NOW), A.autoStage(o(down(0)), NOW)], ["slow", "running"]);
+  assert.equal(A.giftLabel(row(down(-1))).text, "Esperando a tu panel"); assert.equal(A.giftLabel(row({ status: "queued" })).text, "Pidiéndolo…");
+  // Contesta, pero tiene detenidos los envíos: tampoco «se está enviando solo».
+  const held = { gift: { friend: "ready", goes: true, slowAt: iso(0) } };
+  assert.deepEqual([A.autoStage(o(held), NOW), A.giftLabel(row(held)).text, A.needsHands(o(held), NOW)], ["slow", "Envíos detenidos en tu panel", true]);
   const late = o({ gift: { friend: "not_added", leaves: iso(40) } });
   assert.equal(A.autoStage(late, NOW), "stuck"); assert.ok(A.needsHands(late, NOW) && A.autoIsGift(late, NOW));
   for (const gift of [{ friend: "pending_acceptance", leaves: iso(40) }, { friend: "waiting_friendship", leaves: iso(40), readyAt: iso(47) }]) assert.equal(A.autoStage(o({ gift }), NOW), "stuck", "nos agregó tarde: " + gift.friend);

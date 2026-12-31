@@ -80,7 +80,7 @@ export function autoNote(o: ChatOrder, status: string, now: number): NoteInfo | 
     if (stage === "stuck" && mine && !o.giftOff && !o.auto?.some((r) => isStuck(r) || noTimeLeft(r, now))) return { id: "auto", act: true, Icon: Zap, tone: "warn", text: `Te toca ${mine.gift!.owner}: el regalo sale solo, no lo envíes a mano.` };
     return { id: "auto", act: true, Icon: Zap, tone: stage === "stuck" || stage === "slow" ? "warn" : "info",
       text: stage === "stuck" ? "Un regalo no salió solo: toca para ver por qué." : stage === "waiting" ? "El regalo espera las 48 h de Fortnite y sale solo: no lo envíes a mano."
-        : `${stage === "slow" ? "Tu panel de regalos no responde" : "El regalo se está enviando solo"}: no lo envíes a mano.` };
+        : stage === "slow" ? "El regalo está tardando: toca para ver por qué. No lo envíes a mano todavía." : "El regalo se está enviando solo: no lo envíes a mano." };
   }
   if (stage) {
     return { id: "auto", act: true, Icon: Zap, tone: stage === "running" ? "info" : "warn", text: stage === "stuck" ? "Una recarga no salió sola: toca para ver por qué." : `${stage === "slow" ? "La recarga está tardando" : "Se está recargando sola"}: no la hagas a mano.` };

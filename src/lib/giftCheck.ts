@@ -30,6 +30,8 @@ export interface GiftAnswer {
   /** Segundos para poder preguntarle otra vez a Fortnite. */
   wait?: number;
   items?: GiftVerdict[];
+  /** Los envíos están detenidos desde hace rato: su regalo va a tardar. */
+  slow?: true;
   /** No hubo respuesta de nuestro servidor: ni siquiera se sabe si se comprueban. */
   offline?: true;
 }
@@ -132,7 +134,7 @@ function theBots(a: Pick<GiftAnswer, "bots" | "added">, EN: boolean): { bot: str
 }
 /** Qué decirle, con lo que contestó el panel de regalos. En español va su mensaje tal cual; en inglés, el mismo dicho por
  *  nosotros. `more`: lo que su mensaje no dice y al cliente le sirve. `first`: van a horas distintas, y esa es la del primero. */
-export function giftSays(a: Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "bots" | "added" | "slotLate" | "behind">, EN: boolean, paid = false, first = false): { text: string; more?: string } {
+export function giftSays(a: Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "bots" | "added" | "slotLate" | "behind" | "slow">, EN: boolean, paid = false, first = false): { text: string; more?: string } {
   const gift = EN ? (first ? "the first one" : "your gift") : first ? "el primero" : "tu regalo";
   const when = a.readyAt && Date.parse(a.readyAt) > realNow() ? limaWhen(a.readyAt, EN) : "";
   const pay = paid ? "" : EN ? "You can pay now: " : "Puedes pagar ahora: ";
@@ -171,7 +173,9 @@ export function giftSays(a: Pick<GiftAnswer, "status" | "message" | "readyAt" | 
       return { text: full, more: when ? (EN ? cap(`another one frees up ${when} (Peru time), and ${gift} can go out from then.`) : cap(`se libera otro ${when} (hora de Perú) y desde ahí puede salir ${gift}.`))
         : EN ? cap("your gift goes out as soon as another one frees up.") : cap("tu regalo sale apenas se libere otro.") };
     }
-    default: return { text: EN ? "We couldn't check your username with Fortnite right now." : "Ahora no pudimos comprobar tu usuario con Fortnite.",
+    default: if (a.slow) return paid ? { text: EN ? "Your payment is confirmed and your order is saved: we'll send it as soon as we can." : "Tu pago está confirmado y tu pedido está guardado: te lo enviamos apenas se pueda." } // (que tarda ya lo dice el título: giftTitle)
+      : { text: EN ? "Gifts are taking longer than usual right now." : "Ahora los regalos están tardando más de lo normal.", more: EN ? "You can buy anyway: your order is saved and we send it as soon as we can. Double-check your username." : "Puedes comprar igual: tu pedido queda guardado y te lo enviamos apenas se pueda. Revisa que tu usuario esté bien escrito." };
+      return { text: EN ? "We couldn't check your username with Fortnite right now." : "Ahora no pudimos comprobar tu usuario con Fortnite.",
       more: paid ? undefined : EN ? "You can buy anyway: double-check it's spelled correctly." : "Puedes comprar igual: revisa que esté bien escrito." };
   }
 }
@@ -192,6 +196,8 @@ export interface GiftForCustomer {
   /** Hasta cuándo puede agregar la cuenta sin que el objeto salga antes de la tienda. */
   addBefore: string | null;
   wait?: number;
+  /** Ya tendría que haber salido y los envíos están detenidos (se le dice eso, y no en qué va la amistad). */
+  slow?: true;
   /** Pidió comprobar otra vez y no se pudo: esto es lo de antes. */
   unsure?: boolean;
   /** «team» = lo envía el equipo a mano · late: sale de la tienda antes de poder enviárselo · readyAt: desde cuándo puede salir ese. */
@@ -221,6 +227,7 @@ export function giftTitle(gifts: GiftForCustomer[], EN: boolean, paid = true): s
   if (items.some((i) => i.state === "sending")) return EN ? "Your gift is on its way" : "Tu regalo está saliendo";
   if (!items.some((i) => i.state === "waiting")) return EN ? "We're sending your gift" : "Estamos enviando tu regalo";
   const g = gifts.find(waits)!;
+  if (g.slow) return EN ? "Your order is taking longer than usual" : "Tu pedido va a tardar un poco más";
   if (g.status === "pending_acceptance") return EN ? "We got your friend request" : "Recibimos tu solicitud de amistad";
   if (!paid && inLine(g)) return EN ? (many ? "Your gifts are waiting for a free send" : "Your gift is waiting for a free send") : many ? "Tus regalos esperan un envío libre" : "Tu regalo espera un envío libre";
   if (!paid && g.status !== "waiting_friendship") return EN ? (many ? "Your gifts go out once we confirm your payment" : "Your gift goes out once we confirm your payment") : many ? "Tus regalos salen al confirmar tu pago" : "Tu regalo sale al confirmar tu pago";

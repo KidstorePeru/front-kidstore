@@ -75,7 +75,7 @@ export default function GiftBox({ order, status, now, onHand }: { order: ChatOrd
     const more = o.all ? sameUser(r) : [], name = nameOf(r.item), what = list([r, ...more]), to = o.uid ?? r.uid ?? "", plat = platformOf(o.server ?? r.server ?? "epic")?.label;
     const live = isRunning(r), rest = live ? together(r).filter((x) => !more.includes(x)) : [];
     if (!(await ask({ title: live ? `¿Cambiar el usuario de ${what}?` : o.force ? `¿Enviar «${name}» igual?` : `¿Enviar ${what}?`, confirm: live ? "Sí, cambiarlo" : more.length ? "Sí, enviarlos" : "Sí, enviarlo",
-      body: [`${more.length ? "Irán" : "Irá"} a ${to} (${plat}).`, live && "El envío de antes se cancela y se pide otra vez con ese usuario.", rest.length > 0 && `${list(rest)} ${rest.length > 1 ? "siguen" : "sigue"} con el usuario de antes.`, o.force && "Lo pagado no cubre lo que cuesta hoy ese objeto: envíalo solo si ya lo arreglaste con el cliente.", closed(r) && CLOSED, !live && TWICE].filter(Boolean).join("\n\n") }))) return;
+      body: [`${more.length ? "Irán" : "Irá"} a ${to} (${plat}).`, live && (r.status === "queued" ? "Todavía no se había pedido: saldrá con ese usuario." : "El envío de antes se cancela y se pide otra vez con ese usuario."), rest.length > 0 && `${list(rest)} ${rest.length > 1 ? "siguen" : "sigue"} con el usuario de antes.`, o.force && "Lo pagado no cubre lo que cuesta hoy ese objeto: envíalo solo si ya lo arreglaste con el cliente.", closed(r) && CLOSED, !live && TWICE].filter(Boolean).join("\n\n") }))) return;
     void act(() => sendGift(order.dbId, { row: r.id, ...o, all: more.length ? more.map((x) => x.id) : undefined }), true);
   };
   const manual = (r: AutoRow) => several && (
@@ -85,7 +85,7 @@ export default function GiftBox({ order, status, now, onHand }: { order: ChatOrd
   );
   const stop = (r: AutoRow) => (
     <button type="button" disabled={busy} className={`${btn} btn-secondary`} onClick={async () => {
-      if (await ask({ title: `¿Detener «${nameOf(r.item)}»?`, confirm: "Detener el regalo", body: ["Se cancela en tu panel de regalos y ya no saldrá solo. El pedido sigue igual y al cliente no se le avisa: después puedes volver a enviarlo, hacerlo a mano o devolverle su dinero.",
+      if (await ask({ title: `¿Detener «${nameOf(r.item)}»?`, confirm: "Detener el regalo", body: [`${r.status === "queued" ? "Todavía no se había pedido:" : "Se cancela en tu panel de regalos y"} ya no saldrá solo. El pedido sigue igual y al cliente no se le avisa: después puedes volver a enviarlo, hacerlo a mano o devolverle su dinero.`,
         together(r).length > 0 && `Iba junto con ${list(together(r))}: ${together(r).length > 1 ? "esos siguen en la cola y salen solos" : "ese sigue en la cola y sale solo"}.`].filter(Boolean).join("\n\n") })) void act(() => stopGifts(order.dbId, r.id));
     }}>Detener</button>
   );
@@ -116,6 +116,7 @@ export default function GiftBox({ order, status, now, onHand }: { order: ChatOrd
     if (noSlotInTime(r)) return `Sus bots no ${g.readyAt ? `pueden enviarlo hasta ${limaWhen(g.readyAt)} y sale de la tienda ${limaWhen(g.leaves!)}` : `tendrán un envío libre antes de que salga de la tienda (${limaWhen(g.leaves!)})`}: envíalo desde otra cuenta amiga, ofrécele otro o devuélvele su dinero.`;
     if (noTimeLeft(r, now) && g.rescue) return `Te toca ${g.rescue} antes de que el objeto salga de la tienda (${limaWhen(g.leaves!)}): con la otra cuenta que agregó ya no llega.`;
     if (noTimeLeft(r, now)) return "No nos agregó a tiempo: el objeto sale de la tienda antes de cumplir las 48 h de amistad. Ofrécele otro o devuélvele su dinero.";
+    if (r.status === "processing" && g.slowAt && !g.cancelling) return "Tu panel de regalos tiene detenidos los envíos: sale solo cuando se arregle. No lo envíes a mano sin pulsar antes «Detener».";
     if (!giftWaits(r)) return r.reason;
     if (ownerTurn(r)) return [g.readyAt && Date.parse(g.readyAt) > now ? `Sale solo ${limaWhen(g.readyAt)}, pero antes te toca ${dot(g.owner!)}` : `Te toca ${dot(g.owner!)} Sale solo ${g.code === "no_slots" ? "cuando se libere un envío" : "después de eso"}: no lo envíes a mano.`, soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`)].filter(Boolean).join(" ");
     // `next` es cuándo tu panel lo vuelve a mirar: solo es la hora de salida si ya puede salir. Mientras no nos agregue no hay hora,
@@ -144,7 +145,7 @@ export default function GiftBox({ order, status, now, onHand }: { order: ChatOrd
         <ul className="space-y-2.5">
           {rows.map((r) => {
             const l = orphan && isRunning(r) ? { text: "Pedido, sin confirmar", tone: "warn" as Tone } : noTimeLeft(r, now) && !noSlotInTime(r) ? { text: "Ya no da tiempo", tone: "warn" as Tone } : giftLabel(r), text = detail(r), g = r.gift ?? {};
-            const open = paid && (isStuck(r) || r.status === "cancelled"), waits = paid && r.status === "processing" && !g.cancelling, key = `r${r.id}`;
+            const open = paid && (isStuck(r) || r.status === "cancelled"), waits = paid && ((r.status === "processing" && !g.cancelling) || (r.status === "queued" && !!g.lostAt)), key = `r${r.id}`;
             return (
               <li key={r.id}>
                 <span className="font-semibold text-ink">{nameOf(r.item)}</span>{": "}<span className="font-bold" style={{ color: `var(--${l.tone === "gray" ? "text-muted" : l.tone})` }}>{l.text}</span>

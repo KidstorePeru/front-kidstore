@@ -13,7 +13,7 @@ const LOOK: Partial<Record<GiftAnswer["status"], { tone: Tone; Icon: typeof Cloc
 };
 
 /** Lo que hace falta saber para el aviso. El mismo objeto = la misma respuesta (de ahí sale la cuenta atrás). */
-export type GiftFacts = Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "bots" | "added" | "slotLate" | "behind" | "wait">;
+export type GiftFacts = Pick<GiftAnswer, "status" | "message" | "readyAt" | "accounts" | "bots" | "added" | "slotLate" | "behind" | "slow" | "wait">;
 
 export function GiftBoxed({ tone, Icon, children, spin = false }: { tone: Tone; Icon: typeof Clock; children: ReactNode; spin?: boolean }) {
   return (
@@ -61,7 +61,7 @@ export function GiftNotice({ answer, EN, busy, onRefresh, paid = false, first = 
   /** Ya no da tiempo: esto va en vez de las cuentas que agregar. */
   late?: string;
 }) {
-  const add = needsAdd(answer), look = late ? { tone: "danger" as Tone, Icon: TriangleAlert } : add ? LOOK.not_added! : LOOK[answer.status] ?? { tone: "gray" as Tone, Icon: CircleHelp };
+  const add = needsAdd(answer), look = late ? { tone: "danger" as Tone, Icon: TriangleAlert } : add ? LOOK.not_added! : answer.slow ? LOOK.unavailable! : LOOK[answer.status] ?? { tone: "gray" as Tone, Icon: CircleHelp };
   const { text, more } = late ? { text: late, more: undefined } : giftSays(answer, EN, paid, first);
   const accounts = !late && add ? answer.accounts ?? [] : [], tip = late ? null : botsTip(answer, EN);
   const asks = onRefresh && !late && (add || noAnswer(answer));
