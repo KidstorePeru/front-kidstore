@@ -13,6 +13,20 @@ export function lineKey(item: Pick<CartItem, "slug" | "orderData" | "tabLabel">)
   return sig.replace(/\|/g, "") ? `${item.slug}#${sig}` : item.slug;
 }
 
+/** La línea del carrito con esos mismos datos. Las guardadas antes de que un juego preguntara con qué se inicia sesión no lo
+ *  dicen: si lo demás es igual, es la misma. */
+export function sameLine<T extends Pick<CartItem, "slug" | "orderData" | "tabLabel">>(cart: T[], item: Pick<CartItem, "slug" | "orderData" | "tabLabel">): T | undefined {
+  const key = lineKey(item), platform = item.orderData?.platform;
+  return cart.find((i) => lineKey(i) === key)
+    ?? (platform ? cart.find((i) => !i.orderData?.platform && lineKey({ ...i, orderData: { ...i.orderData, platform } }) === key) : undefined);
+}
+/** «Comprar ahora» corrige lo que ya está en el carrito: la línea de esa misma cuenta (aunque ahora diga que entra con otra
+ *  cosa) y, si no hay, la primera de ese producto. Sin mirar antes la cuenta se pisaría la de otra persona. */
+export function lineToFix<T extends Pick<CartItem, "slug" | "orderData" | "tabLabel">>(cart: T[], item: Pick<CartItem, "slug" | "orderData" | "tabLabel">): T | undefined {
+  const bare = (i: Pick<CartItem, "slug" | "orderData" | "tabLabel">) => lineKey({ ...i, orderData: { ...i.orderData, platform: undefined } });
+  return sameLine(cart, item) ?? cart.find((i) => bare(i) === bare(item)) ?? cart.find((i) => i.slug === item.slug);
+}
+
 // Los objetos de la tienda diaria de Fortnite (tabLabel "Tienda") se regalan de uno en uno:
 // una sola unidad por objeto. Para volver a comprarlo hay que cerrar antes ese pedido.
 // Pase Booyah y tarjetas de Free Fire: uno por cuenta (repetidos en la misma, el segundo se pierde). Para otra cuenta se

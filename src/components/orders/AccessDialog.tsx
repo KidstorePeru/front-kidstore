@@ -5,7 +5,7 @@ import Dialog from "@/components/ui/Dialog";
 import { api } from "@/lib/api";
 import PlatformIcon from "@/components/purchase/PlatformIcon";
 import { accessGameName, codeLogin } from "@/lib/paymentProof";
-import { isEmail, type LoginKind, loginKind, loginOk, platformLabel } from "@/lib/signIn";
+import { isEmail, type LoginKind, loginKind, loginOk, platformLabel, signInHint } from "@/lib/signIn";
 import { type AccessState, type Account, accountGame, accountKind, accountLogin, accountProducts, sharersOf, signInOptions, takesSignIn } from "./access";
 
 /**
@@ -58,6 +58,7 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
   const options = account ? signInOptions(account) : [];
   const via = account ? chosen[account.key] ?? account.via ?? null : null;
   const asks = options.length > 0 && (change || !account?.via);
+  const hint = account && signInHint(account.game);
   const kind = account ? loginKind(account.game, via) : "any", mail = kind === "email";
   // Otras que faltan y suelen usar esa misma cuenta (los juegos de HoYoverse, los de Riot, los de Epic).
   const others = account && (via || !options.length) ? sharersOf(account, choices).filter((a) => takesSignIn(a, via)) : [];
@@ -128,7 +129,7 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
         <p className="text-sm leading-snug text-muted [overflow-wrap:anywhere]">{EN ? "For" : "Para"} <b className="font-semibold text-ink">{accountProducts(account, EN)}</b> · {accountGame(account)}</p>
       ))}
       {asks && account ? (
-        <fieldset>
+        <fieldset aria-describedby={hint ? `${id}-w` : undefined}>
           <legend className="field-label">{EN ? `How do you sign in to ${accountGame(account)}?` : `¿Con qué inicias sesión en ${accountGame(account)}?`}</legend>
           <div className="grid grid-cols-2 gap-2">
             {options.map((o) => (
@@ -140,6 +141,7 @@ function AccessForm({ EN, base, choices, account, onPick, onDone }: {
               </label>
             ))}
           </div>
+          {hint && <p id={`${id}-w`} className="mt-2 text-[13px] leading-snug text-muted">{hint[EN ? 1 : 0]}</p>}
         </fieldset>
       ) : options.length > 0 && via && (
         <p className="flex items-center gap-2 text-sm text-muted">

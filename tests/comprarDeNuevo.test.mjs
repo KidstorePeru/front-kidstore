@@ -9,7 +9,7 @@ const { buildOrder } = await load("components/checkout/saveOrder.ts");
 const { PLATFORM_LABELS } = await load("components/checkout/itemDetails.ts");
 const { storeProducts } = await load("lib/storeProducts.ts");
 const { currentOf } = await load("lib/cartRefresh.ts");
-const { lineKey } = await load("lib/cartLine.ts");
+const { lineKey, lineToFix, sameLine } = await load("lib/cartLine.ts");
 const { productGroup } = await load("lib/paymentProof.ts");
 const { GAME_DEFS } = await load("components/game/gameBuyConfigs.tsx");
 const { ALL_PLATFORMS } = await load("components/game/FortnitePurchaseParts.tsx");
@@ -28,9 +28,9 @@ const plan1 = (item, ctx = ES) => planAgain([item], ctx)[0];
 test("Vuelve con los mismos datos y el precio de hoy", () => {
   const cases = [
     ["pavos-800", { platform: "xbox" }], ["pavos-800-ua", { platform: "epic" }], ["lattices-500", { user: "1234567890" }, { tabLabel: "Lattices" }],
-    ["pokecoins-550", { gameName: "AshPeru", platform: "ptc" }], ["cristales-60", { gameName: "Lumine", server: "América" }],
+    ["pokecoins-550", { gameName: "AshPeru", platform: "ptc" }], ["cristales-60", { gameName: "Lumine", server: "América", platform: "hoyo" }],
     ["lunita-300-uid", { uid: "900123456", server: "SEA" }], ["lunita-300-cuenta", { gameName: "Rover", platform: "kuro" }],
-    ["ml-86-diamantes", { uid: "12345678", server: "2345" }], ["cuenta-1000-robux", { gameName: "juan_123" }],
+    ["ml-86-diamantes", { uid: "12345678", server: "2345" }], ["cuenta-1000-robux", { gameName: "juan_123", platform: "google" }],
   ];
   const slugs = new Set(storeProducts(0).map((p) => p.slug));
   for (const [slug, data, extra] of cases) {
@@ -51,7 +51,7 @@ test("Vuelve con los mismos datos y el precio de hoy", () => {
 });
 
 test("Lo que se arma pasa entero al pedido nuevo", () => {
-  for (const [slug, data, extra] of [["pavos-800-ua", { platform: "epic" }], ["lattices-500", { user: "1234567890" }, { tabLabel: "Lattices" }], ["cristales-60", { gameName: "Lumine", server: "América" }]]) {
+  for (const [slug, data, extra] of [["pavos-800-ua", { platform: "epic" }], ["lattices-500", { user: "1234567890" }, { tabLabel: "Lattices" }], ["cristales-60", { gameName: "Lumine", server: "América", platform: "twitter" }]]) {
     const before = past(slug, data, extra), { line } = plan1(before);
     const again = past(line.slug, line.orderData, { tabLabel: line.tabLabel });
     assert.deepEqual(again.details, before.details, slug);
@@ -81,10 +81,13 @@ test("Una forma de iniciar sesión que ese juego ya no ofrece no va directo; una
   for (const { id } of ALL_PLATFORMS) assert.equal(plan1(past("pavos-800", { platform: id })).line.orderData.platform, id);
   for (const id of Object.keys(PLATFORM_LABELS)) assert.equal(plan1(past("wild-cores-1000", { platform: id })).kind, ["riot", "google", "facebook", "xbox"].includes(id) ? "cart" : "page", id);
   assert.equal(plan1({ ...past("pavos-800", { platform: "epic" }), details: { platform: "Nintendo" } }).kind, "page");
+  // Los de antes de que estos juegos lo preguntaran: van a su página, con lo demás ya puesto.
+  const old = plan1(past("cristales-60", { gameName: "Lumine", server: "América" }));
+  assert.deepEqual([old.kind, old.data.gameName, old.data.server], ["page", "Lumine", "América"]);
 });
 
 test("Robux por usuario que se entregó entrando a la cuenta: vuelve la cantidad que pidió, desde su página", () => {
-  const products = storeProducts(0), moved = (n, price, name) => plan1({ ...past(`cuenta-${n}-robux`, { gameName: "Juan_123" }), name, price });
+  const products = storeProducts(0), moved = (n, price, name) => plan1({ ...past(`cuenta-${n}-robux`, { gameName: "Juan_123", platform: "roblox" }), name, price });
   for (const [n, name] of [[1000, "1.000 Robux"], [1000, "1,000 Robux"], [300, "300 Robux"], [500, "500 Robux"]]) {
     const user = products.find((p) => p.slug === `usuario-${n}-robux`), l = moved(n, user.price, name);
     assert.equal(l.kind, "page", name);
@@ -161,10 +164,24 @@ test("No se ofrece lo retirado, lo oculto en el panel, lo de una sola vez ni un 
 });
 
 test("En inglés sale con su nombre en inglés y los mismos datos", () => {
-  const es = plan1(past("cristales-60", { gameName: "Lumine", server: "América" })), en = plan1(past("cristales-60", { gameName: "Lumine", server: "América" }), EN);
+  const data = { gameName: "Lumine", server: "América", platform: "hoyo" }, es = plan1(past("cristales-60", data)), en = plan1(past("cristales-60", data), EN);
   assert.equal(en.line.price, es.line.price);
   assert.deepEqual(en.line.orderData, es.line.orderData, "el servidor se guarda siempre en español");
   assert.equal(lineKey(en.line), lineKey(es.line));
+});
+
+test("Un carrito de antes sin decir con qué entra: se corrige la línea de esa cuenta, no la de otra", () => {
+  const line = (gameName, platform) => ({ slug: "cristales-300", tabLabel: "Cristales", orderData: { gameName, server: "América", ...(platform && { platform }) } });
+  const cart = [line("Lumine"), line("Paimon"), line("Aether", "google")];
+  assert.equal(sameLine(cart, line("Paimon", "google")), cart[1]);
+  assert.equal(sameLine(cart, line("Aether", "google")), cart[2]);
+  assert.equal(sameLine(cart, line("Aether", "hoyo")), undefined, "ya dijo otra: es otra línea");
+  assert.equal(sameLine(cart, line("Nadie", "google")), undefined);
+  // «Comprar ahora»: Aether cambia de Google a HoYoverse y se corrige la suya, no la primera del carrito.
+  assert.equal(lineToFix(cart, line("Aether", "hoyo")), cart[2]);
+  assert.equal(lineToFix(cart, line("Paimon", "google")), cart[1]);
+  assert.equal(lineToFix(cart, line("Nadie", "google")), cart[0], "un nombre que no está: corrige la que hay, como siempre");
+  assert.equal(lineToFix(cart, { ...line("Aether", "hoyo"), slug: "cristales-60" }), undefined);
 });
 
 test("Los datos llegan solo a su página, una vez y por poco tiempo", (t) => {

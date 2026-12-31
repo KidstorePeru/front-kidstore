@@ -1,9 +1,20 @@
-import { Mail } from "lucide-react";
+import { Mail, UserRound } from "lucide-react";
 
 // Íconos de las cuentas con las que se inicia sesión (Epic, Riot, Xbox, Google, Trainer Club…), para los chips
 // de "¿Con qué inicias sesión?" de las páginas de compra.
 export default function PlatformIcon({ id, size = 22 }: { id: string; size?: number }) {
   if (id === "email") return <Mail size={size} aria-hidden />;
+  if (id === "hoyo") return <UserRound size={size} aria-hidden />;
+  if (id === "twitter") return (
+    <svg viewBox="0 0 24 24" fill="currentColor" width={size} height={size}>
+      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+    </svg>
+  );
+  if (id === "roblox") return ( // dos cuadrados girados
+    <svg viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" width={size} height={size}>
+      <path transform="rotate(15 12 12)" d="M3.5 3.5h17v17h-17zM9.5 9.5v5h5v-5z" />
+    </svg>
+  );
   if (id === "ptc") return ( // Pokémon Trainer Club: una Poké Ball sencilla
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width={size} height={size}>
       <circle cx="12" cy="12" r="9" /><path d="M3 12h6m6 0h6" /><circle cx="12" cy="12" r="3" />

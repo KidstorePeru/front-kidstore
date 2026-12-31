@@ -25,8 +25,8 @@ export const bonusTable = (items: { slug: string }[]): PageFaq["table"] => ({
 /** Los tres juegos de HoYoverse: por qué se entra a la cuenta. */
 export const HOYO_ACCESS: PageFaq = {
   q: ["¿Por qué piden acceso a mi cuenta y no solo el UID?", "Why do you ask for account access and not just the UID?"],
-  a: ["Aquí la recarga se hace dentro de tu cuenta de HoYoverse, y el UID solo no alcanza. Envías el acceso con el botón seguro del chat de tu pedido: va cifrado, lo ve solo nuestro equipo y se borra al terminar (como máximo en 24 h).",
-      "Here the top-up is done inside your HoYoverse account, so the UID isn't enough. You send the access with the secure button in your order chat: it's encrypted, only our team sees it and it's deleted when we finish (within 24 h at most)."],
+  a: ["Aquí la recarga se hace dentro de tu cuenta del juego, y el UID solo no alcanza. Envías el acceso con el botón seguro del chat de tu pedido: va cifrado, lo ve solo nuestro equipo y se borra al terminar (como máximo en 24 h).",
+      "Here the top-up is done inside your game account, so the UID isn't enough. You send the access with the secure button in your order chat: it's encrypted, only our team sees it and it's deleted when we finish (within 24 h at most)."],
 };
 
 export const genshinFaqs = (): GameFaqs => ({
@@ -44,8 +44,8 @@ export const genshinFaqs = (): GameFaqs => ({
         rows: rows(CRISTALES, (units, extra) => [n(units * 2), n(units + extra)]),
       } },
     { q: ["¿Sirve si juego en PlayStation o Xbox?", "Does it work if I play on PlayStation or Xbox?"],
-      a: ["Sí, si tu consola está vinculada a la cuenta de HoYoverse con la que nos das acceso: los Cristales de esa cuenta se comparten entre PlayStation, Xbox, PC y celular. Si no la tienes vinculada, escríbenos antes de comprar.",
-          "Yes, if your console is linked to the HoYoverse account you give us access to: that account's Crystals are shared between PlayStation, Xbox, PC and mobile. If it isn't linked, message us before buying."] },
+      a: ["Sí, si tu cuenta de la consola tiene vinculado un correo de HoYoverse: entramos con ese correo, y los Cristales se comparten entre PlayStation, Xbox, PC y celular. Si no lo tienes vinculado, escríbenos antes de comprar.",
+          "Yes, if your console account has a HoYoverse email linked: we sign in with that email, and the Crystals are shared between PlayStation, Xbox, PC and mobile. If you haven't linked one, message us before buying."] },
     { q: ["¿Qué pasa si compro fuera del horario de atención?", "What if I buy outside your business hours?"],
       a: [`Tu pedido queda registrado y lo atendemos al abrir; el tiempo de entrega cuenta desde ese momento. Atendemos: ${hoursText(false)}.`,
           `Your order is saved and we handle it when we open; the delivery time counts from then. Our hours: ${hoursText(true)}.`] },

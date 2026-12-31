@@ -16,7 +16,8 @@ import type { AgainData } from "@/components/purchase/again";
 import type { CheckKind } from "@/components/purchase/PlayerCheck";
 import { MAX_NOTE } from "@/components/checkout/tiktokCart";
 import { ALL_PLATFORMS as EPIC_PLATFORMS } from "./FortnitePurchaseParts";
-import type { GameKey } from "@/lib/paymentProof";
+import { GAMES, type GameKey } from "@/lib/paymentProof";
+import { platformLabel, SIGN_IN, signInHint } from "@/lib/signIn";
 import { CRISTALES, CRONONUCLEOS, BENDICION } from "@/data/genshinimpact";
 import { ESQUIRLAS, PASES as HSR_PASES } from "@/data/honkaistarrail";
 import { FOTOGRAMAS, PASES as ZZZ_PASES } from "@/data/zenlesszonezero";
@@ -64,7 +65,7 @@ export interface BuyItem {
   backupCodes?: boolean;
 }
 interface Chip {
-  key: string; label: L2; error: L2; notice: L2;
+  key: string; label: L2; error: L2; notice: L2; hint?: L2;
   options: { id: string; label: string | L2; wide?: boolean; icon?: boolean }[];
 }
 interface Field {
@@ -182,6 +183,11 @@ const loginChip = (game: string, options: Chip["options"]): Chip => ({
   notice: [`Dinos con qué inicias sesión en ${game} (paso 2).`, `Tell us how you sign in to ${game} (step 2).`],
   options,
 });
+/** Las mismas opciones (y la misma ayuda) que la ventana donde envía su acceso: lib/signIn.ts. */
+const signInChip = (game: "genshin" | "hsr" | "zzz" | "roblox"): Chip => ({
+  ...loginChip(GAMES[game], SIGN_IN[game]!.map((id) => ({ id, label: [platformLabel(id, false), platformLabel(id, true)], icon: true }))),
+  hint: signInHint(game),
+});
 const nameField = (label: L2, placeholder: L2): Field => ({
   key: "gameName", label, placeholder,
   hint: ["Para comprobar que entramos a la cuenta correcta.", "So we can check it's the right account."],
@@ -298,13 +304,13 @@ const EXTRA_AND_RESET: L2 = [`${EXTRA_AFTER[0]} A veces el juego reinicia el dob
   `${EXTRA_AFTER[1]} The game sometimes resets this bonus: check its shop.`];
 
 // ── HoYoverse (Genshin, Honkai: Star Rail, Zenless Zone Zero) ────────────────
-function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; name: L2; namePh: L2; currency: L2; after: L2; done: L2; doneText: L2; passDone: L2; note?: (EN: boolean, tabs: string[]) => ReactNode }) {
+function hoyoPlan(o: { game: "genshin" | "hsr" | "zzz"; servers: L2[] | null; fixedServer?: L2; name: L2; namePh: L2; currency: L2; after: L2; done: L2; doneText: L2; passDone: L2; note?: (EN: boolean, tabs: string[]) => ReactNode }) {
   return ({ group, sel, EN, viaChat, tabs }: Ctx, firstGroup: string): Plan => {
-    const chip = o.servers ? serverChip(o.servers) : null;
+    const chip = o.servers ? serverChip(o.servers) : null, login = signInChip(o.game);
     const coins = group === firstGroup;
     return {
-      chips: chip ? [chip] : [],
-      access: "HoYoverse",
+      chips: chip ? [chip, login] : [login],
+      access: GAMES[o.game],
       notices: o.fixedServer ? (
         <NoticeBox tone="warn" icon={<Globe2 size={19} />} title={T(EN, [`Solo servidor ${o.fixedServer[0]}`, `${o.fixedServer[1]} server only`])}>
           {T(EN, [`Esta recarga es para cuentas del servidor ${o.fixedServer[0]}.`, `This top-up is for accounts on the ${o.fixedServer[1]} server.`])}
@@ -318,18 +324,18 @@ function hoyoPlan(o: { game: string; servers: L2[] | null; fixedServer?: L2; nam
       ],
       how: accessHow(EN, viaChat, {
         what: coins ? ["la cantidad", "the amount"] : ["el pase", "the pass"],
-        ask: [`, dinos ${o.servers ? "tu servidor y " : ""}${o.name[0].replace(/^Tu /, "tu ")}`, `, tell us ${o.servers ? "your server and " : ""}${o.name[1].replace(/^Your /, "your ")}`],
+        ask: [`, dinos ${o.servers ? "tu servidor, " : ""}con qué inicias sesión y ${o.name[0].replace(/^Tu /, "tu ")}`, `, tell us ${o.servers ? "your server, " : ""}how you sign in and ${o.name[1].replace(/^Your /, "your ")}`],
         done: coins ? o.done : o.passDone, doneText: coins ? o.doneText : undefined,
-        account: [`${o.servers ? "El servidor de tu cuenta y t" : "T"}u ${o.name[0].replace(/^Tu /, "")}. El acceso a tu cuenta de HoYoverse nos lo envías después de pagar.`,
-                  `${o.servers ? "Your account server and y" : "Y"}our ${o.name[1].replace(/^Your /, "")}. You send us your HoYoverse account access after paying.`],
+        account: [`${o.servers ? "El servidor de tu cuenta, con" : "Con"} qué inicias sesión (HoYoverse, Google, Apple, Facebook o X) y ${o.name[0].replace(/^Tu /, "tu ")}. El acceso nos lo envías después de pagar.`,
+                  `${o.servers ? "Your account server, how" : "How"} you sign in (HoYoverse, Google, Apple, Facebook or X) and ${o.name[1].replace(/^Your /, "your ")}. You send us the access after paying.`],
         faqs: coins ? [FIRST_DOUBLE(o.currency, o.after)] : [],
       }),
     };
   };
 }
 
-const GENSHIN: { game: string; servers: L2[]; name: L2; namePh: L2 } = {
-  game: "Genshin Impact",
+const GENSHIN: { game: "genshin"; servers: L2[]; name: L2; namePh: L2 } = {
+  game: "genshin",
   servers: [["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["HK/MO/TW", "HK/MO/TW"]],
   name: ["Tu nombre de viajero", "Your traveler name"], namePh: ["Tu nombre en Genshin Impact", "Your name in Genshin Impact"],
 };
@@ -353,14 +359,14 @@ const nexusPlan = hoyoPlan({
   ),
 });
 const hsrPlan = hoyoPlan({
-  game: "Honkai: Star Rail",
+  game: "hsr",
   servers: [["América", "America"], ["Europa", "Europe"], ["Asia", "Asia"], ["HK/MO/TW", "HK/MO/TW"]],
   name: ["Tu nombre de Trailblazer", "Your Trailblazer name"], namePh: ["Tu nombre en Honkai: Star Rail", "Your name in Honkai: Star Rail"],
   currency: ["Esquirlas", "Shards"], after: EXTRA_AND_RESET,
   done: ["Recibes tus Esquirlas", "Get your Shards"], doneText: THEY_ARRIVE, passDone: ["Recibes tu pase", "Get your pass"],
 });
 const zzzPlan = hoyoPlan({
-  game: "Zenless Zone Zero", servers: null, fixedServer: ["América", "America"],
+  game: "zzz", servers: null, fixedServer: ["América", "America"],
   name: ["Tu nombre en el juego", "Your in-game name"], namePh: ["Tu nombre en Zenless Zone Zero", "Your name in Zenless Zone Zero"],
   currency: ["Fotogramas", "Monochrome"],
   after: ["Si ya la compraste, no vuelves a recibir el doble, salvo que el juego lo reinicie: míralo en su tienda.",
@@ -1000,17 +1006,17 @@ export const GAME_DEFS = {
       }
       const plus = group === "plus";
       return {
-        chips: [], access: "Roblox", facts: [["fast", ...(item?.delivery ?? (plus ? PLUS_TIME : ACCOUNT_TIME))], ["pay", "Pago seguro", "Secure payment"]],
+        chips: [signInChip("roblox")], access: "Roblox", facts: [["fast", ...(item?.delivery ?? (plus ? PLUS_TIME : ACCOUNT_TIME))], ["pay", "Pago seguro", "Secure payment"]],
         notices: plus && item?.bullets ? (
           <InfoList title={T(EN, ["Qué incluye", "What's included"])} items={EN ? item.bullets.en : item.bullets.es} />
         ) : undefined,
         field: userField,
         rows: [deliveryRow],
         how: accessHow(EN, viaChat, { what: plus ? ["el plan", "the plan"] : ["la cantidad", "the amount"],
-          ask: [" y escribe tu usuario de Roblox", " and enter your Roblox username"],
+          ask: [", dinos con qué inicias sesión y tu usuario de Roblox", ", tell us how you sign in and your Roblox username"],
           done: plus ? ["Se activa tu Roblox Plus", "Your Roblox Plus is activated"] : ["Recibes tus Robux", "Get your Robux"],
           doneText: plus ? ["Lo activamos en tu cuenta.", "We activate it on your account."] : ["Llegan a tu cuenta.", "They arrive in your account."],
-          account: ["Tu usuario de Roblox. El acceso a tu cuenta nos lo envías después de pagar.", "Your Roblox username. You send us your account access after paying."] }),
+          account: ["Con qué inicias sesión (Roblox, Google o Apple) y tu usuario de Roblox. El acceso a tu cuenta nos lo envías después de pagar.", "How you sign in (Roblox, Google or Apple) and your Roblox username. You send us your account access after paying."] }),
       };
     },
   },

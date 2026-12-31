@@ -10,6 +10,7 @@ export const PLATFORM_LABELS: Record<string, string> = {
   google: "Google", playstation: "PlayStation", steam: "Steam",
   apple: "Apple", lego: "LEGO", riot: "Riot", ptc: "Central de Entrenadores Pokémon",
   kuro: "Kuro Games", email: "Correo", gmail: "Gmail",
+  hoyo: "HoYoverse", twitter: "X (Twitter)", roblox: "Roblox",
 };
 // Se guarda en español; al cliente en inglés se le muestra traducido.
 const PLATFORM_LABELS_EN: Record<string, string> = { ptc: "Pokémon Trainer Club", email: "Email" };
@@ -19,6 +20,8 @@ const IDS = new Map(Object.entries(PLATFORM_LABELS).map(([id, label]) => [label,
 export const platformId = (label: unknown): string | undefined => (typeof label === "string" ? IDS.get(label.trim()) : undefined);
 
 const EPIC = ["epic", "xbox", "facebook", "google", "playstation", "steam", "apple", "lego"];
+// En PC se entra con cualquiera de estas; la de PlayStation o Xbox solo sirve en la consola (hace falta su correo vinculado).
+const HOYO = ["hoyo", "google", "apple", "facebook", "twitter"];
 /** Las que ofrece cada juego (las mismas que en su página de compra). Los que no están entran con una sola cuenta. */
 export const SIGN_IN: Partial<Record<SignInGame, string[]>> = {
   fortnite: EPIC, rocketleague: EPIC,
@@ -27,7 +30,19 @@ export const SIGN_IN: Partial<Record<SignInGame, string[]>> = {
   lol: ["riot", "google", "facebook", "xbox", "playstation"],
   pokemongo: ["ptc", "facebook", "google"],
   wuwa: ["kuro", "email", "facebook", "google"],
+  genshin: HOYO, hsr: HOYO, zzz: HOYO,
+  roblox: ["roblox", "google", "apple"],
 };
+/** Ayuda para elegir bien, donde es fácil confundirse. Se lee igual al comprar y al enviar el acceso. */
+export function signInHint(game: SignInGame): readonly [string, string] | undefined {
+  if (SIGN_IN[game] === HOYO) return [
+    "Elige HoYoverse si escribes tu correo para entrar (aunque sea Gmail) o si juegas en consola: entramos con el correo que vinculaste. ¿No vinculaste ninguno? Escríbenos antes.",
+    "Choose HoYoverse if you type your email to sign in (even a Gmail one) or if you play on console: we sign in with the email you linked. Haven't linked one? Message us first."];
+  if (game === "roblox") return [
+    "Elige Roblox si entras escribiendo tu usuario y tu contraseña de Roblox.",
+    "Choose Roblox if you sign in by typing your Roblox username and password."];
+  return undefined;
+}
 
 /**
  * Qué se escribe para entrar:
@@ -36,13 +51,15 @@ export const SIGN_IN: Partial<Record<SignInGame, string[]>> = {
  *   'user'   un usuario (Riot y Steam). Con un correo se le avisa, pero puede enviarlo: hay cuentas antiguas de Steam así
  *   'any'    cualquiera de los dos
  */
+// En HoYoverse, Roblox y X valen el usuario y el correo.
+const ANY = new Set(["lego", "ptc", "hoyo", "roblox", "twitter"]);
 export type LoginKind = "email" | "phone" | "user" | "any";
 export function loginKind(game: SignInGame, platform?: string | null): LoginKind {
   if (game === "brawl" || game === "discord") return "email";
   const id = platform && SIGN_IN[game]?.includes(platform) ? platform : null;
   if (id === "steam" || id === "riot") return "user";
   if (id === "facebook") return "phone";
-  if (id) return id === "lego" || id === "ptc" ? "any" : "email";
+  if (id) return ANY.has(id) ? "any" : "email";
   return game === "fortnite" || game === "rocketleague" ? "email" : "any";
 }
 

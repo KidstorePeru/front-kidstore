@@ -27,15 +27,16 @@ const NET_REPLY: Record<NetInviteKind, { label: string; text: string }> = {
 export interface QuickReply { id: string; label: string; text: string }
 export interface ReplyGroup { id: string; title: string; tone: Tone; replies: QuickReply[] }
 
+const HOYO = "HoYoverse, Google, Apple, Facebook o X";
 // A qué cuenta entramos y quién envía el código de verificación (igual que back: lib/chatAuto.js).
 const ACCOUNT: Record<string, string> = {
   access: "tu cuenta de Epic Games (la que usas en Fortnite)",
   xbox: "tu cuenta de Xbox (la vinculada a Epic Games)",
   wildrift: "tu cuenta de Wild Rift (la que usas para iniciar sesión: Riot, Google, Facebook o Xbox; debe ser de Latinoamérica)",
   pokemongo: "tu cuenta de Pokémon GO (la que usas para iniciar sesión: Central de Entrenadores Pokémon, Facebook o Google)",
-  genshin: "tu cuenta de HoYoverse (la que usas en Genshin Impact)",
-  hsr: "tu cuenta de HoYoverse (la que usas en Honkai: Star Rail)",
-  zzz: "tu cuenta de HoYoverse (la que usas en Zenless Zone Zero)",
+  genshin: `tu cuenta de Genshin Impact (la que usas para iniciar sesión: ${HOYO})`,
+  hsr: `tu cuenta de Honkai: Star Rail (la que usas para iniciar sesión: ${HOYO})`,
+  zzz: `tu cuenta de Zenless Zone Zero (la que usas para iniciar sesión: ${HOYO})`,
   wuwa: "tu cuenta de Wuthering Waves (la que usas para iniciar sesión: Kuro, correo, Facebook o Google)",
   tft: "tu cuenta de Riot Games (la que usas en Teamfight Tactics: Riot, Facebook, Xbox o PlayStation)",
   lol: "tu cuenta de League of Legends (la que usas para iniciar sesión: Riot, Google, Facebook, Xbox o PlayStation; debe ser de LAN o LAS)",
@@ -46,9 +47,9 @@ const ACCOUNT: Record<string, string> = {
 };
 const CODE_FROM: Record<string, string> = {
   access: "Epic Games", xbox: "Xbox o Epic Games", wildrift: "Riot, Google, Facebook o Xbox",
-  pokemongo: "la Central de Entrenadores Pokémon, Facebook o Google", genshin: "HoYoverse", hsr: "HoYoverse", zzz: "HoYoverse",
+  pokemongo: "la Central de Entrenadores Pokémon, Facebook o Google", genshin: HOYO, hsr: HOYO, zzz: HOYO,
   wuwa: "Kuro Games, Facebook o Google", tft: "Riot, Facebook, Xbox o PlayStation", lol: "Riot, Google, Facebook, Xbox o PlayStation", brawl: "Supercell", rocketleague: "Epic Games",
-  roblox: "Roblox", discord: "Discord", multi: "alguna de tus cuentas",
+  roblox: "Roblox, Google o Apple", discord: "Discord", multi: "alguna de tus cuentas",
 };
 // Con qué se puede iniciar sesión (para preguntarle cuál usa).
 const LOGIN_WITH: Partial<Record<GameKey, string>> = {
@@ -57,7 +58,11 @@ const LOGIN_WITH: Partial<Record<GameKey, string>> = {
   wuwa: "Kuro, correo, Facebook o Google",
   tft: "Riot, Facebook, Xbox o PlayStation",
   lol: "Riot, Google, Facebook, Xbox o PlayStation",
+  genshin: HOYO, hsr: HOYO, zzz: HOYO,
+  roblox: "Roblox, Google o Apple",
 };
+// La cuenta propia de estos juegos: el código puede llegar de ella o de con lo que dijo que inicia sesión.
+const OWN: Record<string, string> = { access: "Epic Games", rocketleague: "Epic Games", genshin: "HoYoverse", hsr: "HoYoverse", zzz: "HoYoverse", roblox: "Roblox" };
 
 // Sin * ni _: dentro de un atajo se leerían como formato.
 const firstName = (n: string) => (n || "").replace(/[*_]/g, "").trim().split(/\s+/)[0]?.slice(0, 30) || "";
@@ -118,9 +123,13 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     );
   } else if (kind !== "uid") {
     // Entramos a su cuenta (Fortnite, Club de Xbox o el juego que sea)
+    const epic = kind === "access" || kind === "rocketleague", home = OWN[kind];
+    // Con qué dijo que inicia sesión en esa cuenta, si solo dijo una («Google»).
+    const ways = new Set(items.filter((i) => (epic ? [undefined, "rocketleague"] : [kind]).includes(gameOf(i.slug ?? "")) && deliveryKind([i.slug ?? ""]) !== "gift").map((i) => i.details?.platform).filter((v) => platformId(v)));
+    const via = home && ways.size === 1 ? [...ways][0]! : "";
     const account = kind === "multi"
       ? `las cuentas de cada juego de tu pedido (${own}). Envíanos el acceso de cada una por separado`
-      : ACCOUNT[kind] ?? ACCOUNT.access;
+      : via && !epic ? `tu cuenta de ${own}${via === own ? "" : ` con ${via}`}` : ACCOUNT[kind] ?? ACCOUNT.access;
     // Mismo aviso que el mensaje automático (back: lib/chatAuto.js).
     const servers = items.filter((i) => gameOf(i.slug ?? "") === "lol").map((i) => i.details?.server);
     const two = servers.includes("LAN") && servers.includes("LAS") ? " En League of Legends son dos cuentas, una de LAN y otra de LAS: envíanos el acceso de cada una." : "";
@@ -134,11 +143,9 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
       { id: "acc-wrong", label: "✉️ Correo incorrecto", text: `*Con ese correo no nos aparece tu cuenta* de ${own} 😕 Míralo en el juego (Ajustes → Supercell ID) y vuelve a enviarlo con «Volver a enviar el acceso» (arriba del chat).` },
       { id: "acc-nologin", label: "⏳ No inicies sesión", text: `Estamos dentro de tu cuenta cargando tu pedido. Por favor *no inicies sesión* en ${own} hasta que te avisemos 🙏` },
     );
-    // En Fortnite y Rocket League el código puede llegar de con lo que inicia sesión: «Google o Epic Games».
-    const epic = kind === "access" || kind === "rocketleague";
-    const ways = new Set(items.filter((i) => [undefined, "rocketleague"].includes(gameOf(i.slug ?? "")) && deliveryKind([i.slug ?? ""]) !== "gift").map((i) => i.details?.platform).filter((v) => platformId(v)));
-    const from = epic && ways.size === 1 && !ways.has("Epic Games") ? `${[...ways][0]} o Epic Games` : CODE_FROM[kind] ?? CODE_FROM.access;
-    const byUser = ways.size === 1 && ["user", "any"].includes(loginKind("fortnite", platformId([...ways][0]))); // Steam y LEGO: el usuario vale
+    // El código puede llegar de con lo que inicia sesión o de la cuenta del juego: «Google o Epic Games».
+    const from = !via ? CODE_FROM[kind] ?? CODE_FROM.access : via === home ? via : `${via} o ${home}`;
+    const byUser = !!via && ["user", "any"].includes(loginKind("fortnite", platformId(via))); // Steam y LEGO: el usuario vale
     if (!codeLogin(kind)) game.push(
       { id: "acc-button", label: "🔐 Botón seguro", text: `Para cargar tu pedido necesitamos entrar a ${account}.${two}${aside}\n\n👉 Toca el botón verde *«Enviar acceso de forma segura»* (arriba del chat). Tu contraseña viaja cifrada y se borra sola al terminar.\n\n⚠️ *Nunca escribas tu contraseña en un mensaje del chat.*` },
       ...(aside ? [{ id: "acc-ready", label: "📱 ¿Estás atento?", text: "Vamos a entrar a tu cuenta de Brawl Stars *ahora*. ¿Estás atento a tu correo? Te llegará *un código de Supercell*: pásanoslo aquí apenas lo recibas." }] : []),

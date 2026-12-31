@@ -85,7 +85,7 @@ test("Atajos con un regalo de Fortnite o algo por ID: solo se nombra la cuenta d
   }
   // Los demás juegos con un regalo: lo mismo, sin pedir la cuenta de Fortnite
   const genshin = all(["cristales-300", "pase-batalla"], "procesando").find((r) => r.id === "acc-button").text;
-  assert.match(genshin, /tu cuenta de HoYoverse/);
+  assert.match(genshin, /tu cuenta de Genshin Impact/);
   assert.doesNotMatch(genshin, /Fortnite|cada una por separado/);
 });
 

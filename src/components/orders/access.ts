@@ -85,7 +85,7 @@ export const signInOptions = (a: Account): string[] => (onlyXbox(a) ? [] : SIGN_
 export const takesSignIn = (a: Account, via: string | null) => (onlyXbox(a) ? via === "xbox" : !via || !SIGN_IN[a.game] || SIGN_IN[a.game]!.includes(via));
 export const accountKind = (a: Account) => deliveryKind(a.refs.map((r) => r.split("@")[0]));
 export const accountGame = (a: Account) => (a.game === "fortnite" ? "Fortnite" : GAMES[a.game]);
-/** Con qué se entra: «HoYoverse», «Riot Games», «Fortnite»… */
+/** Con qué se entra: «Genshin Impact», «Riot Games», «Fortnite»… */
 export const accountLogin = (a: Account) => accessGameName(accountKind(a)) ?? "Fortnite";
 /** «300 Cristales», «300 Cristales y Bendición Lunar» o «300 Cristales y 2 más». */
 export function accountProducts(a: Account, EN: boolean): string {

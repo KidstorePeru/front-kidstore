@@ -79,16 +79,16 @@ const DESCRIPTIONS: Record<string, Record<string, (s: Sale) => string>> = {
   },
   "genshin-impact": {
     cristales: () => "Compra Cristales Génesis en soles y paga con Yape o Plin. Servidores América, Europa, Asia y HK/MO/TW. La recarga se hace con acceso a tu cuenta.",
-    crononucleos: () => "Crononúcleos para Miliastra Wonderland, en soles y con Yape o Plin. Se recargan con acceso a tu cuenta de HoYoverse. Para Protogemas, elige Cristales.",
+    crononucleos: () => "Crononúcleos para Miliastra Wonderland, en soles y con Yape o Plin. Se recargan con acceso a tu cuenta. Para Protogemas, elige Cristales.",
     bendicion: () => "Compra la Bendición Lunar (Welkin) de Genshin Impact en soles y paga con Yape o Plin. Todos los servidores. Se activa con acceso a tu cuenta.",
   },
   "honkai-star-rail": {
-    esquirla: (s) => `Esquirlas Oníricas de Honkai: Star Rail en soles, ${s.range}. Paga con Yape o Plin. Todos los servidores, con acceso a tu cuenta de HoYoverse.`,
-    pases: () => "Compra el Pase de Suministros del Expreso en soles, con Yape o Plin. América, Europa, Asia y HK/MO/TW. Se activa con acceso a tu cuenta de HoYoverse.",
+    esquirla: (s) => `Esquirlas Oníricas de Honkai: Star Rail en soles, ${s.range}. Paga con Yape o Plin. Todos los servidores, con acceso a tu cuenta.`,
+    pases: () => "Compra el Pase de Suministros del Expreso en soles, con Yape o Plin. América, Europa, Asia y HK/MO/TW. Se activa con acceso a tu cuenta.",
   },
   "zenless-zone-zero": {
-    fotogramas: () => "Compra Fotogramas (Monochrome) de Zenless Zone Zero en soles, con Yape o Plin. Solo servidor América y con acceso a tu cuenta de HoYoverse.",
-    pases: () => "Inter-Knot Membership de Zenless Zone Zero en soles. Paga con Yape o Plin. Solo servidor América y con acceso a tu cuenta de HoYoverse.",
+    fotogramas: () => "Compra Fotogramas (Monochrome) de Zenless Zone Zero en soles, con Yape o Plin. Solo servidor América y con acceso a tu cuenta.",
+    pases: () => "Inter-Knot Membership de Zenless Zone Zero en soles. Paga con Yape o Plin. Solo servidor América y con acceso a tu cuenta.",
   },
   "wuthering-waves": {
     lunita: () => "Compra Lunitas de Wuthering Waves en soles y paga con Yape o Plin. Elige recarga solo con tu UID, sin contraseña, o con acceso a tu cuenta.",

@@ -67,7 +67,7 @@ test("cómo se nombra cada cuenta, y cuáles suelen ser la misma", () => {
   const [genshin, fortnite, star] = accountsOf([cristales, luna, pavos, hsr]);
   assert.equal(accountProducts(genshin, false), "300 Cristales de Génesis y Bendición de la Luna Welkin");
   assert.equal(accountProducts({ ...genshin, names: ["A", "B", "C"] }, true), "A and 2 more");
-  assert.deepEqual([accountGame(genshin), accountLogin(genshin), accountGame(fortnite), accountLogin(fortnite)], ["Genshin Impact", "HoYoverse", "Fortnite", "Fortnite"]);
+  assert.deepEqual([accountGame(genshin), accountLogin(genshin), accountGame(fortnite), accountLogin(fortnite)], ["Genshin Impact", "Genshin Impact", "Fortnite", "Fortnite"]);
   assert.equal(mayShare(genshin, star), true);
   assert.equal(mayShare(genshin, fortnite), false);
   assert.equal(mayShare(genshin, genshin), false);

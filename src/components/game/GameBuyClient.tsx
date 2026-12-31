@@ -290,6 +290,7 @@ export default function GameBuyClient({ game, group, slug, faqs }: { game: BuyGa
                   value={sel[c.key] ?? null}
                   onChange={(id) => pick(c.key, id)}
                   error={errors[c.key] ? L(c.error) : undefined}
+                  hint={c.hint ? L(c.hint) : undefined}
                   options={c.options.map((o) => ({
                     id: o.id, label: typeof o.label === "string" ? o.label : L(o.label), wide: o.wide,
                     icon: o.icon ? <PlatformIcon id={o.id} size={18} /> : undefined,

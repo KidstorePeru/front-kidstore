@@ -10,6 +10,7 @@ const web = await loadPage("lib/signIn.ts");
 const back = await import("../../back-kidstore-main/src/lib/signIn.js");
 const { DIRECT } = await loadPage("components/purchase/again.ts");
 const { gameOf } = await loadPage("lib/paymentProof.ts");
+const { GAME_DEFS } = await loadPage("components/game/gameBuyConfigs.tsx");
 const { accessState, accountsOf, signInOptions, takesSignIn } = await loadPage("components/orders/access.ts");
 const { default: AccessDialog } = await loadPage("components/orders/AccessDialog.tsx");
 const { default: OrderItems } = await loadPage("components/orders/OrderItems.tsx");
@@ -37,7 +38,8 @@ test("la web y el servidor siguen las mismas reglas", () => {
 });
 
 test("cada juego ofrece las mismas opciones que su página de compra", () => {
-  const ID = { pavos: "pavos-800", rlcreditos: "creditos-500", wrcores: "wild-cores-425", tftcoins: "tft-coins-500", lolrp: "lol-575-rp", pgocoins: "pokecoins-550", wwlunita: "lunita-300-cuenta", wwpase: "pase-mensual-cuenta" };
+  const ID = { pavos: "pavos-800", rlcreditos: "creditos-500", wrcores: "wild-cores-425", tftcoins: "tft-coins-500", lolrp: "lol-575-rp", pgocoins: "pokecoins-550", wwlunita: "lunita-300-cuenta", wwpase: "pase-mensual-cuenta",
+    gicristales: "cristales-300", gicrononucleos: "crononucleos-300", giwelkin: "bendicion-welkin", hsresquirlas: "esquirla-300", hsrpase: "pase-expreso", zzzfotogramas: "fotogramas-300", zzzpase: "inter-knot-membership", rbxrobux: "cuenta-1000-robux" };
   const asks = Object.entries(DIRECT).filter(([, a]) => a.signIn);
   assert.deepEqual(asks.map(([g]) => g).sort(), Object.keys(ID).sort());
   for (const [g, a] of asks) assert.deepEqual([...web.SIGN_IN[gameOf(ID[g]) ?? "fortnite"]].sort(), a.signIn.split(" ").sort(), g);
@@ -56,6 +58,35 @@ test("con Epic Games, Xbox, PlayStation, Google… va el correo; con Riot y Stea
   assert.deepEqual([["ana@gmail.com", "Steam"], ["+51 999 888 777", "Facebook"], ["mi_usuario", "Google"], ["12345678", "Steam"], ["12345678"]].map((a) => web.loginName(...a)), ["Correo", "Celular", "Usuario", "Usuario", "Usuario o celular"]);
 });
 
+test("Genshin, Honkai, Zenless y Roblox por cuenta también preguntan con qué inicia sesión, y se ve en todas partes", () => {
+  const HOYO = ["hoyo", "google", "apple", "facebook", "twitter"];
+  for (const [game, slug, groups, ways, hint] of [
+    ["genshin", "cristales-300", ["cristales", "crononucleos", "bendicion"], HOYO, /Elige HoYoverse si escribes tu correo para entrar \(aunque sea Gmail\)/], ["hsr", "esquirla-300", ["esquirla", "pases"], HOYO, /Elige HoYoverse/],
+    ["zzz", "fotogramas-300", ["fotogramas", "pases"], HOYO, /Elige HoYoverse/], ["roblox", "cuenta-1000-robux", ["cuenta", "plus"], ["roblox", "google", "apple"], /Elige Roblox/],
+  ]) {
+    assert.deepEqual(web.SIGN_IN[game], ways);
+    for (const group of groups) {
+      const plan = GAME_DEFS[game].plan({ group, item: null, sel: {}, EN: false, viaChat: true, tabs: [] }), chip = plan.chips.at(-1);
+      assert.deepEqual([chip.key, chip.options.map((o) => o.id)], ["platform", ways], `${game} ${group}`);
+      assert.match(chip.hint[0], hint);
+      assert.match(plan.how.steps[0].text, /con qué inicias sesión/);
+      assert.notEqual(plan.access, "HoYoverse", "es solo una de las formas de entrar");
+    }
+    // En la ventana donde envía su acceso, si aún no lo dijo; si ya lo dijo, viene puesto.
+    const item = (platform) => ({ id: slug, name: "Recarga", ...(platform && { details: { platform } }) });
+    assert.match(text(dialog([item()])), /¿Con qué inicias sesión en /);
+    assert.match(text(dialog([item()])), hint);
+    assert.match(text(dialog([item("Google")])), /Inicias sesión con Google Cambiar Correo de tu cuenta de Google/);
+    assert.match(text(dialog([item(web.PLATFORM_LABELS[ways[0]])])), /Cambiar Correo o usuario Contraseña/, "con la cuenta del juego vale el usuario");
+    // El equipo: en los datos del pedido.
+    assert.deepEqual(deliveryFields({ formData: { platform: "Google" }, items: [{ slug, name: "Recarga", quantity: 1, details: { platform: "Google" } }] }), [{ key: "platform", label: "Inicia sesión con", value: "Google" }]);
+  }
+  // Donde no se entra a la cuenta no se pregunta.
+  for (const group of ["usuario", "gamepass", "grupo"]) assert.deepEqual(GAME_DEFS.roblox.plan({ group, item: null, sel: {}, EN: false, viaChat: true, tabs: [] }).chips, [], group);
+  // La misma cuenta para dos juegos de HoYoverse.
+  assert.match(text(dialog([{ id: "cristales-300", name: "300 Cristales", details: { platform: "Google" } }, { id: "esquirla-300", name: "300 Esquirlas" }])), /Uso esta misma cuenta para 300 Esquirlas \(Honkai: Star Rail\)/);
+});
+
 test("el Club pregunta con qué inicia sesión y pide el correo, no el usuario", () => {
   const h = dialog([club]), t = text(h);
   assert.match(t, /¿Con qué inicias sesión en Fortnite\? Epic Games Xbox Facebook Google PlayStation Steam Apple LEGO/);
@@ -71,7 +102,7 @@ test("lo que eligió al comprar ya viene puesto y se puede cambiar", () => {
   assert.match(text(dialog([pavos("PlayStation")])), /Inicias sesión con PlayStation Cambiar Correo de tu cuenta de PlayStation/);
   assert.match(text(dialog([pavos("Steam")])), /Inicias sesión con Steam Cambiar Usuario de tu cuenta de Steam/);
   assert.match(text(dialog([pavos("Facebook")])), /Correo o celular de tu Facebook/);
-  assert.match(text(dialog([{ id: "cristales-300", name: "300 Cristales" }])), /Correo o usuario Contraseña/);
+  assert.match(text(dialog([{ id: "cristales-300", name: "300 Cristales" }])), /X \(Twitter\) .*Correo o usuario Contraseña/);
   assert.match(text(dialog([{ id: "brawl-30-gemas", name: "30 Gemas" }])), /Correo de tu Supercell ID Enviar/);
   // El Club con unos pavos es la misma cuenta; si en dos productos dijo cosas distintas, se le vuelve a preguntar.
   assert.equal(accountsOf([club, pavos("Google")])[0].via, "google");
@@ -138,6 +169,18 @@ test("atajos del panel: de dónde llega el código y «Falta el correo»", () =>
   assert.equal(of("acc-mail", "Riot", "lol-575-rp"), undefined);
   for (const p of ["Steam", "LEGO"]) assert.equal(of("acc-mail", p, "pavos-800"), undefined, `con ${p} el usuario vale`);
   assert.match(of("acc-code", "Google", "creditos-500"), /de Google o Epic Games/);
+  assert.match(of("acc-code", "Google", "cristales-300"), /de Google o HoYoverse a tu/);
+  assert.match(of("acc-code", "HoYoverse", "cristales-300"), /\* de HoYoverse a tu/);
+  assert.match(of("acc-code", undefined, "cristales-300"), /de HoYoverse, Google, Apple, Facebook o X a tu/);
+  assert.match(of("acc-button", "Google", "fotogramas-300"), /entrar a tu cuenta de Zenless Zone Zero con Google\./);
+  assert.match(of("acc-button", "Roblox", "cuenta-1000-robux"), /entrar a tu cuenta de Roblox\./);
+  assert.match(of("acc-code", "Apple", "cuenta-1000-robux"), /de Apple o Roblox a tu/);
+  assert.match(of("acc-code", undefined, "cuenta-1000-robux"), /de Roblox, Google o Apple a tu/);
+  for (const s of ["cristales-300", "esquirla-300", "fotogramas-300", "cuenta-1000-robux"]) {
+    assert.match(of("acc-loginwith", undefined, s), /¿Con qué inicias sesión en /);
+    assert.doesNotMatch(of("acc-loginwith", undefined, s), /contraseña/, "nadie debe leer que la escriba en el chat");
+    assert.equal(of("acc-mail", undefined, s), undefined, "ahí el usuario vale");
+  }
   assert.match(of("acc-mail", "Xbox", "club-xbox"), /el correo\* de tu cuenta de Xbox/);
   assert.doesNotMatch(of("acc-mail", "Xbox", "club-xbox"), /con qué inicias/);
 });

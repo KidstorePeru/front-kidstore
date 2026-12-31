@@ -10,7 +10,7 @@
 //   HowItWorks   → los 3 pasos del pedido y las preguntas frecuentes, plegables.
 //   PurchaseTabs → pestañas del juego.
 //   NoticeBox / InfoList / AccessNotice → avisos de color y listas (requisitos, qué incluye, cómo se envía el acceso).
-import { forwardRef, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { forwardRef, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -303,13 +303,16 @@ export function HelpSteps({ title, steps, img }: { title: string; steps: string[
 }
 
 // ── Elegir una opción (chips) ────────────────────────────────────────────────
-export function ChoiceChips({ label, options, value, onChange, error }: {
+export function ChoiceChips({ label, options, value, onChange, error, hint }: {
   /** wide: ocupa dos casillas (nombres largos, p. ej. "Central de Entrenadores Pokémon"). */
   label: string; options: { id: string; label: string; icon?: ReactNode; wide?: boolean }[];
   value: string | null; onChange: (id: string) => void; error?: string;
+  /** Ayuda para elegir bien, debajo de las opciones. */
+  hint?: string;
 }) {
+  const hintId = useId();
   return (
-    <fieldset>
+    <fieldset aria-describedby={hint ? hintId : undefined}>
       <legend className="field-label">{label}</legend>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {options.map((o) => {
@@ -327,6 +330,7 @@ export function ChoiceChips({ label, options, value, onChange, error }: {
         })}
       </div>
       {error && <StepError>{error}</StepError>}
+      {hint && <p id={hintId} className="mt-2 text-[13px] leading-snug text-muted">{hint}</p>}
     </fieldset>
   );
 }

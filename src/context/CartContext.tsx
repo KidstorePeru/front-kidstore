@@ -8,7 +8,7 @@ import { usePreferences } from "@/context/PreferencesContext";
 import { onClockChange, realNow, syncClock } from "@/lib/clock";
 import { cleanCart, refreshCartFull, type RemovedLine } from "@/lib/cartRefresh";
 import { useFortniteClock } from "@/hooks/useFortniteClock";
-import { lineKey, maxQuantity } from "@/lib/cartLine";
+import { lineKey, lineToFix, maxQuantity, sameLine } from "@/lib/cartLine";
 
 export { lineKey, maxQuantity };
 
@@ -180,10 +180,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback((newItem: Omit<CartItem, "quantity">, opts?: { bump?: boolean }) => {
     const bump = opts?.bump !== false;
     change(prev => {
-      const key = lineKey(newItem);
       // "Añadir": suma a la línea con los MISMOS datos; con otros datos es otra línea.
       // "Comprar ahora" (sin sumar): si el producto ya está, corrige sus datos en esa línea.
-      const existing = prev.find(i => lineKey(i) === key) ?? (!bump ? prev.find(i => i.slug === newItem.slug) : undefined);
+      const existing = bump ? sameLine(prev, newItem) : lineToFix(prev, newItem);
       if (existing) {
         if (bump && existing.quantity >= maxQuantity(existing)) return prev;
         return prev.map(i =>
@@ -200,7 +199,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [change]);
 
   const addLines = useCallback((lines: CartItem[]) => change(prev => lines.reduce((list, line) => {
-    const key = lineKey(line), twin = list.find(i => lineKey(i) === key);
+    const twin = sameLine(list, line);
     const quantity = Math.min(Math.max(line.quantity, twin?.quantity ?? 0), maxQuantity(line));
     return twin ? list.map(i => (i === twin ? { ...line, quantity } : i)) : [...list, { ...line, quantity }];
   }, prev)), [change]);

@@ -229,9 +229,9 @@ export function directMode(all: string[]): DirectMode | null {
   return m.length > 1 ? "mixed" : m[0] ?? null;
 }
 
-// Cuenta con la que se entra a esos juegos (no se llama como el juego).
+// Cuenta con la que se entra a esos juegos (no se llama como el juego). Los de HoYoverse no: también se entra con Google, Apple…
 const LOGIN_ACCOUNT: Partial<Record<GameKey, string>> = {
-  rocketleague: "Epic Games", tft: "Riot Games", lol: "Riot Games", genshin: "HoYoverse", hsr: "HoYoverse", zzz: "HoYoverse",
+  rocketleague: "Epic Games", tft: "Riot Games", lol: "Riot Games",
 };
 
 /** Cuenta que pedimos (para "Acceso a tu cuenta de …"); null si es Fortnite/Epic o varios. */

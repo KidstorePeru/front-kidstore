@@ -33,7 +33,7 @@ export type AgainLine =
 // cambian de evento.
 interface Ask { data: ("gameName" | "uid" | "user" | "server")[]; signIn?: string }
 const EPIC = "epic xbox facebook google playstation steam apple lego";
-const HOYO: Ask = { data: ["gameName", "server"] }, KURO: Ask = { data: ["gameName"], signIn: "kuro email facebook google" };
+const HOYO: Ask = { data: ["gameName", "server"], signIn: "hoyo google apple facebook twitter" }, KURO: Ask = { data: ["gameName"], signIn: "kuro email facebook google" };
 const BY_ID: Ask = { data: ["uid"] }, ID_AND_SERVER: Ask = { data: ["uid", "server"] };
 export const DIRECT: Record<string, Ask> = {
   pavos: { data: [], signIn: EPIC }, rlcreditos: { data: [], signIn: EPIC },
@@ -43,7 +43,7 @@ export const DIRECT: Record<string, Ask> = {
   gicristales: HOYO, gicrononucleos: HOYO, giwelkin: HOYO, hsresquirlas: HOYO, hsrpase: HOYO, zzzfotogramas: HOYO, zzzpase: HOYO,
   mrlattices: { data: ["user"] }, hoktokens: BY_ID, ffdiamantes: BY_ID, bsoro: BY_ID, sggemas: BY_ID,
   wwlunitauid: ID_AND_SERVER, wwpaseuid: ID_AND_SERVER, mldiamantes: ID_AND_SERVER, // Mobile Legends guarda su Zone ID en `server`
-  rbxrobux: { data: ["gameName"] },
+  rbxrobux: { data: ["gameName"], signIn: "roblox google apple" },
 };
 const complete = ({ data, signIn }: Ask, d: AgainData) => data.every((k) => d[k]) && (!signIn || !!oneOf(signIn.split(" "), d.platform));
 /** La forma de iniciar sesión, si esa página todavía la ofrece. */
