@@ -98,7 +98,8 @@ export default function Dialog({
       {open && (
         <div className="ks-panel">
           {header === null ? <h2 id={titleId} className="sr-only font-semibold">{title}</h2> : (
-            <div className="flex flex-shrink-0 items-start gap-3 border-b border-line py-3 pl-5 pr-3">
+            // `sticky` y con fondo: a pantalla completa, el iPhone difuminaría el título que queda debajo de la hora.
+            <div className="sticky top-0 z-[1] flex flex-shrink-0 items-start gap-3 border-b border-line bg-surface py-3 pl-5 pr-3">
               {/* Un título largo baja de línea; la X se queda arriba, a la altura de la primera. */}
               <div className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
                 {header === undefined

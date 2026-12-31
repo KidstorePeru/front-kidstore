@@ -95,7 +95,7 @@ export function SnackHost({ overChat = false }: { overChat?: boolean }) {
   if (!item) return null;
   const bad = item.ok === false;
   return (
-    <div className={`pointer-events-none fixed inset-x-3 z-[95] flex justify-center lg:bottom-6 ${overChat ? "bottom-[calc(116px+var(--ks-keyboard,0px)+env(safe-area-inset-bottom))]" : "bottom-[calc(72px+env(safe-area-inset-bottom))]"}`}>
+    <div className={`pointer-events-none fixed inset-x-3 z-[95] flex justify-center lg:bottom-6 ${overChat ? "bottom-[calc(116px+var(--ks-keyboard,0px)+var(--safe-b))]" : "bottom-[calc(72px+env(safe-area-inset-bottom))]"}`}>
       <div key={item.key} role={bad ? "alert" : "status"}
         className="pointer-events-auto flex max-w-xl items-center gap-2.5 rounded-xl border border-line bg-card py-1.5 pl-3.5 pr-1.5 text-[13px] font-semibold text-ink shadow-float">
         {bad ? <TriangleAlert size={17} className="flex-shrink-0 text-danger" aria-hidden /> : <CircleCheck size={17} className="flex-shrink-0 text-ok" aria-hidden />}

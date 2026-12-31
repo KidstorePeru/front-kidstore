@@ -50,14 +50,21 @@ export function useFitView(on: boolean, ref: RefObject<HTMLElement | null>) {
     ruler.style.cssText = "position:fixed;top:0;width:0;visibility:hidden;pointer-events:none";
     document.body.append(ruler);
     const clear = () => { for (const p of ["height", "top", "--safe-b", "--ks-seen"]) put.removeProperty(p); root.style.removeProperty("--ks-keyboard"); };
+    let whole = 0, wide = 0; // el mayor alto de la página con este ancho
+    const tell = (seen: number) => { put.setProperty("--safe-b", "0px"); put.setProperty("--ks-seen", `${Math.round(seen)}px`); };
     const fit = () => {
       if (!view || view.scale > 1.05) return; // con zoom de dos dedos no se toca
-      const hidden = ruler.offsetHeight - view.height;
-      if (hidden < KEYBOARD) { clear(); return; }
+      const page = ruler.offsetHeight, hidden = page - view.height;
+      if (root.clientWidth !== wide) { wide = root.clientWidth; whole = 0; }
+      whole = Math.max(whole, page);
+      if (hidden < KEYBOARD) {
+        clear();
+        if (whole - page > KEYBOARD) tell(page); // desde iOS 27.3, como en Android, el teclado encoge la página: la caja ya mide bien
+        return;
+      }
       put.setProperty("height", `${Math.round(view.height)}px`);
       put.setProperty("top", `${Math.round(view.offsetTop)}px`);
-      put.setProperty("--safe-b", "0px");
-      put.setProperty("--ks-seen", `${Math.round(view.height)}px`);
+      tell(view.height);
       root.style.setProperty("--ks-keyboard", `${Math.max(0, Math.round(hidden - view.offsetTop))}px`);
     };
     fit();

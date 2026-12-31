@@ -112,6 +112,8 @@ export default function AdminLoginPage() {
 
   return (
     <div className="flex min-h-dvh bg-page">
+      {/* Sin cabecera, el iPhone difumina lo de arriba (ver Topbar en panel/shell): le basta una franja lisa de más de 10 px. */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-10 h-3 bg-page lg:hidden" />
       {/* Lado de marca: solo en computadora (en el celular, directo al formulario) */}
       <aside data-theme="dark" className="relative hidden w-[46%] max-w-[760px] flex-col justify-between overflow-hidden p-12 text-ink lg:flex xl:p-16" style={{ background: "var(--hero-bg)" }}>
         <Image src="/brand/kidstore-isotipo.png" alt="" aria-hidden width={720} height={672} priority

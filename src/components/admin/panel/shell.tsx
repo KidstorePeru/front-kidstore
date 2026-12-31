@@ -163,8 +163,9 @@ export function Topbar({ tab, hidden, back, onBack, sync, onReload, onMenu, bell
   const item = NAV.find((n) => n.id === tab);
   const [busy, setBusy] = useState(false);
   const reload = async () => { setBusy(true); await onReload(); setBusy(false); };
+  // `sticky` y con fondo liso: así el iPhone la reconoce como cabecera y no difumina el título (hace eso con lo que queda bajo la hora).
   return (
-    <header hidden={hidden} className="relative z-30 flex h-14 flex-shrink-0 [&[hidden]]:hidden items-center gap-1 border-b border-line bg-surface pl-4 pr-1.5 lg:h-16 lg:gap-2 lg:px-6">
+    <header hidden={hidden} className="sticky top-0 z-30 flex h-14 flex-shrink-0 [&[hidden]]:hidden items-center gap-1 border-b border-line bg-surface pl-4 pr-1.5 lg:h-16 lg:gap-2 lg:px-6">
       {back && (
         <button type="button" onClick={onBack} title={`Volver a ${back}`} className="btn btn-ghost -ml-3 min-h-11 flex-shrink-0 px-3 text-[13px] lg:mr-1">
           <ArrowLeft size={18} aria-hidden /> <span><span className="max-sm:sr-only">Volver a </span>{back}</span>

@@ -68,4 +68,25 @@ test("las páginas que se instalan llegan hasta el borde, y la caja de escribir 
   for (const p of ["src/app/admin/layout.tsx", "src/app/mi-pedido/page.tsx"]) assert.match(text(p), /viewportFit: "cover"/);
   for (const p of ["src/components/admin/chat/Composer.tsx", "src/components/orders/chat/Composer.tsx"]) { assert.match(text(p), /max\([\d.]+rem,var\(--safe-b\)\)/); }
   assert.match(text("src/app/globals.css"), /--safe-b: env\(safe-area-inset-bottom, 0px\)/);
+  assert.match(text("src/components/admin/chat/ChatPanel.tsx"), /pb-\[max\(0\.875rem,var\(--safe-b\)\)\][^\n]*Pedido cancelado/);
+});
+
+test("instalada como app, la pantalla se ata a los bordes: en el iPhone 100vh cuenta la franja de la hora y cortaba lo de abajo", () => {
+  const css = text("src/app/globals.css"), at = css.indexOf("@media (display-mode: standalone)");
+  const block = css.slice(at, css.indexOf(".panel {", at));
+  assert.match(block, /\.screen-h \{\s*position: fixed; inset: 0; height: auto;/); assert.doesNotMatch(block, /height: 100[dls]?vh/);
+  assert.match(block, /html \{ min-height: min\(100lvh, calc\(100% \+ env\(safe-area-inset-top, 0px\)\)\); \}/);
+  for (const p of ["src/components/admin/AdminDashboard.tsx", "src/components/orders/OrderChat.tsx", "src/lib/phoneView.ts"]) assert.match(text(p), /"screen-h|`screen-h/, `${p}: las tres cajas se miden igual`);
+});
+
+test("las cabeceras van pegadas arriba y con fondo liso: si no, el iPhone difumina el título que queda bajo la hora", () => {
+  for (const [p, bg] of [["src/components/admin/panel/shell.tsx", "bg-surface"], ["src/components/admin/chat/ChatPanel.tsx", "bg-card"], ["src/components/layout/Navbar.tsx", "bg-surface"]]) {
+    const cls = text(p).match(/<header[^>]*className="([^"]+)"/)?.[1] ?? "";
+    assert.match(cls, /\bsticky top-0\b/, p); assert.match(cls, new RegExp(`(^| )${bg}( |$)`), p); assert.doesNotMatch(cls, /backdrop|opacity/, p);
+  }
+  const z = (p, re) => Number(text(p).match(re)?.[1]);
+  const chat = z("src/components/admin/chat/ChatPanel.tsx", /<header className="sticky top-0 z-\[?(\d+)/), bar = z("src/components/admin/panel/shell.tsx", /<header[^>]*sticky top-0 z-\[?(\d+)/), replies = z("src/components/admin/chat/Composer.tsx", /bottom-full z-(\d+)/);
+  assert.ok(chat > 10 && chat < replies && chat < bar, `la del chat no tapa ni la campana ni los atajos: ${[chat, replies, bar]}`);
+  assert.match(text("src/components/orders/OrderChat.tsx"), /<header[^>]*bg-card[^>]*full \? "sticky top-0/); assert.match(text("src/components/ui/Dialog.tsx"), /sticky top-0 z-\[1\][^"]*bg-surface/);
+  assert.match(text("src/components/admin/AdminLoginPage.tsx"), /fixed inset-x-0 top-0 z-10 h-3 bg-page/);
 });

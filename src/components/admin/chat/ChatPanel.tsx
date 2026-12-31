@@ -369,8 +369,9 @@ export function ChatPanel({ order, now, onSetStatus, back, orders, next, onOpen,
 
   return (
     <div ref={box} className="panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:rounded-none max-lg:border-0 max-lg:shadow-none" {...dropProps}>
-      {/* Cabecera */}
-      <header className="flex-shrink-0 border-b border-line">
+      {/* Cabecera. `sticky` y con fondo: si no, el iPhone difumina el nombre (ver Topbar). z-[15]: su menú «Más» por encima de los
+          botones de la lista (10), y por debajo del menú de atajos (20) y de la campana (30). */}
+      <header className="sticky top-0 z-[15] flex-shrink-0 border-b border-line bg-card">
         <div className={`flex items-center py-2 ${wide ? "min-h-[60px] gap-2.5 pl-2 pr-2 lg:pl-4 lg:pr-3" : "min-h-14 gap-1 px-1 lg:pl-3"}`}>
           {back && (
             <button type="button" onClick={back.run} aria-label={`Volver a ${back.to}${back.others ? `. ${back.others === 1 ? "Hay otro chat" : `Hay otros ${back.others} chats`} sin leer` : ""}`} className="btn btn-ghost min-h-11 min-w-11 flex-shrink-0 gap-1 px-2 lg:hidden">
@@ -458,7 +459,7 @@ export function ChatPanel({ order, now, onSetStatus, back, orders, next, onOpen,
 
           {canWrite
             ? <Composer ref={composer} draft={draft} groups={groups} closed={!!live.chat.closed && after} wide={wide} compact={compact} typing={typing} flat={flat} onWriting={onWriting} toMessage={toMessage} hold={hold} onQr={onQr} />
-            : <p className="flex flex-shrink-0 items-center justify-center gap-2 border-t border-line px-4 py-3.5 text-[13px] font-semibold text-muted"><Ban size={16} aria-hidden /> Pedido cancelado: aquí ya no se puede escribir.</p>}
+            : <p className="flex flex-shrink-0 items-center justify-center gap-2 border-t border-line px-4 pb-[max(0.875rem,var(--safe-b))] pt-3.5 text-[13px] font-semibold text-muted"><Ban size={16} aria-hidden /> Pedido cancelado: aquí ya no se puede escribir.</p>}
         </div>
 
         {/* Pantallas anchas: los datos siempre a la vista, sin quitarle alto a los mensajes. */}

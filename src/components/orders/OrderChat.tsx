@@ -113,7 +113,7 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
       )}
 
       {/* Con quién hablas y cuándo responden (por el horario: no se dice «en línea» porque no se sabe). */}
-      <header className={`flex flex-shrink-0 items-center gap-3 border-b border-line bg-card py-2.5 ${full ? "pl-1.5 pr-4" : "px-3 sm:px-4"}`}>
+      <header className={`flex flex-shrink-0 items-center gap-3 border-b border-line bg-card py-2.5 ${full ? "sticky top-0 z-10 pl-1.5 pr-4" : "px-3 sm:px-4"}`}>
         {full && (
           <button type="button" onClick={() => onFull(false)} className="btn btn-ghost min-h-11 gap-1 px-2 text-sm"><ArrowLeft size={20} aria-hidden /> {EN ? "Back" : "Volver"}</button>
         )}

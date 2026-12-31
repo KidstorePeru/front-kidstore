@@ -296,9 +296,17 @@
   }
 
   /* Caja estándar: <section class="panel p-5"> */
-  /* Alto de la pantalla. Instalada como app no hay barras del navegador, y ahí el iPhone le quita a dvh la franja de gestos. */
+  /* Alto de la pantalla. Instalada como app no se pide un alto: la caja se ata a los cuatro bordes. En el iPhone 100vh cuenta también
+     la franja de la hora, aunque la página empiece debajo (WebKit 316008), y lo de abajo quedaba cortado. */
   .screen-h { height: 100vh; height: 100dvh; }
-  @media (display-mode: standalone) { .screen-h { height: 100vh; } }
+  @media (display-mode: standalone) {
+    /* Solo actúa si el iPhone dibuja la página detrás de la hora: ahí la abre corta, y crece si el documento mide toda la pantalla. */
+    html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+    .screen-h {
+      position: fixed; inset: 0; height: auto;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+    }
+  }
 
   .panel {
     background: var(--card);
