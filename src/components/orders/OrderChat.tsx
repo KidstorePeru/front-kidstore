@@ -1,7 +1,7 @@
 "use client";
 // Chat del pedido en "Mi pedido" (solo pedidos con comprobante). Aquí va el marco: cabecera, lista, caja de escribir y la
 // pantalla completa del celular. La lectura está en chat/useOrderChat.ts y el envío en chat/useOutbox.ts.
-import { type ReactNode, type Ref, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, type Ref, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ImagePlus, Lock, Maximize2, MessageCircle, MessagesSquare, RotateCcw, WifiOff } from "lucide-react";
 import { whatsappLink } from "@/config/site";
 import { codeLogin, needsAccess } from "@/lib/paymentProof";
@@ -74,6 +74,10 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
     return files.length > 0;
   };
   const [dragging, setDragging] = useState(false);
+  // Celular: tocar la conversación la abre a pantalla completa (no al tocar un enlace, un botón o una foto, ni al copiar un texto).
+  const openFull = (e: MouseEvent<HTMLElement>) => {
+    if (!full && isTouchScreen() && !(e.target as Element).closest("a, button, input, textarea, img, video") && !window.getSelection()?.toString()) onFull(true);
+  };
 
   const images = useMemo(() => messages.filter((m) => m.kind === "image"), [messages]);
   const gallery = useMemo(() => images.map((m) => ({ src: imageUrl(token, m.id), label: imageLabel(m, EN) })), [images, token, EN]);
@@ -91,8 +95,8 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
 
   return (
     <section id="chat" ref={box} aria-label={EN ? "Order chat" : "Chat del pedido"}
-      className={full ? "fixed inset-x-0 top-0 z-[70] flex h-dvh flex-col overflow-hidden bg-card"
-        : "panel relative flex h-[clamp(400px,calc(100dvh-340px),620px)] flex-col overflow-hidden lg:h-[max(460px,calc(100dvh-var(--nav)-40px))]"}
+      className={full ? "screen-h fixed inset-x-0 top-0 z-[70] flex flex-col overflow-hidden bg-card pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+        : "panel relative flex h-[clamp(420px,calc(100svh-230px),620px)] flex-col overflow-hidden lg:h-[max(460px,calc(100dvh-var(--nav)-40px))]"}
       // Pegar (Ctrl+V) o arrastrar capturas al chat: pasan a la bandeja para enviarlas.
       onPaste={(e) => { if (canWrite && addFiles(e.clipboardData)) e.preventDefault(); }}
       onDragOver={(e) => {
@@ -136,7 +140,7 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
         </div>
       )}
 
-      <div className={`min-h-0 flex-1 ${styles.paper}`}>
+      <div className={`min-h-0 flex-1 ${styles.paper}`} onClick={openFull}>
         <div ref={list} role="log" aria-live="polite" aria-relevant="additions" aria-label={EN ? "Messages" : "Mensajes"} tabIndex={0}
           className={`relative h-full overflow-y-auto px-3 pt-3 focus-visible:outline-offset-[-3px] sm:px-5 ${full ? "overscroll-contain" : ""}`}>
           {!loaded ? <><span role="status" className="sr-only">{EN ? "Loading the chat…" : "Cargando el chat…"}</span><ChatBones /></> : shown === 0 ? (
@@ -162,7 +166,7 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
       </div>
 
       {canWrite ? (
-        <Composer ref={composer} token={token} EN={EN} replies={replies} onSend={submit} onFocus={() => { if (isTouchScreen()) onFull(true); }}
+        <Composer ref={composer} token={token} EN={EN} full={full} replies={replies} onSend={submit} onFocus={() => { if (isTouchScreen()) onFull(true); }}
           secure={chat.mode === "qr" ? codeBox ? "box" : "qr" : chat.order?.status !== "processing" || !needsAccess(chat.kind) || (chat.access.accounts.length > 0 && chat.access.accounts.every((a) => codeLogin(a.game))) || (chat.club?.option && chat.club.choice !== "access" && !chat.accessSent) ? null : chat.accessSent ? "sent" : "button"} />
       ) : (
         <Closed EN={EN} chat={chat} orderNo={orderNo} onReopen={onReopen} busy={reopening} />

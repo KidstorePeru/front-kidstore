@@ -3,16 +3,19 @@
 // clientes, accesos recibidos, problemas y reseñas. Llegan aunque el panel esté cerrado o el celular
 // bloqueado (Android, PC; en iPhone, con el panel añadido a la pantalla de inicio).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, BellOff, BellRing, CircleCheck, Loader2, Smartphone, TriangleAlert } from "lucide-react";
+import { Bell, BellOff, BellRing, CircleCheck, Loader2, Smartphone, TriangleAlert, X } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { devicePushState, deviceLabel, isIOS, isStandalone, pushSupported, subscribeDevice, type PushState } from "@/lib/push";
+import { usePhone } from "@/lib/phoneView";
 import { tone } from "@/lib/tones";
+import { type Install, InstallGuide } from "./AdminInstall";
 import { adminFetch } from "./panel/api";
 import { snack } from "./panel/ask";
 import { relativeTime } from "./panel/format";
 import { NOTICE, type Notice } from "./panel/notices";
 
 const FLAG = "kidstore_admin_push"; // este dispositivo activó los avisos del panel
+const LATER = "kidstore_admin_install_later"; // aquí no quiere instalarlo
 
 type Server = { ready: boolean; publicKey: string | null; devices: number };
 
@@ -65,21 +68,37 @@ export function useAdminPush(): AdminPush {
       if (!alive) return;
       setServer(s);
       const flagged = localStorage.getItem(FLAG) === "1";
-      let st = dev.state;
+      let st = dev.state, sub = dev.sub;
       if (st === "on" && !flagged) st = "off";             // la suscripción es de "Mi pedido", no del panel
-      if (st === "on" && dev.sub && s.ready) {
+      // Los había activado aquí y el navegador se deshizo de la suscripción (el iPhone lo hace a veces): con el permiso dado, se
+      // recupera sola.
+      if (st === "off" && flagged && !sub && s.publicKey && Notification.permission === "granted") {
+        sub = await subscribeDevice(s.publicKey).catch(() => null);
+        if (!alive) return;
+        if (sub) st = "on";
+      }
+      if (st === "on" && sub && s.ready) {
         // Se vuelve a registrar por si el servidor la olvidó (claves nuevas, limpieza…).
-        endpoint.current = dev.sub.endpoint;
-        const r = await post("subscribe", { subscription: dev.sub.toJSON(), label: deviceLabel() });
+        endpoint.current = sub.endpoint;
+        const r = await post("subscribe", { subscription: sub.toJSON(), label: deviceLabel() });
         if (!alive) return;
         if (r.ok && r.devices !== null) setServer({ ...s, devices: r.devices });
         if (!r.ok) st = "off";
       }
-      if (st !== "on" && flagged && dev.state !== "on") localStorage.removeItem(FLAG);
+      // (Con el permiso dado se queda anotado: si ahora falló la conexión, se recupera la próxima vez.)
+      if (st !== "on" && flagged && !sub && (!pushSupported() || Notification.permission !== "granted")) localStorage.removeItem(FLAG);
       setState(st);
     })();
     return () => { alive = false; };
   }, []);
+
+  // Los desbloqueó en la configuración del celular y volvió: ya puede activarlos, sin recargar.
+  useEffect(() => {
+    if (state !== "denied") return;
+    const look = () => { if (document.visibilityState === "visible" && Notification.permission !== "denied") { setHelp(false); setState("off"); } };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, [state]);
 
   const enable = useCallback(async () => {
     if (state === "denied" || state === "ios-install" || state === "unsupported") { setHelp(true); return; }
@@ -195,9 +214,9 @@ export function AdminBell({ push, notices, unseen, onSeen, onOpen }: {
             ) : (
               <>
                 <p className="flex gap-2"><TriangleAlert size={17} aria-hidden className="mt-0.5 flex-shrink-0 text-warn" />
-                  <span>{state === "denied" ? "Los avisos están bloqueados en este navegador." : "Con el panel cerrado no te enteras de lo que llega a este dispositivo."}</span></p>
+                  <span>{state === "denied" ? "Los avisos están bloqueados en este navegador." : state === "ios-install" ? "Para que te lleguen avisos a este iPhone, instala el panel en tu pantalla de inicio." : "Con el panel cerrado no te enteras de lo que llega a este dispositivo."}</span></p>
                 <button type="button" disabled={busy} onClick={() => { setOpen(false); void push.enable(); }} className="btn btn-primary btn-sm">
-                  {busy ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <Bell size={15} aria-hidden />} {state === "denied" ? "Cómo desbloquearlos" : state === "ios-install" ? "Cómo activarlos en iPhone" : "Activar avisos"}
+                  {busy ? <Loader2 size={15} aria-hidden className="animate-spin" /> : <Bell size={15} aria-hidden />} {state === "denied" ? "Cómo desbloquearlos" : state === "ios-install" ? "Instalar el panel" : "Activar avisos"}
                 </button>
               </>
             )}
@@ -208,26 +227,42 @@ export function AdminBell({ push, notices, unseen, onSeen, onOpen }: {
   );
 }
 
-/* ── Tarjeta del Inicio (si este dispositivo aún no tiene avisos) ──────── */
+/* ── Tarjeta del Inicio (si este dispositivo aún no tiene avisos, o el celular no tiene el panel instalado) ──────── */
 
-export function AdminPushBanner({ push }: { push: AdminPush }) {
-  const { state, server, busy } = push;
-  if (state === "loading" || state === "on" || state === "unsupported") return null;
+export function AdminPushBanner({ push, install }: { push: AdminPush; install: Install }) {
+  const { state, server, busy } = push, phone = usePhone();
+  const [later, setLater] = useState(() => { try { return localStorage.getItem(LATER) === "1"; } catch { return false; } });
+  const ios = state === "ios-install", canInstall = phone && install.way !== "none";
+  if (state === "loading") return null;
+  // Con los avisos ya puestos (o sin poder tenerlos) queda lo de instalarlo, una sola vez.
+  const onlyInstall = (state === "on" || state === "unsupported") && canInstall && !later;
+  if (!ios && !onlyInstall && (state === "on" || state === "unsupported")) return null;
+  const Icon = ios || onlyInstall ? Smartphone : Bell;
   return (
-    <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-soft sm:flex-row sm:items-center">
-      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl max-sm:hidden" style={tone("warn")}><Bell size={20} aria-hidden /></span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-bold text-ink">Activa los avisos en este dispositivo</p>
+    <div className={`relative mb-5 flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 shadow-soft sm:flex-row sm:items-center${onlyInstall ? " sm:pr-14" : ""}`}>
+      <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl max-sm:hidden" style={tone(onlyInstall ? "primary" : "warn")}><Icon size={20} aria-hidden /></span>
+      <div className={`min-w-0 flex-1 ${onlyInstall ? "max-sm:pr-8" : ""}`}>
+        <p className="text-[15px] font-bold text-ink">{ios ? "Instala el panel en tu celular" : onlyInstall ? "Instala el panel en este dispositivo" : state === "denied" ? "Los avisos están bloqueados aquí" : "Activa los avisos en este dispositivo"}</p>
         <p className="text-[13px] leading-snug text-muted">
-          Te avisamos al instante de pedidos nuevos, pagos por verificar y mensajes, aunque tengas el panel cerrado o el celular bloqueado.
-          {/* Su sitio se guarda desde el principio: al llegar la respuesta no se mueve nada. */}
-          <span className={server?.ready ? "" : "invisible"}> {server?.devices === 1 ? "Ya los tiene 1 dispositivo" : server?.devices ? `Ya los tienen ${server.devices} dispositivos` : "Todavía no los tiene ningún dispositivo"} del equipo.</span>
+          {ios ? "Es la única forma de que el iPhone te avise de pedidos y mensajes con la pantalla bloqueada. Y el panel se abre como una app."
+            : onlyInstall ? "Se abre como una app, con más sitio para los chats."
+            : <>Te avisamos al instante de pedidos nuevos, pagos por verificar y mensajes, aunque tengas el panel cerrado o el celular bloqueado.
+              {/* Su sitio se guarda desde el principio: al llegar la respuesta no se mueve nada. */}
+              <span className={server?.ready ? "" : "invisible"}> {server?.devices === 1 ? "Ya los tiene 1 dispositivo" : server?.devices ? `Ya los tienen ${server.devices} dispositivos` : "Todavía no los tiene ningún dispositivo"} del equipo.</span></>}
         </p>
       </div>
-      <button type="button" onClick={() => void push.enable()} disabled={busy} className="btn btn-secondary flex-shrink-0">
-        {busy ? <Loader2 size={16} aria-hidden className="animate-spin" /> : state === "ios-install" ? <Smartphone size={16} aria-hidden /> : <Bell size={16} aria-hidden />}
-        {state === "denied" ? "Cómo desbloquearlos" : state === "ios-install" ? "Cómo activarlos en iPhone" : "Activar avisos"}
-      </button>
+      <div className="flex flex-shrink-0 gap-2">
+        {!onlyInstall && (
+          <button type="button" onClick={() => void push.enable()} disabled={busy} className={`btn max-sm:flex-1 ${phone ? "btn-primary" : "btn-secondary"}`}>
+            {busy ? <Loader2 size={16} aria-hidden className="animate-spin" /> : <Icon size={16} aria-hidden />}
+            {state === "denied" || ios ? "Ver cómo" : "Activar avisos"}
+          </button>
+        )}
+        {!ios && canInstall && <button type="button" onClick={install.start} className={`btn max-sm:flex-1 ${onlyInstall ? "btn-primary" : "btn-secondary"}`}>{onlyInstall && <Smartphone size={16} aria-hidden />} Instalar</button>}
+      </div>
+      {onlyInstall && (
+        <button type="button" onClick={() => { setLater(true); try { localStorage.setItem(LATER, "1"); } catch { /* sin almacenamiento */ } }} aria-label="Ahora no" className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:text-ink"><X size={17} aria-hidden /></button>
+      )}
     </div>
   );
 }
@@ -236,21 +271,22 @@ export function AdminPushBanner({ push }: { push: AdminPush }) {
 
 export function AdminPushHelp({ push }: { push: AdminPush }) {
   const { help, setHelp, state } = push;
+  if (state === "ios-install") return <InstallGuide open={help} onClose={() => setHelp(false)} way="ios" />;
   return (
-    <Dialog open={help} onClose={() => setHelp(false)} width={460}
-      title={state === "ios-install" ? "Avisos en iPhone" : state === "unsupported" ? "Este navegador no permite avisos" : "Los avisos están bloqueados"}>
+    <Dialog open={help} onClose={() => setHelp(false)} width={460} title={state === "unsupported" ? "Este navegador no permite avisos" : "Los avisos están bloqueados"}>
       <div className="space-y-3 text-sm leading-relaxed text-muted [&_strong]:text-ink">
-        {state === "ios-install" ? (
-          <>
-            <ol className="list-decimal space-y-1.5 pl-5">
-              <li>Abre el panel en <strong>Safari</strong>.</li>
-              <li>Toca <strong>Compartir</strong> (el cuadro con la flecha) → <strong>Añadir a pantalla de inicio</strong>.</li>
-              <li>Abre el panel desde el nuevo ícono <strong>KS Panel</strong>, inicia sesión, toca la campana y luego <strong>Activar avisos</strong>.</li>
-            </ol>
-            <p className="text-[13px] text-subtle">Necesitas iOS 16.4 o más nuevo.</p>
-          </>
-        ) : state === "unsupported" ? (
+        {state === "unsupported" ? (
           <p>Abre el panel en Chrome, Edge o Firefox (en la PC o en Android) para recibir avisos.</p>
+        ) : isIOS() ? (
+          <>
+            <p>Los avisos de esta app están apagados en tu iPhone. Para permitirlos:</p>
+            <ol className="list-decimal space-y-1.5 pl-5">
+              <li>Abre <strong>Configuración</strong> (o Ajustes) → <strong>Notificaciones</strong>.</li>
+              <li>Busca <strong>KS Panel</strong> y enciende <strong>Permitir notificaciones</strong>.</li>
+              <li>Vuelve aquí y toca <strong>Activar avisos</strong>.</li>
+            </ol>
+            <p className="text-[13px] text-subtle">Si no sale en la lista, borra el icono, agrégalo otra vez y elige «Permitir».</p>
+          </>
         ) : (
           <>
             <p>Este navegador tiene los avisos bloqueados para la web. Para permitirlos:</p>

@@ -47,7 +47,7 @@ export default function OrderSkeleton({ EN = false }: { EN?: boolean }) {
         </div>
       </div>
       <div className="lg:col-start-2"><StepBones /></div>
-      <div className="panel flex h-[clamp(400px,calc(100dvh-340px),620px)] min-w-0 flex-col overflow-hidden lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:h-[max(460px,calc(100dvh-147px))]">
+      <div className="panel flex h-[clamp(420px,calc(100svh-230px),620px)] min-w-0 flex-col overflow-hidden lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:h-[max(460px,calc(100dvh-147px))]">
         <div className="flex h-[65px] flex-shrink-0 animate-pulse items-center gap-3 border-b border-line px-3 sm:px-4">
           <span className={`${B} h-[42px] w-[42px] !rounded-full`} /><span><span className={`${B} h-4 w-36`} /><span className={`${B} mt-2 h-3 w-44`} /></span>
         </div>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, ArrowRight, Ban, Camera, CheckCheck, ChevronDown, ClipboardList, Copy, ImagePlus, Link2, Loader2, Lock, LockOpen,
-  LogIn, MessageCircle, MessageCircleWarning, MoreHorizontal, PackageCheck, RotateCw, ShieldCheck, Ticket, Undo2, UserPen, UserX, WifiOff, XCircle, type LucideIcon,
+  LogIn, MessageCircle, MessageCircleWarning, MoreHorizontal, PackageCheck, RotateCw, ShieldCheck, Ticket, Undo2, UserPen, UserX, WifiOff, X, XCircle, type LucideIcon,
 } from "lucide-react";
 import AutoBox from "@/components/admin/AutoBox";
 import Dialog from "@/components/ui/Dialog";
@@ -11,7 +11,8 @@ import { parseActivationLink } from "@/lib/activationLink";
 import { autoConfirmNote, autoValid, isGiftRow, isMixed, needsHands, noSlotInTime, noTimeLeft, partsOf, undone } from "@/lib/autoOrders";
 import { clubGoesByCode, clubMessageCode, clubPlan } from "@/lib/club";
 import type { ChatMessage } from "@/lib/orderChat";
-import { CLUB_CODE_PRODUCT, directModes } from "@/lib/paymentProof";
+import { CLUB_CODE_PRODUCT, directModes, fnRegion } from "@/lib/paymentProof";
+import { useFlatPhone, useLowView, usePhone } from "@/lib/phoneView";
 import { useChatScroll } from "@/lib/useChatScroll";
 import { handOver, handOverSeen, handOverWanted, type HandOpts } from "../handOver";
 import { deliveryFields, isKnownMethod, money, orderInfoText, paymentLabel, waPhone } from "../orderFields";
@@ -51,11 +52,12 @@ const DONE: Record<string, string> = { verificar: "De vuelta en «Pago por verif
 /** Pedidos con un cambio de estado en camino: dos clics seguidos hacen uno solo. */
 const saving = new Map<string, { ui: string; reached: () => void }>();
 
-export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpen, onRead }: {
+export function ChatPanel({ order, now, onSetStatus, back, orders, next, onOpen, onRead }: {
   order: ChatOrder;
   now: number;
   onSetStatus: SetStatus;
-  onBack?: () => void;
+  /** Celular: a dónde vuelve la flecha y cuántos chats más tienen mensajes sin leer. */
+  back?: { to: string; others: number; run: () => void };
   /** Todos los pedidos del panel: de aquí salen los demás del mismo cliente. */
   orders?: ChatOrder[];
   /** El siguiente que espera algo (sin contar este). */
@@ -72,7 +74,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   useEffect(() => { visitChat(order, orders ?? [order], now); }, [order, orders, now]);
 
   // ── Envío ──
-  const [done, setDone] = useState<{ what: string; at: number; items?: number[] } | null>(null); // lo que se acaba de resolver: ofrece el siguiente · `items`: solo esa parte
+  const [done, setDone] = useState<{ what: string; at: number; items?: number[]; paid?: boolean } | null>(null); // lo que se acaba de resolver: ofrece el siguiente · `items`: solo esa parte · `paid`: el pago
   // Le llegó un código del Club. Si con él el servidor pasó el pedido a Entregado, se ve al instante.
   const onCode = useCallback((r: Sent) => {
     patch((l) => ({ ...l, ...(r.delivered ? { status: "entregado", newProof: false } : {}), club: l.club && { ...l.club, codeSent: true } }));
@@ -115,7 +117,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [doubt, setDoubt] = useState<string | null>(null); // el estado que se pidió, si no se sabe si se guardó
-  const resolved = (what: string) => setDone({ what: DONE[what] ?? "Problema resuelto", at: messages.at(-1)?.id ?? 0 });
+  const resolved = (what: string) => setDone({ what: DONE[what] ?? "Problema resuelto", at: messages.at(-1)?.id ?? 0, paid: what === "procesando" });
   const [info, setInfo] = useState(false); // «Datos del pedido» en pantallas angostas
   const shots = useShots();
   const [seenStatus, setSeenStatus] = useState(status); // el estado que se veía al abrir la ventana
@@ -284,12 +286,24 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   };
 
   // ── Tamaño ── (por el ancho del chat, no el de la pantalla: a su lado están el menú y la lista)
-  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1280);
+  const [roomy, setWide] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1280), phone = usePhone(), flat = useFlatPhone();
+  // `compact`: angosto y en un celular. En la PC también es angosto con el menú desplegado, pero ahí sobra alto.
+  // `inline`: el producto, el estado y el botón caben en la cabecera (en la PC, y con el celular echado, donde lo que falta es alto).
+  const wide = roomy && !flat, compact = !wide && phone, inline = !compact || flat, stacked = !wide && !compact; // stacked: PC angosta, con el total en otra línea
   const box = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
     const size = new ResizeObserver(([e]) => setWide(e.contentRect.width >= WIDE));
     size.observe(el);
     return () => size.disconnect();
+  }, []);
+
+  // En el celular, con el teclado abierto casi no queda pantalla: mientras se escribe solo se ven los mensajes y la caja.
+  const low = useLowView(), [writing, setWriting] = useState(false), typing = compact && low && writing;
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(leaving.current), []);
+  const onWriting = useCallback((on: boolean) => {
+    clearTimeout(leaving.current);
+    if (on) setWriting(true); else leaving.current = setTimeout(() => setWriting(false), 150); // pasar un instante por un botón no es dejar de escribir
   }, []);
 
   const listRef = useRef<HTMLDivElement>(null);
@@ -325,7 +339,9 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     ...(tt && (["waiting", "open"].includes(tt.step) || (tt.inside && ["code", "code_sent"].includes(tt.step))) ? [{ label: "Se abrió otra cuenta", Icon: UserX, run: () => void askAgain(true) }] : []),
     ...(tt && loaded ? [{ label: "Corregir el usuario", Icon: UserPen, run: () => void fixUser() }] : []),
     ...(tt && ["qr", "expired", "code", "code_sent", "open"].includes(tt.step) ? [{ label: "Pedirle otro QR", Icon: RotateCw, run: () => void askAgain() }] : []),
+    ...(compact && after && loaded ? [live.chat.closed ? { label: "Reabrir el chat", Icon: LockOpen, run: () => void setChatState("open") } : { label: "Cerrar el chat", Icon: Lock, run: () => void setChatState("closed") }] : []),
     ...(sold && !sendCode && (status === "procesando" || status === "entregado") ? [{ label: "Enviar un código del Club", Icon: Ticket, run: () => openSheet("club") }] : []),
+    ...(flat ? [{ label: "Ver los datos del pedido", Icon: ClipboardList, run: () => setInfo(true) }] : []),
     { label: "Copiar todo el pedido", Icon: Copy, run: () => void copy(orderInfoText(order, statusOf(status).label), "Pedido copiado") },
     ...(wa ? [{ label: "Escribir por WhatsApp", Icon: MessageCircle, href: `https://wa.me/${wa}` }] : []),
     // Solo copiar: abrirla desde aquí marcaría los mensajes como vistos por el cliente.
@@ -334,7 +350,7 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
     ...(status !== "reembolsado" && status !== "pendiente" ? [{ label: "Reembolsar", Icon: Undo2, run: () => openSheet("refund"), danger: true }] : []),
   ];
   const mainButton = main && (
-    <button type="button" disabled={busy} onClick={main.run} className={`btn btn-sm min-h-11 ${main.soft ? "btn-secondary" : "btn-success"} ${wide ? "lg:min-h-10" : "min-w-0 flex-1 max-[379px]:px-2 max-[379px]:[&>svg]:hidden"}`}>
+    <button type="button" disabled={busy} onClick={main.run} className={`btn btn-sm min-h-11 ${main.soft ? "btn-secondary" : "btn-success"} ${wide ? "lg:min-h-10" : flat ? "flex-shrink-0" : "min-w-0 flex-1 max-[379px]:px-2 max-[379px]:[&>svg]:hidden"}`}>
       {busy && !sheet ? <Loader2 size={17} className="animate-spin" aria-hidden /> : <main.Icon size={17} aria-hidden />} <span className="truncate">{wide ? main.label : main.short}</span>
     </button>
   );
@@ -348,38 +364,51 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
   const infoBox = <OrderInfo order={order} status={status} real={real} notes={notes} auto={auto} customer={customer} usd={usd} onOpen={onOpen && ((id) => { setInfo(false); onOpen(id); })} />;
   const short = wide ? [] : [autoNote(order, status, now), ...notes.filter((n) => n.act)].filter((n) => n !== null);
   const base = { order, busy, error, onClose: closeSheet, onStatus: setStatus };
+  const presence = live.offline ? <span className="flex flex-shrink-0 items-center gap-1 text-xs font-bold text-warn"><WifiOff size={14} aria-hidden /> Reconectando…</span>
+    : live.online ? <span title="Está en la página de su pedido" className="flex flex-shrink-0 items-center gap-1.5 text-xs font-bold text-ok"><span aria-hidden className="h-2 w-2 rounded-full bg-[var(--ok)]" /> En la página</span> : null;
 
   return (
-    <div ref={box} className="panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" {...dropProps}>
+    <div ref={box} className="panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden max-lg:rounded-none max-lg:border-0 max-lg:shadow-none" {...dropProps}>
       {/* Cabecera */}
       <header className="flex-shrink-0 border-b border-line">
-        <div className="flex min-h-[60px] items-center gap-2.5 py-2 pl-2 pr-2 lg:pl-4 lg:pr-3">
-          {onBack && <button type="button" onClick={onBack} aria-label="Volver a la lista de chats" className="btn btn-ghost btn-icon lg:hidden"><ArrowLeft size={20} aria-hidden /></button>}
-          <ProductImage src={real[0]?.img ?? order.items[0]?.img} name="" size={42} className="max-sm:hidden" />
+        <div className={`flex items-center py-2 ${wide ? "min-h-[60px] gap-2.5 pl-2 pr-2 lg:pl-4 lg:pr-3" : "min-h-14 gap-1 px-1 lg:pl-3"}`}>
+          {back && (
+            <button type="button" onClick={back.run} aria-label={`Volver a ${back.to}${back.others ? `. ${back.others === 1 ? "Hay otro chat" : `Hay otros ${back.others} chats`} sin leer` : ""}`} className="btn btn-ghost min-h-11 min-w-11 flex-shrink-0 gap-1 px-2 lg:hidden">
+              <ArrowLeft size={21} aria-hidden />
+              {back.others > 0 && <span aria-hidden className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--ok)] px-1.5 text-xs font-bold tabular-nums text-[var(--card)]">{back.others}</span>}
+            </button>
+          )}
+          {wide && <ProductImage src={real[0]?.img ?? order.items[0]?.img} name="" size={42} className="max-sm:hidden" />}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h2 className="truncate text-[15px] font-bold text-ink">{name}</h2>
               {wide && <RegionTags items={order.items} />}
-              {live.offline ? <span className="flex flex-shrink-0 items-center gap-1 text-xs font-bold text-warn"><WifiOff size={14} aria-hidden /> Reconectando…</span>
-                : live.online ? <span title="Está en la página de su pedido" className="flex flex-shrink-0 items-center gap-1.5 text-xs font-bold text-ok"><span aria-hidden className="h-2 w-2 rounded-full bg-[var(--ok)]" /> En la página</span> : null}
-              {!wide && !mainButton && <StatusPill status={status} className="ml-auto flex-shrink-0" />}
+              {inline && presence}
+              {!wide && !flat && !mainButton && <StatusPill status={status} className="ml-auto flex-shrink-0" />}
             </div>
-            {/* Qué se entrega y cuántas unidades, siempre a la vista: si falta sitio se corta lo demás. */}
-            <p title={products} className={`flex items-center gap-1 text-[13px] ${wide ? "text-muted" : "font-semibold text-ink"}`}>
-              {wide && <><b className="flex-shrink-0 font-semibold text-ink">#{order.id}</b> ·</>}
-              {lines.length > 1 && <span className="flex-shrink-0 font-semibold text-ink">{units} productos:</span>}
-              <span className={`min-w-0 truncate ${lines.length > 1 ? "" : "font-semibold text-ink"}`}>{lines.length > 1 ? products : lines[0]?.name}</span>
-              {lines.length === 1 && <Units n={lines[0].quantity} />}
-              {wide && <span className="min-w-0 shrink-[9999] truncate">· {total} · {paymentLabel(order.paymentMethod)}</span>}
-            </p>
-            {!wide && <p className="truncate text-[13px] text-muted"><b className="font-semibold text-ink">#{order.id}</b> · {total} · {paymentLabel(order.paymentMethod)}</p>}
+            {/* Qué se entrega y cuántas unidades, siempre a la vista: si falta sitio se corta lo demás. En el celular va entero en la
+                franja de abajo y, mientras se escribe (la franja se recoge), aquí. */}
+            {inline || (typing && !after) ? (
+              <p title={products} className="flex items-center gap-1 text-[13px] text-muted">
+                {inline && !stacked && <><b className="flex-shrink-0 font-semibold text-ink">#{order.id}</b> ·</>}
+                {lines.length > 1 && <span className="flex-shrink-0 font-semibold text-ink">{units} productos:</span>}
+                <span className={`min-w-0 truncate ${lines.length > 1 ? "" : "font-semibold text-ink"}`}>{lines.length > 1 ? products : lines[0]?.name}</span>
+                {lines.length === 1 && <Units n={lines[0].quantity} />}
+                {stacked ? null : !inline ? presence : <span className="min-w-0 shrink-[9999] truncate">· {total} · {paymentLabel(order.paymentMethod)}</span>}
+              </p>
+            ) : (
+              <p className="flex items-center gap-2 text-[13px] text-muted">
+                <span className="min-w-0 truncate"><b className="font-semibold text-ink">#{order.id}</b> · {total} · {paymentLabel(order.paymentMethod)}</span> {presence}
+              </p>
+            )}
+            {stacked && <p className="truncate text-[13px] text-muted"><b className="font-semibold text-ink">#{order.id}</b> · {total} · {paymentLabel(order.paymentMethod)}</p>}
           </div>
-          {wide && <StatusPill status={status} className="flex-shrink-0" />}
-          {wide && mainButton}
+          {(wide || flat) && <StatusPill status={status} className="flex-shrink-0" />}
+          {(wide || flat) && mainButton}
           <MoreMenu items={more} disabled={busy || !!desk.busy} label={wide ? "Más" : ""} />
         </div>
-        {!wide && mainButton && (
-          <div className="flex items-center gap-2 px-3 pb-2.5">
+        {!wide && !flat && mainButton && !typing && (
+          <div className="flex items-center gap-2 px-3 pb-2">
             <StatusPill status={status} className="flex-shrink-0" />
             {mainButton}
           </div>
@@ -388,28 +417,32 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
 
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
-          {after && loaded && <ChatStateBar closed={live.chat.closed} problem={live.chat.problem} reopened={live.chat.state === "open"} refunded={status === "reembolsado"} busy={busy} onSet={setChatState} />}
-          <div className="flex max-h-[42%] flex-shrink-0 flex-col"><WarningBar list={warnings} narrow={!wide} onOpen={onOpen} /></div>
-          {!wide && (
-            <div className="flex-shrink-0 space-y-1.5 border-b border-line px-3 py-2">
-              {short.slice(0, 2).map((n) => <button key={n.id} type="button" onClick={() => setInfo(true)} className="block w-full text-left"><Note note={n} compact /></button>)}
-              <button type="button" onClick={() => setInfo(true)} aria-haspopup="dialog" className="flex min-h-11 w-full items-center gap-2.5 rounded-xl bg-primary-soft px-3 py-2 text-left text-[13px] leading-snug text-primary">
-                <ClipboardList size={17} aria-hidden className="flex-shrink-0" />
-                <span className="min-w-0 flex-1">
-                  <span className={`line-clamp-4 break-words font-bold text-ink ${WHOLE}`}><Products lines={lines} /></span>
-                  <span className="mt-0.5 flex items-center gap-2">
-                    <span className="flex-shrink-0 font-bold">Datos del pedido</span> <RegionTags items={order.items} />
-                    {fields.length > 0 && <span className="min-w-0 truncate font-semibold text-muted">{fields.map((f) => f.value).join(" · ")}</span>}
+          {/* Lo que va encima de los mensajes se recoge mientras se escribe. Solo se oculta: el código de TikTok ya cargado sigue ahí. */}
+          <div className={typing ? "hidden" : "contents"}>
+            {after && loaded && (!compact || live.chat.problem) && <ChatStateBar closed={live.chat.closed} problem={live.chat.problem} reopened={live.chat.state === "open"} refunded={status === "reembolsado"} busy={busy} onSet={setChatState} />}
+            <div className="flex max-h-[42%] flex-shrink-0 flex-col"><WarningBar list={warnings} narrow={!wide} phone={compact} onOpen={onOpen} /></div>
+            {!wide && (!flat || short.length > 0) && (
+              <div className="flex-shrink-0 border-b border-line px-3 py-1">
+                {short.slice(0, 2).map((n) => <button key={n.id} type="button" onClick={() => setInfo(true)} className="my-1 block w-full text-left"><Note note={n} compact /></button>)}
+                {!flat && <button type="button" onClick={() => setInfo(true)} aria-haspopup="dialog" className="flex min-h-11 w-full items-center gap-3 text-left text-[13px] leading-snug">
+                  <span className="min-w-0 flex-1">
+                    {/* Mientras falte entregar se ven todos los productos con sus unidades; después, en el celular, basta con reconocerlo. */}
+                    <span className={`break-words font-bold text-ink ${after && compact ? "line-clamp-1" : `line-clamp-4 ${WHOLE}`}`}><Products lines={lines} /></span>
+                    {!(after && compact) && (fields.length > 0 || order.items.some((i) => fnRegion(i.slug))) && (
+                      <span className="mt-0.5 flex items-center gap-2"><RegionTags items={order.items} />
+                        {fields.length > 0 && <span className="min-w-0 truncate font-semibold text-muted">{fields.map((f) => f.value).join(" · ")}</span>}
+                      </span>
+                    )}
                   </span>
-                </span>
-                <ArrowRight size={16} aria-hidden className="flex-shrink-0" />
-              </button>
-            </div>
-          )}
-          {tt && loaded && <TiktokBar dbId={order.dbId} t={tt} wrote={wroteAfter(messages, tt.id)} sent={lastTt("tt_qr") > lastTt("processing", "tt_again", "tt_other")} late={now > ttReadyAt + TIKTOK_READY_SECONDS * 1000} online={live.online} desk={sheet === "qr" ? { ...desk, error: null } : desk} busy={busy} onQr={() => openSheet("qr")} onOther={() => askAgain(true)} onWrite={(id) => composer.current?.use(id)} onDeliver={deliver} />}
-          {lastShot && <NewProofBar count={again.length} seen={seenShot} busy={busy} onSee={() => openShot(lastShot)} onReview={() => void setStatus("verificar")} onReject={() => openSheet("reject")} />}
+                  <span className="flex flex-shrink-0 items-center gap-1 font-bold text-primary">Ver datos <ArrowRight size={16} aria-hidden /></span>
+                </button>}
+              </div>
+            )}
+            {tt && loaded && <TiktokBar dbId={order.dbId} t={tt} wrote={wroteAfter(messages, tt.id)} sent={lastTt("tt_qr") > lastTt("processing", "tt_again", "tt_other")} late={now > ttReadyAt + TIKTOK_READY_SECONDS * 1000} online={live.online} desk={sheet === "qr" ? { ...desk, error: null } : desk} busy={busy} onQr={() => openSheet("qr")} onOther={() => askAgain(true)} onWrite={(id) => composer.current?.use(id)} onDeliver={deliver} />}
+            {lastShot && <NewProofBar count={again.length} seen={seenShot} busy={busy} onSee={() => openShot(lastShot)} onReview={() => void setStatus("verificar")} onReject={() => openSheet("reject")} />}
+          </div>
           {error && !sheet && <div className="flex-shrink-0 border-b border-line bg-danger-soft px-4 py-2.5"><ErrorLine>{error}</ErrorLine></div>}
-          {done && !answered && stands && <DoneBar what={done.items && closed ? DONE.entregado : done.what} strong={!main && !(tt && tiktokTurn(tt.step))} next={next ?? null} now={now} onOpen={onOpen} onClose={() => setDone(null)} />}
+          {done && !answered && stands && !typing && <DoneBar narrow={compact} what={closed && (done.items || done.paid) ? DONE.entregado : done.what} strong={!main && !(tt && tiktokTurn(tt.step))} next={next ?? null} now={now} onOpen={onOpen} onClose={() => setDone(null)} />}
 
           {/* Mensajes */}
           <div className="relative flex min-h-0 flex-1 flex-col">
@@ -418,12 +451,13 @@ export function ChatPanel({ order, now, onSetStatus, onBack, orders, next, onOpe
                 : messages.length + out.length === 0
                   ? <p className="flex h-full items-center justify-center text-center text-sm text-muted">Aún no hay mensajes en este pedido.</p>
                   : <Messages messages={messages} out={out} dbId={order.dbId} seenByCustomer={live.seenByCustomer} total={isKnownMethod(order.paymentMethod) ? `${total} por ${paymentLabel(order.paymentMethod)}` : total} guard={guard} zoom={zoom} onZoom={openShot} onRetry={draft.retry} onDiscard={draft.discard} />}
+              {compact && after && loaded && !live.chat.problem && <ChatStateNote closed={live.chat.closed} reopened={live.chat.state === "open"} refunded={status === "reembolsado"} />}
             </div>
-            <ToBottom away={away} unseen={unseen} onClick={toBottom} />
+            <ToBottom narrow={compact} away={away} unseen={unseen} onClick={toBottom} />
           </div>
 
           {canWrite
-            ? <Composer ref={composer} draft={draft} groups={groups} closed={!!live.chat.closed && after} wide={wide} toMessage={toMessage} hold={hold} onQr={onQr} />
+            ? <Composer ref={composer} draft={draft} groups={groups} closed={!!live.chat.closed && after} wide={wide} compact={compact} typing={typing} flat={flat} onWriting={onWriting} toMessage={toMessage} hold={hold} onQr={onQr} />
             : <p className="flex flex-shrink-0 items-center justify-center gap-2 border-t border-line px-4 py-3.5 text-[13px] font-semibold text-muted"><Ban size={16} aria-hidden /> Pedido cancelado: aquí ya no se puede escribir.</p>}
         </div>
 
@@ -481,14 +515,21 @@ function NewProofBar({ count, seen, busy, onSee, onReview, onReject }: { count: 
   );
 }
 
-function ChatStateBar({ closed, problem, reopened, refunded, busy, onSet }: {
-  closed: null | "cancelled" | "admin" | "received" | "timeout"; problem: boolean; reopened: boolean; refunded: boolean; busy: boolean; onSet: (s: "open" | "closed") => void;
-}) {
-  const Icon = problem ? MessageCircleWarning : closed ? Lock : LockOpen;
-  const text = problem ? "Avisó de un problema: el chat sigue abierto"
-    : closed ? `Chat cerrado para el cliente: ${closed === "received" ? "confirmó que lo recibió" : closed === "timeout" ? `pasaron 48 h desde ${refunded ? "el reembolso" : "la entrega"}` : "lo cerraste tú"}`
-    : reopened ? "Chat abierto: lo reabriste"
-    : refunded ? "Chat abierto: se cierra solo a las 48 h del reembolso" : "Chat abierto: se cierra cuando confirme que lo recibió o a las 48 h";
+interface ChatState { closed: null | "cancelled" | "admin" | "received" | "timeout"; reopened: boolean; refunded: boolean }
+const stateText = ({ closed, reopened, refunded }: ChatState) =>
+  closed ? `Chat cerrado para el cliente: ${closed === "received" ? "confirmó que lo recibió" : closed === "timeout" ? `pasaron 48 h desde ${refunded ? "el reembolso" : "la entrega"}` : "lo cerraste tú"}`
+  : reopened ? "Chat abierto: lo reabriste"
+  : refunded ? "Chat abierto: se cierra solo a las 48 h del reembolso" : "Chat abierto: se cierra cuando confirme que lo recibió o a las 48 h";
+
+/** En el celular va al final de los mensajes, sin ocupar un sitio fijo (cerrarlo o reabrirlo está en «Más»). */
+function ChatStateNote(s: ChatState) {
+  const Icon = s.closed ? Lock : LockOpen;
+  return <p className="mx-auto mt-4 flex max-w-[92%] items-start justify-center gap-1.5 text-center text-xs leading-snug text-subtle"><Icon size={13} aria-hidden className="mt-px flex-shrink-0" /> <span>{stateText(s)}</span></p>;
+}
+
+function ChatStateBar({ problem, busy, onSet, ...s }: ChatState & { problem: boolean; busy: boolean; onSet: (s: "open" | "closed") => void }) {
+  const { closed } = s, Icon = problem ? MessageCircleWarning : closed ? Lock : LockOpen;
+  const text = problem ? "Avisó de un problema: el chat sigue abierto" : stateText(s);
   return (
     <div className={`flex flex-shrink-0 items-center gap-2 border-b border-line px-3 py-1.5 text-[13px] lg:px-4 ${problem ? "bg-danger-soft font-bold text-danger" : "text-muted"}`}>
       <Icon size={16} aria-hidden className="flex-shrink-0" /> <span className="min-w-0 flex-1 leading-snug">{text}</span>
@@ -500,12 +541,28 @@ function ChatStateBar({ closed, problem, reopened, refunded, busy, onSet }: {
 }
 
 /** Después de resolver uno, el siguiente por atender está a un toque (o Alt+N). */
-function DoneBar({ what, strong, next, now, onOpen, onClose }: {
+function DoneBar({ narrow, what, strong, next, now, onOpen, onClose }: {
+  /** En una sola línea, y si no hay a quién atender se va sola. */
+  narrow: boolean;
   what: string;
   /** Este pedido ya no pide nada: el siguiente es el botón principal. */
   strong: boolean;
   next: NextChat | null; now: number; onOpen?: (dbId: string) => void; onClose: () => void;
 }) {
+  const close = useEffectEvent(onClose), alone = narrow && !next;
+  useEffect(() => {
+    if (!alone) return;
+    const t = setTimeout(() => close(), 5_000);
+    return () => clearTimeout(t);
+  }, [alone]);
+  if (narrow) return (
+    <div role="status" className="flex min-h-11 flex-shrink-0 items-center gap-2 border-b border-line bg-ok-soft pl-3 text-[13px] text-ink">
+      <CheckCheck size={17} aria-hidden className="flex-shrink-0 text-ok" />
+      <p className="min-w-0 flex-1 truncate"><b>{what}</b> <span className="text-muted">{next ? `· Sigue #${next.order.id}` : "· Nadie más espera"}</span></p>
+      {next && onOpen && <button type="button" onClick={() => onOpen(next.order.dbId)} aria-label={`Atender el siguiente: pedido #${next.order.id}, ${next.why}`} className="flex min-h-11 flex-shrink-0 items-center gap-1 px-1 font-bold text-primary">Atender <ArrowRight size={16} aria-hidden /></button>}
+      <button type="button" onClick={onClose} aria-label="Quitar este aviso" className="flex h-11 w-11 flex-shrink-0 items-center justify-center text-muted"><X size={17} aria-hidden /></button>
+    </div>
+  );
   return (
     <div role="status" className="flex flex-shrink-0 items-center gap-3 border-b border-line bg-ok-soft px-3 py-2 text-[13px] text-ink lg:px-4">
       <CheckCheck size={18} aria-hidden className="flex-shrink-0 text-ok" />
@@ -546,7 +603,7 @@ function MoreMenu({ items, disabled, label }: { items: MenuItem[]; disabled: boo
         {label ? <>{label} <ChevronDown size={16} aria-hidden /></> : <MoreHorizontal size={22} aria-hidden />}
       </button>
       {open && (
-        <div role="menu" aria-label="Más acciones" className="absolute right-0 top-full z-40 mt-1.5 w-64 rounded-2xl border border-line bg-surface p-1.5 shadow-float">
+        <div role="menu" aria-label="Más acciones" className="absolute right-0 top-full z-40 mt-1.5 max-h-[calc(var(--ks-seen,100dvh)-72px)] w-64 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 shadow-float">
           {items.map((i, n) => (
             <div key={i.label} className={i.danger && !items[n - 1]?.danger ? "mt-1 border-t border-line-soft pt-1" : ""}>
               {i.href

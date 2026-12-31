@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import OrderShell from "@/components/orders/OrderShell";
 import OrderSkeleton, { NoScript } from "@/components/orders/OrderSkeleton";
 import OrderTrackClient from "@/components/orders/OrderTrackClient";
@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   manifest: "/mi-pedido/app.webmanifest",
   appleWebApp: { capable: true, title: "KidStore", statusBarStyle: "default" },
 };
+
+// Instalada en el iPhone, la caja de escribir queda por encima de la franja de gestos.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export default function MiPedidoPage() {
   return (

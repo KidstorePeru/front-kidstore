@@ -19,12 +19,14 @@ export { REJECT_REASONS, type ChatOrder, type StatusOpts } from "./chat/types";
 /** ¿Hay una ventana abierta encima? (los atajos del teclado no deben cambiar de chat por detrás) */
 const modalOpen = () => !!document.querySelector('dialog[open], [aria-modal="true"]');
 
-export function TabChats({ orders, now, focusId, focusSeq = 0, onSetStatus, onSelect, synced = true, syncError = false, onRetry }: {
+export function TabChats({ orders, now, selected, onOpen, onBack, backTo, onSetStatus, onSelect, synced = true, syncError = false, onRetry }: {
   orders: ChatOrder[];
   now: number;
-  focusId?: string | null;
-  /** Cambia en cada "abrir este chat" (aviso, botón): así se abre aunque la pestaña ya esté montada. */
-  focusSeq?: number;
+  selected: string | null;
+  onOpen: (dbId: string) => void;
+  /** Celular: salir del chat, a la lista o a la sección desde la que se abrió (`backTo`). */
+  onBack: () => void;
+  backTo?: string | null;
   onSetStatus: SetStatus;
   /** Alguien está viendo ese chat (se cierra su aviso en pantalla). */
   onSelect?: (dbId: string) => void;
@@ -34,13 +36,6 @@ export function TabChats({ orders, now, focusId, focusSeq = 0, onSetStatus, onSe
   onRetry?: () => void;
 }) {
   const [filter, setFilter] = useState<"activos" | "todos">("activos");
-  const [selected, setSelected] = useState<string | null>(focusId ?? null);
-  // Nueva petición de abrir un chat: se selecciona (si es el mismo, no se toca y no se pierde lo escrito).
-  const [seenSeq, setSeenSeq] = useState(focusSeq);
-  if (focusSeq !== seenSeq) {
-    setSeenSeq(focusSeq);
-    if (focusId) setSelected(focusId);
-  }
   const active = useActive();
   useEffect(() => guardDrafts(), []);
 
@@ -60,7 +55,9 @@ export function TabChats({ orders, now, focusId, focusSeq = 0, onSetStatus, onSe
   const current = orders.find((o) => o.dbId === selected) ?? null;
   const next = useMemo(() => nextPending(orders, now, selected), [orders, now, selected]);
 
-  const open = useCallback((dbId: string) => { setSelected(dbId); onSelect?.(dbId); }, [onSelect]);
+  const others = orders.filter((o) => o.hasProof && o.dbId !== selected && (o.chatUnread > 0 || o.chatProblem)).length;
+
+  const open = useCallback((dbId: string) => { onOpen(dbId); onSelect?.(dbId); }, [onOpen, onSelect]);
 
   // Alt+↓ / Alt+↑: siguiente o anterior chat de la lista. Alt+N: el siguiente por atender.
   const onAlt = useEffectEvent((e: KeyboardEvent) => {
@@ -81,10 +78,10 @@ export function TabChats({ orders, now, focusId, focusSeq = 0, onSetStatus, onSe
     <div className="flex h-full min-h-0 w-full min-w-0 flex-1 gap-4">
       <ChatList chats={chats} selected={selected} reading={active ? selected : null} now={now} filter={filter} onFilter={setFilter} query={query} onQuery={setQuery}
         next={next} onOpen={open} loading={!synced && !syncError} error={syncError} onRetry={onRetry}
-        className={`${current ? "hidden lg:flex" : "flex"} w-full lg:w-[290px] lg:flex-shrink-0 2xl:w-[340px]`} />
+        className={`${current ? "hidden lg:flex" : "flex"} w-full max-lg:rounded-none max-lg:border-0 max-lg:shadow-none lg:w-[290px] lg:flex-shrink-0 2xl:w-[340px]`} />
       <div className={`${current ? "flex" : "hidden lg:flex"} min-h-0 min-w-0 flex-1`}>
         {current ? (
-          <ChatPanel key={current.dbId} order={current} orders={orders} now={now} next={next} onSetStatus={onSetStatus} onBack={() => setSelected(null)} onOpen={open} onRead={onSelect && (() => onSelect(current.dbId))} />
+          <ChatPanel key={current.dbId} order={current} orders={orders} now={now} next={next} onSetStatus={onSetStatus} back={{ to: backTo ?? "la lista de chats", others, run: onBack }} onOpen={open} onRead={onSelect && (() => onSelect(current.dbId))} />
         ) : (
           <div className="panel flex flex-1 flex-col items-center justify-center p-8 text-center">
             <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-soft text-primary"><MessageCircle size={30} aria-hidden /></span>

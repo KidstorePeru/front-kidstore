@@ -1,9 +1,10 @@
 "use client";
 // "Mi pedido" → avisos en este dispositivo: pago confirmado, mensajes del equipo, entrega. Llegan aunque el cliente cierre
 // la página. Si no los activa (o su navegador no puede), igual le avisamos por correo.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Bell, BellRing, Loader2, Share, SquarePlus } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
+import PhoneSteps, { type PhoneStep } from "@/components/ui/PhoneSteps";
 import { api } from "@/lib/api";
 import { devicePushState, subscribeDevice, type PushState } from "@/lib/push";
 
@@ -149,12 +150,12 @@ export function PushSettings({ push, EN }: { push: OrderPush; EN: boolean }) {
 
 /** iPhone y iPad solo dejan avisar a las webs agregadas a la pantalla de inicio: se explica en 3 pasos. */
 function IphoneGuide({ open, onClose, EN }: { open: boolean; onClose: () => void; EN: boolean }) {
-  const steps: { icon: ReactNode; title: string; text: string }[] = [
+  const steps: PhoneStep[] = [
     { icon: <Share size={20} aria-hidden />, title: EN ? "Tap Share" : "Toca «Compartir»",
       text: EN ? "It's the square with an arrow, in your browser's bar. If you don't see it, it's inside the menu with the three dots."
                : "Es el cuadrado con una flecha, en la barra del navegador. Si no lo ves, está dentro del menú de los tres puntos." },
-    { icon: <SquarePlus size={20} aria-hidden />, title: EN ? "Choose \"Add to Home Screen\"" : "Elige «Agregar a inicio»",
-      text: EN ? "You may need to scroll down the list. Then tap \"Add\"." : "Quizá debas bajar en la lista. Luego toca «Agregar»." },
+    { icon: <SquarePlus size={20} aria-hidden />, title: EN ? "Choose \"Add to Home Screen\"" : "Elige «Agregar a Inicio»",
+      text: EN ? "Scroll down the list; if it isn't there, tap \"View More\". If you see \"Open as Web App\", leave it on. Then tap \"Add\"." : "Baja en la lista y, si no sale, toca «Ver más». Si aparece «Abrir como app web», déjalo encendido. Luego toca «Agregar»." },
     { icon: <Bell size={20} aria-hidden />, title: EN ? "Open KidStore from the new icon" : "Abre KidStore desde el icono nuevo",
       text: EN ? "Your order opens. Tap \"Turn on notifications\" and allow them." : "Se abre tu pedido. Toca «Activar avisos» y dale a «Permitir»." },
   ];
@@ -165,17 +166,7 @@ function IphoneGuide({ open, onClose, EN }: { open: boolean; onClose: () => void
         {EN ? "The iPhone only lets a website send notifications if it's on your home screen. It takes three taps:"
             : "El iPhone solo deja que una web te avise si está en tu pantalla de inicio. Son tres toques:"}
       </p>
-      <ol className="space-y-5">
-        {steps.map((s, i) => (
-          <li key={i} className="flex gap-3.5">
-            <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">{s.icon}</span>
-            <span className="min-w-0 flex-1">
-              <strong className="block text-[15px] leading-snug text-ink">{i + 1}. {s.title}</strong>
-              <span className="mt-0.5 block text-sm leading-relaxed text-muted">{s.text}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
+      <PhoneSteps steps={steps} />
       <p className="mt-5 rounded-xl bg-sunken p-3 text-[13px] leading-relaxed text-muted">{EN ? "Don't want to? No problem: we'll keep you posted by email." : "¿Prefieres no hacerlo? No pasa nada: igual te avisamos por correo."}</p>
     </Dialog>
   );

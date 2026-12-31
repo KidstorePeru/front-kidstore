@@ -15,12 +15,20 @@ const plain = (label: string) => label.replace(/^[^\p{L}\p{N}«¿¡(]+/u, "");
 /** `use`: deja en la caja el atajo con ese `id` (una sola vez). */
 export interface ComposerHandle { addFiles: (files: File[]) => void; focus: () => void; use: (id: string) => void }
 
-export function Composer({ draft, groups, closed, wide, toMessage, hold, onQr, ref }: {
+export function Composer({ draft, groups, closed, wide, compact, typing, flat, onWriting, toMessage, hold, onQr, ref }: {
   draft: Draft;
   groups: ReplyGroup[];
   /** El chat está cerrado para el cliente: lo lee, pero no puede responder. */
   closed: boolean;
   wide: boolean;
+  /** Angosto y en un celular. */
+  compact: boolean;
+  /** Celular con el teclado abierto: con algo ya escrito, los atajos dejan su sitio a los mensajes. */
+  typing: boolean;
+  /** Celular echado: con el teclado abierto no caben los atajos. */
+  flat: boolean;
+  /** Empieza o deja de escribir. */
+  onWriting: (on: boolean) => void;
   /** Texto → mensaje (el código del Club y el link del Nitro van con su propio formato). */
   toMessage: (text: string) => Outgoing;
   /** Antes de mandar algo que ya es la entrega: false = se arrepintió. null = se envía sin preguntar. */
@@ -109,9 +117,10 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, onQr, r
   }
 
   return (
-    <div className="relative flex-shrink-0 space-y-2 border-t border-line bg-card px-3 pb-3 pt-2">
+    <div className={`relative flex-shrink-0 border-t border-line bg-card px-3 ${!compact ? "space-y-2 pb-3 pt-2" : "space-y-1.5 pb-[max(0.5rem,var(--safe-b))] pt-1.5"}`}>
       {menu && (
-        <div className="absolute inset-x-3 bottom-full z-20 mb-2 flex max-h-[min(400px,58vh)] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float" onMouseDown={(e) => e.preventDefault()}>
+        <div className="absolute inset-x-3 bottom-full z-20 mb-2 flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-float" onMouseDown={(e) => e.preventDefault()}
+          style={{ maxHeight: `min(400px, 58vh, calc(var(--ks-seen, 100vh) - ${flat ? 72 : 130}px))` }}>
           <div className="flex min-h-11 flex-shrink-0 items-center gap-2 border-b border-line px-3.5 text-[13px] text-muted">
             <Zap size={16} className="text-primary" aria-hidden /> <b className="text-ink">Atajos</b>
             <span className="min-w-0 flex-1 truncate">{menu.slash ? (menu.q.trim() ? `«${menu.q.trim()}»` : "Escribe para buscar") : "Toca uno para añadirlo"}</span>
@@ -136,14 +145,15 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, onQr, r
         </div>
       )}
 
-      <div className="flex items-center gap-1.5">
+      {/* Tocar un atajo o «Enviar» no cierra el teclado: el cursor sigue en la caja (onMouseDown). */}
+      <div className={`flex items-center gap-1.5 ${typing && (flat || (text.trim() && !menu)) ? "hidden" : ""}`}>
         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={openMenu} aria-expanded={!!menu} title="Todos los atajos de este pedido (también escribiendo «/»)"
           className="inline-flex min-h-10 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary-soft px-3.5 text-[13px] font-bold text-primary lg:min-h-8 lg:px-3">
           <Zap size={15} aria-hidden /> Atajos {wide && <kbd className="rounded border border-line bg-card px-1.5 font-mono text-xs text-muted">/</kbd>}
         </button>
         <ScrollRow key={chips.map((r) => r.id).join()} label="Atajos más usados">
           {chips.map((r) => (
-            <button key={r.id} type="button" onClick={() => apply(r, text.startsWith("/") && !text.includes("\n"))} title={plainChat(r.text)}
+            <button key={r.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => apply(r, text.startsWith("/") && !text.includes("\n"))} title={plainChat(r.text)}
               className="inline-flex min-h-10 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-line bg-card px-3.5 text-[13px] font-semibold text-muted transition-colors hover:border-primary hover:text-ink lg:min-h-8 lg:px-3">{plain(r.label)}</button>
           ))}
         </ScrollRow>
@@ -177,7 +187,7 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, onQr, r
         <button type="button" onClick={() => fileRef.current?.click()} disabled={shots.length >= MAX_SHOTS} aria-label="Adjuntar imágenes" title="Adjuntar imágenes (también puedes pegarlas con Ctrl+V o arrastrarlas)" className="btn btn-secondary btn-icon">
           <ImagePlus size={20} aria-hidden />
         </button>
-        <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => onText(e.target.value)} onBlur={() => setMenu(null)}
+        <textarea ref={inputRef} value={text} rows={1} maxLength={CHAT_MAX_TEXT} onChange={(e) => onText(e.target.value)} onFocus={() => onWriting(true)} onBlur={() => { setMenu(null); onWriting(false); }}
           onKeyDown={(e) => {
             if (menu && found.length && !e.nativeEvent.isComposing) {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -196,7 +206,7 @@ export function Composer({ draft, groups, closed, wide, toMessage, hold, onQr, r
           placeholder={closed ? (wide ? "Chat cerrado: el cliente lo lee, pero no puede responder" : "Chat cerrado para el cliente") : "Escribe un mensaje"}
           // 16px en el celular: con menos, el iPhone hace zoom al escribir.
           className="field max-h-40 min-h-11 min-w-0 flex-1 resize-none py-2.5 text-base leading-snug lg:text-sm" style={{ fieldSizing: "content" } as React.CSSProperties} />
-        <button type="button" onClick={() => void send()} disabled={empty} aria-label="Enviar" title="Enviar (Enter)" className="btn btn-primary btn-icon"><SendHorizontal size={19} aria-hidden /></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void send()} disabled={empty} aria-label="Enviar" title="Enviar (Enter)" className="btn btn-primary btn-icon"><SendHorizontal size={19} aria-hidden /></button>
       </div>
       {styled && <p className="text-xs text-subtle">Al cliente le llega así: *<b>negrita</b>* y _<i>cursiva</i>_, sin los signos.</p>}
       {text.length > CHAT_MAX_TEXT - 100 && <p className="text-right text-xs text-subtle">{text.length} de {CHAT_MAX_TEXT}</p>}

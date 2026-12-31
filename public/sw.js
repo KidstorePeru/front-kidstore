@@ -5,8 +5,9 @@ self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
 const UA = self.navigator.userAgent || "";
-// Safari (iPhone/Mac) exige mostrar SIEMPRE un aviso por cada push; si no, desactiva los avisos.
-const MUST_SHOW = /Safari/.test(UA) && !/Chrome|CriOS|Chromium|Edg|Firefox|FxiOS/.test(UA);
+// Safari y todo lo del iPhone exigen mostrar SIEMPRE un aviso por cada push; si no, desactivan los avisos. La web instalada en el
+// iPhone no dice «Safari» (ni la que se instaló desde Chrome): se reconoce por el motor, que en los demás dice además «Chrome/».
+const MUST_SHOW = /AppleWebKit/.test(UA) && !/Chrome\//.test(UA);
 
 // Al tocar un aviso solo se abren páginas de esta web. Se resuelve como lo hará el navegador, que quita tabuladores y
 // «./»: «/<tab>/otra.web» o «/.//otra.web» parecen rutas de aquí y son otra web.

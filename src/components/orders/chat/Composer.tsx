@@ -17,10 +17,12 @@ export interface ComposerHandle {
 interface Draft { id: string; data?: string; preview?: string }
 export type Outgoing = { text?: string; image?: { data: string; preview: string } };
 
-export default function Composer({ ref, token, EN, secure, replies, onSend, onFocus }: {
+export default function Composer({ ref, token, EN, full, secure, replies, onSend, onFocus }: {
   ref: Ref<ComposerHandle>;
   token: string;
   EN: boolean;
+  /** Celular: el chat ocupa toda la pantalla. */
+  full: boolean;
   /** El pedido pide el acceso a la cuenta: se recuerda que la contraseña no va por aquí («button»: aún falta enviarlo).
    *  «qr»: TikTok, que tampoco lleva códigos. */
   secure: "button" | "sent" | "qr" | "box" | null;
@@ -92,7 +94,7 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
   const secret = (code && (looksLikeCode(text) || looksLikePassword(text))) || (!!secure && /contrase|password|clave/i.test(text));
 
   return (
-    <div className="flex-shrink-0 border-t border-line bg-card p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:p-3">
+    <div className={`flex-shrink-0 border-t border-line bg-card p-2.5 sm:p-3 ${full ? "pb-[max(0.625rem,var(--safe-b))] sm:pb-[max(0.75rem,var(--safe-b))]" : ""}`}>
       {error && <p role="alert" className="mb-2 px-1 text-[13px] font-semibold text-danger">{error}</p>}
 
       {chips.length > 0 && (
@@ -151,7 +153,8 @@ export default function Composer({ ref, token, EN, secure, replies, onSend, onFo
       {over ? <p role="alert" className="mt-1.5 px-1 text-[13px] font-semibold text-danger">{EN ? `Too long: ${clean.length} of ${CHAT_MAX_TEXT} characters. Split it into two messages.` : `Muy largo: ${clean.length} de ${CHAT_MAX_TEXT} caracteres. Divídelo en dos mensajes.`}</p>
         : clean.length > CHAT_MAX_TEXT - 100 && <p className="mt-1 text-right text-xs text-subtle">{clean.length}/{CHAT_MAX_TEXT}</p>}
       {secure && (
-        <p role={secret ? "alert" : undefined} className={`mt-2 flex items-center gap-1.5 px-1 text-xs ${secret ? "font-semibold text-warn" : "text-subtle"}`}>
+        // En el celular se escribe a pantalla completa: ahí sale siempre. En la vista pequeña le quitaba sitio a los mensajes.
+        <p role={secret ? "alert" : undefined} className={`mt-2 flex items-center gap-1.5 px-1 text-xs ${secret ? "font-semibold text-warn" : `text-subtle ${full ? "" : "max-lg:pointer-coarse:hidden"}`}`}>
           {secret ? <ShieldAlert size={14} aria-hidden className="flex-shrink-0" /> : <Lock size={13} aria-hidden className="flex-shrink-0" />}
           {secure === "box" ? (EN ? "Your code goes in the “TikTok code” box, not in the chat." : "Tu código va en la casilla «Código de TikTok», no en el chat.")
             : secure === "qr" ? (EN ? "Never type codes or passwords in the chat." : "Nunca escribas códigos ni contraseñas en el chat.")

@@ -254,8 +254,8 @@ export default function AdminGuide() {
           <p className="flex gap-3"><Bell size={18} aria-hidden className="mt-0.5 flex-shrink-0 text-warn" /><span>Te avisan al instante, aunque el panel esté cerrado, de: pedidos nuevos, pagos por verificar, mensajes de clientes, accesos recibidos, clientes con un problema y reseñas para revisar o de 1–2 estrellas. Al tocar el aviso se abre el chat de ese pedido; los avisos de reseñas por revisar abren <b>Reseñas</b> y los de pedidos por WhatsApp (sin captura) abren <b>Pedidos</b>. Con <b>Enviar aviso de prueba</b>, en la campana, compruebas que funcionan.</span></p>
           <ul className="grid gap-x-8 gap-y-3 border-y border-line-soft py-4 md:grid-cols-3">
             <li><b>PC (Chrome o Edge):</b> pulsa Activar avisos y elige «Permitir».</li>
-            <li><b>Android (Chrome):</b> abre el panel, pulsa Activar avisos y «Permitir». Funciona con el celular bloqueado.</li>
-            <li><Smartphone size={16} aria-hidden className="mr-1 inline text-info" /><b>iPhone:</b> en Safari, Compartir → «Añadir a pantalla de inicio». Abre el panel desde ese ícono y activa los avisos (iOS 16.4 o más).</li>
+            <li><b>Android (Chrome):</b> pulsa Activar avisos y «Permitir». Funciona con el celular bloqueado. También puedes instalarlo como app.</li>
+            <li><Smartphone size={16} aria-hidden className="mr-1 inline text-info" /><b>iPhone:</b> primero instálalo (Menú → <b>Instalar en este celular</b>). Ábrelo desde el icono nuevo y activa los avisos ahí: en el navegador el iPhone no los deja llegar.</li>
           </ul>
           <p><b>Si un cliente reporta un problema</b>, además del aviso queda en <b>Inicio</b>, en «Esperan algo de ti», y de primero en <b>Chats</b>, aunque ya lo hayas leído. Se quita cuando el cliente confirma que está todo bien o cuando pulsas <b>«Resuelto: cerrar»</b>.</p>
           <p>En Inicio, el tiempo de espera se pone <b>ámbar a los 15 minutos</b> y <b>rojo a los 30</b>, solo en horario de atención. Los regalos de Fortnite que aún cumplen sus 48 h de amistad no se ponen en rojo.</p>

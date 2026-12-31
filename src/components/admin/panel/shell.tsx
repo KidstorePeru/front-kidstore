@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import {
   ArrowLeft, BookMarked, BookOpen, ExternalLink, EyeOff, LayoutDashboard, LogOut, Menu, MessageCircle, PanelLeftClose, PanelLeftOpen,
-  RefreshCw, ShieldCheck, ShoppingBag, Sparkles, Star, ToggleRight, Users, Zap, type LucideIcon,
+  RefreshCw, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Star, ToggleRight, Users, Zap, type LucideIcon,
 } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { ThemeButton, ThemeSelect } from "@/components/ui/ThemeToggle";
@@ -113,11 +113,17 @@ export function Sidebar({ tab, badges, admin, onGo, onLogout, narrow, onNarrow }
   );
 }
 
-export function MobileMenu({ open, onClose, tab, badges, admin, onGo, onLogout }: ShellProps & { open: boolean; onClose: () => void }) {
+/** `onInstall`: solo si aún no está instalado en este celular. */
+export function MobileMenu({ open, onClose, tab, badges, admin, onGo, onLogout, onInstall }: ShellProps & { open: boolean; onClose: () => void; onInstall?: () => void }) {
   return (
     <Dialog open={open} onClose={onClose} title="Menú" variant="drawer" width={320} bodyClassName="px-3 py-3"
       footer={<div className="space-y-3"><ThemeSelect /><Account admin={admin} onLogout={onLogout} /></div>}>
       <nav aria-label="Secciones del panel"><NavList tab={tab} badges={badges} onGo={(id) => { onClose(); onGo(id); }} /></nav>
+      {onInstall && (
+        <button type="button" onClick={() => { onClose(); onInstall(); }} className="mt-4 flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-primary hover:bg-card-hover">
+          <Smartphone size={19} aria-hidden /> Instalar en este celular
+        </button>
+      )}
       <Link href="/" target="_blank" className="mt-4 flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-card-hover hover:text-ink">
         <ExternalLink size={19} aria-hidden /> Ver la tienda
       </Link>
@@ -151,14 +157,14 @@ export function BottomNav({ tab, badges, onGo }: { tab: string; badges: Badges; 
 }
 
 /** `alert`: algo urgente que en el celular solo se ve al abrir el menú. */
-export function Topbar({ tab, back, onBack, sync, onReload, onMenu, bell, alert }: {
-  tab: string; back: string | null; onBack: () => void; sync: string; onReload: () => Promise<void>; onMenu: () => void; bell: ReactNode; alert: string;
+export function Topbar({ tab, hidden, back, onBack, sync, onReload, onMenu, bell, alert }: {
+  tab: string; hidden: boolean; back: string | null; onBack: () => void; sync: string; onReload: () => Promise<void>; onMenu: () => void; bell: ReactNode; alert: string;
 }) {
   const item = NAV.find((n) => n.id === tab);
   const [busy, setBusy] = useState(false);
   const reload = async () => { setBusy(true); await onReload(); setBusy(false); };
   return (
-    <header className="relative z-30 flex h-14 flex-shrink-0 items-center gap-1 border-b border-line bg-surface pl-4 pr-1.5 lg:h-16 lg:gap-2 lg:px-6">
+    <header hidden={hidden} className="relative z-30 flex h-14 flex-shrink-0 [&[hidden]]:hidden items-center gap-1 border-b border-line bg-surface pl-4 pr-1.5 lg:h-16 lg:gap-2 lg:px-6">
       {back && (
         <button type="button" onClick={onBack} title={`Volver a ${back}`} className="btn btn-ghost -ml-3 min-h-11 flex-shrink-0 px-3 text-[13px] lg:mr-1">
           <ArrowLeft size={18} aria-hidden /> <span><span className="max-sm:sr-only">Volver a </span>{back}</span>

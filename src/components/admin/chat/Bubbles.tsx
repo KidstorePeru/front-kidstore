@@ -2,7 +2,7 @@
 // Los mensajes del chat del panel: agrupados por quien escribe, con separador de día y su estado (enviado, visto, falló).
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Bot, Camera, Check, CheckCheck, ExternalLink, Eye, EyeOff, Link2, Loader2, Lock, Maximize2, ReceiptText, RotateCw, Ticket, Trash2, TriangleAlert, Undo2,
+  ArrowDown, Bot, Camera, Check, CheckCheck, ExternalLink, Eye, EyeOff, Link2, Loader2, Lock, Maximize2, ReceiptText, RotateCw, Ticket, Trash2, TriangleAlert, Undo2,
 } from "lucide-react";
 import Dialog from "@/components/ui/Dialog";
 import { ClubCard } from "@/components/orders/chat/CodeCards";
@@ -89,7 +89,7 @@ function Bubble({ m, dbId, first, last, state, total, guard, onZoom }: {
   const linkClass = m.auto ? "text-primary" : "text-inherit";
   return (
     <div className={`flex flex-col ${mine ? "items-end" : "items-start"} ${first ? "mt-3" : "mt-1"}`}>
-      <div className={`min-w-0 max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-normal @min-[560px]/msgs:max-w-[76%] ${look} ${mine ? (last ? "rounded-br-md" : "") : last ? "rounded-bl-md" : ""}`}>
+      <div className={`min-w-0 max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-normal lg:text-sm @min-[560px]/msgs:max-w-[76%] ${look} ${mine ? (last ? "rounded-br-md" : "") : last ? "rounded-bl-md" : ""}`}>
         {m.kind === "access" ? <AccessCard m={m} dbId={dbId} guard={guard} />
           : m.kind === "image" ? (
             <>
@@ -200,7 +200,7 @@ function Outgoing({ m, onRetry, onDiscard }: { m: OutMessage; onRetry: (id: stri
   const failed = m.state === "failed";
   return (
     <div className="mt-3 flex flex-col items-end">
-      <div className={`min-w-0 max-w-[88%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-sm leading-normal @min-[560px]/msgs:max-w-[76%] ${failed ? "border border-danger bg-danger-soft text-ink" : m.clubCode ? "border border-line bg-card text-ink" : "bg-primary text-on-primary"}`}>
+      <div className={`min-w-0 max-w-[88%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-[15px] leading-normal lg:text-sm @min-[560px]/msgs:max-w-[76%] ${failed ? "border border-danger bg-danger-soft text-ink" : m.clubCode ? "border border-line bg-card text-ink" : "bg-primary text-on-primary"}`}>
         {m.image
           // eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL)
           ? <img src={m.image.preview} alt="Imagen que estás enviando" className="max-h-60 max-w-full rounded-xl" />
@@ -289,9 +289,15 @@ function Secret({ label, value, visible, onToggle }: { label: string; value: str
   );
 }
 
-/** Botón «↓ N mensajes nuevos» sobre la lista. */
-export function ToBottom({ away, unseen, onClick }: { away: boolean; unseen: number; onClick: () => void }) {
+/** Botón «↓ N mensajes nuevos» sobre la lista. En el celular, redondo y a un lado: en el centro tapaba lo que se leía. */
+export function ToBottom({ narrow, away, unseen, onClick }: { narrow: boolean; away: boolean; unseen: number; onClick: () => void }) {
   if (!away) return null;
+  if (narrow) return (
+    <button type="button" onClick={onClick} aria-label={unseen ? `Ir a lo último: ${unseen === 1 ? "1 mensaje nuevo" : `${unseen} mensajes nuevos`}` : "Ir a lo último"}
+      className={`absolute bottom-3 right-3 z-10 flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border px-2.5 text-[13px] font-bold shadow-float ${unseen ? "border-transparent bg-primary text-on-primary" : "border-line bg-card text-ink"}`}>
+      {unseen > 0 && <span>{unseen}</span>}<ArrowDown size={19} aria-hidden />
+    </button>
+  );
   return (
     <button type="button" onClick={onClick}
       className={`btn btn-sm absolute bottom-3 left-1/2 z-10 min-h-11 -translate-x-1/2 rounded-full shadow-float lg:min-h-10 ${unseen ? "btn-primary" : "btn-secondary"}`}>

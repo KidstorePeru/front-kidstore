@@ -13,6 +13,7 @@ export function GET() {
     icons: [
       { src: "/brand/app-192.png", sizes: "192x192", type: "image/png" },
       { src: "/brand/app-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/brand/app-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   }, { headers: { "Content-Type": "application/manifest+json" } });
 }

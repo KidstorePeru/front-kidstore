@@ -105,6 +105,9 @@ test("si no nos agregó no se inventa una hora: se dice hasta cuándo puede hace
   // Con la amistad corriendo, la hora es la de verdad; si ya puede salir, la del próximo intento.
   assert.ok(says({ friend: "waiting_friendship", readyAt: iso(40), next: iso(3), leaves: iso(90) }).includes(`Sale solo ${plain(limaWhen(iso(40)))}`));
   assert.doesNotMatch(says({ friend: "waiting_friendship", next: iso(3) }), /Sale solo/);
+  // El panel repasa su motivo cada 5 minutos: si ya hay una hora que alcanza, su «sale de la tienda antes» no se repite.
+  const old = (h) => plain(box(order({ auto: [{ ...row({ gift: { friend: "waiting_friendship", readyAt: iso(h), leaves: iso(50) } }), reason: "Faltan horas de amistad. Ojo: el objeto sale de la tienda antes; se hará un último intento unos minutos antes." }] })));
+  assert.match(old(40), /Faltan horas de amistad\. Sale solo/); assert.doesNotMatch(old(40), /Ojo:/);
   assert.ok(says({ friend: "waiting_friendship", goes: true, readyAt: iso(40), next: iso(3) }).includes(`Sale solo ${plain(limaWhen(iso(3)))}`));
 });
 

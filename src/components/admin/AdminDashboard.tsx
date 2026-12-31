@@ -4,8 +4,11 @@ import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useR
 import { useRouter } from "next/navigation";
 import { CloudOff } from "lucide-react";
 import { useAdminAuth } from "@/context/AdminAuthContext";
+import { holdBackStep } from "@/lib/backStep";
+import { isPhone, useFitView, usePhone } from "@/lib/phoneView";
 import { onPushOpen } from "@/lib/push";
 import { clearDrafts, TabChats, type StatusOpts } from "./AdminChat";
+import { InstallGuide, useInstall } from "./AdminInstall";
 import { AdminBell, AdminPushBanner, AdminPushHelp, useAdminPush } from "./AdminPush";
 import type { ComplaintDrafts } from "./TabReclamos";
 import { adminFetch, loginUrl, pushStatus, rememberPlace } from "./panel/api";
@@ -25,6 +28,7 @@ import { countTodo, isStalePending, waitingList } from "./panel/waiting";
 type Admin = NonNullable<ReturnType<typeof useAdminAuth>["admin"]>;
 const isTab = (t: string | null): t is string => !!t && NAV.some((n) => n.id === t);
 const isChat = (c: string | null): c is string => !!c && /^\d{1,12}$/.test(c);
+const nameOf = (tab: string | null) => NAV.find((n) => n.id === tab)?.label ?? null;
 const urlOf = (tab: string) => (tab === "dashboard" ? "/admin" : `/admin?tab=${tab}`);
 const NAV_KEY = "kidstore_admin_nav"; // menú plegado en este equipo
 // Las respuestas a medias del Libro de Reclamaciones. Con el mismo comienzo que los borradores del chat: clearDrafts() también
@@ -48,7 +52,7 @@ export default function AdminDashboard() {
 }
 
 function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
-  const push = useAdminPush();
+  const push = useAdminPush(), install = useInstall();
   const notices = useNotices(push.state === "on");
   const { orders, clientes, usersReady, usersFailed, now, lastSync, failed, reload, want, history } = useOrders(notices.announce);
   const synced = lastSync !== null;
@@ -56,9 +60,8 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   // ── Dónde estamos ──
   const [start] = useState(() => new URLSearchParams(window.location.search));
   const [tab, setTab] = useState(() => { const t = start.get("tab"); return isChat(start.get("chat")) ? "chats" : isTab(t) ? t : "dashboard"; });
-  // Chat abierto desde otra pestaña («Revisar pago», avisos, «Abrir el chat»). `seq` cambia en cada apertura: así un aviso
-  // abre su chat aunque la pestaña Chats ya esté montada o sea el mismo chat.
-  const [chatFocus, setChatFocus] = useState<{ id: string; seq: number } | null>(() => { const c = start.get("chat"); return isChat(c) ? { id: c, seq: 1 } : null; });
+  // El chat abierto: lo eligen la lista, los avisos y las demás pestañas («Revisar pago», «Abrir el chat»).
+  const [chatId, setChatId] = useState<string | null>(() => { const c = start.get("chat"); return isChat(c) ? c : null; });
   const [from, setFrom] = useState<string | null>(null); // de qué pestaña se vino al chat (para «Volver a Pedidos»)
   const [menu, setMenu] = useState(false);
   const [narrow, setNarrow] = useState(() => { try { return localStorage.getItem(NAV_KEY) === "1"; } catch { return false; } });
@@ -81,6 +84,7 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   /** Cambia de pestaña y lo anota en el historial: el «atrás» del celular vuelve a la anterior y recargar no te saca de aquí. */
   const go = useCallback((t: string, origin: string | null = null) => {
     if (t !== current.current) {
+      if (t === "chats" && !origin && isPhone()) setChatId(null); // en el celular, «Chats» es la lista
       const state = { ksPanel: origin ?? "" }, step = window.history.state?.ksDialog ? "replaceState" : "pushState"; // el menú del celular ya ocupa un paso
       window.history[step](state, "", urlOf(t));
     }
@@ -93,20 +97,33 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   }, [go]);
   const { closeOf } = notices;
   // El chat que se está viendo: si se cierra la sesión, al volver a entrar se abre ese.
-  const seen = useRef(chatFocus?.id ?? null);
+  const seen = useRef(chatId);
   const onSelect = useCallback((dbId: string) => { seen.current = dbId; rememberPlace(`/admin?chat=${dbId}`); closeOf(dbId); }, [closeOf]);
   useEffect(() => { rememberPlace(tab === "chats" && seen.current ? `/admin?chat=${seen.current}` : urlOf(tab)); }, [tab]);
+  const opened = useRef(chatId);
+  useEffect(() => { opened.current = chatId; }, [chatId]);
   const openChat = useCallback((dbId: string) => {
+    // Tocó un aviso del chat que ya está viendo: se queda como está, con lo que tenga abierto encima y su «atrás».
+    if (current.current === "chats" && opened.current === dbId) { setMenu(false); closeOf(dbId); return; }
     seen.current = dbId;
-    setChatFocus((f) => ({ id: dbId, seq: (f?.seq ?? 0) + 1 }));
+    setChatId(dbId);
     const here = current.current;
     go("chats", here === "chats" ? null : here);
     closeOf(dbId);
   }, [go, closeOf]);
 
   // Ese pedido todavía no está en la lista (es antiguo y el historial sigue llegando): se pide aparte.
-  const focus = chatFocus?.id;
-  useEffect(() => { if (synced && focus) want(focus); }, [synced, focus, want]);
+  useEffect(() => { if (synced && chatId) want(chatId); }, [synced, chatId, want]);
+
+  // ── En el celular, un chat abierto ocupa toda la pantalla ── (sin cabecera ni barra de abajo: ese sitio es de los mensajes)
+  const phone = usePhone(), root = useRef<HTMLDivElement>(null);
+  const talking = tab === "chats" && chatId !== null && orders.some((o) => o.dbId === chatId), full = phone && talking;
+  useFitView(full, root);
+  const cameFrom = from && from !== tab ? from : null;
+  const goBack = () => { if (window.history.state?.ksPanel === from) window.history.back(); else go(from ?? "dashboard"); };
+  // El «atrás» del celular vuelve a la lista. Si se vino de otra pestaña no hace falta: ese cambio ya ocupa su paso.
+  const step = full && !cameFrom;
+  useEffect(() => (step ? holdBackStep(() => setChatId(null)) : undefined), [step]);
 
   useLayoutEffect(() => { if (main.current) main.current.scrollTop = scrolls.current.get(tab) ?? 0; }, [tab]);
 
@@ -114,7 +131,10 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
     if (start.get("chat")) window.history.replaceState(null, "", urlOf(current.current)); // el chat ya se abrió: recargar no debe volver a abrirlo
     const onPop = () => {
       const t = new URLSearchParams(window.location.search).get("tab"), next = isTab(t) ? t : "dashboard";
-      if (next !== current.current) show(next, window.history.state?.ksPanel || null);
+      if (next === current.current) return;
+      const origin = window.history.state?.ksPanel || null;
+      if (next === "chats" && !origin && isPhone()) setChatId(null); // esa entrada era la lista
+      show(next, origin);
     };
     window.addEventListener("popstate", onPop);
     // Avisos push: /admin?chat=<id> abre ese chat; /admin?tab=<pestaña> abre la pestaña.
@@ -175,14 +195,13 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
   const retry = () => void reload();
 
   return (
-    <div className="flex h-screen overflow-hidden bg-page text-ink supports-[height:100dvh]:h-dvh">
+    <div ref={root} className={`screen-h flex overflow-hidden bg-page text-ink ${full ? "fixed inset-x-0 top-0 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]" : ""}`}>
       <a href="#contenido" className="sr-only z-[100] rounded-lg bg-card px-4 py-3 font-bold text-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Saltar al contenido</a>
       <Sidebar {...shell} onGo={go} narrow={narrow} onNarrow={(v) => { setNarrow(v); try { localStorage.setItem(NAV_KEY, v ? "1" : "0"); } catch { /* sin almacenamiento */ } }} />
-      <MobileMenu {...shell} onGo={go} open={menu} onClose={() => setMenu(false)} />
+      <MobileMenu {...shell} onGo={go} open={menu} onClose={() => setMenu(false)} onInstall={install.way === "none" ? undefined : install.start} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar tab={tab} back={from && from !== tab ? NAV.find((n) => n.id === from)?.label ?? null : null}
-          onBack={() => { if (window.history.state?.ksPanel === from) window.history.back(); else go(from ?? "dashboard"); }}
+        <Topbar tab={tab} hidden={full} back={nameOf(cameFrom)} onBack={goBack}
           sync={lastSync ? `Actualizado ${relativeTime(new Date(lastSync).toISOString(), now)}` : ""} onReload={() => reload(true)} onMenu={() => setMenu(true)} alert={urgentLaw ? "hay reclamos por vencer" : ""}
           bell={<AdminBell push={push} notices={notices.log} unseen={notices.unseen} onSeen={notices.seeAll} onOpen={openNotice} />} />
 
@@ -193,15 +212,15 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
         )}
         {tab === "chats" && <NoticeToasts inline items={notices.live} onOpen={openNotice} onClose={notices.close} />}
 
-        <main ref={main} id="contenido" tabIndex={-1} className={`relative min-h-0 flex-1 outline-none ${tab === "chats" ? "overflow-hidden p-2 lg:p-4 [&>*]:!h-full" : "overflow-y-auto overflow-x-hidden px-4 py-5 [scrollbar-gutter:stable] lg:px-6 lg:py-6"}`}>
+        <main ref={main} id="contenido" tabIndex={-1} className={`relative min-h-0 flex-1 outline-none ${tab === "chats" ? "overflow-hidden lg:p-4 [&>*]:!h-full" : "overflow-y-auto overflow-x-hidden px-4 py-5 [scrollbar-gutter:stable] lg:px-6 lg:py-6"}`}>
           {tab === "dashboard" && (
             <>
-              <div className="mx-auto max-w-[1560px]"><AdminPushBanner push={push} /></div>
+              <div className="mx-auto max-w-[1560px]"><AdminPushBanner push={push} install={install} /></div>
               <TabInicio name={admin.name} orders={orders} waiting={waiting} now={now} synced={synced && asked} failed={failed && !synced} history={history} complaints={complaints} onGo={goTo} onOpenChat={openChat} onRetry={retry} />
             </>
           )}
           {tab === "pedidos" && <TabPedidos orders={orders} clientes={clientes} now={now} synced={synced} failed={failed} history={history} view={ordersView} setView={patchOrders} onOpenChat={openChat} onRetry={retry} />}
-          {tab === "chats" && <TabChats orders={orders} now={now} focusId={chatFocus?.id ?? null} focusSeq={chatFocus?.seq ?? 0} onSetStatus={setStatusFromChat} onSelect={onSelect}
+          {tab === "chats" && <TabChats orders={orders} now={now} selected={chatId} onOpen={setChatId} onBack={cameFrom ? goBack : () => setChatId(null)} backTo={nameOf(cameFrom)} onSetStatus={setStatusFromChat} onSelect={onSelect}
             synced={synced} syncError={failed && !synced} onRetry={retry} />}
           {tab === "resenas" && <TabResenas onOpenChat={openChat} onChanged={retry} />}
           {tab === "reclamos" && <TabReclamos drafts={drafts} setDrafts={setDrafts} onOpenChat={openChat} onChanged={loadComplaints}
@@ -214,13 +233,14 @@ function Panel({ admin, onLogout }: { admin: Admin; onLogout: () => void }) {
           {tab === "seguridad" && <TabSeguridad />}
           {tab === "guia" && <AdminGuide />}
         </main>
-        <BottomNav {...shell} onGo={go} />
+        {!full && <BottomNav {...shell} onGo={go} />}
       </div>
 
       {tab !== "chats" && <NoticeToasts inline={false} items={notices.live} onOpen={openNotice} onClose={notices.close} />}
       <AdminPushHelp push={push} />
+      <InstallGuide open={install.guide} onClose={install.close} way={install.way} />
       <AskHost />
-      <SnackHost />
+      <SnackHost overChat={full} />
     </div>
   );
 }

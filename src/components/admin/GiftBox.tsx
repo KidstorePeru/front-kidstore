@@ -17,6 +17,9 @@ import { sendGift, stopGifts } from "./giftActions";
 import HandPart from "./HandPart";
 import { ask } from "./panel/ask";
 
+/** Tu panel repasa el motivo de cada regalo cada 5 minutos: si en ese rato el cliente agregó otra cuenta que sí llega a tiempo, este
+ *  aviso suyo ya no es cierto (la hora sí es la de ahora). */
+const TOO_LATE = /\s*Ojo: el objeto sale de la tienda antes.*$/;
 /** El servidor puede tardar: antes de tocar un regalo le pregunta a tu panel cómo va. */
 const WAIT_MS = 55_000;
 const LATE: AutoReply = { error: "No hubo respuesta a tiempo: no sabemos si se hizo. Mira cómo queda este regalo antes de repetirlo." };
@@ -114,14 +117,15 @@ export default function GiftBox({ order, status, now, onHand }: { order: ChatOrd
     if (noTimeLeft(r, now) && g.rescue) return `Te toca ${g.rescue} antes de que el objeto salga de la tienda (${limaWhen(g.leaves!)}): con la otra cuenta que agregó ya no llega.`;
     if (noTimeLeft(r, now)) return "No nos agregó a tiempo: el objeto sale de la tienda antes de cumplir las 48 h de amistad. Ofrécele otro o devuélvele su dinero.";
     if (!giftWaits(r)) return r.reason;
-    if (ownerTurn(r)) return [g.readyAt && Date.parse(g.readyAt) > now ? `Sale solo ${limaWhen(g.readyAt)}, pero antes te toca ${dot(g.owner!)}` : `Te toca ${dot(g.owner!)} Sale solo ${g.code === "no_slots" ? "cuando se libere un envío" : "apenas lo hagas"}: no lo envíes a mano.`, soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`)].filter(Boolean).join(" ");
+    if (ownerTurn(r)) return [g.readyAt && Date.parse(g.readyAt) > now ? `Sale solo ${limaWhen(g.readyAt)}, pero antes te toca ${dot(g.owner!)}` : `Te toca ${dot(g.owner!)} Sale solo ${g.code === "no_slots" ? "cuando se libere un envío" : "después de eso"}: no lo envíes a mano.`, soon && dot(`El objeto deja la tienda ${limaWhen(g.leaves!)}`)].filter(Boolean).join(" ");
     // `next` es cuándo tu panel lo vuelve a mirar: solo es la hora de salida si ya puede salir. Mientras no nos agregue no hay hora,
     // solo hasta cuándo puede hacerlo.
     const alone = !g.goes && (g.friend === "not_added" || g.friend === "pending_acceptance"), when = alone ? null : (!g.goes && ahead(g.readyAt)) || (g.goes || g.friend === "ready" ? ahead(g.next) : null);
     const until = alone && g.leaves ? Date.parse(g.leaves) - 48 * 3600_000 : NaN;
+    const why = g.leaves && g.readyAt && Date.parse(g.readyAt) < Date.parse(g.leaves) ? r.reason?.replace(TOO_LATE, "") : r.reason;
     return [
       g.friend === "pending_acceptance" && g.accounts?.length ? `La cuenta que agregó tiene la lista de amigos llena: tiene que agregar a ${g.accounts.slice(0, 3).join(", ")}. Ya se lo dijimos en el chat.`
-      : g.friend === "not_added" ? `Tiene que agregar a ${g.accounts?.length ? g.accounts.slice(0, 3).join(", ") : "una de tus cuentas"}: ya se lo dijimos en el chat.` : r.reason,
+      : g.friend === "not_added" ? `Tiene que agregar a ${g.accounts?.length ? g.accounts.slice(0, 3).join(", ") : "una de tus cuentas"}: ya se lo dijimos en el chat.` : why,
       when ? dot(`Sale solo ${limaWhen(when)}`) : alone && "Sale solo a las 48 h de que nos agregue.",
       until > now && dot(`Para que alcance, tiene hasta ${limaWhen(until)}`),
       g.owner && `Antes te toca ${dot(g.owner)}`,

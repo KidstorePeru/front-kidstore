@@ -204,9 +204,12 @@
 @layer base {
   /* Sin color propio, un borde toma el del tema (antes salía negro). */
   *, *::before, *::after { box-sizing: border-box; border-color: var(--border); }
-  html { scroll-behavior: smooth; background: var(--bg); }
+  /* --safe-b: la franja de gestos del iPhone. Solo cuenta en las páginas que llegan hasta el borde (viewportFit "cover"); en las
+     demás es 0. Con el teclado abierto la quita lib/phoneView.ts. */
+  html { scroll-behavior: smooth; background: var(--bg); --safe-b: env(safe-area-inset-bottom, 0px); }
 
   body {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); /* con el celular echado, la muesca */
     background-color: var(--bg);
     color: var(--text);
     font-family: 'Manrope', sans-serif;
@@ -237,7 +240,7 @@
      Dialog.tsx; 0 si no había) queda como margen: nada se corre y el velo cubre hasta el borde. No usar scrollbar-gutter:
      deja a la derecha una franja que el velo no puede tapar. */
   html:has(dialog[data-ks-dialog][open]) { overflow: hidden; }
-  html:has(dialog[data-ks-dialog][open]) body { padding-right: var(--ks-scrollbar, 0px); }
+  html:has(dialog[data-ks-dialog][open]) body { padding-right: calc(var(--ks-scrollbar, 0px) + env(safe-area-inset-right, 0px)); }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Readex Pro', sans-serif;
@@ -293,6 +296,10 @@
   }
 
   /* Caja estándar: <section class="panel p-5"> */
+  /* Alto de la pantalla. Instalada como app no hay barras del navegador, y ahí el iPhone le quita a dvh la franja de gestos. */
+  .screen-h { height: 100vh; height: 100dvh; }
+  @media (display-mode: standalone) { .screen-h { height: 100vh; } }
+
   .panel {
     background: var(--card);
     border: 1px solid var(--border);
@@ -509,6 +516,7 @@ dialog[data-ks-dialog="drawer"] > .ks-panel {
   right: 0; top: 0; bottom: 0;
   width: min(var(--ks-width, 420px), 100vw);
   border-width: 0 0 0 1px;
+  padding-right: env(safe-area-inset-right, 0px);
 }
 /* "sheet": en celular ocupa toda la pantalla; en computadora es una ventana normal. */
 dialog[data-ks-dialog="sheet"] > .ks-panel {
@@ -521,6 +529,7 @@ dialog[data-ks-dialog="sheet"] > .ks-panel {
 @media (max-width: 639px) {
   dialog[data-ks-dialog="sheet"] > .ks-panel {
     inset: 0; translate: none; width: 100%; max-height: none; border: 0; border-radius: 0;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
