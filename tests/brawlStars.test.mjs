@@ -19,10 +19,10 @@ const { accountsOf, sharersOf, accessState } = await loadPage("components/orders
 
 test("Las Gemas, los pases y los precios que dio la tienda, sin descuentos inventados", () => {
   assert.deepEqual(GEMAS_BRAWL.map((p) => [p.name, p.nameEN, p.price]), [
-    ["30 Gemas", "30 Gems", 4.99], ["80 Gemas", "80 Gems", 14.99], ["170 Gemas", "170 Gems", 22], ["360 Gemas", "360 Gems", 39.99],
-    ["950 Gemas", "950 Gems", 99], ["2.000 Gemas", "2,000 Gems", 199],
+    ["30 Gemas", "30 Gems", 5.9], ["80 Gemas", "80 Gems", 12.9], ["170 Gemas", "170 Gems", 22.9], ["360 Gemas", "360 Gems", 42.9],
+    ["950 Gemas", "950 Gems", 105.9], ["2.000 Gemas", "2,000 Gems", 214.9],
   ]);
-  assert.deepEqual(PASES_BRAWL.map((p) => [p.slug, p.name, p.price]), [["brawl-pass", "Brawl Pass", 22], ["brawl-pass-plus", "Brawl Pass Plus", 29.99], ["brawl-cup-pro-pass", "Brawl Cup - Pro Pass", 59]]);
+  assert.deepEqual(PASES_BRAWL.map((p) => [p.slug, p.name, p.price]), [["brawl-pass", "Brawl Pass", 21.9], ["brawl-pass-plus", "Brawl Pass Plus", 29.9], ["brawl-cup-pro-pass", "Brawl Cup - Pro Pass", 59.9]]);
   assert.equal(new Set(ALL_BRAWL_STARS_PRODUCTS.map((p) => p.id)).size, ALL_BRAWL_STARS_PRODUCTS.length);
   for (const p of ALL_BRAWL_STARS_PRODUCTS) {
     assert.equal(p.priceOld, p.price, p.slug);
