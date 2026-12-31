@@ -8,7 +8,7 @@ import { codeLogin, needsAccess } from "@/lib/paymentProof";
 import { lastId } from "@/lib/orderChat";
 import { useChatScroll } from "@/lib/useChatScroll";
 import { useMinute, useServiceHours } from "@/lib/useServiceHours";
-import { HOURS, limaClock, openingLabel } from "@/lib/serviceHours";
+import { closingHour, openingLabel } from "@/lib/serviceHours";
 import { type OrderChatData } from "./chat/useOrderChat";
 import type { Outbox } from "./chat/useOutbox";
 import { useTabAlert } from "./chat/useTabAlert";
@@ -178,7 +178,7 @@ export default function OrderChat({ ref, token, orderNo, EN, chat, out, full, on
 }
 
 function closingText(now: number, EN: boolean) {
-  const [, close] = HOURS[limaClock(now).day];
+  const close = closingHour(now);
   const hour = `${close % 12 || 12} ${EN ? (close < 12 ? "AM" : "PM") : (close < 12 ? "a. m." : "p. m.")}`.replaceAll(" ", "\u00a0"); // que no se parta «p. m.»
   return EN ? `Open now · until ${hour}` : `Atendiendo ahora · hasta las ${hour}`;
 }

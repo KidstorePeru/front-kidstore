@@ -8,7 +8,7 @@ import Footer from "@/components/layout/Footer";
 import PageHeader from "@/components/layout/PageHeader";
 import { usePreferences } from "@/context/PreferencesContext";
 import { CONTACT_EMAIL, SOCIAL, WHATSAPP_DISPLAY, whatsappLink } from "@/config/site";
-import { HOURS, limaClock, openingLabel } from "@/lib/serviceHours";
+import { HOURS, hourText, limaClock, openingLabel } from "@/lib/serviceHours";
 import { useServiceHours } from "@/lib/useServiceHours";
 import { tone } from "@/lib/tones";
 
@@ -126,7 +126,7 @@ function OpenNow({ EN, className }: { EN: boolean; className: string }) {
     <p className={`flex min-h-10 items-center gap-2.5 rounded-xl px-3.5 py-2 text-sm font-semibold ${className}`} style={now ? tone(now.open ? "ok" : "warn") : { background: "var(--sunken)" }}>
       {now && <>
         <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full bg-current" aria-hidden />
-        {now.open ? (EN ? "We're open right now" : "Ahora estamos atendiendo") : (EN ? `Closed. We open ${openingLabel(now.next, true)}` : `Cerrado. Abrimos ${openingLabel(now.next, false)}`)}
+        {now.open ? (EN ? "We're open right now" : "Ahora estamos atendiendo") + (now.soon ? (EN ? ` · today until ${hourText(now.soon.from, true)}` : ` · hoy hasta las ${hourText(now.soon.from, false)}`) : "") : (EN ? `Closed. We open ${openingLabel(now.next, true)}` : `Cerrado. Abrimos ${openingLabel(now.next, false)}`)}
       </>}
     </p>
   );
@@ -136,7 +136,7 @@ function OpenNow({ EN, className }: { EN: boolean; className: string }) {
 function Hours({ EN }: { EN: boolean }) {
   const now = useServiceHours();
   const [today] = useState(() => Date.now());
-  const weekend = now && !now.rest ? [0, 6].includes(limaClock(today).day) : null;
+  const weekend = now && !now.rest && !now.soon ? [0, 6].includes(limaClock(today).day) : null;
   const rows = [
     { days: EN ? "Monday to Friday" : "Lunes a viernes", h: HOURS[1], today: weekend === false },
     { days: EN ? "Saturday and Sunday" : "Sábado y domingo", h: HOURS[6], today: weekend === true },

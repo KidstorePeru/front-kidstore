@@ -13,6 +13,7 @@ import { clubGoesByCode, clubMessageCode, clubPlan } from "@/lib/club";
 import type { ChatMessage } from "@/lib/orderChat";
 import { CLUB_CODE_PRODUCT, directModes, fnRegion } from "@/lib/paymentProof";
 import { useFlatPhone, useLowView, usePhone } from "@/lib/phoneView";
+import { breakAt, breakSoon, breakText } from "@/lib/serviceHours";
 import { useChatScroll } from "@/lib/useChatScroll";
 import { handOver, handOverSeen, handOverWanted, type HandOpts } from "../handOver";
 import { deliveryFields, isKnownMethod, money, orderInfoText, paymentLabel, waPhone } from "../orderFields";
@@ -93,7 +94,8 @@ export function ChatPanel({ order, now, onSetStatus, back, orders, next, onOpen,
   };
   const codes = useMemo(() => [...new Set(messages.flatMap((m) => (m.clubCode ? [m.clubCode] : [])))], [messages]);
   const linkSent = messages.some((m) => !!m.activationLink), access = withClub && fortniteAccess(order, messages);
-  const groups = useMemo(() => quickReplies(order, status), [order, status]);
+  const off = breakAt(now) ?? breakSoon(now), offText = off ? breakText(off, now < off.from, false) : "";
+  const groups = useMemo(() => quickReplies(order, status, offText), [order, status, offText]);
 
   // ── Comprobar el pedido contra el catálogo, la tienda del día y el tipo de cambio ──
   const shop = useShopIndex(order.items, now), rate = useUsdRate(order.currency === "USD");

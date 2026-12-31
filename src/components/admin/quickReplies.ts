@@ -79,8 +79,9 @@ function gamesOf(slugs: string[]): string[] {
 /**
  * Atajos del pedido, en grupos y en orden de utilidad para el paso en que va.
  * status: clave del panel (verificar, pendiente, procesando, entregado, rechazado, reembolsado…).
+ * rest: el descanso de estos días (serviceHours.ts → breakText), para no dar un horario que hoy no se cumple.
  */
-export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access" | null }, status: string): ReplyGroup[] {
+export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access" | null }, status: string, rest = ""): ReplyGroup[] {
   const name = firstName(order.customerName);
   const items = undone(order.items), slugs = items.map((i) => i.slug ?? "").filter(Boolean); // lo ya entregado no pide nada
   const kind = slugs.length ? askedKind(slugs) : "access";
@@ -266,7 +267,7 @@ export function quickReplies(order: InfoOrder & { clubChoice?: "code" | "access"
     { id: "gen-wait", label: "⏱️ Un momento", text: "¡Gracias! Danos unos minutos y seguimos con tu pedido." },
     { id: "gen-patience", label: "🙌 Gracias por esperar", text: `¡Gracias por tu paciencia${name ? `, ${name}` : ""}! Ya casi está.` },
     { id: "gen-more", label: "💬 ¿Algo más?", text: "¿Te podemos ayudar con algo más? 😊" },
-    { id: "gen-hours", label: "🕘 Horario", text: `Nuestro horario de atención: ${hoursText(false)}.` },
+    { id: "gen-hours", label: "🕘 Horario", text: `Nuestro horario de atención: ${hoursText(false)}.${rest && `\n\n${rest}`}` },
   ];
 
   const mode = kind === "uid" ? directMode(slugs) : null;

@@ -11,17 +11,24 @@ export const HOURS: Record<number, readonly [number, number]> = {
 
 const LIMA_OFFSET_MS = 5 * 3600_000;
 
-/** Días sin atención (descanso, feriado): horas en punto, hora de Perú. Mientras dura, toda la web lo anuncia
- *  (components/layout/BreakBar.tsx) y se quita solo al terminar. Los mismos en back/src/lib/hours.js. */
+/** Días sin atención (descanso, feriado): horas en punto, hora de Perú. Toda la web lo anuncia desde el día en que empieza
+ *  (components/layout/BreakBar.tsx) y se quita solo al terminar. El nuevo va al final. Los mismos en back/src/lib/hours.js. */
 export interface Break { from: number; to: number }
 export const BREAKS: readonly Break[] = [
   { from: Date.parse("2026-12-24T22:00:00-05:00"), to: Date.parse("2026-12-26T14:00:00-05:00") },
+  { from: Date.parse("2026-12-31T21:00:00-05:00"), to: Date.parse("2027-01-02T14:00:00-05:00") },
 ];
 
 /** El descanso en curso, o null. */
 export const breakAt = (ms: number): Break | null => BREAKS.find((b) => ms >= b.from && ms < b.to) ?? null;
 
 const DAY_MS = 86_400_000;
+const limaDay = (ms: number) => Math.floor((ms - LIMA_OFFSET_MS) / DAY_MS);
+
+/** Desde cuándo se anuncia un descanso: las 0:00 (Lima) del día en que empieza. */
+export const announcedFrom = (b: Break) => limaDay(b.from) * DAY_MS + LIMA_OFFSET_MS;
+/** El descanso que empieza hoy más tarde (hoy se cierra antes), o null. */
+export const breakSoon = (ms: number): Break | null => BREAKS.find((b) => ms >= announcedFrom(b) && ms < b.from) ?? null;
 
 /** Día de la semana y hora en Lima para un instante (ms). */
 export function limaClock(ms: number) {
@@ -35,12 +42,18 @@ export function isOpenAt(ms: number): boolean {
   return hour >= open && hour < close && !breakAt(ms);
 }
 
+/** Hora de cierre de hoy: la de siempre, o antes si hoy empieza un descanso. */
+export function closingHour(ms: number): number {
+  const soon = breakSoon(ms), close = HOURS[limaClock(ms).day][1];
+  return soon ? Math.min(close, limaClock(soon.from).hour) : close;
+}
+
 export interface NextOpening { inDays: number; day: number; hour: number }
 
 /** Próxima apertura: hoy más tarde, mañana o el día que toque. */
 export function nextOpening(ms: number): NextOpening {
-  const today = Math.floor((ms - LIMA_OFFSET_MS) / DAY_MS);
-  const label = (at: number): NextOpening => ({ inDays: Math.floor((at - LIMA_OFFSET_MS) / DAY_MS) - today, ...limaClock(at) });
+  const today = limaDay(ms);
+  const label = (at: number): NextOpening => ({ inDays: limaDay(at) - today, ...limaClock(at) });
   // Un descanso que termina con la tienda en horario: se abre a esa hora.
   const back = breakAt(ms)?.to;
   if (back && isOpenAt(back)) return label(back);
@@ -67,10 +80,25 @@ export function openingLabel(n: NextOpening, EN: boolean): string {
 const MONTH_ES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "setiembre", "octubre", "noviembre", "diciembre"];
 const MONTH_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
+/** "9:00 p. m.", sin que se parta. */
+export const hourText = (ms: number, EN: boolean) => hourLabel(limaClock(ms).hour, EN).replaceAll(" ", "\u00A0");
+
 /** Con la fecha, para que no haya duda: "sábado 26 de diciembre a las 2:00 p. m." (los espacios de la hora no se parten). */
 export function dateLabel(ms: number, EN: boolean): string {
-  const d = new Date(ms - LIMA_OFFSET_MS), { day, hour } = limaClock(ms), at = hourLabel(hour, EN).replaceAll(" ", "\u00A0");
+  const d = new Date(ms - LIMA_OFFSET_MS), { day } = limaClock(ms), at = hourText(ms, EN);
   return EN ? `${DAY_EN[day]}, ${MONTH_EN[d.getUTCMonth()]} ${d.getUTCDate()} at ${at}` : `${DAY_ES[day]} ${d.getUTCDate()} de ${MONTH_ES[d.getUTCMonth()]} a las ${at}`;
+}
+
+/** El descanso, dicho entero. `soon`: es hoy, pero aún no empieza. */
+export function breakText(b: Break, soon: boolean, EN: boolean): string {
+  const to = dateLabel(b.to, EN);
+  if (!soon) return EN ? `We're taking a break: no service from ${dateLabel(b.from, true)} to ${to} (Peru time).`
+    : `Estamos de descanso: no habrá atención del ${dateLabel(b.from, false)} al ${to} (hora de Perú).`;
+  // Con el día y su número: en otro país «hoy» y «mañana» pueden ser otros.
+  const name = (ms: number) => `${(EN ? DAY_EN : DAY_ES)[limaClock(ms).day]} ${new Date(ms - LIMA_OFFSET_MS).getUTCDate()}`;
+  const off = limaDay(b.to) - limaDay(b.from) === 2 ? name(b.from + DAY_MS) : ""; // un solo día entero sin atención
+  return EN ? `Today, ${name(b.from)}, we're open until ${hourText(b.from, true)}. ${off ? `We're closed on ${off} and` : "Then we take a break and we're"} back on ${to} (Peru time).`
+    : `Hoy, ${name(b.from)}, atendemos hasta las ${hourText(b.from, false)} ${off ? `El ${off} no habrá atención` : "Después descansamos"} y volvemos el ${to} (hora de Perú).`;
 }
 
 /** El horario en una línea. */

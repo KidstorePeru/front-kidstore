@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, MessageCircle, PackageSearch, UserPlus } from "lucide-react";
 import { LinkIcon } from "@/components/ui/LinkPending";
 import { whatsappLink } from "@/config/site";
-import { hoursText, openingLabel } from "@/lib/serviceHours";
+import { hoursText, hourText, openingLabel } from "@/lib/serviceHours";
 import { useServiceHours } from "@/lib/useServiceHours";
 
 /** «Abierto ahora» o cuándo abrimos, con el horario real. */
@@ -13,7 +13,7 @@ export function OpenNow({ EN, className = "" }: { EN: boolean; className?: strin
   return (
     <span className={`inline-flex items-center gap-2 text-[13px] font-bold ${hours.open ? "text-ok" : "text-warn"} ${className}`}>
       <span aria-hidden className="h-2 w-2 flex-shrink-0 rounded-full bg-current" />
-      {hours.open ? (EN ? "Open now" : "Abierto ahora") : (EN ? `Closed now · we open ${openingLabel(hours.next, true)}` : `Cerrado ahora · abrimos ${openingLabel(hours.next, false)}`)}
+      {hours.open ? (EN ? "Open now" : "Abierto ahora") + (hours.soon ? (EN ? ` · today until ${hourText(hours.soon.from, true)}` : ` · hoy hasta las ${hourText(hours.soon.from, false)}`) : "") : (EN ? `Closed now · we open ${openingLabel(hours.next, true)}` : `Cerrado ahora · abrimos ${openingLabel(hours.next, false)}`)}
     </span>
   );
 }
